@@ -64,6 +64,8 @@ export class AgentQuotas {
   #selected = new Map<string, Entry>();
   #lead = new Map<AgentId, string>();
   #observing = false;
+  /** Set by `observe()`'s stop: a read that ends afterwards starts no queued one. */
+  #stopped = false;
   #expiry: ReturnType<typeof setTimeout> | undefined;
   #pumpTimer: ReturnType<typeof setTimeout> | undefined;
   #queue: ProviderQueue;
@@ -156,6 +158,7 @@ export class AgentQuotas {
       entry.queued = false;
       if (!entry.busy && entry.nextRead <= now) this.#cache.delete(key);
     }
+    this.#backoff.prune(this.#cache, now);
     this.#pump(now);
     this.#scheduleExpiry(now);
   }
@@ -217,7 +220,7 @@ export class AgentQuotas {
       this.#publish();
       this.#scheduleExpiry(now);
     }
-    if (!hidden()) this.#pump(now);
+    if (!this.#stopped && !hidden()) this.#pump(now);
   }
 
   // A failed read (no windows, only a detail; a switched-off read has neither) keeps the last good
@@ -275,10 +278,12 @@ export class AgentQuotas {
   observe() {
     const tick = () => this.refresh();
     this.#observing = true;
+    this.#stopped = false;
     const stopClock = minuteClock.subscribe(tick);
     window.addEventListener('focus', tick);
     return () => {
       this.#observing = false;
+      this.#stopped = true;
       clearTimeout(this.#expiry);
       clearTimeout(this.#pumpTimer);
       stopClock();

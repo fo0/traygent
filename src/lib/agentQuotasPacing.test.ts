@@ -78,6 +78,24 @@ describe('paced quota reads', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it('starts no queued read once the observer stopped', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', new EventTarget());
+    let finish!: (value: AgentQuota) => void;
+    const get = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<AgentQuota>((done) => (finish = done)))
+      .mockResolvedValue(usage(10));
+    const quotas = new AgentQuotas(get, () => 0);
+    const stop = quotas.observe();
+    quotas.follow([standard, account('team')]);
+    expect(get).toHaveBeenCalledTimes(1);
+    stop();
+    finish(usage(20));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('backs a limited account off 5, then 10 minutes, past a manual refresh, until a good read', async () => {
     vi.useFakeTimers();
     const t0 = Date.now();

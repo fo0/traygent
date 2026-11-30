@@ -55,6 +55,12 @@ export class Backoff {
   clear(key: string) {
     this.#accounts.delete(key);
   }
+
+  /** Forgets the accounts that left the cache once their backoff has run out. */
+  prune(cached: { has(key: string): boolean }, now: number) {
+    for (const [key, { until }] of this.#accounts)
+      if (until <= now && !cached.has(key)) this.#accounts.delete(key);
+  }
 }
 
 /** Per provider: at most one read in flight, the next a gap plus jitter later. */

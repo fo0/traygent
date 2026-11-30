@@ -58,6 +58,14 @@ fn hide_panel(app: tauri::AppHandle) -> Result<(), String> {
     crate::tray_popup::hide(&app)
 }
 
+/// A failed setup or build: under `windows_subsystem` a panic shows nothing, so the reason
+/// goes to the local log (#109) — when setup got that far — and stderr, then the app exits.
+fn startup_failed(error: &tauri::Error) -> ! {
+    eprintln!("Traygent konnte nicht gestartet werden: {error}");
+    app_log::info(&format!("startup failed: {error}"));
+    std::process::exit(1);
+}
+
 pub fn run() {
     let show_panel = traygent_core::startup::show_on_launch(std::env::args_os());
     tauri::Builder::default()
@@ -171,7 +179,7 @@ pub fn run() {
             hide_panel
         ])
         .build(tauri::generate_context!())
-        .expect("Traygent konnte nicht gestartet werden")
+        .unwrap_or_else(|error| startup_failed(&error))
         .run(|_, event| {
             // Every exit („Traygent beenden“, the updater's `app.exit`) passes here: neither a
             // hidden sign-in nor a quota read of the Claude Code CLI may outlive the app (best
