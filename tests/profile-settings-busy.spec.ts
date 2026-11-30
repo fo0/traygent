@@ -91,6 +91,10 @@ test('the dialog stays open during an add; the next one starts from its answer',
   const calls = await readCalls(page, 'save_settings');
   expect(calls).toHaveLength(2);
   const sent = calls[1]?.args?.settings as AppSettings;
-  expect(sent.profiles.claude.map((p) => p.id)).toEqual(['team', 'kunde']);
+  expect(sent.profiles.claude.map((p) => p.id)).toEqual([
+    'team',
+    'test',
+    'kunde',
+  ]);
   expect(sent.agentProfile.claude).toBe('kunde');
 });

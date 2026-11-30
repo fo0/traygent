@@ -28,7 +28,7 @@ test('Settings → Agenten → „Profile“: an added profile signs in before �
   await page.goto('/');
   let dialog = await openAgents(page);
   const list = dialog.getByRole('list', { name: 'Profile' });
-  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list.getByRole('listitem').first()).toContainText(
     'Standard demo@example.com',
   );
@@ -70,7 +70,7 @@ test('Settings → Agenten → „Profile“: an added profile signs in before �
   await list.getByRole('button', { name: 'Team entfernen' }).click();
   // Focus never drops to <body>: the next row's remove takes it.
   await expect(
-    list.getByRole('button', { name: 'Kunde A entfernen' }),
+    list.getByRole('button', { name: 'Test entfernen' }),
   ).toBeFocused();
   await expect(standard).toHaveText('Standard');
   await choose(standard, 'Kunde A');
@@ -95,6 +95,7 @@ test('an added profile survives „Abbrechen“; the staged edits beside it do n
 }) => {
   await page.goto('/');
   let dialog = await openAgents(page);
+  await dialog.getByRole('button', { name: 'Test entfernen' }).click();
   await dialog.getByRole('button', { name: 'Team entfernen' }).click();
   // The last extra row is gone: „Standard“'s details toggle takes the focus.
   await expect(
@@ -107,10 +108,12 @@ test('an added profile survives „Abbrechen“; the staged edits beside it do n
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   dialog = await openAgents(page);
   const list = dialog.getByRole('list', { name: 'Profile' });
+  // Each name follows its mark (#119).
   await expect(list.getByRole('button', { name: /Details$/ })).toHaveText([
     'Standard',
-    'Team',
-    'Kunde',
+    'TTeam',
+    'TSTest',
+    'KKunde',
   ]);
 });
 
@@ -198,6 +201,33 @@ test('an invalid rename keeps its reason in view when its row closes', async ({
   ).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('a profile’s „Kürzel“ is staged and marks it everywhere after „Speichern“ (#119)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const dialog = await openAgents(page);
+  const list = dialog.getByRole('list', { name: 'Profile' });
+  await list.getByRole('button', { name: 'Team Details' }).click();
+  const icon = list.getByRole('textbox', { name: 'Kürzel' });
+  // Empty: the name's initial, shown as the placeholder.
+  await expect(icon).toHaveValue('');
+  await expect(icon).toHaveAttribute('placeholder', 'T');
+  await expect(icon).toHaveAttribute('maxlength', '2');
+  await icon.fill('tä');
+  // Staged: the row's mark follows at once, nothing is saved yet.
+  await expect(
+    list.getByRole('button', { name: 'Team Details' }).locator('.profile-mark'),
+  ).toHaveText('TÄ');
+  const notes = page.locator('.recent-row').filter({ hasText: 'Notizen' });
+  // Behind the open dialog (inert): the tile still shows the saved mark.
+  await expect(notes.locator('.agent-tile .profile-mark')).toHaveText('T');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(notes.getByRole('img', { name: 'Profil Team' })).toHaveText(
+    'TÄ',
+  );
+});
+
 test('natively an add sends the saved settings plus the profile; a refusal keeps the name', async ({
   page,
 }) => {
@@ -254,7 +284,11 @@ test('natively an add sends the saved settings plus the profile; a refusal keeps
   const calls = await readCalls(page, 'save_settings');
   expect(calls).toHaveLength(2);
   const sent = calls[1]?.args?.settings as AppSettings;
-  expect(sent.profiles.claude.map((p) => p.id)).toEqual(['team', 'kunde']);
+  expect(sent.profiles.claude.map((p) => p.id)).toEqual([
+    'team',
+    'test',
+    'kunde',
+  ]);
   // The staged default was not sent; it is still staged.
   expect(sent.agentProfile.claude).toBe('default');
   await expect(

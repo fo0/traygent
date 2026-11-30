@@ -6,6 +6,7 @@
  * tooltip always carries both, and the plan (#43) when the credentials name
  * one.
  */
+import { MAX_QUOTA_PROFILES } from './quotaTypes';
 import type { ProfileStatus } from './types';
 
 export const SIGNED_OUT = 'Nicht angemeldet';
@@ -28,6 +29,17 @@ export interface TileChoice {
   start: boolean;
   /** `MAX_QUOTA_PROFILES` are shown: another one cannot be switched on. */
   full: boolean;
+}
+
+/** The switch can't change: the start profile, or a full tile. */
+export const tileFixed = (tile: TileChoice) =>
+  tile.start || (!tile.on && tile.full);
+
+/** The switch's tooltip. */
+export function tileHint(tile: TileChoice) {
+  if (tile.start) return 'Startprofil · immer im Tile';
+  if (!tile.on && tile.full) return `Höchstens ${MAX_QUOTA_PROFILES} Profile`;
+  return 'Im Tile zeigen · jedes gezeigte Profil ist eine weitere Kontingentabfrage';
 }
 
 /** A plan as shown: `max` → „Max“; `''` without one. */

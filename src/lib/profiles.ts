@@ -4,6 +4,7 @@
  * which have the last word), and what the composer, „Workspaces“ and the
  * settings read from a snapshot.
  */
+import { iconProblem, profileMarkText } from './profileMarks';
 import type {
   AgentId,
   AgentProfile,
@@ -90,7 +91,7 @@ export function newProfileProblem(name: string, list: readonly AgentProfile[]) {
  * label must differ from), unprefixed; `''` when it passes.
  */
 function savedProblem(
-  { id, label }: AgentProfile,
+  { id, label, icon }: AgentProfile,
   others: readonly AgentProfile[],
 ) {
   return (
@@ -98,6 +99,7 @@ function savedProblem(
     labelProblem(label) ||
     ((!ID.test(id) || id === DEFAULT_PROFILE) && 'Ungültige Kennung.') ||
     (taken(others, id, label) && 'Profil gibt es schon.') ||
+    (icon !== undefined && iconProblem(icon)) ||
     ''
   );
 }
@@ -210,9 +212,17 @@ export function recentProfileRemoved(
   );
 }
 
-/** The first character of a label, upper case: the profile's mark. */
-export function profileInitial(label: string) {
-  return ([...label.trim()][0] ?? '?').toUpperCase();
+/**
+ * The mark of a profile id (#119): its chosen letters or initial; the id's
+ * initial for one no longer listed.
+ */
+export function profileMark(
+  snapshot: Pick<Snapshot, 'profiles' | 'settings'>,
+  agent: AgentId,
+  id: string,
+) {
+  const found = agentProfiles(snapshot, agent).find((p) => p.id === id);
+  return profileMarkText(found ?? { label: id });
 }
 
 /**
@@ -240,11 +250,13 @@ export function recentProfileItems(
   agent: AgentId,
   env: EnvId,
   stored: string | undefined,
-): { id: string; label: string }[] {
+): { id: string; label: string; mark: string }[] {
   if (!profilesApply(snapshot, agent, env)) return [];
   const list = agentProfiles(snapshot, agent);
   const shown = list.length > 1 || (!!stored && stored !== DEFAULT_PROFILE);
-  return shown ? list.map(({ id, label }) => ({ id, label })) : [];
+  return shown
+    ? list.map((p) => ({ id: p.id, label: p.label, mark: profileMarkText(p) }))
+    : [];
 }
 
 /**

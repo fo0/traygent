@@ -140,3 +140,29 @@ export function rowKeys(node: HTMLElement) {
     },
   };
 }
+
+/**
+ * Svelte action for a „Workspaces“ row: a part that sits above the start's
+ * hit area only for a tooltip of its own (`data-start-through`, the
+ * permission, #119) still starts the row when clicked, with the click's own
+ * guards (`repeatClick`, `menu.ts → closedPopup`) in `start`.
+ */
+export function startThrough(
+  node: HTMLElement,
+  start: (event: MouseEvent) => void,
+) {
+  let current = start;
+  const onClick = (event: MouseEvent) => {
+    const target = event.target as Element | null;
+    if (target?.closest?.('[data-start-through]')) current(event);
+  };
+  node.addEventListener('click', onClick);
+  return {
+    update(next: (event: MouseEvent) => void) {
+      current = next;
+    },
+    destroy() {
+      node.removeEventListener('click', onClick);
+    },
+  };
+}

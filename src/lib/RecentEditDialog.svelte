@@ -4,6 +4,7 @@
   import Modal from './Modal.svelte';
   import OptionFields from './OptionFields.svelte';
   import PortPicker from './PortPicker.svelte';
+  import ProfileGlyph from './ProfileGlyph.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
   import {
     catalogEntry,
@@ -196,7 +197,11 @@
                 value={profile}
                 onChange={(id) => (profile = id)}
                 variant="field"
-              />
+                >{#snippet itemLead(item)}<ProfileGlyph
+                    id={item.id}
+                    mark={item.mark ?? ''}
+                  />{/snippet}</Dropdown
+              >
             </div>
           {/if}
           {#if docker}

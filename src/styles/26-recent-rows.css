@@ -110,9 +110,9 @@
 }
 /*
  * Fixed columns (owner request, #20), so every icon sits in the same column
- * from row to row: ports · repo · environment · model · thinking ·
- * permission · time (6em: the longest relative time, „gerade eben“ or a
- * date). An absent part keeps its column as an empty `.recent-slot`. The
+ * from row to row: ports · repo · environment · model · thinking · profile
+ * switch (issue 119) · permission · time (6em: the longest relative time,
+ * „gerade eben“ or a date). An absent part keeps its column as an empty `.recent-slot`. The
  * lead column (extra-arguments mark, ports chip) alone varies in width: it
  * goes first, so it only takes room from the folder name and never moves
  * the other columns.
@@ -120,7 +120,7 @@
 .recent-meta {
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: auto 14px 14px 18px 14px 14px 6em;
+  grid-template-columns: auto 14px 14px 18px 14px 14px 14px 6em;
   align-items: center;
   column-gap: 5px;
   color: var(--text-3);
@@ -153,6 +153,38 @@
 }
 .recent-permission[data-warn='true'] {
   color: var(--wait);
+}
+/* The permission and „Profil wechseln“ (issue 119) sit above the start's hit
+   area, so each shows its own tooltip; a click on the permission still
+   starts the row (`rowStart.ts → startThrough`). */
+.recent-permission {
+  position: relative;
+  z-index: 1;
+}
+.recent-profile-switch {
+  display: inline-flex;
+  justify-content: center;
+}
+/* A 14 px column like the other icons; the button's 24 px target reaches
+   into the gaps (the permission beside it stays on top). */
+.recent-profile-switch .dropdown-icon {
+  position: relative;
+  z-index: 1;
+  min-width: 24px;
+  min-height: 26px;
+  margin: 0 -5px;
+  padding: 2px;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.recent-profile-switch .dropdown-icon[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+/* Under the button, its right edge on the button's: the row's end is near. */
+.recent-profile-switch .choice-list {
+  right: 0;
+  left: auto;
 }
 /*
  * The options as symbols (owner request, #17): the model as one letter on a
@@ -274,8 +306,9 @@
     gap: 5px;
     padding-left: 8px;
   }
+  /* 2 px: the profile switch's column (issue 119) keeps the name's room. */
   .recent-meta {
-    column-gap: 3px;
+    column-gap: 2px;
   }
   .recent-ports {
     padding: 0;

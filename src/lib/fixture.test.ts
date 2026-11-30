@@ -275,7 +275,14 @@ describe('golden snapshot fixture', () => {
         status,
         {
           required: ['agent', 'id', 'label', 'dir', 'signedIn'],
-          optional: ['account', 'organization', 'syncedAt', 'syncError'],
+          optional: [
+            'icon',
+            'account',
+            'organization',
+            'plan',
+            'syncedAt',
+            'syncError',
+          ],
         },
         'profile status',
       );

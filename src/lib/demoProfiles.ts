@@ -1,7 +1,8 @@
 /*
  * Synthetic profiles of the browser preview (#33, #41): Claude Code's
- * „Standard“, signed in with an invented `example.com` account, and „Team“,
- * signed out until „Anmelden“; a demo sign-in reports the same account with
+ * „Standard“, signed in with an invented `example.com` account, „Team“ and
+ * „Test“ (the same initial, so „Test“ has the mark „TS“, #119), signed out
+ * until „Anmelden“; a demo sign-in reports the same account with
  * an organization of its own, like one person in two organizations. Also the
  * extra names they share (#35). Folders and times are invented and never
  * read from the machine.
@@ -20,7 +21,15 @@ import type {
 
 /** The demo's extra profiles per agent. */
 export function demoProfileSettings(): Record<AgentId, AgentProfile[]> {
-  return { claude: [{ id: 'team', label: 'Team' }], opencode: [], codex: [] };
+  // Two profiles with the same first letter (#119): „Test“ carries its own mark.
+  return {
+    claude: [
+      { id: 'team', label: 'Team' },
+      { id: 'test', label: 'Test', icon: 'TS' },
+    ],
+    opencode: [],
+    codex: [],
+  };
 }
 
 /** The demo's extra shared names: Claude Code shares one of each. */
@@ -54,12 +63,15 @@ export function demoProfiles(
       [
         { id: DEFAULT_PROFILE, label: STANDARD_LABEL },
         ...(settings.profiles[agent] ?? []),
-      ].map(({ id, label }) => {
+      ].map(({ id, label, icon }: AgentProfile) => {
         const known = previous.find((p) => p.agent === agent && p.id === id);
         const dir = `${DEMO_HOME}\\.${agent}${id === DEFAULT_PROFILE ? '' : `-${id}`}`;
-        return known
+        const status: ProfileStatus = known
           ? { ...known, label }
           : { agent, id, label, dir, signedIn: false };
+        if (icon) status.icon = icon;
+        else delete status.icon;
+        return status;
       }),
     );
 }

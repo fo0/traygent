@@ -8,6 +8,8 @@
   import { quotaRefreshMinutes } from './quotaTypes';
   import { quotaContexts } from './quotaContexts';
   import { catalogEntry, sentOptions } from './agents';
+  import { errorMessage } from './format';
+  import { profileSwitchEdit } from './rowProfile';
   import { RestartGate } from './rowStart';
   import type { Panel } from './panel.svelte';
   import type { AgentId, RecentSession, Snapshot } from './types';
@@ -85,6 +87,19 @@
       }),
     );
   }
+  /**
+   * „Profil wechseln“ on a row (issue 119): stored at once through „Bearbeiten …“'s
+   * save, the rest of the row unchanged; a refusal shows as a notice.
+   */
+  function switchProfile(recent: RecentSession, profile: string) {
+    if (!snapshot) return;
+    const edit = profileSwitchEdit(snapshot, recent, profile);
+    panel
+      .updateRecent(recent, ...edit)
+      .catch((cause: unknown) =>
+        panel.showNotice(errorMessage(cause), 'danger'),
+      );
+  }
 </script>
 
 <div class="dashboard" aria-busy={loading ? 'true' : undefined}>
@@ -132,6 +147,7 @@
         onCopyFolder={(path) => void panel.copyFolder(path)}
         onRemove={(recent) => panel.removeRecent(recent)}
         {onInstall}
+        onProfile={switchProfile}
       />
     {/if}
   </section>

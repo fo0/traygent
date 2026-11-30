@@ -41,10 +41,12 @@ test('the „Profil“ chip follows Claude Code into Docker for the next start',
 
   await chip(page).click();
   const list = page.getByRole('listbox', { name: 'Profil' });
-  // „Team“ of the demo is signed out until „Anmelden“ (#41).
+  // „Team“ and „Test“ of the demo are signed out until „Anmelden“ (#41);
+  // each option leads with its mark (#119).
   await expect(list.getByRole('option')).toHaveText([
     /^Standard\s*$/,
-    /^Team\s*Nicht angemeldet/,
+    /^TTeam\s*Nicht angemeldet/,
+    /^TSTest\s*Nicht angemeldet/,
   ]);
   await list.getByRole('option', { name: 'Team' }).click();
   await expect(chip(page)).toHaveAccessibleName(
@@ -91,7 +93,14 @@ test('„Workspaces“ shows a profile on the agent tile, taking no width from t
   const notes = row(page, 'Notizen');
   const mark = notes.getByRole('img', { name: 'Profil Team' });
   await expect(mark).toHaveText('T');
-  await expect(page.locator('.recent-row .profile-mark')).toHaveCount(1);
+  await expect(page.locator('.recent-row .profile-mark')).toHaveCount(2);
+  // „Test“ shares the initial: its own two letters, in the narrow type (#119).
+  const wide = row(page, 'kunden-portal').getByRole('img', {
+    name: 'Profil Test',
+  });
+  await expect(wide).toHaveText('TS');
+  await expect(wide).toHaveAttribute('data-wide', 'true');
+  expect(await wide.boundingBox()).toMatchObject({ width: 15, height: 15 });
   // On the tile's corner: inside the row, overlapping the 22 px tile.
   const tile = await notes.locator('.agent-badge').boundingBox();
   const box = await mark.boundingBox();

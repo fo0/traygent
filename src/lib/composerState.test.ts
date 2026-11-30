@@ -136,6 +136,7 @@ describe('Composer', () => {
       options: recent.options,
       session: 'new',
       ports: ['127.0.0.1:3000:3000', '127.0.0.1:5173:5173'],
+      profile: 'test',
     });
     expect(recent.ports).toEqual(composer.request().ports);
   });

@@ -7,10 +7,13 @@
     meta?: string | undefined;
     /** Tooltip, e.g. the catalog hint. */
     title?: string | undefined;
+    /** A mark before the label, e.g. a profile's (issue 119). */
+    mark?: string | undefined;
   }
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { Action } from 'svelte/action';
   import Icon from './Icon.svelte';
 
@@ -26,6 +29,7 @@
     active,
     onPick,
     onHover,
+    lead,
   }: {
     id: string;
     /** Accessible name of the list. */
@@ -37,6 +41,8 @@
     active: number;
     onPick: (index: number) => void;
     onHover: (index: number) => void;
+    /** A leading mark per option, e.g. a profile's (issue 119). */
+    lead?: Snippet<[ChoiceItem]> | undefined;
   } = $props();
 
   const keepFocus = (event: MouseEvent) => event.preventDefault();
@@ -82,7 +88,7 @@
       onclick={() => onPick(index)}
       onkeydown={() => {}}
     >
-      <span class="choice-label">{item.label}</span>
+      {@render lead?.(item)}<span class="choice-label">{item.label}</span>
       {#if item.meta}<span class="choice-meta">{item.meta}</span>{/if}
       <Icon name="check" size={13} class="choice-check" />
     </li>

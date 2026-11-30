@@ -18,15 +18,19 @@ const start: LaunchRequest = {
 };
 
 describe('demo profiles', () => {
-  it('lists Claude Code’s „Standard“, signed in with an invented account, and „Team“, signed out', () => {
+  it('lists Claude Code’s „Standard“, signed in with an invented account, „Team“ and „Test“, signed out', () => {
     const snapshot = demoSnapshot();
     expect(snapshot.catalog.map((entry) => entry.profiles)).toEqual([
       true,
       false,
       false,
     ]);
+    // Two profiles with the same initial: „Test“ has a mark of its own (#119).
     expect(snapshot.settings.profiles).toEqual({
-      claude: [{ id: 'team', label: 'Team' }],
+      claude: [
+        { id: 'team', label: 'Team' },
+        { id: 'test', label: 'Test', icon: 'TS' },
+      ],
       opencode: [],
       codex: [],
     });
@@ -47,9 +51,18 @@ describe('demo profiles', () => {
     ).toEqual([
       ['default', 'Standard', true, 'demo@example.com', 'Beispiel GmbH'],
       ['team', 'Team', false, undefined, undefined],
+      ['test', 'Test', false, undefined, undefined],
+    ]);
+    expect(snapshot.profiles.map((p) => p.icon)).toEqual([
+      undefined,
+      undefined,
+      'TS',
     ]);
     expect(snapshot.settings.logLevel).toBe('info');
-    expect(snapshot.recents.filter((r) => r.profile)).toHaveLength(1);
+    expect(snapshot.recents.map((r) => r.profile).filter(Boolean)).toEqual([
+      'test',
+      'team',
+    ]);
   });
 
   it('records a start’s profile and refuses one that is gone, as natively', async () => {
@@ -78,9 +91,10 @@ describe('demo profiles', () => {
     expect(saved.profiles.map((p) => [p.id, p.signedIn])).toEqual([
       ['default', true],
       ['team', false],
+      ['test', false],
       ['kunde', false],
     ]);
-    expect(saved.profiles[2]?.dir).toBe('C:\\Users\\demo\\.claude-kunde');
+    expect(saved.profiles[3]?.dir).toBe('C:\\Users\\demo\\.claude-kunde');
     settings.agentProfile.claude = 'weg';
     await expect(bridge.saveSettings(settings)).rejects.toThrow(
       'Standard-Profil gibt es nicht.',
@@ -116,7 +130,7 @@ describe('demo profiles', () => {
     expect(synced.slice(1).every((p) => p.syncedAt && !p.syncError)).toBe(true);
     const signed = await bridge.profileLogin('claude', 'kunde');
     // The same account as „Standard“, an organization of its own; no event.
-    expect(signed.profiles[2]).toMatchObject({
+    expect(signed.profiles[3]).toMatchObject({
       signedIn: true,
       account: 'demo@example.com',
       organization: 'Beispiel Kunde',
@@ -155,7 +169,9 @@ describe('demo profiles', () => {
     await bridge.saveSettings(settings);
     const opened = await bridge.profileLogin('claude', 'team');
     expect(opened.profiles[1]?.signedIn).toBe(false);
-    await vi.waitFor(() => expect(pushed).toEqual(['default:true team:true']));
+    await vi.waitFor(() =>
+      expect(pushed).toEqual(['default:true team:true test:false']),
+    );
   });
 
   it('stores an edited profile as natively', async () => {
@@ -213,6 +229,7 @@ describe('demo profiles', () => {
     const shown = await bridge.snapshot();
     expect(shown.settings.profiles.claude.map((p) => p.id)).toEqual([
       'team',
+      'test',
       'kunde',
     ]);
     // The staged edit was not sent and stays staged.
@@ -221,10 +238,11 @@ describe('demo profiles', () => {
     expect(shown.profiles.map((p) => [p.id, p.signedIn])).toEqual([
       ['default', true],
       ['team', false],
+      ['test', false],
       ['kunde', false],
     ]);
     const signed = await bridge.profileLogin('claude', 'kunde');
-    expect(signed.profiles[2]?.signedIn).toBe(true);
+    expect(signed.profiles[3]?.signedIn).toBe(true);
   });
 
   it('renames a profile on „Speichern“: id, folder and sign-in stay', async () => {

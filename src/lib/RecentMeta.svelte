@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import ModelBadge from './ModelBadge.svelte';
   import { PERMISSION_ICONS, type EnvInfo } from './agents';
@@ -8,11 +9,11 @@
 
   /*
    * A recent row's fixed-size parts in fixed columns (owner request, #20):
-   * ports · repo · environment · model · thinking · permission · time. An
-   * absent part keeps its column as an empty, hidden slot, so every icon
-   * sits in the same column from row to row. The lead column is the only
-   * one of variable width (the extra-arguments mark and the ports chip): it
-   * goes first, so it never moves the others.
+   * ports · repo · environment · model · thinking · profile switch (issue
+   * 119) · permission · time. An absent part keeps its column as an empty,
+   * hidden slot, so every icon sits in the same column from row to row. The
+   * lead column is the only one of variable width (the extra-arguments mark
+   * and the ports chip): it goes first, so it never moves the others.
    */
   let {
     args,
@@ -30,6 +31,7 @@
     permission,
     lastStartedAt,
     now,
+    profileSwitch,
   }: {
     /** Whether a restart passes extra arguments (#31 in BACKLOG.md). */
     args: boolean;
@@ -55,6 +57,8 @@
     permission: PermissionChoice;
     lastStartedAt: string;
     now: number;
+    /** „Profil wechseln“ (issue 119), where the row offers profiles. */
+    profileSwitch?: Snippet | undefined;
   } = $props();
 </script>
 
@@ -96,11 +100,19 @@
       aria-label={`Denken: ${effortLabel}`}
       ><Icon name="signal" size={14} level={effortLevel(effort)} /></span
     >{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
+  {#if profileSwitch}{@render profileSwitch()}{:else}<span
+      class="recent-slot"
+      aria-hidden="true"
+    ></span>{/if}
+  <!-- Above the start's hit area for its own tooltip; a click on it still
+       starts the row (`rowStart.ts → startThrough`). -->
   <span
     class="recent-permission"
     data-warn={permission.danger ? 'true' : undefined}
+    data-start-through
     role="img"
     aria-label={`Freigabe: ${permission.label}`}
+    title={`Freigabe: ${permission.label}`}
     ><Icon name={PERMISSION_ICONS[permission.id]} size={13} /></span
   >
   <time class="recent-time" datetime={lastStartedAt}

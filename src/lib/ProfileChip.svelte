@@ -1,14 +1,13 @@
 <script lang="ts">
   import Dropdown from './Dropdown.svelte';
-  import Icon from './Icon.svelte';
-  import ProfileMark from './ProfileMark.svelte';
-  import { DEFAULT_PROFILE } from './profiles';
+  import ProfileGlyph from './ProfileGlyph.svelte';
+  import { profileMarkText } from './profileMarks';
   import type { ProfileStatus } from './types';
 
   // „Profil“: which sign-in the next start uses. A mark only, so every
   // agent's chips keep one row beside „Starten“ at 480 px: the person icon
-  // for „Standard“, else the profile's initial; the label is the accessible
-  // name and the tooltip.
+  // for „Standard“, else the profile's mark (issue 119); the label is the
+  // accessible name and the tooltip. The list shows each profile's mark too.
   let {
     profiles,
     value,
@@ -32,6 +31,7 @@
       label: profile.label,
       meta: profile.signedIn ? undefined : OUT,
       title: profile.signedIn ? profile.account : OUT,
+      mark: profileMarkText(profile),
     })),
   );
   const title = $derived(
@@ -49,9 +49,12 @@
     {onChange}
     {title}
     {onEnter}
-    >{#snippet lead()}{#if value === DEFAULT_PROFILE}<Icon
-          name="user"
-          size={14}
-        />{:else}<ProfileMark {label} />{/if}{/snippet}</Dropdown
+    >{#snippet lead()}<ProfileGlyph
+        id={value}
+        mark={profileMarkText(chosen ?? { label })}
+      />{/snippet}{#snippet itemLead(item)}<ProfileGlyph
+        id={item.id}
+        mark={item.mark ?? ''}
+      />{/snippet}</Dropdown
   >
 </span>

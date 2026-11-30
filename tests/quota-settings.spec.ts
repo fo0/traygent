@@ -148,8 +148,11 @@ test('profiles shown in the quota tile are staged per row while the read is on (
 
   await settings.click();
   await expect(team).toHaveAttribute('aria-pressed', 'true');
-  // Removing the profile drops it from the tile.
+  // Removing the profile drops it from the tile; with the last extra one
+  // there is no choice left.
   await list.getByRole('button', { name: 'Team entfernen' }).click();
   await expect(team).toHaveCount(0);
+  await expect(standard).toHaveCount(1);
+  await list.getByRole('button', { name: 'Test entfernen' }).click();
   await expect(standard).toHaveCount(0);
 });

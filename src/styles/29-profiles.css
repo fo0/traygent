@@ -5,8 +5,10 @@
  * 00-tokens.css only.
  */
 
-/* The profile as its initial on a round tile, like an account avatar (the
-   model's letter sits on a square one). */
+/* The profile as its mark — its chosen letters or initial (issue 119) — on a
+   round tile, like an account avatar (the model's letter sits on a square
+   one). Two characters (`data-wide`) take a smaller, tighter type at every
+   size. */
 .profile-mark {
   display: inline-grid;
   flex-shrink: 0;
@@ -20,14 +22,22 @@
   font-weight: 700;
   line-height: 1;
 }
+.profile-mark[data-wide='true'] {
+  font-size: 7.5px;
+  letter-spacing: -0.04em;
+}
 .chip .profile-mark {
   width: 16px;
   height: 16px;
   color: inherit;
 }
+.chip .profile-mark[data-wide='true'] {
+  font-size: 8px;
+}
 
 /* „Workspaces“: the profile on the agent tile's corner, so it takes no width
-   from the folder name; the ring separates it from the tile. */
+   from the folder name; the ring separates it from the tile. 15 px (issue 119),
+   so two letters read; it reaches no further into the gap than before. */
 .agent-tile {
   position: relative;
   display: grid;
@@ -36,13 +46,17 @@
 .agent-tile .profile-mark {
   position: absolute;
   right: -5px;
-  bottom: -5px;
-  width: 13px;
-  height: 13px;
+  bottom: -6px;
+  width: 15px;
+  height: 15px;
   background: var(--accent);
   box-shadow: 0 0 0 1.5px var(--surface);
   color: var(--on-accent);
-  font-size: 9px;
+  font-size: 9.5px;
+}
+.agent-tile .profile-mark[data-wide='true'] {
+  font-size: 7.5px;
+  letter-spacing: -0.03em;
 }
 .recent-row:hover .agent-tile .profile-mark {
   box-shadow: 0 0 0 1.5px var(--hover);
@@ -122,15 +136,21 @@
   background: transparent;
   text-align: left;
 }
-.profile-toggle svg,
+.profile-toggle > svg,
 .profile-builtin summary svg {
   color: var(--text-3);
   transform: rotate(-90deg);
   transition: transform 0.12s ease;
 }
-.profile-toggle[aria-expanded='true'] svg,
+.profile-toggle[aria-expanded='true'] > svg,
 .profile-builtin[open] summary svg {
   transform: none;
+}
+/* The profile's mark before its name (issue 119); „Standard“ the person icon. */
+.profile-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--text-2);
 }
 .profile-name {
   min-width: 0;
@@ -207,6 +227,10 @@
   gap: 4px 12px;
   margin: 0;
   padding: 2px 8px 8px 22px;
+}
+/* „Kürzel“: two characters need no full-width field. */
+.profiles .profile-icon-field {
+  width: 5em;
 }
 .profile-value {
   min-width: 0;

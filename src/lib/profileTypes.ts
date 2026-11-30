@@ -15,6 +15,12 @@ import type { AgentId } from './types';
 export interface AgentProfile {
   id: string;
   label: string;
+  /**
+   * The profile's mark (#119): trimmed, 1–2 characters, no control
+   * characters; absent for the label's first letter. Shown upper case
+   * (`profileMarks.ts → profileMarkText`).
+   */
+  icon?: string;
 }
 
 /** One profile as found on disk; `default` is the agent's own folder. */
@@ -24,6 +30,8 @@ export interface ProfileStatus {
   id: string;
   /** „Standard“ for `default`. */
   label: string;
+  /** Its `AgentProfile.icon`; absent for „Standard“ and without one. */
+  icon?: string;
   /** The profile's config folder, e.g. `C:\Users\x\.claude-team`. */
   dir: string;
   signedIn: boolean;

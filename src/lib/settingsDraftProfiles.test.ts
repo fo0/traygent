@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoSettings } from './demoData';
+import { stageIcon } from './profileMarks';
 import { renameProblem } from './profiles';
 import { SettingsDraft } from './settingsDraft.svelte';
 import type { AppSettings } from './types';
+
+/** The demo's settings with „Team“ as the one extra profile. */
+function demoSettingsTeam() {
+  const settings = demoSettings();
+  settings.profiles.claude = [{ id: 'team', label: 'Team' }];
+  return settings;
+}
 
 /*
  * Profiles in the settings draft (#37): an add saves at once on top of the
@@ -10,7 +18,7 @@ import type { AppSettings } from './types';
  */
 describe('SettingsDraft profiles', () => {
   it('adds a profile at once: the baseline plus it, other edits stay staged', async () => {
-    const saved = demoSettings();
+    const saved = demoSettingsTeam();
     const draft = new SettingsDraft(saved);
     draft.value.agents.codex.permission = 'bypass';
     draft.value.agentProfile.claude = 'team';
@@ -44,7 +52,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('refuses a name before sending it and keeps the draft on a native refusal', async () => {
-    const draft = new SettingsDraft(demoSettings());
+    const draft = new SettingsDraft(demoSettingsTeam());
     const save = vi.fn(async (): Promise<AppSettings> => {
       throw new Error('Höchstens 8 Profile für Claude Code möglich.');
     });
@@ -71,7 +79,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('brings a profile removed in the draft back once, without a save', async () => {
-    const draft = new SettingsDraft(demoSettings());
+    const draft = new SettingsDraft(demoSettingsTeam());
     const save = vi.fn(async (settings: AppSettings) => settings);
     expect(await draft.addProfile('claude', 'Kunde', save)).toBe('');
     draft.removeProfile('claude', 'team');
@@ -91,7 +99,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('waits for „Speichern“ when only a staged rename frees the name', async () => {
-    const settings = demoSettings();
+    const settings = demoSettingsTeam();
     settings.profiles.claude = [{ id: 'x1', label: 'Kunde' }];
     const draft = new SettingsDraft(settings);
     const save = vi.fn(async (value: AppSettings) => value);
@@ -103,7 +111,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('adds next to a staged removal: it stays staged, the new one is saved', async () => {
-    const draft = new SettingsDraft(demoSettings());
+    const draft = new SettingsDraft(demoSettingsTeam());
     const save = vi.fn(async (settings: AppSettings) => settings);
     draft.value.agentProfile.claude = 'team';
     draft.removeProfile('claude', 'team');
@@ -123,7 +131,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('moves the staged edits onto a new baseline field by field', () => {
-    const draft = new SettingsDraft(demoSettings());
+    const draft = new SettingsDraft(demoSettingsTeam());
     draft.value.agents.codex.permission = 'bypass';
     const answer = structuredClone(draft.saved);
     answer.agents.codex.permission = 'auto';
@@ -142,7 +150,7 @@ describe('SettingsDraft profiles', () => {
   });
 
   it('stages a rename: id and folder stay, the label follows the rules', () => {
-    const draft = new SettingsDraft(demoSettings());
+    const draft = new SettingsDraft(demoSettingsTeam());
     const team = draft.value.profiles.claude[0]!;
     team.label = 'Kunde B';
     expect(draft.dirty).toBe(true);
@@ -162,8 +170,32 @@ describe('SettingsDraft profiles', () => {
     expect(draft.dirty).toBe(false);
   });
 
+  it('stages a mark („Kürzel“, #119): trimmed, blank back to the initial', () => {
+    const draft = new SettingsDraft(demoSettingsTeam());
+    const team = draft.value.profiles.claude[0]!;
+    stageIcon(team, ' tm ');
+    expect(draft.dirty).toBe(true);
+    expect(draft.invalid).toBe(false);
+    expect(draft.current().profiles.claude).toEqual([
+      { id: 'team', label: 'Team', icon: 'tm' },
+    ]);
+    // Nothing is saved before „Speichern“.
+    expect(draft.saved.profiles.claude).toEqual([
+      { id: 'team', label: 'Team' },
+    ]);
+    team.icon = 'abc';
+    expect(draft.problem('agents.claude.profiles')).toBe(
+      'Team: Höchstens 2 Zeichen.',
+    );
+    stageIcon(team, '  ');
+    expect(draft.current().profiles.claude).toEqual([
+      { id: 'team', label: 'Team' },
+    ]);
+    expect(draft.dirty).toBe(false);
+  });
+
   it('brings the saved default back with the profile whose removal it undoes', async () => {
-    const settings = demoSettings();
+    const settings = demoSettingsTeam();
     settings.agentProfile.claude = 'team';
     const draft = new SettingsDraft(settings);
     const save = vi.fn(async (value: AppSettings) => value);
@@ -184,7 +216,7 @@ describe('SettingsDraft profiles', () => {
 
 /** The demo with a third and fourth Claude profile. */
 function fourProfiles(): AppSettings {
-  const settings = demoSettings();
+  const settings = demoSettingsTeam();
   settings.profiles.claude = [
     { id: 'team', label: 'Team' },
     { id: 'work', label: 'Work' },
