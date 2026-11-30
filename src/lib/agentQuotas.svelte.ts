@@ -158,6 +158,7 @@ export class AgentQuotas {
       entry.queued = false;
       if (!entry.busy && entry.nextRead <= now) this.#cache.delete(key);
     }
+    this.#backoff.prune(this.#cache, now);
     this.#pump(now);
     this.#scheduleExpiry(now);
   }

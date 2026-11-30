@@ -34,6 +34,19 @@ describe('quota schedule (#100)', () => {
     expect(backoff.limited('a', 0)).toBe(5 * MINUTE);
   });
 
+  it('forgets an account that left the cache only once its backoff ran out', () => {
+    const backoff = new Backoff();
+    backoff.limited('a', 0);
+    backoff.limited('b', 0);
+    // Still waiting: kept, so the streak goes on.
+    backoff.prune(new Set(), MINUTE);
+    expect(backoff.limited('a', MINUTE) - MINUTE).toBe(10 * MINUTE);
+    // Run out: a still cached account keeps its streak, a gone one starts over.
+    backoff.prune(new Set(['a']), 20 * MINUTE);
+    expect(backoff.limited('a', 20 * MINUTE) - 20 * MINUTE).toBe(20 * MINUTE);
+    expect(backoff.until('b')).toBe(0);
+  });
+
   it('frees a provider a gap plus jitter after its read ends', () => {
     let draw = 0.5;
     const queue = new ProviderQueue(() => draw);
