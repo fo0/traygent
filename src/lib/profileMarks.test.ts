@@ -23,6 +23,11 @@ describe('a profile mark (#119)', () => {
     expect(profileMarkText({ label: 'Test', icon: 'ts' })).toBe('TS');
     expect(profileMarkText({ label: 'Test', icon: ' ä ' })).toBe('Ä');
     expect(profileMarkText({ label: 'Büro', icon: 'öü' })).toBe('ÖÜ');
+    // Upper case never grows past two characters: then as stored.
+    expect(profileMarkText({ label: 'Team', icon: 'ß' })).toBe('SS');
+    expect(profileMarkText({ label: 'Team', icon: 'ßß' })).toBe('ßß');
+    expect(profileMarkText({ label: 'Team', icon: 'ﬃ' })).toBe('ﬃ');
+    expect(profileMarkText({ label: 'Team', icon: 'aß' })).toBe('aß');
     // Two profiles with the same first letter tell apart.
     expect(profileMarkText({ label: 'Team' })).not.toBe(
       profileMarkText({ label: 'Test', icon: 'TS' }),
@@ -55,6 +60,11 @@ describe('a profile mark (#119)', () => {
     const list: AgentProfile[] = [{ id: 'team', label: 'Team', icon: 'abc' }];
     expect(renameProblem(list, 0)).toBe('Höchstens 2 Zeichen.');
     expect(profilesProblem(list, 'default')).toBe('Team: Höchstens 2 Zeichen.');
+    // The name's own rules leave the mark out; its field shows it.
+    expect(renameProblem(list, 0, false)).toBe('');
+    list[0]!.label = '';
+    expect(renameProblem(list, 0, false)).toBe('Name fehlt.');
+    list[0]!.label = 'Team';
     list[0]!.icon = 'TM';
     expect(profilesProblem(list, 'default')).toBe('');
   });

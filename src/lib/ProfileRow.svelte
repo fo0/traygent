@@ -13,7 +13,6 @@
     type TileChoice,
   } from './profileRow';
   import {
-    MAX_ICON_CHARS,
     iconProblem,
     profileInitial,
     profileMarkText,
@@ -25,10 +24,9 @@
   import type { AgentId, ProfileStatus } from './types';
 
   // One profile in Settings → Agenten → „Profile“ (#37, #41, #43): a single
-  // line — name, sign-in dot, account (or organization, when another row has
-  // the same account),
-  // warning, „Anmelden“ while signed out, the staged „Im Tile zeigen“ (#94),
-  // remove — that opens in place to its
+  // line — mark, name, sign-in dot, account (or organization, when another
+  // row has the same account), warning, „Anmelden“ while signed out, the
+  // staged „Im Tile zeigen“ (#94), remove — that opens in place to its
   // details with „Neu anmelden“. A pending sign-in turns the same button
   // into its cancel; when it leaves a signed-in row the focus moves to the
   // details toggle. An extra profile's name is a staged rename and its
@@ -81,9 +79,9 @@
   const label = $derived(list[index]?.label ?? STANDARD_LABEL);
   const shown = $derived(label || status?.label || id);
   const problem = $derived(index < 0 ? '' : renameProblem(list, index));
-  /** The staged mark's own problem shows under „Kürzel“, not „Name“. */
+  /** Name and mark each show their own problem under their field. */
+  const nameError = $derived(renameProblem(list, index, false));
   const iconError = $derived(iconProblem(list[index]?.icon ?? ''));
-  const nameError = $derived(problem === iconError ? '' : problem);
   const mark = $derived(profileMarkText(list[index] ?? { label: shown }));
   const row = $derived(rowAccount(status, statuses));
   /** The detail shows the account itself, never the organization. */
@@ -255,7 +253,6 @@
             id={`${detail}-icon`}
             class="text-field profile-icon-field"
             type="text"
-            maxlength={MAX_ICON_CHARS}
             spellcheck="false"
             autocomplete="off"
             placeholder={profileInitial(label)}

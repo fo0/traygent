@@ -146,6 +146,11 @@ test('a row whose profile was removed is fixed from the switch', async ({
   await expect(notes.getByRole('img', { name: 'Profil entfernt' })).toHaveCount(
     0,
   );
+  // No extra profile left: the switch goes, and ▶ takes its focus.
+  await expect(
+    notes.getByRole('combobox', { name: /^Profil wechseln/ }),
+  ).toHaveCount(0);
+  await expect(notes.locator('.recent-start')).toBeFocused();
 });
 
 test('the permission has its own tooltip; a click on it starts the row', async ({
@@ -170,4 +175,31 @@ test('the permission has its own tooltip; a click on it starts the row', async (
   await expect
     .poll(async () => (await readCalls(page, 'launch_session')).length)
     .toBe(1);
+});
+
+test('the switch is off while a start runs, so the start cannot overwrite it', async ({
+  page,
+}) => {
+  await installTauriMock<Snapshot, Record<string, never>>(
+    page,
+    (snapshot) => async (cmd) => {
+      if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
+      // The start never answers: it keeps running.
+      if (cmd === 'launch_session') return new Promise(() => {});
+      return null;
+    },
+    { arg: nativeSnapshot(), state: {} },
+  );
+  await page.goto('/');
+  const notes = row(page, 'Notizen');
+  const button = notes.getByRole('combobox', { name: /^Profil wechseln/ });
+  await expect(button).toBeEnabled();
+  await notes.getByRole('button', { name: /starten/ }).click();
+  await expect(button).toBeDisabled();
+  await expect(
+    row(page, 'kunden-portal').getByRole('combobox', {
+      name: /^Profil wechseln/,
+    }),
+  ).toBeDisabled();
+  expect(await readCalls(page, 'update_recent')).toEqual([]);
 });

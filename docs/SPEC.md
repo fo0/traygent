@@ -149,7 +149,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    through `update_recent` with the row's options (as a start sends them), ports, „Modell &
    Denken“ mode and Docker socket unchanged — no command of its own — closes the list and the
    tile's mark follows; a refusal shows as a notice. A row whose profile was removed is fixed
-   here too. It sits above the start's hit area; a press that only closes its list starts
+   here too; when that leaves the agent without an extra profile the switch goes and ▶ takes
+   its focus. It is off while a start runs (the start's record of the row would overwrite the
+   pick). It sits above the start's hit area; a press that only closes its list starts
    nothing, the keys are the dropdown's (Enter / Space / ↓ open, Escape closes, the focus stays
    on the button).
    „Modell & Denken“ (#43, a `Segmented` at the top of „Bearbeiten …“, explanation in the
@@ -221,7 +223,8 @@ button's tooltip names the key. The same holds for „Bearbeiten …“ of a „
   (`profileActions.svelte.ts`), so closing the dialog keeps a running sign-in. The toggle (`aria-expanded`) opens
   the row's details in place, one row at a time: „Name“ (for an extra profile a field holding a
   staged rename — the id and folder never change — checked by the list rules — a problem shows in the open detail, else under „Neues Profil“ as „<Name>: <problem>“, and in the toggle's description; read-only for
-  „Standard“), „Kürzel“ (#119, extra profiles only: a compact staged field, `maxlength` 2,
+  „Standard“), „Kürzel“ (#119, extra profiles only: a compact staged field without `maxlength` — that
+  counts UTF-16 units, the rules count characters —,
   placeholder the name's initial, tooltip „Leer: erster Buchstabe des Namens“; its problem shows
   under it — _Profiles → Mark_), „Konto“, „Organisation“ (when reported; „Konto“ of a signed-in profile carries „Neu anmelden“ on the
   right, the same action), „Abo“ (the `plan` capitalised, `max` → „Max“, signed in only — also
@@ -433,7 +436,8 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
 - **Mark** (#119): every place that draws a profile — the workspace tile's corner, the composer's
   „Profil“ chip and its list, „Profil wechseln“, the „Bearbeiten …“ and „Standard-Profil“ lists
   and the settings rows — shows `profileMarks.ts → profileMarkText`: the optional
-  `AgentProfile.icon` („Kürzel“) upper case, else the label's first letter upper case; „Standard“
+  `AgentProfile.icon` („Kürzel“) upper case (as stored when upper case would exceed 2
+  characters: „ßß“, „ﬃ“), else the label's first letter upper case; „Standard“
   keeps the person icon. `icon`: trimmed, blank = none (normalized away, so the JSON omits it and
   state files from before stay valid), at most 2 characters counted as characters, not bytes
   („ÄÖ“ is two), no control characters. Errors: „Profilkürzel für <Agent> ist zu lang (höchstens

@@ -5,6 +5,7 @@
  * their own.
  */
 import { dateTime } from './format';
+import { EXPOSED, exposedIp, portLabel } from './ports';
 import type { LaunchOptions, RecentSession } from './types';
 
 export interface RowParts {
@@ -56,4 +57,18 @@ export function rowDetails(parts: RowParts) {
   ]
     .filter((part) => !!part)
     .join(' · ');
+}
+
+/**
+ * The ports a restart publishes: the chip shows the first host port, or the
+ * first one the network reaches, with its IP, and how many more.
+ */
+export function rowPorts(ports: readonly string[]) {
+  const exposed = ports.find((entry) => exposedIp(entry) !== null);
+  const more = ports.length > 1 ? ` +${ports.length - 1}` : '';
+  return {
+    exposed: !!exposed,
+    title: `Ports: ${ports.join(', ')}${exposed ? ` · ${EXPOSED}` : ''}`,
+    text: ports.length ? `${portLabel(exposed ?? ports[0] ?? '')}${more}` : '',
+  };
 }

@@ -16,10 +16,10 @@
     startState,
   } from './agents';
   import { landing } from './focus';
+  import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
-  import { EXPOSED, exposedIp, portLabel } from './ports';
   import { rowProfiles } from './rowProfile';
-  import { rowDetails } from './rowTitle';
+  import { rowDetails, rowPorts } from './rowTitle';
   import { repeatClick, repeatKey, startThrough } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
   import { repoLabel } from './target';
@@ -90,20 +90,8 @@
   /** Never hidden: a one-click restart names the arguments it passes. */
   const args = $derived(options.extraArgs.trim());
   const argsNote = $derived(args ? ` · Extra-Argumente: ${args}` : '');
-  /**
-   * A restart publishes exactly these; the chip shows the first host port, or
-   * the first one the network reaches, with its IP.
-   */
-  const ports = $derived(recent.ports);
-  const exposed = $derived(ports.find((entry) => exposedIp(entry) !== null));
-  const portsTitle = $derived(
-    `Ports: ${ports.join(', ')}${exposed ? ` · ${EXPOSED}` : ''}`,
-  );
-  const portsText = $derived(
-    ports.length
-      ? `${portLabel(exposed ?? ports[0] ?? '')}${ports.length > 1 ? ` +${ports.length - 1}` : ''}`
-      : '',
-  );
+  /** The ports a restart publishes, as the chip shows them (`rowTitle.ts`). */
+  const ports = $derived(rowPorts(recent.ports));
   const problem = $derived(
     optionsProblem(recent, shimStart(snapshot, recent.agent, recent.env)),
   );
@@ -136,7 +124,7 @@
       modelLabel,
       effortLabel,
       permissionLabel: permission.label,
-      portsTitle,
+      portsTitle: ports.title,
       args,
     }),
   );
@@ -152,6 +140,13 @@
   let up = $state(false);
   let initial = $state<MenuFocus>('first');
   let trigger = $state<HTMLButtonElement>();
+  let starter = $state<HTMLButtonElement>();
+  // Fixing a removed profile can remove the switch: ▶ takes its focus.
+  handOffFocus(
+    () => !!profiles,
+    () => document.activeElement?.id === `${uid}-profile`,
+    () => starter,
+  );
 
   /** Height of the row menu's five items, for the direction it opens. */
   const MENU_HEIGHT = 197;
@@ -195,6 +190,7 @@
 {#snippet profileSwitch()}{#if profiles}<RecentProfileSwitch
       id={`${uid}-profile`}
       {profiles}
+      disabled={launching}
       onChange={(id) => onProfile(recent, id)}
     />{/if}{/snippet}
 
@@ -215,9 +211,9 @@
     {thinks}
     effort={options.effort}
     {effortLabel}
-    {portsText}
-    {portsTitle}
-    exposed={!!exposed}
+    portsText={ports.text}
+    portsTitle={ports.title}
+    exposed={ports.exposed}
     {permission}
     lastStartedAt={recent.lastStartedAt}
     {now}
@@ -245,6 +241,7 @@
     >
     <button
       type="button"
+      bind:this={starter}
       class="recent-start"
       aria-label={`${label} in ${name} starten${argsNote}`}
       aria-describedby={`${uid}-folder`}

@@ -17,12 +17,18 @@ export function profileInitial(label: string) {
   return ([...label.trim()][0] ?? '?').toUpperCase();
 }
 
-/** The text on a profile's mark: its `icon` when set, else its initial. */
+/**
+ * The text on a profile's mark: its `icon` when set, else its initial; upper
+ * case unless that grows past `MAX_ICON_CHARS` („ßß“ → „SSSS“, „ﬃ“ → „FFI“),
+ * then as stored.
+ */
 export function profileMarkText(
   profile: Pick<AgentProfile, 'label'> & { icon?: string | undefined },
 ) {
   const icon = profile.icon?.trim();
-  return icon ? icon.toUpperCase() : profileInitial(profile.label);
+  if (!icon) return profileInitial(profile.label);
+  const upper = icon.toUpperCase();
+  return [...upper].length <= MAX_ICON_CHARS ? upper : icon;
 }
 
 /** Why a typed mark is refused, as natively; `''` when it passes or is blank. */

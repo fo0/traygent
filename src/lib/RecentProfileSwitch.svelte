@@ -11,14 +11,17 @@
   // Escape closes the list and the focus never leaves the button. It sits
   // above the start's hit area (26-recent-rows.css), and a press that only
   // closes the list never starts the row (`menu.ts → pressClosedPopup`).
+  // Off while a start runs: its `record_launch` would overwrite the pick.
   let {
     id,
     profiles,
+    disabled = false,
     onChange,
   }: {
     /** Element id of the button. */
     id: string;
     profiles: RowProfiles;
+    disabled?: boolean;
     onChange: (profile: string) => void;
   } = $props();
 </script>
@@ -32,6 +35,7 @@
     title={profiles.name}
     items={profiles.items}
     value={profiles.value}
+    {disabled}
     {onChange}
     >{#snippet lead()}<Icon
         name="users"

@@ -93,13 +93,14 @@ export function newProfileProblem(name: string, list: readonly AgentProfile[]) {
 function savedProblem(
   { id, label, icon }: AgentProfile,
   others: readonly AgentProfile[],
+  withIcon = true,
 ) {
   return (
     (label !== label.trim() && 'Ungültiger Name.') ||
     labelProblem(label) ||
     ((!ID.test(id) || id === DEFAULT_PROFILE) && 'Ungültige Kennung.') ||
     (taken(others, id, label) && 'Profil gibt es schon.') ||
-    (icon !== undefined && iconProblem(icon)) ||
+    (withIcon && icon !== undefined && iconProblem(icon)) ||
     ''
   );
 }
@@ -107,14 +108,20 @@ function savedProblem(
 /**
  * Why `list[index]` is refused after a rename in place (the id and folder
  * stay): the rules of `profilesProblem` against every other profile,
- * unprefixed.
+ * unprefixed; without `withIcon` the name's rules alone (#119: the mark's
+ * problem shows under its own field).
  */
-export function renameProblem(list: readonly AgentProfile[], index: number) {
+export function renameProblem(
+  list: readonly AgentProfile[],
+  index: number,
+  withIcon = true,
+) {
   const item = list[index];
   if (!item) return '';
   return savedProblem(
     item,
     list.filter((_, other) => other !== index),
+    withIcon,
   );
 }
 

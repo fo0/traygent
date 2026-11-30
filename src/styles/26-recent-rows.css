@@ -29,7 +29,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-height: 40px;
   padding: 0 1px 0 12px;
 }
@@ -122,7 +122,8 @@
   flex-shrink: 0;
   grid-template-columns: auto 14px 14px 18px 14px 14px 14px 6em;
   align-items: center;
-  column-gap: 5px;
+  /* 3 px: the profile switch's column (issue 119) keeps the name's room. */
+  column-gap: 3px;
   color: var(--text-3);
   font-size: var(--font-size-meta);
 }
@@ -209,7 +210,7 @@
 /* Ports: a favorite row's branch chip, in the panel's font. */
 .recent-ports {
   min-height: 0;
-  padding: 2px 5px;
+  padding: 2px 4px;
   border-color: var(--border);
   border-radius: 6px;
   background: var(--bg);
@@ -306,7 +307,6 @@
     gap: 5px;
     padding-left: 8px;
   }
-  /* 2 px: the profile switch's column (issue 119) keeps the name's room. */
   .recent-meta {
     column-gap: 2px;
   }

@@ -89,10 +89,11 @@
   }
   /**
    * „Profil wechseln“ on a row (issue 119): stored at once through „Bearbeiten …“'s
-   * save, the rest of the row unchanged; a refusal shows as a notice.
+   * save, the rest of the row unchanged; a refusal shows as a notice. Never
+   * while a start runs: its record of the row would overwrite the pick.
    */
   function switchProfile(recent: RecentSession, profile: string) {
-    if (!snapshot) return;
+    if (!snapshot || panel.launching) return;
     const edit = profileSwitchEdit(snapshot, recent, profile);
     panel
       .updateRecent(recent, ...edit)

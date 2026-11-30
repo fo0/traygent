@@ -212,7 +212,20 @@ test('a profile’s „Kürzel“ is staged and marks it everywhere after „Spe
   // Empty: the name's initial, shown as the placeholder.
   await expect(icon).toHaveValue('');
   await expect(icon).toHaveAttribute('placeholder', 'T');
-  await expect(icon).toHaveAttribute('maxlength', '2');
+  // Characters, not UTF-16 units: an emoji fits, a third character is
+  // refused under the field, never under „Name“.
+  await expect(icon).not.toHaveAttribute('maxlength');
+  const detail = list.locator('.profile-detail');
+  await icon.fill('🚀');
+  await expect(detail.locator('.field-error')).toHaveCount(0);
+  await icon.fill('abc');
+  await expect(detail.locator('.field-error')).toHaveText(
+    'Höchstens 2 Zeichen.',
+  );
+  await expect(icon).toHaveAttribute('aria-invalid', 'true');
+  await expect(
+    detail.getByRole('textbox', { name: 'Name' }),
+  ).not.toHaveAttribute('aria-invalid');
   await icon.fill('tä');
   // Staged: the row's mark follows at once, nothing is saved yet.
   await expect(
