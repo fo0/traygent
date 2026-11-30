@@ -5,6 +5,7 @@ fn profile(id: &str, label: &str) -> AgentProfile {
     AgentProfile {
         id: id.into(),
         label: label.into(),
+        icon: None,
     }
 }
 
@@ -161,4 +162,88 @@ fn sanitize_drops_only_the_profiles_that_would_not_validate() {
         .map(|(id, label)| (id.as_str(), label.as_str()))
         .collect();
     assert_eq!(settings::sanitize(with(&many)).profiles.claude.len(), 8);
+}
+
+fn with_icon(icon: &str) -> AppSettings {
+    let mut settings = with(&[("team", "Team")]);
+    settings.profiles.claude[0].icon = Some(icon.into());
+    settings
+}
+
+#[test]
+fn a_mark_is_trimmed_and_a_blank_one_falls_back_to_the_initial() {
+    for (typed, stored) in [
+        (" ab ", Some("ab")),
+        ("Ä", Some("Ä")),
+        ("äö", Some("äö")),
+        ("🚀", Some("🚀")),
+        ("   ", None),
+        ("", None),
+    ] {
+        let settings = settings::normalize(with_icon(typed));
+        assert_eq!(settings::validate(&settings), Ok(()), "{typed:?}");
+        assert_eq!(
+            settings.profiles.claude[0].icon.as_deref(),
+            stored,
+            "{typed:?}"
+        );
+    }
+    // Two umlauts are four bytes but two characters.
+    assert_eq!("äö".len(), 4);
+}
+
+#[test]
+fn an_invalid_mark_is_refused_in_german() {
+    let refused = |icon: &str| settings::validate(&settings::normalize(with_icon(icon)));
+    assert_eq!(
+        refused("abc"),
+        Err("Profilkürzel für Claude Code ist zu lang (höchstens 2 Zeichen).".into())
+    );
+    assert_eq!(
+        refused("äöü"),
+        Err("Profilkürzel für Claude Code ist zu lang (höchstens 2 Zeichen).".into())
+    );
+    assert_eq!(
+        refused("a\u{7}"),
+        Err("Profilkürzel für Claude Code enthält Steuerzeichen.".into())
+    );
+    // Not normalized (a blank mark is none once normalized).
+    assert_eq!(
+        settings::validate(&with_icon(" ")),
+        Err("Profilkürzel für Claude Code ist leer.".into())
+    );
+}
+
+#[test]
+fn sanitize_drops_an_invalid_mark_but_keeps_its_profile() {
+    let clean = settings::sanitize(with_icon("zu lang"));
+    assert_eq!(clean.profiles.claude, [profile("team", "Team")]);
+    let kept = settings::sanitize(with_icon("TM"));
+    assert_eq!(kept.profiles.claude[0].icon.as_deref(), Some("TM"));
+}
+
+#[test]
+fn a_mark_is_absent_from_the_json_unless_set() {
+    let plain = profile("team", "Team");
+    assert_eq!(
+        serde_json::to_value(&plain).unwrap(),
+        serde_json::json!({ "id": "team", "label": "Team" })
+    );
+    // State files written before #119 carry no mark.
+    let old: AgentProfile =
+        serde_json::from_value(serde_json::json!({ "id": "team", "label": "Team" })).unwrap();
+    assert_eq!(old, plain);
+    let marked = AgentProfile {
+        icon: Some("Tö".into()),
+        ..plain
+    };
+    let value = serde_json::to_value(&marked).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({ "id": "team", "label": "Team", "icon": "Tö" })
+    );
+    assert_eq!(
+        serde_json::from_value::<AgentProfile>(value).unwrap(),
+        marked
+    );
 }

@@ -38,10 +38,12 @@ fn sample() -> Persisted {
         AgentProfile {
             id: "team".into(),
             label: "Team".into(),
+            icon: None,
         },
         AgentProfile {
             id: "max-2".into(),
             label: "Max 2".into(),
+            icon: None,
         },
     ];
     settings.agent_profile.claude = "team".into();

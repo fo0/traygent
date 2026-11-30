@@ -92,6 +92,7 @@ fn with_team(dir: &TempDir) -> Service {
     settings.profiles.claude = vec![crate::models::AgentProfile {
         id: "team".into(),
         label: "Team".into(),
+        icon: None,
     }];
     service.save_settings(settings).unwrap();
     service

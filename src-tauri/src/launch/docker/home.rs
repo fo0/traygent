@@ -177,6 +177,7 @@ mod tests {
         settings.profiles.claude.push(AgentProfile {
             id: "team".into(),
             label: "Team".into(),
+            icon: None,
         });
         assert_eq!(resolve(AgentId::Claude, &host, &settings), standard);
         for dir in ["relative", r"\\server\share", r"C:\x:ro"] {

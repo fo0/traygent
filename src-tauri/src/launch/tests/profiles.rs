@@ -10,6 +10,7 @@ fn profiled() -> AppSettings {
     settings.profiles.claude = vec![AgentProfile {
         id: "team".into(),
         label: "Team".into(),
+        icon: None,
     }];
     settings
 }

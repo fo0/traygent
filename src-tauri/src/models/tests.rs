@@ -370,6 +370,7 @@ fn profile_fields_follow_the_contract() {
         agent: AgentId::Claude,
         id: "team".into(),
         label: "Team".into(),
+        icon: None,
         dir: "C:\\Users\\max\\.claude-team".into(),
         signed_in: true,
         account: Some("team@example.test".into()),
