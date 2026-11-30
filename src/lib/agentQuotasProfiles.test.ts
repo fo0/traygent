@@ -78,6 +78,60 @@ describe('tile profiles', () => {
 });
 
 describe('agent quotas per profile', () => {
+  it('switches to the requested profile immediately and ignores late results for the other one', async () => {
+    vi.useFakeTimers();
+    const first = pending();
+    const second = pending();
+    const get = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const quotas = new AgentQuotas(get, () => 0);
+    quotas.follow([standard]);
+    quotas.follow([team]);
+    quotas.refresh(true);
+    // One Claude read at a time (#100): the team read waits for the other one.
+    expect(get.mock.calls).toEqual([['claude', 'default', 'local']]);
+    first.resolve(usage(15));
+    await first.promise;
+    expect(quotas.read('claude')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(get.mock.calls).toEqual([
+      ['claude', 'default', 'local'],
+      ['claude', 'team', 'local'],
+    ]);
+    second.resolve(usage(73));
+    await second.promise;
+    expect(quotas.read('claude')).toEqual(usage(73));
+    quotas.follow([standard]);
+    expect(quotas.read('claude')).toEqual(usage(15));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('isolates late reads when Claude Standard changes config home after adding a profile', async () => {
+    vi.useFakeTimers();
+    const data = demoSnapshot();
+    const contexts = () =>
+      quotaContexts(data, 'claude', 'default', 'local').filter(
+        (c) => c.agent === 'claude',
+      );
+    const first = pending();
+    const get = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(usage(51));
+    const quotas = new AgentQuotas(get, () => 0);
+    data.settings.profiles.claude = [];
+    quotas.follow(contexts());
+    data.settings.profiles.claude = [{ id: 'team', label: 'Team' }];
+    quotas.follow(contexts());
+    await Promise.resolve();
+    first.resolve(usage(32));
+    await first.promise;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(quotas.read('claude')).toEqual(usage(51));
+  });
+
   it('keeps one entry per shown profile and answers read(agent) for the lead', async () => {
     const get = vi
       .fn()
