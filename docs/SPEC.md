@@ -90,7 +90,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      „Starten“ in the default 480 px window.
    - „Profil“ (last chip before „Starten“, its list opens to the left): only for an agent with
      `profiles`, environment Lokal or Docker and at least one extra profile. A 28 px mark only — the
-     person icon for „Standard“, else the profile's initial on a round tile; the label is its
+     person icon for „Standard“, else the profile's mark on a round tile (its „Kürzel“, else its
+     initial — _Profiles → Mark_; the list shows each profile's mark too); the label is its
      accessible name and tooltip (`Profil: <label> · <account>`). The chosen profile not signed
      in → warning colour and „Nicht angemeldet“ (tooltip and list). Starts at the agent's saved
      „Standard-Profil“, back to it after every start and agent change; a removed profile falls
@@ -104,8 +105,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 3. **Workspaces** (recent sessions — where RepoWatch lists repositories): one single-line row per
    (folder, agent, env), newest first, max 20 kept, in one bordered list card with dividers
    (RepoWatch's list card). Row: agent mark on a tile — a profile other than „Standard“ sits on
-   its corner as its initial on a small round accent tile („Profil <label>“, also in the row's
-   tooltip), so it takes no width from the folder name — folder name (primary) + parent path
+   its corner as its mark (_Profiles → Mark_, #119) on a 15 px round accent tile, two letters in
+   a smaller, tighter type („Profil <label>“, also in the row's tooltip), so it takes no width
+   from the folder name — folder name (primary) + parent path
    (secondary, ellipsized), then fixed columns at the right edge so every icon lines up from
    row to row (`RecentMeta.svelte`; an absent part leaves an empty, `aria-hidden` slot): a `</>`
    mark („Extra-Argumente“) when a restart passes extra arguments and the ports chip (together
@@ -115,8 +117,10 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    Opus Plan P; Codex by the word after `gpt-…`: Sol S, Astra A, Terra T, Luna L; else the
    first letter of the first word after the last `/`, e.g. `google/gemini-2.5-flash` G), the
    thinking level as five signal bars (Niedrig 1 … Maximal 5, „Standard“ all dim) wherever the
-   agent sends one, the permission icon (bypass a bolt in the warning colour) — each with its German label as
-   accessible name, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
+   agent sends one, „Profil wechseln“ (#119, below), the permission icon (bypass a bolt in the
+   warning colour) — each with its German label as accessible name; the permission also as its
+   own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
+   starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
    Pfad kopieren, Entfernen with 8 s „Rückgängig“) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
@@ -136,6 +140,18 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    blocked („Profil entfernt · in „Bearbeiten …“ ein anderes wählen“), and a start that slips
    through is refused natively („Profil nicht gefunden.“); „In Composer übernehmen“ takes it
    over, or the saved „Standard-Profil“ when it is gone. A start of the same folder with another profile updates the row's profile.
+   „Profil wechseln“ (#119): an icon button (people icon, 24 px target in the 14 px column right
+   before the permission; an empty slot elsewhere) exactly where „Bearbeiten …“ offers „Profil“
+   (`rowProfile.ts → rowProfiles`, reusing `recentProfileItems`). Accessible name and tooltip
+   „Profil wechseln · <current>“ („Profil entfernt“ for a removed one). It opens the composer's
+   list (`Dropdown` / `ChoiceList`) right under it: „Standard“ (person icon) and the agent's
+   profiles, each with its mark, the current one checked. A pick stores the profile at once
+   through `update_recent` with the row's options (as a start sends them), ports, „Modell &
+   Denken“ mode and Docker socket unchanged — no command of its own — closes the list and the
+   tile's mark follows; a refusal shows as a notice. A row whose profile was removed is fixed
+   here too. It sits above the start's hit area; a press that only closes its list starts
+   nothing, the keys are the dropdown's (Enter / Space / ↓ open, Escape closes, the focus stays
+   on the button).
    „Modell & Denken“ (#43, a `Segmented` at the top of „Bearbeiten …“, explanation in the
    tooltips): „Traygent“ (default) — every ▶ sends the stored model and thinking level as
    today; „Agent“ — ▶ sends `keepAgentModel: true` and the launch builder passes no model or
@@ -205,7 +221,9 @@ button's tooltip names the key. The same holds for „Bearbeiten …“ of a „
   (`profileActions.svelte.ts`), so closing the dialog keeps a running sign-in. The toggle (`aria-expanded`) opens
   the row's details in place, one row at a time: „Name“ (for an extra profile a field holding a
   staged rename — the id and folder never change — checked by the list rules — a problem shows in the open detail, else under „Neues Profil“ as „<Name>: <problem>“, and in the toggle's description; read-only for
-  „Standard“), „Konto“, „Organisation“ (when reported; „Konto“ of a signed-in profile carries „Neu anmelden“ on the
+  „Standard“), „Kürzel“ (#119, extra profiles only: a compact staged field, `maxlength` 2,
+  placeholder the name's initial, tooltip „Leer: erster Buchstabe des Namens“; its problem shows
+  under it — _Profiles → Mark_), „Konto“, „Organisation“ (when reported; „Konto“ of a signed-in profile carries „Neu anmelden“ on the
   right, the same action), „Abo“ (the `plan` capitalised, `max` → „Max“, signed in only — also
   appended to the row's account tooltip; #43), „Ordner“ (the folder, mono, with a copy
   button), „Abgeglichen <time>“ and „Abgleich“ with the sync error when present. Then „Neues
@@ -274,7 +292,8 @@ snapshot has `detecting: true`, and the shell emits `traygent:snapshot` with the
 snapshot. `refresh_detection` returns at once with `detecting: true`.
 
 Profiles in the contract (`profileTypes.ts` ↔ `models/profiles.rs`): `AgentCatalogEntry.profiles`
-(Claude Code only), `AppSettings.profiles` (`Record<AgentId, AgentProfile[]>`, `{ id, label }`),
+(Claude Code only), `AppSettings.profiles` (`Record<AgentId, AgentProfile[]>`, `{ id, label,
+icon? }` — `icon` absent when none, #119),
 `AppSettings.agentProfile` (`Record<AgentId, string>`, `default` or a listed id),
 `AppSettings.profileShare` (`Record<AgentId, ProfileShare>`, `{ dirs: string[], files: string[] }`,
 empty lists by default and for an agent without `profiles`),
@@ -284,7 +303,7 @@ empty lists by default and for an agent without `profiles`),
 `LaunchRequest.dockerSocket` / `RecentSession.dockerSocket` (optional, absent = false, Docker
 only — _Docker socket_),
 `Snapshot.profiles` (`ProfileStatus[]`: `agent`, `id`, `label`, `dir`, `signedIn`, optional
-`account`, `organization`, `plan`, `syncedAt`, `syncError`) and `LaunchOutcome.warning` (optional,
+`icon`, `account`, `organization`, `plan`, `syncedAt`, `syncError`) and `LaunchOutcome.warning` (optional,
 German: the session started, the profile sync before it was incomplete).
 
 Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `src/lib/ipc.ts`):
@@ -411,6 +430,15 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   <Agent> möglich.“. An `agentProfile` that is not listed becomes `default`, so removing a
   profile never blocks the save; on load every entry that would not validate is dropped, the
   rest kept. Removing a profile leaves its directory, login included, on disk.
+- **Mark** (#119): every place that draws a profile — the workspace tile's corner, the composer's
+  „Profil“ chip and its list, „Profil wechseln“, the „Bearbeiten …“ and „Standard-Profil“ lists
+  and the settings rows — shows `profileMarks.ts → profileMarkText`: the optional
+  `AgentProfile.icon` („Kürzel“) upper case, else the label's first letter upper case; „Standard“
+  keeps the person icon. `icon`: trimmed, blank = none (normalized away, so the JSON omits it and
+  state files from before stay valid), at most 2 characters counted as characters, not bytes
+  („ÄÖ“ is two), no control characters. Errors: „Profilkürzel für <Agent> ist zu lang (höchstens
+  2 Zeichen).“, „Profilkürzel für <Agent> enthält Steuerzeichen.“ (panel: „Höchstens 2
+  Zeichen.“, „Keine Steuerzeichen.“). On load an invalid mark is dropped, its profile kept.
 - **Start** (Lokal and Docker, ADR-0012):
   absent, blank or `default` = „Standard“; any other id must be listed („Profil nicht
   gefunden.“). No user profile → „Der Profilordner ist nicht verfügbar: kein Benutzerordner
