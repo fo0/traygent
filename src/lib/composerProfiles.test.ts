@@ -16,9 +16,9 @@ describe('Composer profile', () => {
   it('offers „Standard“ and the extra profiles for local and Docker Claude Code', () => {
     const { composer } = loaded();
     expect(composer.profile).toBe('default');
-    expect(ids(composer)).toEqual(['default', 'team']);
+    expect(ids(composer)).toEqual(['default', 'team', 'test']);
     composer.selectEnv('docker');
-    expect(ids(composer)).toEqual(['default', 'team']);
+    expect(ids(composer)).toEqual(['default', 'team', 'test']);
     composer.selectAgent('codex');
     expect(ids(composer)).toEqual([]);
   });

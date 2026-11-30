@@ -10,8 +10,8 @@ import {
   newProfileProblem,
   profileFolder,
   profileId,
-  profileInitial,
   profileLabel,
+  profileMark,
   profilesProblem,
   recentProfileRemoved,
   renameProblem,
@@ -47,9 +47,12 @@ describe('profile ids', () => {
     expect(profileFolder('claude', 'default')).toBe('%USERPROFILE%\\.claude');
   });
 
-  it('mark a profile by its initial', () => {
-    expect(profileInitial('team')).toBe('T');
-    expect(profileInitial(' Ökologie')).toBe('Ö');
+  it('mark a profile id by its chosen letters or initial (#119)', () => {
+    const snapshot = demoSnapshot();
+    expect(profileMark(snapshot, 'claude', 'team')).toBe('T');
+    expect(profileMark(snapshot, 'claude', 'test')).toBe('TS');
+    // One no longer listed: its id's initial.
+    expect(profileMark(snapshot, 'claude', 'gone')).toBe('G');
   });
 });
 
@@ -149,6 +152,7 @@ describe('profiles of a snapshot', () => {
     expect(agentProfiles(snapshot, 'claude').map((p) => p.label)).toEqual([
       'Standard',
       'Team',
+      'Test',
     ]);
     expect(agentProfiles({ ...snapshot, profiles: [] }, 'claude')).toEqual([
       {
@@ -159,6 +163,15 @@ describe('profiles of a snapshot', () => {
         signedIn: false,
       },
       { agent: 'claude', id: 'team', label: 'Team', dir: '', signedIn: false },
+      // The saved mark comes along (#119).
+      {
+        agent: 'claude',
+        id: 'test',
+        label: 'Test',
+        icon: 'TS',
+        dir: '',
+        signedIn: false,
+      },
     ]);
     expect(profileLabel(snapshot, 'claude', 'team')).toBe('Team');
     expect(profileLabel(snapshot, 'claude', undefined)).toBe('Standard');
@@ -239,8 +252,9 @@ describe('the profile of an edited recent', () => {
       stored?: string,
     ) => recentProfileItems(snapshot, agent, env, stored);
     expect(items('claude', 'local')).toEqual([
-      { id: 'default', label: 'Standard' },
-      { id: 'team', label: 'Team' },
+      { id: 'default', label: 'Standard', mark: 'S' },
+      { id: 'team', label: 'Team', mark: 'T' },
+      { id: 'test', label: 'Test', mark: 'TS' },
     ]);
     expect(items('claude', 'docker', 'team')).toEqual(items('claude', 'local'));
     expect(items('codex', 'local')).toEqual([]);
@@ -250,7 +264,7 @@ describe('the profile of an edited recent', () => {
     expect(items('claude', 'local', 'default')).toEqual([]);
     // A profile the entry still stores keeps the field, with „Standard“ only.
     expect(items('claude', 'local', 'team')).toEqual([
-      { id: 'default', label: 'Standard' },
+      { id: 'default', label: 'Standard', mark: 'S' },
     ]);
   });
 

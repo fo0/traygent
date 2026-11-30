@@ -115,7 +115,13 @@ test('a Docker row stores its Docker socket; a Lokal row has no switch', async (
   ).not.toBeChecked();
 });
 
-for (const name of ['traygent', 'kunden-portal'])
+/** Each option leads with the profile's mark (#119); „Standard“ an icon. */
+const PROFILE_OPTIONS = [/^Standard\s*$/, /^TTeam\s*$/, /^TSTest\s*$/];
+
+for (const [name, initial] of [
+  ['traygent', 'Standard'],
+  ['kunden-portal', 'Test'],
+] as const)
   test(`changes the Claude workspace profile for ${name}`, async ({ page }) => {
     await page.goto('/');
     const target = row(page, name);
@@ -123,10 +129,10 @@ for (const name of ['traygent', 'kunden-portal'])
     await expect(mark).toHaveCount(0);
     const dialog = await openEdit(page, name);
     const field = dialog.getByRole('combobox', { name: 'Profil' });
-    await expect(field).toHaveText('Standard');
+    await expect(field).toHaveText(initial);
     await field.click();
     const list = dialog.getByRole('listbox', { name: 'Profil' });
-    await expect(list.getByRole('option')).toHaveText(['Standard', 'Team']);
+    await expect(list.getByRole('option')).toHaveText(PROFILE_OPTIONS);
     await list.getByRole('option', { name: 'Team' }).click();
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog).toBeHidden();
@@ -144,16 +150,16 @@ for (const name of ['traygent', 'kunden-portal'])
     await again.getByRole('option', { name: 'Standard' }).click();
     await again.getByRole('button', { name: 'Speichern' }).click();
     await expect(again).toBeHidden();
-    await expect(mark).toHaveCount(0);
+    await expect(target.locator('.profile-mark')).toHaveCount(0);
   });
 
-const STALE: [string, (snapshot: Snapshot) => string[]][] = [
+const STALE: [string, (snapshot: Snapshot) => RegExp[]][] = [
   [
     'a profile removed since',
     (snapshot) => {
       const notes = snapshot.recents.find((r) => r.folder.endsWith('Notizen'));
       notes!.profile = 'gone';
-      return ['Standard', 'Team'];
+      return PROFILE_OPTIONS;
     },
   ],
   [
@@ -163,7 +169,7 @@ const STALE: [string, (snapshot: Snapshot) => string[]][] = [
       snapshot.profiles = snapshot.profiles.filter(
         (p) => p.agent !== 'claude' || p.id === 'default',
       );
-      return ['Standard'];
+      return [/^Standard\s*$/];
     },
   ],
 ];

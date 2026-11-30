@@ -191,6 +191,16 @@
         attributes: { d: 'M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5' },
       },
     ],
+    // Switching a workspace's profile (issue 119): one sign-in among several.
+    users: [
+      ring(9, 8.5, 3),
+      {
+        tag: 'path',
+        attributes: { d: 'M3 19.5c0-3.4 2.7-5.8 6-5.8s6 2.4 6 5.8' },
+      },
+      { tag: 'path', attributes: { d: 'M15 5.6a3 3 0 0 1 0 5.8' } },
+      { tag: 'path', attributes: { d: 'M17 13.9c2.4.6 4 2.7 4 5.6' } },
+    ],
     // A private repository.
     lock: [
       box(5.5, 10.5, 13, 9.5),

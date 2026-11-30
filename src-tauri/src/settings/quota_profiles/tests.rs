@@ -12,6 +12,7 @@ fn with_profiles(ids: &[&str]) -> AppSettings {
         .map(|id| AgentProfile {
             id: (*id).into(),
             label: id.to_uppercase(),
+            icon: None,
         })
         .collect();
     settings

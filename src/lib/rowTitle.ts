@@ -1,0 +1,74 @@
+/*
+ * The tooltip of a „Workspaces“ row's start. Its hit area covers the row
+ * (owner request, #17), so it names everything the row shows; only the
+ * permission and „Profil wechseln“ (#119) sit above it with tooltips of
+ * their own.
+ */
+import { dateTime } from './format';
+import { EXPOSED, exposedIp, portLabel } from './ports';
+import type { LaunchOptions, RecentSession } from './types';
+
+export interface RowParts {
+  recent: Pick<
+    RecentSession,
+    'folder' | 'keepAgentModel' | 'dockerSocket' | 'lastStartedAt' | 'ports'
+  >;
+  /** What a start sends (`agents.ts → sentOptions`). */
+  options: Pick<LaunchOptions, 'model' | 'effort'>;
+  /** The repository's accessible name, or `''`. */
+  repo: string;
+  envLabel: string;
+  /** The profile's label, `''` for „Standard“. */
+  profile: string;
+  modelLabel: string;
+  effortLabel: string;
+  permissionLabel: string;
+  portsTitle: string;
+  /** The trimmed extra arguments. */
+  args: string;
+}
+
+/**
+ * Everything the start passes, „ · “-joined. Only options that differ from
+ * „Standard“ go in; with „Modell & Denken“ „Agent“ (#43) the start sends
+ * neither model nor effort.
+ */
+export function rowDetails(parts: RowParts) {
+  const { recent, options } = parts;
+  const optionTitle = recent.keepAgentModel
+    ? 'Modell & Denken vom Agent'
+    : [
+        options.model !== 'default' && `Modell: ${parts.modelLabel}`,
+        options.effort !== 'default' && `Denken: ${parts.effortLabel}`,
+      ]
+        .filter((part) => !!part)
+        .join(' · ');
+  return [
+    recent.folder,
+    parts.repo,
+    parts.envLabel,
+    parts.profile && `Profil: ${parts.profile}`,
+    optionTitle,
+    `Freigabe: ${parts.permissionLabel}`,
+    recent.ports.length && parts.portsTitle,
+    recent.dockerSocket && 'Docker-Socket durchgereicht',
+    parts.args && `Extra-Argumente: ${parts.args}`,
+    dateTime(recent.lastStartedAt),
+  ]
+    .filter((part) => !!part)
+    .join(' · ');
+}
+
+/**
+ * The ports a restart publishes: the chip shows the first host port, or the
+ * first one the network reaches, with its IP, and how many more.
+ */
+export function rowPorts(ports: readonly string[]) {
+  const exposed = ports.find((entry) => exposedIp(entry) !== null);
+  const more = ports.length > 1 ? ` +${ports.length - 1}` : '';
+  return {
+    exposed: !!exposed,
+    title: `Ports: ${ports.join(', ')}${exposed ? ` · ${EXPOSED}` : ''}`,
+    text: ports.length ? `${portLabel(exposed ?? ports[0] ?? '')}${more}` : '',
+  };
+}

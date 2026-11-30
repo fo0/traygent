@@ -15,6 +15,10 @@ pub struct AgentProfile {
     pub id: String,
     /// Trimmed, 1–24 characters, unique per agent (case-insensitive).
     pub label: String,
+    /// The profile's mark (#119): trimmed, 1–2 characters, no control characters; absent
+    /// (or blank, normalized away) for the label's first letter. Shown upper case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// What an agent's profiles share on top of its recipe: plain names inside the config
@@ -37,6 +41,9 @@ pub struct ProfileStatus {
     /// `default` or an [`AgentProfile::id`].
     pub id: String,
     pub label: String,
+    /// The [`AgentProfile::icon`]; absent for „Standard“ and a profile without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     /// The profile's config directory; `''` when the host has no usable user profile.
     pub dir: String,
     /// The profile's credentials file holds a sign-in: a non-blank

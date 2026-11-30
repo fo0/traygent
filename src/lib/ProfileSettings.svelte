@@ -2,10 +2,12 @@
   import { onDestroy } from 'svelte';
   import Dropdown from './Dropdown.svelte';
   import Icon from './Icon.svelte';
+  import ProfileGlyph from './ProfileGlyph.svelte';
   import ProfileRow from './ProfileRow.svelte';
   import ProfileShareFields from './ProfileShareFields.svelte';
   import { errorMessage } from './format';
   import { DEBUG_HINT, type ProfileActions } from './profileActions.svelte';
+  import { profileMarkText } from './profileMarks';
   import {
     DEFAULT_PROFILE,
     STANDARD_LABEL,
@@ -170,10 +172,18 @@
       id="profile-default"
       label="Standard-Profil"
       variant="field"
-      items={rows}
+      items={rows.map(({ id, label, icon }) => ({
+        id,
+        label,
+        mark: profileMarkText({ label, icon }),
+      }))}
       value={draft.value.agentProfile[agent] ?? DEFAULT_PROFILE}
       onChange={(id) => (draft.value.agentProfile[agent] = id)}
-    />
+      >{#snippet itemLead(item)}<ProfileGlyph
+          id={item.id}
+          mark={item.mark ?? ''}
+        />{/snippet}</Dropdown
+    >
   </div>
   <ul class="profile-list" aria-label="Profile">
     {#each rows as row (row.id)}

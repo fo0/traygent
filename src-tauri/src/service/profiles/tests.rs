@@ -23,6 +23,7 @@ fn profile(id: &str, label: &str) -> AgentProfile {
     AgentProfile {
         id: id.into(),
         label: label.into(),
+        icon: None,
     }
 }
 

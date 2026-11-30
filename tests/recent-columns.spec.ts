@@ -2,7 +2,8 @@ import { expect, test, type Page } from './support/test';
 
 /*
  * „Workspaces“ keeps its fixed-size parts in fixed columns (owner request,
- * #20): repo, environment, model, thinking, permission and time line up from
+ * #20): repo, environment, model, thinking, the profile switch (#119),
+ * permission and time line up from
  * row to row, whichever parts a row has. The demo's recents mix rows with
  * and without a repository, a model, thinking bars and ports.
  */
@@ -43,7 +44,7 @@ for (const width of [480, 360]) {
     await expect(page.locator('.recent-row .model-badge')).toHaveCount(3);
     const rows = await columns(page);
     const [first, ...rest] = rows;
-    expect(first!.cells).toHaveLength(6);
+    expect(first!.cells).toHaveLength(7);
     for (const row of rest) {
       expect(row.cells).toEqual(first!.cells);
       expect(row.permission).toBe(first!.permission);
@@ -59,7 +60,8 @@ test('an absent part keeps its column as a hidden, unnamed slot', async ({
   await page.goto('/');
   const row = page.locator('.recent-row').first();
   await expect(row.locator('.recent-name')).toHaveText('traygent');
-  // No repository, no ports, the default model: three empty slots.
+  // No repository, no ports, the default model: three empty slots; it
+  // switches profiles (#119), so that column holds a button.
   const slots = row.locator('.recent-slot');
   await expect(slots).toHaveCount(3);
   for (const slot of await slots.all()) {

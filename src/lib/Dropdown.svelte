@@ -20,6 +20,7 @@
     onEnter,
     lead,
     glyph,
+    itemLead,
   }: {
     /** Element id; the list's id derives from it. */
     id: string;
@@ -30,8 +31,11 @@
     onChange: (value: string) => void;
     title?: string | undefined;
     disabled?: boolean;
-    /** A composer chip or a full-width form field. */
-    variant?: 'chip' | 'field';
+    /**
+     * A composer chip, a full-width form field or a small icon button (a
+     * „Workspaces“ row, issue 119; it needs a `glyph`).
+     */
+    variant?: 'chip' | 'field' | 'icon';
     /** Enter on the closed control, e.g. the composer's start. */
     onEnter?: (() => void) | undefined;
     /** The chip's leading mark. */
@@ -41,6 +45,8 @@
      * name, naming the value; no text, no caret.
      */
     glyph?: string | undefined;
+    /** Each option's leading mark (`ChoiceList`'s `lead`). */
+    itemLead?: Snippet<[ChoiceItem]> | undefined;
   } = $props();
 
   const listId = $derived(`${id}-list`);
@@ -124,9 +130,11 @@
     type="button"
     class={variant === 'chip'
       ? ['chip chip-button dropdown-chip', glyph && 'chip-icon']
-      : 'text-field dropdown-field'}
+      : variant === 'icon'
+        ? 'icon-button small dropdown-icon'
+        : 'text-field dropdown-field'}
     role="combobox"
-    aria-label={variant === 'chip' ? (glyph ?? label) : undefined}
+    aria-label={variant === 'field' ? undefined : (glyph ?? label)}
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-controls={open ? listId : undefined}
@@ -155,6 +163,7 @@
       active={current}
       onPick={pick}
       onHover={(index) => (active = index)}
+      lead={itemLead}
     />
   {/if}
 </div>

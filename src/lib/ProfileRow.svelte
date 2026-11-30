@@ -2,28 +2,35 @@
   import { tick, untrack } from 'svelte';
   import CopyField from './CopyField.svelte';
   import Icon from './Icon.svelte';
+  import ProfileGlyph from './ProfileGlyph.svelte';
   import { dateTime } from './format';
   import {
     SIGNED_OUT,
     planLabel,
     rowAccount,
+    tileFixed,
+    tileHint,
     type TileChoice,
   } from './profileRow';
-  import { MAX_QUOTA_PROFILES } from './quotaTypes';
+  import {
+    iconProblem,
+    profileInitial,
+    profileMarkText,
+    stageIcon,
+  } from './profileMarks';
   import { repeatClick, repeatKey } from './rowStart';
   import { STANDARD_LABEL, profileFolder, renameProblem } from './profiles';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, ProfileStatus } from './types';
 
   // One profile in Settings → Agenten → „Profile“ (#37, #41, #43): a single
-  // line — name, sign-in dot, account (or organization, when another row has
-  // the same account),
-  // warning, „Anmelden“ while signed out, the staged „Im Tile zeigen“ (#94),
-  // remove — that opens in place to its
+  // line — mark, name, sign-in dot, account (or organization, when another
+  // row has the same account), warning, „Anmelden“ while signed out, the
+  // staged „Im Tile zeigen“ (#94), remove — that opens in place to its
   // details with „Neu anmelden“. A pending sign-in turns the same button
   // into its cancel; when it leaves a signed-in row the focus moves to the
-  // details toggle. An extra profile's name is a staged rename; id and
-  // folder stay.
+  // details toggle. An extra profile's name is a staged rename and its
+  // „Kürzel“ (issue 119) a staged mark; id and folder stay.
   let {
     agent,
     id,
@@ -63,18 +70,8 @@
   } = $props();
 
   /** Staged: one more read per shown profile, the start profile always. */
-  const tileTitle = $derived(
-    !tile
-      ? ''
-      : tile.start
-        ? 'Startprofil · immer im Tile'
-        : !tile.on && tile.full
-          ? `Höchstens ${MAX_QUOTA_PROFILES} Profile`
-          : 'Im Tile zeigen · jedes gezeigte Profil ist eine weitere Kontingentabfrage',
-  );
-  const tileLocked = $derived(
-    !!tile && (tile.start || (!tile.on && tile.full)),
-  );
+  const tileTitle = $derived(tile ? tileHint(tile) : '');
+  const tileLocked = $derived(!!tile && tileFixed(tile));
 
   const list = $derived(draft.value.profiles[agent] ?? []);
   /** Its place in the staged list; -1 for „Standard“. */
@@ -82,6 +79,10 @@
   const label = $derived(list[index]?.label ?? STANDARD_LABEL);
   const shown = $derived(label || status?.label || id);
   const problem = $derived(index < 0 ? '' : renameProblem(list, index));
+  /** Name and mark each show their own problem under their field. */
+  const nameError = $derived(renameProblem(list, index, false));
+  const iconError = $derived(iconProblem(list[index]?.icon ?? ''));
+  const mark = $derived(profileMarkText(list[index] ?? { label: shown }));
   const row = $derived(rowAccount(status, statuses));
   /** The detail shows the account itself, never the organization. */
   const account = $derived(
@@ -117,8 +118,9 @@
     void tick().then(() => toggle?.focus());
   });
   const detail = $derived(`profile-detail-${agent}-${id}`);
-  /** What was typed; the staged label is its trimmed copy. */
+  /** What was typed; the staged label and mark are trimmed copies. */
   let text = $state(untrack(() => label));
+  let iconText = $state(untrack(() => list[index]?.icon ?? ''));
 
   /**
    * Focus moves to the next row's remove (the previous row's, or its details
@@ -139,6 +141,11 @@
     const item = list[index];
     if (item) item.label = value.trim();
   }
+  function setIcon(value: string) {
+    iconText = value;
+    const item = list[index];
+    if (item) stageIcon(item, value);
+  }
 </script>
 
 <li data-open={open ? 'true' : undefined}>
@@ -153,9 +160,10 @@
       title={problem || (open ? 'Details schließen' : 'Details')}
       bind:this={toggle}
       onclick={onToggle}
-      ><Icon name="down" size={12} /><span
-        class="profile-name"
-        data-invalid={problem ? 'true' : undefined}>{shown}</span
+      ><Icon name="down" size={12} /><span class="profile-glyph"
+        ><ProfileGlyph {id} {mark} /></span
+      ><span class="profile-name" data-invalid={problem ? 'true' : undefined}
+        >{shown}</span
       >{#if problem}<span id={`${detail}-why`} class="sr-only">{problem}</span
         >{/if}</button
     >
@@ -230,13 +238,32 @@
             spellcheck="false"
             autocomplete="off"
             title="Ordner und Kennung bleiben"
-            aria-invalid={problem ? 'true' : undefined}
-            aria-describedby={problem ? `${detail}-error` : undefined}
+            aria-invalid={nameError ? 'true' : undefined}
+            aria-describedby={nameError ? `${detail}-error` : undefined}
             value={text}
             oninput={(event) => rename(event.currentTarget.value)}
           />
-          {#if problem}<p id={`${detail}-error`} class="field-error">
-              {problem}
+          {#if nameError}<p id={`${detail}-error`} class="field-error">
+              {nameError}
+            </p>{/if}
+        </div>
+        <label for={`${detail}-icon`}>Kürzel</label>
+        <div class="field-cell">
+          <input
+            id={`${detail}-icon`}
+            class="text-field profile-icon-field"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder={profileInitial(label)}
+            title="Leer: erster Buchstabe des Namens"
+            aria-invalid={iconError ? 'true' : undefined}
+            aria-describedby={iconError ? `${detail}-icon-error` : undefined}
+            value={iconText}
+            oninput={(event) => setIcon(event.currentTarget.value)}
+          />
+          {#if iconError}<p id={`${detail}-icon-error`} class="field-error">
+              {iconError}
             </p>{/if}
         </div>{/if}
       <span class="field-label">Konto</span><span

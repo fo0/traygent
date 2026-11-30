@@ -59,6 +59,7 @@ pub(super) fn profile(id: &str) -> AgentProfile {
     AgentProfile {
         id: id.into(),
         label: id.to_uppercase(),
+        icon: None,
     }
 }
 
@@ -409,5 +410,13 @@ fn statuses_show_the_sign_in_without_reading_it() {
     assert!(bare
         .iter()
         .all(|status| status.dir.is_empty() && !status.signed_in));
+    // The mark (#119) follows the settings; „Standard“ has none.
+    let mut marked = settings.clone();
+    marked.profiles.claude[0].icon = Some("TM".into());
+    let icons: Vec<_> = status::list(None, &marked, &Default::default(), &Default::default())
+        .into_iter()
+        .map(|status| status.icon)
+        .collect();
+    assert_eq!(icons, [None, Some("TM".into()), None]);
     assert_eq!(read_marker(&world.dir("default")), None);
 }

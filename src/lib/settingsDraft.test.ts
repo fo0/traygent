@@ -258,6 +258,7 @@ describe('SettingsDraft', () => {
     draft.setShare('claude', 'files', ['nul']);
     expect(draft.invalid).toBe(true);
     draft.removeProfile('claude', 'team');
+    draft.removeProfile('claude', 'test');
     // The hidden fields never block „Speichern“; the valid edit stays.
     expect(draft.invalid).toBe(false);
     expect(draft.current().profileShare.claude).toEqual({

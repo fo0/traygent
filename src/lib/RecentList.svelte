@@ -4,6 +4,7 @@
   import {
     PROFILE_REMOVED,
     profileLabel,
+    profileMark,
     recentProfileRemoved,
   } from './profiles';
   import { rowKeys } from './rowStart';
@@ -20,6 +21,7 @@
     onCopyFolder,
     onRemove,
     onInstall,
+    onProfile,
   }: {
     snapshot: Snapshot;
     /** A start runs; no row starts meanwhile. */
@@ -31,6 +33,7 @@
     onCopyFolder: (path: string) => void;
     onRemove: (recent: RecentSession) => Promise<void>;
     onInstall: (agent: AgentId) => void;
+    onProfile: (recent: RecentSession, profile: string) => void;
   } = $props();
 </script>
 
@@ -50,6 +53,9 @@
           : recent.profile
             ? profileLabel(snapshot, recent.agent, recent.profile)
             : ''}
+        mark={recent.profile
+          ? profileMark(snapshot, recent.agent, recent.profile)
+          : ''}
         {profileRemoved}
         {launching}
         {onRestart}
@@ -59,6 +65,7 @@
         {onCopyFolder}
         {onRemove}
         {onInstall}
+        {onProfile}
       />
     {/each}
   </ul>

@@ -186,6 +186,7 @@ pub fn list(
         let standard = AgentProfile {
             id: DEFAULT_PROFILE.into(),
             label: DEFAULT_PROFILE_LABEL.into(),
+            icon: None,
         };
         for profile in std::iter::once(&standard).chain(settings.profiles.get(agent)) {
             let key = (agent, profile.id.clone());
@@ -194,6 +195,7 @@ pub fn list(
                 agent,
                 id: profile.id.clone(),
                 label: profile.label.clone(),
+                icon: profile.icon.clone(),
                 dir: homes
                     .and_then(|homes| homes.dir(agent, &profile.id))
                     .unwrap_or_default(),

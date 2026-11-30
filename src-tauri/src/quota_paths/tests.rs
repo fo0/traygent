@@ -44,6 +44,7 @@ fn profile(id: &str) -> AgentProfile {
     AgentProfile {
         id: id.into(),
         label: id.into(),
+        icon: None,
     }
 }
 

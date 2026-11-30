@@ -70,6 +70,8 @@ test('the fields hide with the last extra profile and come back with a new one',
   const dialog = await openAgents(page);
   await dirs(dialog).fill('notes');
   await dialog.getByRole('button', { name: 'Team entfernen' }).click();
+  await expect(dirs(dialog)).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Test entfernen' }).click();
   await expect(dirs(dialog)).toHaveCount(0);
   await expect(files(dialog)).toHaveCount(0);
   const field = dialog.getByRole('textbox', { name: 'Neues Profil' });

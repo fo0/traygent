@@ -2,6 +2,7 @@
   import AgentBadge from './AgentBadge.svelte';
   import Icon from './Icon.svelte';
   import RecentMeta from './RecentMeta.svelte';
+  import RecentProfileSwitch from './RecentProfileSwitch.svelte';
   import {
     catalogEntry,
     choiceLabel,
@@ -15,10 +16,11 @@
     startState,
   } from './agents';
   import { landing } from './focus';
-  import { dateTime } from './format';
+  import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
-  import { EXPOSED, exposedIp, portLabel } from './ports';
-  import { repeatClick, repeatKey } from './rowStart';
+  import { rowProfiles } from './rowProfile';
+  import { rowDetails, rowPorts } from './rowTitle';
+  import { repeatClick, repeatKey, startThrough } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
   import { repoLabel } from './target';
   import { PROFILE_REMOVED_REASON } from './profiles';
@@ -30,6 +32,7 @@
     snapshot,
     now,
     profile,
+    mark,
     profileRemoved,
     launching,
     onRestart,
@@ -39,6 +42,7 @@
     onCopyFolder,
     onRemove,
     onInstall,
+    onProfile,
   }: {
     recent: RecentSession;
     /** Its Ctrl+digit start (1–9), 0 for none. */
@@ -48,6 +52,8 @@
     now: number;
     /** The label of the row's profile, `''` for „Standard“. */
     profile: string;
+    /** Its mark on the agent tile (issue 119). */
+    mark: string;
     /**
      * Its stored profile is no longer listed: the start is blocked, never
      * sent with another profile (#61 in BACKLOG.md).
@@ -65,6 +71,8 @@
     onCopyFolder: (path: string) => void;
     onRemove: (recent: RecentSession) => Promise<void>;
     onInstall: (agent: AgentId) => void;
+    /** „Profil wechseln“ (issue 119): stores the row's profile at once. */
+    onProfile: (recent: RecentSession, profile: string) => void;
   } = $props();
   const uid = $props.id();
 
@@ -82,24 +90,13 @@
   /** Never hidden: a one-click restart names the arguments it passes. */
   const args = $derived(options.extraArgs.trim());
   const argsNote = $derived(args ? ` · Extra-Argumente: ${args}` : '');
-  /**
-   * A restart publishes exactly these; the chip shows the first host port, or
-   * the first one the network reaches, with its IP.
-   */
-  const ports = $derived(recent.ports);
-  const exposed = $derived(ports.find((entry) => exposedIp(entry) !== null));
-  const portsTitle = $derived(
-    `Ports: ${ports.join(', ')}${exposed ? ` · ${EXPOSED}` : ''}`,
-  );
-  const portsText = $derived(
-    ports.length
-      ? `${portLabel(exposed ?? ports[0] ?? '')}${ports.length > 1 ? ` +${ports.length - 1}` : ''}`
-      : '',
-  );
+  /** The ports a restart publishes, as the chip shows them (`rowTitle.ts`). */
+  const ports = $derived(rowPorts(recent.ports));
   const problem = $derived(
     optionsProblem(recent, shimStart(snapshot, recent.agent, recent.env)),
   );
   const start = $derived(startState(snapshot, recent));
+  const profiles = $derived(rowProfiles(snapshot, recent));
   const blockedBy = $derived(profileRemoved ? PROFILE_REMOVED_REASON : problem);
   const target = $derived(
     start.kind === 'ready' && blockedBy
@@ -116,39 +113,20 @@
   const effortLabel = $derived(
     choiceLabel(entry?.efforts ?? [], options.effort),
   );
-  /**
-   * Only options that differ from „Standard“ go into the start's tooltip;
-   * with „Modell & Denken“ „Agent“ (#43) the start sends neither.
-   */
-  const optionTitle = $derived(
-    recent.keepAgentModel
-      ? 'Modell & Denken vom Agent'
-      : [
-          options.model !== 'default' && `Modell: ${modelLabel}`,
-          options.effort !== 'default' && `Denken: ${effortLabel}`,
-        ]
-          .filter((part) => !!part)
-          .join(' · '),
-  );
-  /**
-   * The start's hit area covers the row (owner request, #17), so the row's
-   * own parts have no tooltips: the start's names everything the row shows.
-   */
+  /** Everything the start passes, for its tooltip (`rowTitle.ts`). */
   const details = $derived(
-    [
-      recent.folder,
+    rowDetails({
+      recent,
+      options,
       repo,
-      env.label,
-      profile && `Profil: ${profile}`,
-      optionTitle,
-      `Freigabe: ${permission.label}`,
-      ports.length && portsTitle,
-      recent.dockerSocket && 'Docker-Socket durchgereicht',
-      args && `Extra-Argumente: ${args}`,
-      dateTime(recent.lastStartedAt),
-    ]
-      .filter((part) => !!part)
-      .join(' · '),
+      envLabel: env.label,
+      profile,
+      modelLabel,
+      effortLabel,
+      permissionLabel: permission.label,
+      portsTitle: ports.title,
+      args,
+    }),
   );
   const restartTitle = $derived(
     target.kind === 'install'
@@ -162,6 +140,13 @@
   let up = $state(false);
   let initial = $state<MenuFocus>('first');
   let trigger = $state<HTMLButtonElement>();
+  let starter = $state<HTMLButtonElement>();
+  // Fixing a removed profile can remove the switch: ▶ takes its focus.
+  handOffFocus(
+    () => !!profiles,
+    () => document.activeElement?.id === `${uid}-profile`,
+    () => starter,
+  );
 
   /** Height of the row menu's five items, for the direction it opens. */
   const MENU_HEIGHT = 197;
@@ -202,8 +187,15 @@
   }
 </script>
 
-<li class="recent-row">
-  <AgentBadge agent={recent.agent} {label} {profile} {profileRemoved} />
+{#snippet profileSwitch()}{#if profiles}<RecentProfileSwitch
+      id={`${uid}-profile`}
+      {profiles}
+      disabled={launching}
+      onChange={(id) => onProfile(recent, id)}
+    />{/if}{/snippet}
+
+<li class="recent-row" use:startThrough={restart}>
+  <AgentBadge agent={recent.agent} {label} {profile} {mark} {profileRemoved} />
   <span class="recent-text"
     ><span class="recent-name">{name}</span>{#if parent}<span
         class="recent-parent"><bdi>{parent}</bdi></span
@@ -219,12 +211,13 @@
     {thinks}
     effort={options.effort}
     {effortLabel}
-    {portsText}
-    {portsTitle}
-    exposed={!!exposed}
+    portsText={ports.text}
+    portsTitle={ports.title}
+    exposed={ports.exposed}
     {permission}
     lastStartedAt={recent.lastStartedAt}
     {now}
+    profileSwitch={profiles ? profileSwitch : undefined}
   />
   <!-- „⋯“, then the start at the far right. The start's hit area covers the
        row (owner request, #17); „⋯“ and the menu sit above it. A held key or
@@ -248,6 +241,7 @@
     >
     <button
       type="button"
+      bind:this={starter}
       class="recent-start"
       aria-label={`${label} in ${name} starten${argsNote}`}
       aria-describedby={`${uid}-folder`}
