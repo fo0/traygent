@@ -6,6 +6,6 @@
   let { model, label }: { model: string; label: string } = $props();
 </script>
 
-<span class="model-badge" role="img" aria-label={`Modell: ${label}`}
-  >{modelLetter(model)}</span
->
+<span class="model-badge" role="img" aria-label={`Modell: ${label}`}>
+  {modelLetter(model)}
+</span>

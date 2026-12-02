@@ -14,18 +14,19 @@
   >
     <span class="quota-line" title={profile.hint}>
       {#if profile.name}<span class="quota-name">{profile.name}:</span>{/if}
-      <span class="quota-metrics"
-        >{#each profile.rows as row (row.metric)}<span
+      <span class="quota-metrics">
+        {#each profile.rows as row (row.metric)}<span
             class="quota-metric"
             data-metric={row.metric}
             data-level={row.level ?? 'unknown'}
             style:--metric={quotaColor(row.metric)}
-            >{row.label} <b class="quota-figure">{row.value}</b></span
-          >{/each}</span
-      >
-      {#if profile.countdown}<span class="quota-countdown"
-          >{profile.countdown}</span
-        >{/if}
+          >
+            {row.label} <b class="quota-figure">{row.value}</b>
+          </span>{/each}
+      </span>
+      {#if profile.countdown}<span class="quota-countdown">
+          {profile.countdown}
+        </span>{/if}
     </span>
     <span class="quota-bars">
       {#each profile.rows as row (row.metric)}

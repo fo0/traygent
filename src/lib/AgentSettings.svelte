@@ -129,17 +129,17 @@
       <div>
         <dt><Icon name="monitor" size={13} />Lokal</dt>
         <dd data-state={local?.state ?? 'unknown'} title={localTitle}>
-          {localText}{#if local?.detail}<span class="status-detail"
-              >{` · ${local.detail}`}</span
-            >{/if}
+          {localText}{#if local?.detail}<span class="status-detail">
+              {` · ${local.detail}`}
+            </span>{/if}
         </dd>
       </div>
       {#if draft.dockerInView}<div>
           <dt><Icon name="docker" size={13} />Docker</dt>
           <dd data-state={docker.state} title={dockerTitle}>
-            {docker.text}{#if docker.detail}<span class="status-detail"
-                >{` · ${docker.detail}`}</span
-              >{/if}
+            {docker.text}{#if docker.detail}<span class="status-detail">
+                {` · ${docker.detail}`}
+              </span>{/if}
           </dd>
         </div>{/if}
     </dl>
@@ -150,8 +150,10 @@
         class="info-tip"
         role="img"
         aria-label={`Doku: ${entry.install.docsUrl}`}
-        title={entry.install.docsUrl}><Icon name="info" size={13} /></span
+        title={entry.install.docsUrl}
       >
+        <Icon name="info" size={13} />
+      </span>
     </h3>
     <div class="install-row">
       <CopyField value={entry.install.command} label="Installationsbefehl" />
@@ -161,8 +163,9 @@
         aria-disabled={installing ? 'true' : undefined}
         title="Öffnet ein Terminal mit dem Befehl"
         onclick={() => void install()}
-        >{installing ? 'Öffnet …' : 'Installieren'}</button
       >
+        {installing ? 'Öffnet …' : 'Installieren'}
+      </button>
     </div>
     {#if entry.install.requires}<p class="field-help">
         {entry.install.requires}

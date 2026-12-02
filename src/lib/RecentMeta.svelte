@@ -65,31 +65,35 @@
 <span class="recent-meta">
   <!-- The values stay in the start's tooltip and name; the mark only says
        that a one-click restart passes more than the chips show. -->
-  {#if args || portsText}<span class="recent-lead"
-      >{#if args}<span
+  {#if args || portsText}<span class="recent-lead">
+      {#if args}<span
           class="recent-args"
           role="img"
-          aria-label="Extra-Argumente"><Icon name="code" size={13} /></span
-        >{/if}{#if portsText}<span
+          aria-label="Extra-Argumente"
+        >
+          <Icon name="code" size={13} />
+        </span>{/if}{#if portsText}<span
           class="chip chip-static recent-ports"
           data-warn={exposed ? 'true' : undefined}
           role="img"
           aria-label={portsTitle}
-          ><Icon name="ports" size={11} /><span>{portsText}</span></span
-        >{/if}</span
-    >{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
-  {#if repo}<span class="recent-repo" role="img" aria-label={repo}
-      ><Icon name="github" size={13} /></span
-    >{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
-  <span class="recent-env" role="img" aria-label={env.label}
-    ><Icon name={env.icon} size={13} /></span
-  >
+        >
+          <Icon name="ports" size={11} /><span>{portsText}</span>
+        </span>{/if}
+    </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
+  {#if repo}<span class="recent-repo" role="img" aria-label={repo}>
+      <Icon name="github" size={13} />
+    </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
+  <span class="recent-env" role="img" aria-label={env.label}>
+    <Icon name={env.icon} size={13} />
+  </span>
   {#if agentModel}<span
       class="recent-agent-model"
       role="img"
       aria-label="Modell & Denken vom Agent"
-      ><Icon name="history" size={13} /></span
-    >{:else if model !== 'default'}<ModelBadge
+    >
+      <Icon name="history" size={13} />
+    </span>{:else if model !== 'default'}<ModelBadge
       {model}
       label={modelLabel}
     />{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
@@ -98,8 +102,9 @@
       data-level={effortLevel(effort)}
       role="img"
       aria-label={`Denken: ${effortLabel}`}
-      ><Icon name="signal" size={14} level={effortLevel(effort)} /></span
-    >{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
+    >
+      <Icon name="signal" size={14} level={effortLevel(effort)} />
+    </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
   {#if profileSwitch}{@render profileSwitch()}{:else}<span
       class="recent-slot"
       aria-hidden="true"
@@ -113,9 +118,10 @@
     role="img"
     aria-label={`Freigabe: ${permission.label}`}
     title={`Freigabe: ${permission.label}`}
-    ><Icon name={PERMISSION_ICONS[permission.id]} size={13} /></span
   >
-  <time class="recent-time" datetime={lastStartedAt}
-    >{relativeTime(lastStartedAt, now)}</time
-  >
+    <Icon name={PERMISSION_ICONS[permission.id]} size={13} />
+  </span>
+  <time class="recent-time" datetime={lastStartedAt}>
+    {relativeTime(lastStartedAt, now)}
+  </time>
 </span>

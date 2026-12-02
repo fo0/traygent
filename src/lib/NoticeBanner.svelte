@@ -114,14 +114,16 @@
   role={tone === 'danger' ? 'alert' : 'status'}
   use:engagement
 >
-  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span
-    >{text}</span
-  >{#if actionLabel && onAction}<button class="text-button" onclick={act}
-      >{actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}</button
-    >{/if}<button
+  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
+    {text}
+  </span>{#if actionLabel && onAction}<button class="text-button" onclick={act}>
+      {actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}
+    </button>{/if}<button
     class="icon-button small"
     aria-label="Meldung schließen"
     title="Meldung schließen"
-    onclick={close}><Icon name="close" size={13} /></button
+    onclick={close}
   >
+    <Icon name="close" size={13} />
+  </button>
 </div>

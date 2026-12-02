@@ -44,9 +44,9 @@
     <QuotaProfileRows profiles={view.profiles} />
   {:else if !view.off}
     <!-- Another agent: its weekly bar alone, in state colours. -->
-    <span class="quota-meter" data-metric="week"
-      ><QuotaBar row={view.week} /></span
-    >
+    <span class="quota-meter" data-metric="week">
+      <QuotaBar row={view.week} />
+    </span>
   {/if}
 </span>
 

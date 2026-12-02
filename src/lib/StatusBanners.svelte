@@ -51,16 +51,18 @@
     class="alert subtle notice-banner"
     role="status"
   >
-    <Icon name="refresh" size={16} /><span
-      >Update {update.version} verfügbar</span
-    ><button class="text-button" onclick={() => onShowUpdate()}>Ansehen</button
-    ><button
+    <Icon name="refresh" size={16} /><span>
+      Update {update.version} verfügbar
+    </span><button class="text-button" onclick={() => onShowUpdate()}>
+      Ansehen
+    </button><button
       class="icon-button small"
       aria-label="Hinweis schließen"
       title="Hinweis schließen"
       onclick={(event) => dismissUpdate(event, update.version)}
-      ><Icon name="close" size={13} /></button
     >
+      <Icon name="close" size={13} />
+    </button>
   </div>{/if}
 {#if error}<div class="alert danger" role="alert">
     <Icon name="warning" size={16} /><span>{error}</span>

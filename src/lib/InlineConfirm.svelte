@@ -69,14 +69,17 @@
       class="secondary-button compact"
       bind:this={cancel}
       aria-disabled={busy ? 'true' : undefined}
-      onclick={unlessBusy(onCancel)}>{cancelLabel}</button
+      onclick={unlessBusy(onCancel)}
     >
+      {cancelLabel}
+    </button>
     <button
       type="button"
       class="danger-button"
       aria-disabled={busy ? 'true' : undefined}
       onclick={unlessBusy(onConfirm)}
-      >{busy && busyLabel ? busyLabel : confirmLabel}</button
     >
+      {busy && busyLabel ? busyLabel : confirmLabel}
+    </button>
   </div>
 </div>

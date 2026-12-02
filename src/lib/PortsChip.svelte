@@ -98,8 +98,9 @@
     aria-expanded={open}
     {title}
     onclick={() => (open = !open)}
-    ><Icon name="ports" size={14} />{#if short}<span>{short}</span>{/if}</button
   >
+    <Icon name="ports" size={14} />{#if short}<span>{short}</span>{/if}
+  </button>
   {#if open}
     <div
       class="menu port-popover"

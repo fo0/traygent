@@ -158,8 +158,9 @@
       aria-hidden="true"
       onmousedown={toggle}
       onclick={(event) => event.preventDefault()}
-      ><Icon name="down" size={10} class="dropdown-caret" /></span
     >
+      <Icon name="down" size={10} class="dropdown-caret" />
+    </span>
   </svelte:element>
   {#if expanded}
     <ChoiceList

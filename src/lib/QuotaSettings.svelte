@@ -127,8 +127,9 @@
           title={label + ' nach oben'}
           aria-label={label + ' nach oben'}
           onclick={(event) => void move(metric, -1, event.currentTarget)}
-          >↑</button
         >
+          ↑
+        </button>
         <button
           type="button"
           class="icon-button small"
@@ -136,8 +137,9 @@
           title={label + ' nach unten'}
           aria-label={label + ' nach unten'}
           onclick={(event) => void move(metric, 1, event.currentTarget)}
-          >↓</button
         >
+          ↓
+        </button>
       {/if}
     </div>
   {/each}

@@ -150,9 +150,9 @@
   <!-- The immediate sync sits level with the heading, not in a row of its own. -->
   <div class="profiles-head">
     <h3 id="profiles-heading">
-      Profile<span class="info-tip" role="img" aria-label={HELP} title={HELP}
-        ><Icon name="info" size={13} /></span
-      >
+      Profile<span class="info-tip" role="img" aria-label={HELP} title={HELP}>
+        <Icon name="info" size={13} />
+      </span>
     </h3>
     <!-- Off via aria-disabled: it keeps focus while the sync runs. --><button
       type="button"
@@ -163,8 +163,10 @@
         void act(
           () => actions.sync(),
           demo ? 'Profile synchronisiert (Demo).' : 'Profile synchronisiert.',
-        )}><Icon name="refresh" size={13} />Jetzt synchronisieren</button
+        )}
     >
+      <Icon name="refresh" size={13} />Jetzt synchronisieren
+    </button>
   </div>
   <div class="field-grid">
     <label for="profile-default">Standard-Profil</label>
@@ -179,11 +181,12 @@
       }))}
       value={draft.value.agentProfile[agent] ?? DEFAULT_PROFILE}
       onChange={(id) => (draft.value.agentProfile[agent] = id)}
-      >{#snippet itemLead(item)}<ProfileGlyph
+    >
+      {#snippet itemLead(item)}<ProfileGlyph
           id={item.id}
           mark={item.mark ?? ''}
-        />{/snippet}</Dropdown
-    >
+        />{/snippet}
+    </Dropdown>
   </div>
   <ul class="profile-list" aria-label="Profile">
     {#each rows as row (row.id)}
@@ -238,8 +241,9 @@
       aria-disabled={draft.busy ? 'true' : undefined}
       title={draft.adding ? 'Wird hinzugefügt …' : 'Hinzufügen (Enter)'}
       onclick={() => void add()}
-      ><Icon name={draft.adding ? 'refresh' : 'plus'} size={14} /></button
     >
+      <Icon name={draft.adding ? 'refresh' : 'plus'} size={14} />
+    </button>
   </div>
   {#if typed || problem}<p id="profile-error" class="field-error">
       {typed || problem}

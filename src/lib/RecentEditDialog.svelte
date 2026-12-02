@@ -197,11 +197,12 @@
                 value={profile}
                 onChange={(id) => (profile = id)}
                 variant="field"
-                >{#snippet itemLead(item)}<ProfileGlyph
+              >
+                {#snippet itemLead(item)}<ProfileGlyph
                     id={item.id}
                     mark={item.mark ?? ''}
-                  />{/snippet}</Dropdown
-              >
+                  />{/snippet}
+              </Dropdown>
             </div>
           {/if}
           {#if docker}
@@ -235,8 +236,10 @@
         type="button"
         class="secondary-button"
         disabled={saving}
-        onclick={() => onClose()}>Abbrechen</button
-      ><!-- Off via aria-disabled: it keeps focus while saving. --><button
+        onclick={() => onClose()}
+      >
+        Abbrechen
+      </button><!-- Off via aria-disabled: it keeps focus while saving. --><button
         type="submit"
         class="primary-button"
         aria-disabled={blocked ? 'true' : undefined}
@@ -246,8 +249,9 @@
           : dirty || saving
             ? 'Speichern (Strg+S)'
             : 'Keine Änderungen'}
-        >{saving ? 'Wird gespeichert …' : 'Speichern'}</button
       >
+        {saving ? 'Wird gespeichert …' : 'Speichern'}
+      </button>
     </div>
   </form>
 </Modal>

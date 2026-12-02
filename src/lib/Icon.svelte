@@ -245,8 +245,10 @@
     fill="currentColor"
     fill-rule="evenodd"
     class={['mark', `mark-${name}`, className]}
-    aria-hidden="true"><path d={BRAND_GLYPHS[name]} /></svg
+    aria-hidden="true"
   >
+    <path d={BRAND_GLYPHS[name]} />
+  </svg>
 {:else if name === 'signal'}
   <!-- The thinking level: `level` bars filled, the rest dim. Its own 14-unit
        grid gives each bar 2 px and each gap 1 px at 14 px. -->

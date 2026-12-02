@@ -41,15 +41,17 @@
       : 'Traygent auf diesem Rechner'}
   >
     <span class="connection-dot"></span>
-    <span class="connection-copy"
-      ><span class="demo-tag">{demo ? 'Demo' : 'Lokal'}</span
-      >{#if dockerState}<span
+    <span class="connection-copy">
+      <span class="demo-tag">
+        {demo ? 'Demo' : 'Lokal'}
+      </span>{#if dockerState}<span
           class="docker-state"
           data-state={dockerState.state}
           title={docker?.detail ?? docker?.version ?? undefined}
-          ><Icon name="docker" size={12} />{dockerState.text}</span
-        >{/if}</span
-    >
+        >
+          <Icon name="docker" size={12} />{dockerState.text}
+        </span>{/if}
+    </span>
   </div>
   <button
     class:spinning={detecting}
@@ -62,12 +64,13 @@
         ? 'Demo neu erkennen'
         : 'Agenten und Docker neu erkennen'}
     aria-label={!refreshing && stamp ? `Aktualisieren · ${stamp}` : undefined}
-    >{refreshing
+  >
+    {refreshing
       ? 'Aktualisiert …'
       : stamp
         ? stamp
         : canRefresh
           ? 'Erkennen'
-          : 'Lädt …'}<Icon name="refresh" size={12} /></button
-  >
+          : 'Lädt …'}<Icon name="refresh" size={12} />
+  </button>
 </footer>

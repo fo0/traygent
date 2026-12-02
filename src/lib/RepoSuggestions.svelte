@@ -65,8 +65,9 @@
       >
         <Icon name={repo.private ? 'lock' : 'repo'} size={14} /><span
           class="repo-label"
-          ><span class="repo-owner">{repo.owner}/</span>{repo.name}</span
         >
+          <span class="repo-owner">{repo.owner}/</span>{repo.name}
+        </span>
       </li>
     {/each}
   {/if}
@@ -85,11 +86,11 @@
       onclick={() => onPick(index)}
       onkeydown={() => {}}
     >
-      <Icon name="folder" size={14} /><span class="menu-text"
-        ><span>{folderName(folder)}</span><span class="menu-meta"
-          >{parentPath(folder)}</span
-        ></span
-      >
+      <Icon name="folder" size={14} /><span class="menu-text">
+        <span>{folderName(folder)}</span><span class="menu-meta">
+          {parentPath(folder)}
+        </span>
+      </span>
     </li>
   {/each}
 </ul>

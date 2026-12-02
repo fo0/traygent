@@ -73,8 +73,9 @@
       onChange={(model) => (composer.options.model = model)}
       title={modelTitle}
       {onEnter}
-      >{#snippet lead()}<Icon name="cpu" size={13} />{/snippet}</Dropdown
     >
+      {#snippet lead()}<Icon name="cpu" size={13} />{/snippet}
+    </Dropdown>
   {/if}
   {#if efforts.length}
     <Dropdown
@@ -85,12 +86,13 @@
       onChange={(effort) => (composer.options.effort = effort)}
       title={choiceTitle('Denken', efforts, options.effort)}
       {onEnter}
-      >{#snippet lead()}<Icon
+    >
+      {#snippet lead()}<Icon
           name="signal"
           size={14}
           level={effortLevel(options.effort)}
-        />{/snippet}</Dropdown
-    >
+        />{/snippet}
+    </Dropdown>
   {/if}
   <!-- Icon only: the label lives in the accessible name and the tooltip. -->
   <button
@@ -100,8 +102,9 @@
     aria-label={`Freigabe: ${permission.label}`}
     title={`Freigabe: ${permission.label}${permission.hint ? ` – ${permission.hint}` : ''} (klicken zum Wechseln)`}
     onclick={() => composer.cyclePermission()}
-    ><Icon name={PERMISSION_ICONS[permission.id]} size={14} /></button
   >
+    <Icon name={PERMISSION_ICONS[permission.id]} size={14} />
+  </button>
   {#if sessions.length > 1}
     <Dropdown
       id="composer-session"
@@ -115,8 +118,9 @@
       onChange={(mode) => (composer.session = mode as SessionMode)}
       title={sessionTitle(composer.session, composer.env)}
       {onEnter}
-      >{#snippet lead()}<Icon name="history" size={13} />{/snippet}</Dropdown
     >
+      {#snippet lead()}<Icon name="history" size={13} />{/snippet}
+    </Dropdown>
   {/if}
   {#if profiles.length}
     <ProfileChip

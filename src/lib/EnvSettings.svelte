@@ -72,8 +72,8 @@
           {@const hint = toggleHint(env.id)}
           {@const locked = lastEnv(settings.environments, env.id)}
           <!-- Locked via aria-disabled: it keeps its focus and its reason. -->
-          <label class="env-toggle" title={hint}
-            ><input
+          <label class="env-toggle" title={hint}>
+            <input
               type="checkbox"
               checked={settings.environments.includes(env.id)}
               aria-disabled={locked ? 'true' : undefined}
@@ -83,10 +83,11 @@
               onclick={(event) => locked && event.preventDefault()}
               onchange={(event) =>
                 draft.toggleEnv(env.id, event.currentTarget.checked)}
-            /><Icon name={env.icon} size={13} />{env.label}</label
-          >
-          {#if hint}<span id={`settings-env-${env.id}-hint`} hidden>{hint}</span
-            >{/if}
+            /><Icon name={env.icon} size={13} />{env.label}
+          </label>
+          {#if hint}<span id={`settings-env-${env.id}-hint`} hidden>
+              {hint}
+            </span>{/if}
         {/each}
       </div>
       {#if envsProblem}<p id="settings-envs-error" class="field-error">
@@ -143,9 +144,9 @@
     <div class="field-grid">
       {#each snapshot.catalog as entry (entry.id)}
         {@const problem = draft.problem(`docker.images.${entry.id}`)}
-        <label class="label-icon" for={`docker-image-${entry.id}`}
-          ><Icon name={AGENT_ICONS[entry.id]} size={13} />{entry.label}</label
-        >
+        <label class="label-icon" for={`docker-image-${entry.id}`}>
+          <Icon name={AGENT_ICONS[entry.id]} size={13} />{entry.label}
+        </label>
         <div class="field-cell">
           <input
             id={`docker-image-${entry.id}`}
@@ -168,9 +169,9 @@
             </p>{/if}
         </div>
       {/each}
-      <span class="field-label port-defaults-label" aria-hidden="true"
-        >Standard-Ports</span
-      >
+      <span class="field-label port-defaults-label" aria-hidden="true">
+        Standard-Ports
+      </span>
       <PortPicker
         id="settings-ports"
         label="Standard-Ports"
