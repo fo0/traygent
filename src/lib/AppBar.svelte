@@ -38,10 +38,13 @@
       class="brand-home"
       title="Zur Übersicht"
       onclick={() => onHome()}
-      ><span class="brand-icon"><Icon name="robot" size={16} /></span><span
-        class="brand-name">Traygent</span
-      ></button
     >
+      <span class="brand-icon"><Icon name="robot" size={16} /></span><span
+        class="brand-name"
+      >
+        Traygent
+      </span>
+    </button>
   </h1>
   <div class="app-bar-actions">
     <button
@@ -56,13 +59,16 @@
       onclick={() => !refreshing && onRefresh()}
       disabled={!canRefresh}
       aria-disabled={refreshing ? 'true' : undefined}
-      ><Icon name="refresh" size={17} /></button
-    ><button
+    >
+      <Icon name="refresh" size={17} />
+    </button><button
       class="icon-button"
       aria-label="Einstellungen"
       title="Einstellungen"
       onclick={() => onSettings()}
-      disabled={!ready}><Icon name="settings" size={17} /></button
+      disabled={!ready}
     >
+      <Icon name="settings" size={17} />
+    </button>
   </div>
 </header>

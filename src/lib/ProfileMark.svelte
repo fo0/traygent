@@ -20,5 +20,7 @@
   aria-label={name}
   aria-hidden={name ? undefined : 'true'}
   data-wide={wideMark(text) ? 'true' : undefined}
-  data-warn={warn ? 'true' : undefined}>{text}</span
+  data-warn={warn ? 'true' : undefined}
 >
+  {text}
+</span>

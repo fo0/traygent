@@ -196,11 +196,13 @@
 
 <li class="recent-row" use:startThrough={restart}>
   <AgentBadge agent={recent.agent} {label} {profile} {mark} {profileRemoved} />
-  <span class="recent-text"
-    ><span class="recent-name">{name}</span>{#if parent}<span
-        class="recent-parent"><bdi>{parent}</bdi></span
-      >{/if}</span
-  >
+  <span class="recent-text">
+    <span class="recent-name">{name}</span>{#if parent}<span
+        class="recent-parent"
+      >
+        <bdi>{parent}</bdi>
+      </span>{/if}
+  </span>
   <RecentMeta
     args={!!args}
     {repo}
@@ -237,8 +239,10 @@
         if (!focus) return;
         event.preventDefault();
         openMenu(focus);
-      }}><Icon name="more" size={16} /></button
+      }}
     >
+      <Icon name="more" size={16} />
+    </button>
     <button
       type="button"
       bind:this={starter}
@@ -252,8 +256,9 @@
         : undefined}
       onclick={restart}
       onkeydown={(event) => repeatKey(event) && event.preventDefault()}
-      ><Icon name="play" size={12} /></button
     >
+      <Icon name="play" size={12} />
+    </button>
     <!-- The start's description: the folder alone. The long tooltip repeats
          what the row's labelled icons and the name already say. -->
     <span id={`${uid}-folder`} hidden>{recent.folder}</span>
@@ -270,36 +275,41 @@
           role="menuitem"
           class="menu-item"
           onclick={() => choose(() => onAdopt(recent))}
-          ><Icon name="arrow" size={14} />In Composer übernehmen</button
         >
+          <Icon name="arrow" size={14} />In Composer übernehmen
+        </button>
         <button
           type="button"
           role="menuitem"
           class="menu-item"
           onclick={() => choose(() => onEdit(recent))}
-          ><Icon name="edit" size={14} />Bearbeiten …</button
         >
+          <Icon name="edit" size={14} />Bearbeiten …
+        </button>
         <button
           type="button"
           role="menuitem"
           class="menu-item"
           onclick={() => choose(() => onOpenFolder(recent.folder))}
-          ><Icon name="external" size={14} />Ordner öffnen</button
         >
+          <Icon name="external" size={14} />Ordner öffnen
+        </button>
         <button
           type="button"
           role="menuitem"
           class="menu-item"
           onclick={() => choose(() => onCopyFolder(recent.folder))}
-          ><Icon name="copy" size={14} />Pfad kopieren</button
         >
+          <Icon name="copy" size={14} />Pfad kopieren
+        </button>
         <button
           type="button"
           role="menuitem"
           class="menu-item danger"
           onclick={() => void remove()}
-          ><Icon name="trash" size={14} />Entfernen</button
         >
+          <Icon name="trash" size={14} />Entfernen
+        </button>
       </div>
     {/if}
   </span>

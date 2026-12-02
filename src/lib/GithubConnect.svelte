@@ -68,10 +68,9 @@
     aria-disabled={busy ? 'true' : undefined}
     title="Anmeldungen der GitHub CLI (gh) auf diesem PC"
     onclick={() => void check()}
-    >{phase === 'checking'
-      ? 'Wird geprüft …'
-      : 'Lokale Anmeldung prüfen'}</button
   >
+    {phase === 'checking' ? 'Wird geprüft …' : 'Lokale Anmeldung prüfen'}
+  </button>
   {#if local}
     {#if local.message}<p class="github-note">{local.message}</p>{/if}
     {#if local.accounts.length}
@@ -89,8 +88,10 @@
               disabled={!account.importable || busy}
               bind:group={selected}
             /><span>{account.login}</span>{#if !account.importable}<span
-                class="local-account-meta">nicht übernehmbar</span
-              >{/if}
+                class="local-account-meta"
+              >
+                nicht übernehmbar
+              </span>{/if}
           </label>
         {/each}
       </div>
@@ -107,8 +108,9 @@
           aria-describedby="github-consent"
           aria-disabled={busy ? 'true' : undefined}
           onclick={() => void importLocal()}
-          >{phase === 'importing' ? 'Wird übernommen …' : 'Übernehmen'}</button
         >
+          {phase === 'importing' ? 'Wird übernommen …' : 'Übernehmen'}
+        </button>
       </div>
     {/if}
   {/if}
@@ -142,8 +144,9 @@
         disabled={!token.trim()}
         aria-disabled={busy ? 'true' : undefined}
         onclick={() => void connectToken()}
-        >{phase === 'connecting' ? 'Wird verbunden …' : 'Verbinden'}</button
       >
+        {phase === 'connecting' ? 'Wird verbunden …' : 'Verbinden'}
+      </button>
     </div>
     {#if tokenError}<p class="field-error" id="github-token-error" role="alert">
         {tokenError}

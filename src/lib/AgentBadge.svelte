@@ -27,15 +27,15 @@
   } = $props();
 </script>
 
-<span class="agent-tile"
-  ><span class="agent-badge" role="img" aria-label={label}
-    ><Icon name={AGENT_ICONS[agent]} size={13} /></span
-  >{#if profileRemoved}<ProfileMark
+<span class="agent-tile">
+  <span class="agent-badge" role="img" aria-label={label}>
+    <Icon name={AGENT_ICONS[agent]} size={13} />
+  </span>{#if profileRemoved}<ProfileMark
       text="?"
       name={profile}
       warn
     />{:else if profile}<ProfileMark
       text={mark}
       name={`Profil ${profile}`}
-    />{/if}</span
->
+    />{/if}
+</span>

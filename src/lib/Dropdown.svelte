@@ -151,9 +151,13 @@
       if (open) pressClosedPopup();
       open = false;
     }}
-    >{@render lead?.()}{#if !glyph}<span class="dropdown-text">{text}</span
-      ><Icon name="down" size={10} class="dropdown-caret" />{/if}</button
   >
+    {@render lead?.()}{#if !glyph}<span class="dropdown-text">{text}</span><Icon
+        name="down"
+        size={10}
+        class="dropdown-caret"
+      />{/if}
+  </button>
   {#if open}
     <ChoiceList
       id={listId}

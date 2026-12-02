@@ -143,8 +143,9 @@
       role="img"
       aria-label={`GitHub-Repository ${repoLabel(target.repo)}`}
       title={`GitHub-Repository ${repoLabel(target.repo)}`}
-      ><Icon name="github" size={14} /></span
-    >{/if}
+    >
+      <Icon name="github" size={14} />
+    </span>{/if}
   <input
     bind:this={input}
     bind:value
@@ -181,8 +182,10 @@
       title="Zuletzt verwendete Ordner"
       aria-haspopup="menu"
       aria-expanded={open === 'folders'}
-      {...menuButton('folders')}><Icon name="down" size={14} /></button
-    >{/if}<button
+      {...menuButton('folders')}
+    >
+      <Icon name="down" size={14} />
+    </button>{/if}<button
     bind:this={repoTrigger}
     type="button"
     class="icon-button small"
@@ -190,14 +193,18 @@
     title="GitHub-Repositories"
     aria-haspopup="menu"
     aria-expanded={open === 'repos'}
-    {...menuButton('repos')}><Icon name="github" size={15} /></button
-  ><button
+    {...menuButton('repos')}
+  >
+    <Icon name="github" size={15} />
+  </button><button
     type="button"
     class="icon-button small"
     aria-label="Ordner durchsuchen"
     title="Ordner durchsuchen"
-    onclick={() => onBrowse()}><Icon name="folder" size={15} /></button
+    onclick={() => onBrowse()}
   >
+    <Icon name="folder" size={15} />
+  </button>
   {#if expanded}
     <RepoSuggestions
       id={LIST}
@@ -223,12 +230,13 @@
           class="menu-item"
           title={folder}
           onclick={() => choose(folder)}
-          ><Icon name="folder" size={14} /><span class="menu-text"
-            ><span>{folderName(folder)}</span><span class="menu-meta"
-              >{parentPath(folder)}</span
-            ></span
-          ></button
         >
+          <Icon name="folder" size={14} /><span class="menu-text">
+            <span>{folderName(folder)}</span><span class="menu-meta">
+              {parentPath(folder)}
+            </span>
+          </span>
+        </button>
       {/each}
     </div>
   {/if}
@@ -249,8 +257,9 @@
           role="menuitem"
           class="menu-item"
           onclick={connectFromMenu}
-          ><Icon name="github" size={14} />GitHub verbinden …</button
         >
+          <Icon name="github" size={14} />GitHub verbinden …
+        </button>
       {:else if recentRepos.length}
         {#each recentRepos as repo (repoLabel(repo))}
           <button
@@ -260,11 +269,13 @@
             aria-label={`${repoLabel(repo)}${repo.private ? ' · privat' : ''}`}
             title={repo.description || undefined}
             onclick={() => choose(repoLabel(repo))}
-            ><Icon name={repo.private ? 'lock' : 'repo'} size={14} /><span
-              class="repo-label"
-              ><span class="repo-owner">{repo.owner}/</span>{repo.name}</span
-            ></button
           >
+            <Icon name={repo.private ? 'lock' : 'repo'} size={14} /><span
+              class="repo-label"
+            >
+              <span class="repo-owner">{repo.owner}/</span>{repo.name}
+            </span>
+          </button>
         {/each}
       {:else}
         <!-- No listing (yet): the way to the account instead of a dead row. -->
@@ -274,8 +285,9 @@
           class="menu-item"
           title="Keine Repositories geladen"
           onclick={connectFromMenu}
-          ><Icon name="github" size={14} />GitHub-Einstellungen …</button
         >
+          <Icon name="github" size={14} />GitHub-Einstellungen …
+        </button>
       {/if}
     </div>
   {/if}

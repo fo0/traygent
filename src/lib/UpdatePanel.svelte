@@ -83,8 +83,9 @@
         class="secondary-button"
         aria-disabled={busy ? 'true' : undefined}
         onclick={() => !busy && onCheck()}
-        ><Icon name="refresh" size={14} />Nach Updates suchen</button
-      >{/if}
+      >
+        <Icon name="refresh" size={14} />Nach Updates suchen
+      </button>{/if}
   </div>
   {#if !native}
     <p class="update-line">In der Demo nicht verfügbar.</p>
@@ -95,9 +96,9 @@
   {:else if info}
     <div class="update-release">
       <p class="update-title">
-        <strong>Version {info.version} verfügbar</strong>{#if published}<span
-            >{published}</span
-          >{/if}
+        <strong>Version {info.version} verfügbar</strong>{#if published}<span>
+            {published}
+          </span>{/if}
       </p>
       {#if bullets.length}<ul class="update-notes" aria-label="Änderungen">
           {#each bullets as bullet, index (index)}<li>{bullet}</li>{/each}
@@ -105,9 +106,9 @@
       <div class="update-phase" tabindex="-1" bind:this={phaseBox}>
         {#if phase === 'downloading'}
           <div class="update-progress" role="status">
-            <label for="update-download"
-              >Lädt …{percent === undefined ? '' : ` ${percent} %`}</label
-            >
+            <label for="update-download">
+              Lädt …{percent === undefined ? '' : ` ${percent} %`}
+            </label>
             {#if percent === undefined}<progress id="update-download"
               ></progress>{:else}<progress
                 id="update-download"
@@ -130,8 +131,9 @@
             disabled={busy}
             onclick={onInstall}
             bind:this={installButton}
-            >{error ? 'Erneut versuchen' : 'Installieren'}</button
           >
+            {error ? 'Erneut versuchen' : 'Installieren'}
+          </button>
         {/if}
       </div>
     </div>

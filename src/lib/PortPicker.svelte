@@ -74,16 +74,16 @@
   <div class="port-presets">
     {#each presets as preset (preset.port)}
       {@const entry = presetPort(preset.port)}
-      <label class="port-preset" title={`${entry} · ${preset.label}`}
-        ><input
+      <label class="port-preset" title={`${entry} · ${preset.label}`}>
+        <input
           type="checkbox"
           aria-label={`${preset.port} ${preset.label}`}
           checked={value.includes(entry)}
           onchange={(event) => toggle(entry, event.currentTarget.checked)}
-        /><span class="port-number">{preset.port}</span><span class="port-name"
-          >{preset.label}</span
-        ></label
-      >
+        /><span class="port-number">{preset.port}</span><span class="port-name">
+          {preset.label}
+        </span>
+      </label>
     {/each}
   </div>
   {#if custom.length}
@@ -95,16 +95,17 @@
           data-warn={exposed ? 'true' : undefined}
           title={exposed ? `${entry} · ${EXPOSED}` : undefined}
         >
-          <span class="mono">{entry}</span>{#if exposed}<span class="sr-only"
-              >, {EXPOSED}</span
-            >{/if}<button
+          <span class="mono">{entry}</span>{#if exposed}<span class="sr-only">
+              , {EXPOSED}
+            </span>{/if}<button
             type="button"
             class="port-remove"
             aria-label={`${entry} entfernen`}
             title="Entfernen"
             onclick={() => remove(entry, index)}
-            ><Icon name="close" size={11} /></button
           >
+            <Icon name="close" size={11} />
+          </button>
         </li>
       {/each}
     </ul>
@@ -135,8 +136,10 @@
       class="icon-button small"
       aria-label="Port hinzufügen"
       title="Hinzufügen (Enter)"
-      onclick={add}><Icon name="plus" size={14} /></button
+      onclick={add}
     >
+      <Icon name="plus" size={14} />
+    </button>
   </div>
   {#if problem}<p id={errorId} class="field-error">
       {problem}

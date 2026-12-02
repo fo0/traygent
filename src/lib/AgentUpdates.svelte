@@ -55,8 +55,10 @@
       type="button"
       class="secondary-button"
       aria-disabled={busy ? 'true' : undefined}
-      onclick={() => void update()}>Jetzt aktualisieren</button
+      onclick={() => void update()}
     >
+      Jetzt aktualisieren
+    </button>
   </div>
   <!-- Announces each state a row reaches, that row only: the row is rebuilt
        per state and time (an addition), the minute clock only changes text. -->
@@ -69,24 +71,26 @@
           <!-- Named by its parts, so the tooltip's detail is in the name. -->
           <li aria-labelledby="{id}-name {id}-state {id}-time">
             {#key `${status.state} ${status.at}`}
-              <span id="{id}-name" class="agent-update-name"
-                >{agentLabel(snapshot, status.agent)}</span
-              >
+              <span id="{id}-name" class="agent-update-name">
+                {agentLabel(snapshot, status.agent)}
+              </span>
               <span
                 id="{id}-state"
                 class="agent-update-state"
                 data-tone={state.tone}
                 title={state.title}
-                >{state.text}{#if state.detail}<span class="sr-only"
-                    >{` (${state.detail})`}</span
-                  >{/if}</span
               >
+                {state.text}{#if state.detail}<span class="sr-only">
+                    {` (${state.detail})`}
+                  </span>{/if}
+              </span>
               <time
                 id="{id}-time"
                 datetime={status.at}
                 title={dateTime(status.at)}
-                >{relativeTime(status.at, $minuteClock)}</time
               >
+                {relativeTime(status.at, $minuteClock)}
+              </time>
             {/key}
           </li>
         {/each}

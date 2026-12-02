@@ -84,34 +84,36 @@
   <h3 id="github-account-heading">Konto</h3>
   {#if account}
     <div class="github-account">
-      <span class="github-login"
-        ><Icon name="github" size={14} /><span
-          >{account.login} · {SOURCES[account.source]}</span
-        ></span
-      >
+      <span class="github-login">
+        <Icon name="github" size={14} /><span>
+          {account.login} · {SOURCES[account.source]}
+        </span>
+      </span>
       <span
         class="github-count"
         title={github.listedAt
           ? `Stand ${dateTime(github.listedAt)}`
           : undefined}
-        >{listing
-          ? 'Lädt …'
-          : plural(github.repos.length, 'Repo', 'Repos')}</span
       >
+        {listing ? 'Lädt …' : plural(github.repos.length, 'Repo', 'Repos')}
+      </span>
       <button
         type="button"
         class="text-button"
         aria-disabled={listing ? 'true' : undefined}
         onclick={() => void refresh()}
-        ><Icon name="refresh" size={13} />Aktualisieren</button
       >
+        <Icon name="refresh" size={13} />Aktualisieren
+      </button>
       <button
         type="button"
         class="text-button danger-text"
         bind:this={trigger}
         aria-expanded={confirming}
-        onclick={() => (confirming = true)}>Trennen</button
+        onclick={() => (confirming = true)}
       >
+        Trennen
+      </button>
     </div>
     {#if confirming}<InlineConfirm
         id="github-disconnect"

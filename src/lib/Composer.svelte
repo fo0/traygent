@@ -237,11 +237,12 @@
         : undefined}
       aria-keyshortcuts="Enter"
       title={startTitle}
-      >{#if target.kind === 'install'}Installieren …{:else}<Icon
+    >
+      {#if target.kind === 'install'}Installieren …{:else}<Icon
           name="play"
           size={12}
-        />{launching ? 'Startet …' : 'Starten'}{/if}</button
-    >
+        />{launching ? 'Startet …' : 'Starten'}{/if}
+    </button>
   </div>
   {#if refused && blocked}<p class="field-error composer-error" role="alert">
       {blocked}

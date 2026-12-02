@@ -28,10 +28,10 @@
   <h2 {id}>
     {#if icon}<Icon name={icon} size={13} />{/if}{title}
   </h2>
-  {#if count !== undefined && unit}<span class="section-count"
-      ><span aria-hidden="true">{count}</span><span class="sr-only"
-        >{plural(count, ...unit)}</span
-      ></span
-    >{/if}
+  {#if count !== undefined && unit}<span class="section-count">
+      <span aria-hidden="true">{count}</span><span class="sr-only">
+        {plural(count, ...unit)}
+      </span>
+    </span>{/if}
   {#if children}<span class="section-actions">{@render children()}</span>{/if}
 </div>

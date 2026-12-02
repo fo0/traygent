@@ -31,12 +31,12 @@
 </script>
 
 <div class="empty-state">
-  {#if framed}<span class="empty-icon"
-      ><Icon name={icon} size={iconSize} /></span
-    >{:else}<Icon name={icon} size={iconSize} />{/if}
+  {#if framed}<span class="empty-icon">
+      <Icon name={icon} size={iconSize} />
+    </span>{:else}<Icon name={icon} size={iconSize} />{/if}
   <h3>{title}</h3>
   {#if text}<p>{text}</p>{/if}
-  {#if action}<button class="text-button" onclick={() => action.run()}
-      >{action.label}<Icon name={action.icon} size={14} /></button
-    >{/if}
+  {#if action}<button class="text-button" onclick={() => action.run()}>
+      {action.label}<Icon name={action.icon} size={14} />
+    </button>{/if}
 </div>

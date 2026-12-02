@@ -92,8 +92,9 @@
           class="secondary-button"
           aria-disabled={autostart.busy ? 'true' : undefined}
           onclick={() => void autostart.read()}
-          ><Icon name="refresh" size={14} />Status prüfen</button
         >
+          <Icon name="refresh" size={14} />Status prüfen
+        </button>
         {#if vetoed}
           <button
             type="button"
@@ -101,15 +102,17 @@
             aria-disabled={autostart.busy ? 'true' : undefined}
             onclick={() =>
               !autostart.busy && void autostart.openWindowsSettings()}
-            >Windows-Autostart öffnen</button
           >
+            Windows-Autostart öffnen
+          </button>
           {#if autostart.current?.registered}<button
               type="button"
               class="text-button"
               aria-disabled={autostart.busy ? 'true' : undefined}
               onclick={() => !autostart.busy && void autostart.remove()}
-              >Autostarteintrag entfernen</button
-            >{/if}
+            >
+              Autostarteintrag entfernen
+            </button>{/if}
         {/if}
       </div>
     {/if}

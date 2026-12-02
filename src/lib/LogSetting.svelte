@@ -49,8 +49,10 @@
     {#if native}<button
         type="button"
         class="secondary-button"
-        onclick={() => void open()}>Ordner öffnen</button
-      >{/if}
+        onclick={() => void open()}
+      >
+        Ordner öffnen
+      </button>{/if}
   </div>
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}
 </section>

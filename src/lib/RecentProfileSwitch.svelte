@@ -37,12 +37,13 @@
     value={profiles.value}
     {disabled}
     {onChange}
-    >{#snippet lead()}<Icon
+  >
+    {#snippet lead()}<Icon
         name="users"
         size={14}
       />{/snippet}{#snippet itemLead(item)}<ProfileGlyph
         id={item.id}
         mark={item.mark ?? ''}
-      />{/snippet}</Dropdown
-  >
+      />{/snippet}
+  </Dropdown>
 </span>

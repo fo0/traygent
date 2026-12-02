@@ -243,7 +243,8 @@
         aria-controls="settings-panel"
         tabindex={tab === item.id ? 0 : -1}
         onclick={() => (tab = item.id)}
-        ><Icon
+      >
+        <Icon
           name={item.icon}
           size={14}
         />{item.label}{#if badges[item.id]}<span
@@ -252,8 +253,8 @@
             role="img"
             aria-label={badges[item.id]?.text}
             title={badges[item.id]?.text}
-          ></span>{/if}</button
-      >
+          ></span>{/if}
+      </button>
     {/each}
   </div>
   <div
@@ -305,8 +306,10 @@
       type="button"
       class="secondary-button"
       disabled={draft.busy}
-      onclick={() => onClose()}>Abbrechen</button
-    ><!-- Off via aria-disabled: it keeps focus while saving. --><button
+      onclick={() => onClose()}
+    >
+      Abbrechen
+    </button><!-- Off via aria-disabled: it keeps focus while saving. --><button
       type="button"
       class="primary-button"
       aria-disabled={saveBlocked ? 'true' : undefined}
@@ -319,7 +322,8 @@
             ? 'Speichern (Strg+S)'
             : 'Keine Änderungen'}
       onclick={() => void save()}
-      >{saving ? 'Wird gespeichert …' : 'Speichern'}</button
     >
+      {saving ? 'Wird gespeichert …' : 'Speichern'}
+    </button>
   </div>
 </Modal>

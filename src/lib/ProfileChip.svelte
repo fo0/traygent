@@ -49,12 +49,13 @@
     {onChange}
     {title}
     {onEnter}
-    >{#snippet lead()}<ProfileGlyph
+  >
+    {#snippet lead()}<ProfileGlyph
         id={value}
         mark={profileMarkText(chosen ?? { label })}
       />{/snippet}{#snippet itemLead(item)}<ProfileGlyph
         id={item.id}
         mark={item.mark ?? ''}
-      />{/snippet}</Dropdown
-  >
+      />{/snippet}
+  </Dropdown>
 </span>

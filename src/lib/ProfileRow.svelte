@@ -160,13 +160,18 @@
       title={problem || (open ? 'Details schließen' : 'Details')}
       bind:this={toggle}
       onclick={onToggle}
-      ><Icon name="down" size={12} /><span class="profile-glyph"
-        ><ProfileGlyph {id} {mark} /></span
-      ><span class="profile-name" data-invalid={problem ? 'true' : undefined}
-        >{shown}</span
-      >{#if problem}<span id={`${detail}-why`} class="sr-only">{problem}</span
-        >{/if}</button
     >
+      <Icon name="down" size={12} /><span class="profile-glyph">
+        <ProfileGlyph {id} {mark} />
+      </span><span
+        class="profile-name"
+        data-invalid={problem ? 'true' : undefined}
+      >
+        {shown}
+      </span>{#if problem}<span id={`${detail}-why`} class="sr-only">
+          {problem}
+        </span>{/if}
+    </button>
     {#if status}<span
         class="profile-dot"
         data-in={status.signedIn ? 'true' : undefined}
@@ -178,14 +183,18 @@
     <span
       class="profile-account"
       data-out={row.out ? 'true' : undefined}
-      title={row.title}>{row.text}</span
+      title={row.title}
     >
+      {row.text}
+    </span>
     {#if status?.syncError}<span
         class="profile-warn"
         role="img"
         aria-label={`Abgleich fehlgeschlagen: ${status.syncError}`}
-        title={status.syncError}><Icon name="warning" size={13} /></span
-      >{/if}
+        title={status.syncError}
+      >
+        <Icon name="warning" size={13} />
+      </span>{/if}
     {#if acting}<!-- One element for both states, so the focus stays. --><button
         type="button"
         class={running
@@ -202,11 +211,9 @@
         bind:this={action}
         onclick={press}
         onkeydown={(event) => repeatKey(event) && event.preventDefault()}
-        >{#if running}<Icon
-            name="refresh"
-            size={14}
-          />{:else}Anmelden{/if}</button
-      >{/if}
+      >
+        {#if running}<Icon name="refresh" size={14} />{:else}Anmelden{/if}
+      </button>{/if}
     {#if tile}<button
         type="button"
         class="icon-button small profile-tile"
@@ -215,21 +222,26 @@
         aria-disabled={tileLocked ? 'true' : undefined}
         title={tileTitle}
         onclick={() => !tileLocked && onTile?.(!tile.on)}
-        ><Icon name="gauge" size={14} /></button
-      >{/if}
+      >
+        <Icon name="gauge" size={14} />
+      </button>{/if}
     {#if index < 0}<span class="profile-slot" aria-hidden="true"
       ></span>{:else}<button
         type="button"
         class="icon-button small profile-remove"
         aria-label={`${shown} entfernen`}
         title="Entfernen"
-        onclick={remove}><Icon name="trash" size={14} /></button
-      >{/if}
+        onclick={remove}
+      >
+        <Icon name="trash" size={14} />
+      </button>{/if}
   </div>
   {#if open}<div id={detail} class="field-grid profile-detail">
       {#if index < 0}<span class="field-label">Name</span><span
-          class="profile-value">{label}</span
-        >{:else}<label for={`${detail}-name`}>Name</label>
+          class="profile-value"
+        >
+          {label}
+        </span>{:else}<label for={`${detail}-name`}>Name</label>
         <div class="field-cell">
           <input
             id={`${detail}-name`}
@@ -269,30 +281,38 @@
       <span class="field-label">Konto</span><span
         class="profile-value profile-account-value"
         data-out={status?.signedIn ? undefined : 'true'}
-        ><span>{account}</span>{#if status?.signedIn}<button
+      >
+        <span>{account}</span>{#if status?.signedIn}<button
             type="button"
             class="text-button"
             aria-label={`${shown} neu anmelden`}
             aria-disabled={blocked || running ? 'true' : undefined}
             title="Im Browser anmelden"
             onclick={() => !blocked && !running && onLogin()}
-            >Neu anmelden</button
-          >{/if}</span
-      >
-      {#if status?.organization}<span class="field-label">Organisation</span
-        ><span class="profile-value">{status.organization}</span>{/if}
-      {#if status?.signedIn && status.plan}<span class="field-label">Abo</span
-        ><span class="profile-value">{planLabel(status.plan)}</span>{/if}
+          >
+            Neu anmelden
+          </button>{/if}
+      </span>
+      {#if status?.organization}<span class="field-label">
+          Organisation
+        </span><span class="profile-value">{status.organization}</span>{/if}
+      {#if status?.signedIn && status.plan}<span class="field-label">
+          Abo
+        </span><span class="profile-value">{planLabel(status.plan)}</span>{/if}
       <span class="field-label">Ordner</span><CopyField
         value={status?.dir || profileFolder(agent, id)}
         label={`Ordner von ${shown}`}
       />
       {#if status?.syncedAt}<span class="field-label">Abgeglichen</span><span
-          class="profile-value">{dateTime(status.syncedAt)}</span
-        >{/if}
+          class="profile-value"
+        >
+          {dateTime(status.syncedAt)}
+        </span>{/if}
       {#if status?.syncError}<span class="field-label">Abgleich</span><span
           class="profile-value"
-          data-warn="true">{status.syncError}</span
-        >{/if}
+          data-warn="true"
+        >
+          {status.syncError}
+        </span>{/if}
     </div>{/if}
 </li>
