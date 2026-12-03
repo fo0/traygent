@@ -58,13 +58,12 @@ export function agentsProblem(settings: Shown) {
 /**
  * The agents Settings → „Agenten“ lists: the staged shown ones, plus
  * `pinned` — the hidden agent the dialog opened at (the install flow from a
- * „Workspaces“ row) — while it is selected.
+ * „Workspaces“ row) — for as long as the dialog is open, so its staged
+ * fields stay reachable.
  */
 export function listedAgents(
   shown: readonly AgentId[],
-  selected: AgentId,
   pinned: AgentId | null,
 ): AgentId[] {
-  const extra = pinned !== null && pinned === selected ? [pinned] : [];
-  return normalizeAgents([...shown, ...extra]);
+  return normalizeAgents(pinned === null ? shown : [...shown, pinned]);
 }

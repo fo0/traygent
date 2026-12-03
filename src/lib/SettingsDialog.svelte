@@ -86,7 +86,7 @@
   let agent = $state<AgentId>(
     untrack(() => initialAgent ?? snapshot.settings.defaultAgent),
   );
-  /** Opened at a hidden agent: „Agenten“ lists it while it stays selected. */
+  /** Opened at a hidden agent: „Agenten“ lists it while the dialog is open. */
   const pinned = untrack(() =>
     shownAgents(snapshot.settings.shownAgents).includes(agent) ? null : agent,
   );
@@ -98,7 +98,7 @@
     ),
   );
   /** Hiding the selected agent moves „Agenten“ to the first one listed. */
-  const listed = $derived(listedAgents(draft.value.shownAgents, agent, pinned));
+  const listed = $derived(listedAgents(draft.value.shownAgents, pinned));
   const selected = $derived(listed.includes(agent) ? agent : listed[0]!);
   let error = $state('');
   // In the draft: an add at once (#37) and this save or a close wait for each other.

@@ -64,17 +64,13 @@ describe('shown agents', () => {
     });
   });
 
-  it('lists a hidden agent in „Agenten“ only while it is the pinned selection', () => {
-    expect(listedAgents(['claude', 'codex'], 'opencode', 'opencode')).toEqual([
+  it('lists a hidden agent in „Agenten“ only when the dialog opened at it', () => {
+    expect(listedAgents(['claude', 'codex'], 'opencode')).toEqual([
       'claude',
       'opencode',
       'codex',
     ]);
-    expect(listedAgents(['claude', 'codex'], 'claude', 'opencode')).toEqual([
-      'claude',
-      'codex',
-    ]);
-    expect(listedAgents(['claude', 'codex'], 'opencode', null)).toEqual([
+    expect(listedAgents(['claude', 'codex'], null)).toEqual([
       'claude',
       'codex',
     ]);

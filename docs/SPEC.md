@@ -185,7 +185,7 @@ Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern�
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
-  dialog was opened at, while it stays selected; hiding the selected one moves to the first
+  dialog was opened at, until it closes; hiding the selected one moves to the first
   shown) —, opening with „Kontingent“: the staged switch „Kontingent
   abfragen“ (`settings.quotaReads`, default off for Claude Code and Codex, on for OpenCode;
   tooltip for Claude Code „Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses
