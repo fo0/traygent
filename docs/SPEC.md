@@ -440,7 +440,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   characters: „ßß“, „ﬃ“), else the label's first letter upper case; „Standard“
   keeps the person icon. `icon`: trimmed, blank = none (normalized away, so the JSON omits it and
   state files from before stay valid), at most 2 characters counted as characters, not bytes
-  („ÄÖ“ is two), no control characters. Errors: „Profilkürzel für <Agent> ist zu lang (höchstens
+  („ÄÖ“ is two), no control or invisible format (`Cf`) characters. Errors: „Profilkürzel für <Agent> ist zu lang (höchstens
   2 Zeichen).“, „Profilkürzel für <Agent> enthält Steuerzeichen.“ (panel: „Höchstens 2
   Zeichen.“, „Keine Steuerzeichen.“). On load an invalid mark is dropped, its profile kept.
 - **Start** (Lokal and Docker, ADR-0012):

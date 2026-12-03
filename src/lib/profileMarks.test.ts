@@ -42,6 +42,8 @@ describe('a profile mark (#119)', () => {
     expect(iconProblem('')).toBe('');
     expect(iconProblem('abc')).toBe('Höchstens 2 Zeichen.');
     expect(iconProblem('a\u0007')).toBe('Keine Steuerzeichen.');
+    for (const invisible of ['\u200b', '\u202e', 'a\u00ad', '\u{e0041}'])
+      expect(iconProblem(invisible)).toBe('Keine Steuerzeichen.');
     expect(wideMark('T')).toBe(false);
     expect(wideMark('🚀')).toBe(false);
     expect(wideMark('TS')).toBe(true);

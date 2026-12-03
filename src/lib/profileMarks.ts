@@ -9,8 +9,10 @@ import type { AgentProfile } from './profileTypes';
 
 /** Characters (code points, not bytes or UTF-16 units) a mark may have. */
 export const MAX_ICON_CHARS = 2;
+// Control and invisible format (`Cf`) characters; a mark of them shows an
+// empty tile.
 // eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
 
 /** The first character of a label, upper case: a profile's default mark. */
 export function profileInitial(label: string) {
