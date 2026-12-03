@@ -105,7 +105,40 @@ fn validate_profile(agent: AgentId, profile: &AgentProfile) -> Result<(), String
     validate_icon(agent, profile.icon.as_deref())
 }
 
-/// A profile's mark, already normalized: none, or 1–2 characters without control characters.
+/// Unicode's format characters (general category `Cf`, Unicode 17): invisible, so a mark of
+/// them shows an empty tile (zero-width space, bidi controls, soft hyphen, tags).
+const FORMAT: &[(char, char)] = &[
+    ('\u{AD}', '\u{AD}'),
+    ('\u{600}', '\u{605}'),
+    ('\u{61C}', '\u{61C}'),
+    ('\u{6DD}', '\u{6DD}'),
+    ('\u{70F}', '\u{70F}'),
+    ('\u{890}', '\u{891}'),
+    ('\u{8E2}', '\u{8E2}'),
+    ('\u{180E}', '\u{180E}'),
+    ('\u{200B}', '\u{200F}'),
+    ('\u{202A}', '\u{202E}'),
+    ('\u{2060}', '\u{2064}'),
+    ('\u{2066}', '\u{206F}'),
+    ('\u{FEFF}', '\u{FEFF}'),
+    ('\u{FFF9}', '\u{FFFB}'),
+    ('\u{110BD}', '\u{110BD}'),
+    ('\u{110CD}', '\u{110CD}'),
+    ('\u{13430}', '\u{1343F}'),
+    ('\u{1BCA0}', '\u{1BCA3}'),
+    ('\u{1D173}', '\u{1D17A}'),
+    ('\u{E0001}', '\u{E0001}'),
+    ('\u{E0020}', '\u{E007F}'),
+];
+
+fn is_format(c: char) -> bool {
+    FORMAT
+        .iter()
+        .any(|&(first, last)| (first..=last).contains(&c))
+}
+
+/// A profile's mark, already normalized: none, or 1–2 characters without control or format
+/// characters.
 fn validate_icon(agent: AgentId, icon: Option<&str>) -> Result<(), String> {
     let Some(icon) = icon else {
         return Ok(());
@@ -119,7 +152,7 @@ fn validate_icon(agent: AgentId, icon: Option<&str>) -> Result<(), String> {
             "Profilkürzel für {name} ist zu lang (höchstens {MAX_ICON_CHARS} Zeichen)."
         ));
     }
-    if icon.chars().any(char::is_control) {
+    if icon.chars().any(|c| c.is_control() || is_format(c)) {
         return Err(format!("Profilkürzel für {name} enthält Steuerzeichen."));
     }
     Ok(())

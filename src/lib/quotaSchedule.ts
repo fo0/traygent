@@ -23,6 +23,12 @@ export const rateLimited = (
 ): quota is AgentQuota & { retryAfterSecs: number } =>
   typeof quota?.retryAfterSecs === 'number';
 
+/** The windows with a reset of their own: a 429 keeps them until it. */
+export const withReset = (windows: AgentQuota['windows']) =>
+  Object.fromEntries(
+    Object.entries(windows).filter(([, window]) => window?.resetAt != null),
+  );
+
 /**
  * The wait after the `streak`-th 429 in a row (from 1): 5, 10, 20, 40, then
  * 60 minutes, and never shorter than the provider's `Retry-After`.

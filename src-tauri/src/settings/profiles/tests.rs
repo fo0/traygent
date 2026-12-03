@@ -207,6 +207,14 @@ fn an_invalid_mark_is_refused_in_german() {
         refused("a\u{7}"),
         Err("Profilkürzel für Claude Code enthält Steuerzeichen.".into())
     );
+    // Invisible format characters (`Cf`) would show an empty tile.
+    for invisible in ["\u{200B}", "\u{202E}", "a\u{AD}", "\u{2066}", "\u{E0041}"] {
+        assert_eq!(
+            refused(invisible),
+            Err("Profilkürzel für Claude Code enthält Steuerzeichen.".into()),
+            "{invisible:?}"
+        );
+    }
     // Not normalized (a blank mark is none once normalized).
     assert_eq!(
         settings::validate(&with_icon(" ")),
