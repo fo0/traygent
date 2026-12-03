@@ -2,7 +2,12 @@ import type { Bridge } from './bridgeTypes';
 import { MINUTE, minuteClock } from './clock';
 import { atTime } from './format';
 import type { QuotaContext } from './quotaContexts';
-import { Backoff, ProviderQueue, rateLimited } from './quotaSchedule';
+import {
+  Backoff,
+  ProviderQueue,
+  rateLimited,
+  withReset,
+} from './quotaSchedule';
 import { DEFAULT_QUOTA_REFRESH_MINUTES, type AgentQuota } from './quotaTypes';
 import type { AgentId } from './types';
 
@@ -88,9 +93,15 @@ export class AgentQuotas {
   /** The reading of `agent`'s `profile`; without one, of its lead profile. */
   read(agent: AgentId, profile?: string) {
     const entry = this.#entry(agent, profile);
-    if (entry?.staleUntil && this.now >= entry.staleUntil && entry.result)
-      return { windows: {}, detail: entry.result.detail };
-    return entry?.result;
+    return entry && this.#visible(entry, this.now);
+  }
+
+  // Past `staleUntil` a failed read's kept windows go, a 429's keep those with a reset.
+  #visible({ result, staleUntil }: Entry, now: number) {
+    if (!result || staleUntil === undefined || now < staleUntil) return result;
+    return rateLimited(result)
+      ? { ...result, windows: withReset(result.windows) }
+      : { windows: {}, detail: result.detail };
   }
 
   updatedAt(agent: AgentId, profile?: string) {
@@ -226,10 +237,8 @@ export class AgentQuotas {
   // A failed read (no windows, only a detail; a switched-off read has neither) keeps the last good
   // windows with the new detail for a while; their own resets still expire them.
   #settle(entry: Entry, result: AgentQuota, now: number): AgentQuota {
-    const previous = entry.result?.windows ?? {};
-    const shown =
-      hasWindows(entry.result) &&
-      !(entry.staleUntil !== undefined && now >= entry.staleUntil);
+    const previous = this.#visible(entry, now)?.windows ?? {};
+    const shown = Object.keys(previous).length > 0;
     const fresh =
       entry.goodAt !== undefined && now < entry.goodAt + STALE_LIMIT;
     delete entry.staleUntil;
@@ -240,11 +249,9 @@ export class AgentQuotas {
     }
     if (rateLimited(result)) {
       this.#backoff.limited(entry.key, now, result.retryAfterSecs);
-      const windows = Object.fromEntries(
-        Object.entries(shown ? previous : {}).filter(
-          ([, window]) => window?.resetAt != null || fresh,
-        ),
-      );
+      const windows = fresh ? previous : withReset(previous);
+      // Windows without a reset go at the stale limit, however long the backoff.
+      if (fresh) entry.staleUntil = entry.goodAt! + STALE_LIMIT;
       // `#setNextRead` names the next attempt in the detail.
       return { ...result, windows };
     }

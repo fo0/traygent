@@ -208,6 +208,39 @@ describe('paced quota reads', () => {
     ).toBeNull();
   });
 
+  it('drops a window without a reset at the stale limit, however long the backoff', async () => {
+    vi.useFakeTimers();
+    const t0 = Date.now();
+    const reset = new Date(t0 + 24 * 60 * MINUTE).toISOString();
+    const week = { used: 40, resetAt: reset };
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({
+        detail: null,
+        windows: { week, sonnet: { used: 0, resetAt: null } },
+      })
+      .mockResolvedValue(limited(24 * 60 * 60));
+    const quotas = new AgentQuotas(get, () => 0);
+    quotas.follow([standard], 5);
+    await flush();
+    vi.setSystemTime(t0 + 10 * MINUTE);
+    quotas.refresh();
+    await flush();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(Object.keys(quotas.read('claude')!.windows)).toEqual([
+      'week',
+      'sonnet',
+    ]);
+    // A day of Retry-After: no read, yet the window without a reset goes.
+    vi.setSystemTime(t0 + 16 * MINUTE);
+    quotas.refresh();
+    await flush();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(quotas.read('claude')?.windows).toEqual({ week });
+    expect(quotas.read('claude')?.detail).toMatch(/^Zu viele Abfragen\./);
+    expect(quotas.updatedAt('claude')).toBe(t0);
+  });
+
   it('shows a 429 without earlier figures as its detail only', async () => {
     const get = vi.fn().mockResolvedValue(limited());
     const quotas = new AgentQuotas(get, () => 0);
