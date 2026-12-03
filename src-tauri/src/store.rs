@@ -150,6 +150,8 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
         default_env: field(object, "defaultEnv", defaults.default_env),
         environments: known_items(object.get("environments"))
             .unwrap_or_else(|| defaults.environments.clone()),
+        shown_agents: known_items(object.get("shownAgents"))
+            .unwrap_or_else(|| defaults.shown_agents.clone()),
         terminal: field(object, "terminal", defaults.terminal),
         shared_window: field(object, "sharedWindow", defaults.shared_window),
         agent_updates: field(object, "agentUpdates", defaults.agent_updates),

@@ -15,6 +15,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 ## Domain
 
 - **Agents** (`AgentId`): `claude` (Claude Code CLI), `opencode` (OpenCode V2), `codex` (OpenAI Codex CLI).
+  `settings.shownAgents` lists the ones the composer offers (default: all three, #132).
 - **Environments** (`EnvId`): `local` (CLI on the Windows host), `docker` (CLI in a container,
   workspace bind-mounted), `wsl` (reserved, shown disabled as „bald“ — not implemented).
   `settings.environments` lists the ones the composer offers (default: all three).
@@ -36,6 +37,13 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 2. **Neue Session** composer (one card, no prose), directly under the AppBar like RepoWatch's
    search field — no visible section heading; the section is named for assistive tech only and
    the checked agent is the page's focus landing:
+   - The agent row lists only the agents shown in Settings → Umgebung („Agenten“), in catalog
+     order; it stays with a single one, as its tile carries the quota. The selected agent is
+     always a shown one: a saved change that hides it switches to the default agent (its saved
+     options and default profile); „In Composer übernehmen“ of a recent whose agent is hidden
+     takes folder, environment and ports from it but the shown fallback agent with that agent's
+     saved defaults. Hidden agents get no quota read
+     ([ADR-0016](adr/0016-persisted-agent-visibility.md)).
    - The selected agent shows its name and environment status on the left. „Stand hh:mm“ on the
      right is the oldest successful quota read among its shown profiles. Hovering over it shows
      the refresh interval. Below, per shown profile (#94: the start profile plus those chosen
@@ -176,7 +184,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 
-- **Agenten**: per agent a section, opening with „Kontingent“: the staged switch „Kontingent
+- **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
+  dialog was opened at, until it closes; hiding the selected one moves to the first
+  shown) —, opening with „Kontingent“: the staged switch „Kontingent
   abfragen“ (`settings.quotaReads`, default off for Claude Code and Codex, on for OpenCode;
   tooltip for Claude Code „Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses
   Profils“, for Codex „Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte
@@ -249,10 +259,13 @@ button's tooltip names the key. The same holds for „Bearbeiten …“ of a „
   extra profile hides them; a list that is then invalid goes back to its saved value.
 - **Umgebung**: „Umgebungen“ — one checkbox per environment the composer shows (Lokal / Docker /
   WSL, all on by default; the last of Lokal and Docker cannot be turned off and says why in its
-  tooltip), default environment (one of the shown ones, WSL disabled; it moves to the first shown
-  one when its own is hidden, the row hides with a single one), default agent, terminal
+  tooltip), „Agenten“ — one checkbox per agent the composer shows (Claude Code / OpenCode / Codex,
+  all on by default; the last one cannot be turned off and says why in its tooltip), default
+  environment (one of the shown ones, WSL disabled; it moves to the first shown
+  one when its own is hidden, the row hides with a single one), default agent (likewise one of
+  the shown agents; it moves to the first shown one, the row hides with a single one), terminal
   (Windows Terminal / Konsole; with Windows Terminal, `sharedWindow` (default off) opens every
-  start as a tab of one window named `traygent`), Docker: image per agent (defaults from research), forward the connected Traygent account’s token to Git and gh in the container (off by default), „Docker-Socket durchreichen“ (`docker.socket`, off by default, tooltip
+  start as a tab of one window named `traygent`), Docker: image per shown agent (defaults from research), forward the connected Traygent account’s token to Git and gh in the container (off by default), „Docker-Socket durchreichen“ (`docker.socket`, off by default, tooltip
   only; _Docker socket_). Rust stores the list each once in `local` · `docker` · `wsl` order and
   refuses one without Lokal or Docker („Mindestens eine Umgebung muss aktiv sein.“, „WSL ist noch
   nicht verfügbar.“) or without the default („Die Standard-Umgebung ist deaktiviert.“); a
@@ -261,7 +274,15 @@ button's tooltip names the key. The same holds for „Bearbeiten …“ of a „
   readiness are hidden too, their values kept; unticking Docker resets each invalid Docker field to
   its saved value, valid edits stay staged; the default ports count as one field, so a list with a
   conflict resets as a whole
-  ([ADR-0007](adr/0007-persisted-environment-visibility.md)).
+  ([ADR-0007](adr/0007-persisted-environment-visibility.md)). The agent list works the same way
+  ([ADR-0016](adr/0016-persisted-agent-visibility.md)): Rust stores it each once in catalog
+  order and refuses an empty one („Mindestens ein Agent muss aktiv sein.“) or one without the
+  default agent („Der Standard-Agent ist ausgeblendet.“); a `state.json` without the field shows
+  all three, an unknown id is dropped, an empty list loads as all three and a hidden default as
+  the first shown agent. Unticking an agent resets each of its invalid fields (options, Docker
+  image, profiles, shared names) to its saved value, valid edits stay staged. Hiding is display
+  only: recents of a hidden agent restart unchanged; detection, quota commands and agent CLI
+  updates still cover it.
 - **GitHub**: the one account (`login · Token` / `login · gh CLI`, „Trennen“ with inline
   confirm, „Aktualisieren“ for the listing) or, without one, two ways to connect: „Lokale
   Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field

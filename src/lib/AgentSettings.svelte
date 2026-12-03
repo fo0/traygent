@@ -28,6 +28,7 @@
     quotas,
     draft,
     agent = $bindable(),
+    listed,
     demo,
     profiles,
     onInstall,
@@ -36,6 +37,8 @@
     quotas: AgentQuotas;
     draft: SettingsDraft;
     agent: AgentId;
+    /** The agents the picker offers, in catalog order (`listedAgents`). */
+    listed: AgentId[];
     demo: boolean;
     /** „Profile“: sign-in and sync, both immediate. */
     profiles: ProfileActions;
@@ -78,16 +81,18 @@
     [docker.text, docker.detail].filter(Boolean).join(' · '),
   );
   const agents = $derived<Segment<AgentId>[]>(
-    snapshot.catalog.map((item) => {
-      const state = agentStatus(snapshot, item.id, 'local')?.state;
-      return {
-        id: item.id,
-        label: item.label,
-        icon: AGENT_ICONS[item.id],
-        dot: state ?? 'unknown',
-        hint: `Lokal ${STATE_LABELS[state ?? 'unknown']}`,
-      };
-    }),
+    snapshot.catalog
+      .filter((item) => listed.includes(item.id))
+      .map((item) => {
+        const state = agentStatus(snapshot, item.id, 'local')?.state;
+        return {
+          id: item.id,
+          label: item.label,
+          icon: AGENT_ICONS[item.id],
+          dot: state ?? 'unknown',
+          hint: `Lokal ${STATE_LABELS[state ?? 'unknown']}`,
+        };
+      }),
   );
 
   let installing = $state(false);

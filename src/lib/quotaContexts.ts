@@ -1,5 +1,6 @@
 import { quotaReadOn, shownQuotaProfiles } from './quotaTypes';
 import { defaultProfile, DEFAULT_PROFILE, profileLabel } from './profiles';
+import { shownAgents } from './shownAgents';
 import type { AgentId, EnvId, Snapshot } from './types';
 
 /** One read the quota cache keeps: an agent's profile in an environment. */
@@ -52,7 +53,7 @@ export function tileProfiles(
 
 /**
  * The reads the panel keeps: every shown profile of the selected agent, the
- * saved default of each other agent whose read is on.
+ * saved default of each other shown agent whose read is on.
  */
 export function quotaContexts(
   snapshot: Snapshot,
@@ -61,8 +62,12 @@ export function quotaContexts(
   env: EnvId,
 ): QuotaContext[] {
   const { settings, profiles, catalog } = snapshot;
-  // An agent whose read is off gets no context, so the provider is never asked.
-  const reading = catalog.filter(({ id }) => quotaReadOn(settings, id));
+  // An agent whose read is off or that is hidden gets no context, so the
+  // provider is never asked.
+  const shown = shownAgents(settings.shownAgents);
+  const reading = catalog.filter(
+    ({ id }) => shown.includes(id) && quotaReadOn(settings, id),
+  );
   return reading.flatMap(({ id: agent }) =>
     tileProfiles(
       snapshot,

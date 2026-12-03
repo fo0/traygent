@@ -4,13 +4,14 @@
   import Icon from './Icon.svelte';
   import { AGENT_ICONS, ENVIRONMENTS, SOON } from './agents';
   import { NO_ENVIRONMENT, lastEnv } from './environments';
+  import { NO_AGENT, lastAgent } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, EnvId, Snapshot, TerminalId } from './types';
 
-  // „Umgebung“: which environments the composer offers, where and in which
-  // window a start runs by default, the Docker image per agent, the default
-  // ports and what a container gets from the host. Everything is staged until
-  // „Speichern“.
+  // „Umgebung“: which environments and agents the composer offers, where and
+  // in which window a start runs by default, the Docker image per shown agent,
+  // the default ports and what a container gets from the host. Everything is
+  // staged until „Speichern“.
   let { snapshot, draft }: { snapshot: Snapshot; draft: SettingsDraft } =
     $props();
   const settings = $derived(draft.value);
@@ -34,8 +35,14 @@
       : env === 'wsl'
         ? SOON
         : undefined;
+  const agentsProblem = $derived(draft.problem('shownAgents'));
+  /** The staged shown agents, in catalog order. */
+  const shown = $derived(
+    snapshot.catalog.filter((entry) => settings.shownAgents.includes(entry.id)),
+  );
+  /** The default is one of the shown agents; one alone needs no row. */
   const agents = $derived<Segment<AgentId>[]>(
-    snapshot.catalog.map((entry) => ({
+    shown.map((entry) => ({
       id: entry.id,
       label: entry.label,
       icon: AGENT_ICONS[entry.id],
@@ -94,6 +101,39 @@
           {envsProblem}
         </p>{/if}
     </div>
+    <span class="field-label" aria-hidden="true">Agenten</span>
+    <div class="field-cell">
+      <div
+        class="env-toggles"
+        role="group"
+        aria-label="Agenten"
+        aria-describedby={agentsProblem ? 'settings-agents-error' : undefined}
+      >
+        {#each snapshot.catalog as entry (entry.id)}
+          {@const locked = lastAgent(settings.shownAgents, entry.id)}
+          <!-- Locked via aria-disabled: it keeps its focus and its reason. -->
+          <label class="env-toggle" title={locked ? NO_AGENT : undefined}>
+            <input
+              type="checkbox"
+              checked={settings.shownAgents.includes(entry.id)}
+              aria-disabled={locked ? 'true' : undefined}
+              aria-describedby={locked
+                ? `settings-agent-${entry.id}-hint`
+                : undefined}
+              onclick={(event) => locked && event.preventDefault()}
+              onchange={(event) =>
+                draft.toggleAgent(entry.id, event.currentTarget.checked)}
+            /><Icon name={AGENT_ICONS[entry.id]} size={13} />{entry.label}
+          </label>
+          {#if locked}<span id={`settings-agent-${entry.id}-hint`} hidden>
+              {NO_AGENT}
+            </span>{/if}
+        {/each}
+      </div>
+      {#if agentsProblem}<p id="settings-agents-error" class="field-error">
+          {agentsProblem}
+        </p>{/if}
+    </div>
     {#if environments.length > 1}
       <span class="field-label" aria-hidden="true">Umgebung</span>
       <Segmented
@@ -104,14 +144,16 @@
         onChange={(value) => (draft.value.defaultEnv = value)}
       />
     {/if}
-    <span class="field-label" aria-hidden="true">Agent</span>
-    <Segmented
-      name="settings-default-agent"
-      label="Standard-Agent"
-      items={agents}
-      value={settings.defaultAgent}
-      onChange={(value) => (draft.value.defaultAgent = value)}
-    />
+    {#if agents.length > 1}
+      <span class="field-label" aria-hidden="true">Agent</span>
+      <Segmented
+        name="settings-default-agent"
+        label="Standard-Agent"
+        items={agents}
+        value={settings.defaultAgent}
+        onChange={(value) => (draft.value.defaultAgent = value)}
+      />
+    {/if}
     <span class="field-label" aria-hidden="true">Terminal</span>
     <Segmented
       name="settings-terminal"
@@ -142,7 +184,7 @@
       <Icon name="docker" size={15} />Docker
     </h3>
     <div class="field-grid">
-      {#each snapshot.catalog as entry (entry.id)}
+      {#each shown as entry (entry.id)}
         {@const problem = draft.problem(`docker.images.${entry.id}`)}
         <label class="label-icon" for={`docker-image-${entry.id}`}>
           <Icon name={AGENT_ICONS[entry.id]} size={13} />{entry.label}

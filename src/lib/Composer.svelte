@@ -90,36 +90,39 @@
     const detail = status?.detail ? ` · ${status.detail}` : '';
     return `${label}${version} · ${state}${detail}`;
   }
+  /** The shown agents; the row stays with one, its tile carries the quota. */
   const agents = $derived(
-    snapshot.catalog.map((item) => {
-      const status = agentStatus(snapshot, item.id, composer.env);
-      const active = item.id === composer.agent;
-      // The selected agent shows every chosen profile (#94), the others their default.
-      const readings = tileProfiles(
-        snapshot,
-        item.id,
-        active ? composer.profile : undefined,
-      ).map((profile) => ({
-        ...profile,
-        quota: quotas.read(item.id, profile.id),
-        updatedAt: quotas.updatedAt(item.id, profile.id),
-      }));
-      const view = quotaView(
-        readings,
-        active ? configuredQuotaBars(snapshot.settings, item.id) : ['week'],
-        quotas.now,
-        quotaReadOn(snapshot.settings, item.id),
-        quotaRefreshMinutes(snapshot.settings),
-      );
-      return {
-        id: item.id,
-        label: item.label,
-        dot: status?.state ?? ('unknown' as const),
-        active,
-        view,
-        hint: [agentHint(item.label, status), view.hint].join('\n'),
-      };
-    }),
+    snapshot.catalog
+      .filter((item) => composer.agents.includes(item.id))
+      .map((item) => {
+        const status = agentStatus(snapshot, item.id, composer.env);
+        const active = item.id === composer.agent;
+        // The selected agent shows every chosen profile (#94), the others their default.
+        const readings = tileProfiles(
+          snapshot,
+          item.id,
+          active ? composer.profile : undefined,
+        ).map((profile) => ({
+          ...profile,
+          quota: quotas.read(item.id, profile.id),
+          updatedAt: quotas.updatedAt(item.id, profile.id),
+        }));
+        const view = quotaView(
+          readings,
+          active ? configuredQuotaBars(snapshot.settings, item.id) : ['week'],
+          quotas.now,
+          quotaReadOn(snapshot.settings, item.id),
+          quotaRefreshMinutes(snapshot.settings),
+        );
+        return {
+          id: item.id,
+          label: item.label,
+          dot: status?.state ?? ('unknown' as const),
+          active,
+          view,
+          hint: [agentHint(item.label, status), view.hint].join('\n'),
+        };
+      }),
   );
   /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
   function envHint(env: EnvId, status: EnvStatus | undefined) {

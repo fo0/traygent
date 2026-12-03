@@ -158,6 +158,7 @@ export function demoSettings(): AppSettings {
     defaultAgent: 'claude',
     defaultEnv: 'local',
     environments: ['local', 'docker', 'wsl'],
+    shownAgents: ['claude', 'opencode', 'codex'],
     terminal: 'windowsTerminal',
     sharedWindow: false,
     agents: {

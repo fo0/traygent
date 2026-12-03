@@ -31,6 +31,11 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-11-04
 - **Decision:** `settings.environments` lists what the composer shows (default all three); display only — recents of a hidden environment still restart, Docker is still probed. Lokal or Docker must stay on, the default must be shown; unticking Docker resets its invalid fields. Detail: [ADR-0007](docs/adr/0007-persisted-environment-visibility.md).
 
+### Agents can be hidden
+
+- **Date:** 2026-12-03
+- **Decision:** `settings.shownAgents` lists what the composer offers (default all three, #132); display only — recents of a hidden agent still restart, detection, quota commands and CLI updates still cover it, the panel reads no quota for it. One must stay on, the default must be shown; unticking an agent resets its invalid fields. Detail: [ADR-0016](docs/adr/0016-persisted-agent-visibility.md).
+
 ### Agent profiles share everything but the sign-in
 
 - **Date:** 2026-11-13

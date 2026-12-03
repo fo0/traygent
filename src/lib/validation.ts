@@ -7,6 +7,7 @@
 import { envsProblem } from './environments';
 import { DOCKER_ONLY, portListProblem } from './ports';
 import { agentShare, shareProblems } from './profileShare';
+import { agentsProblem } from './shownAgents';
 import { validQuotaRefresh } from './quotaTypes';
 import { DEFAULT_PROFILE, profilesProblem } from './profiles';
 import type { AgentId, AppSettings, LaunchRequest } from './types';
@@ -130,6 +131,7 @@ export type SettingsField =
   | 'docker.ports'
   | 'app.quotaRefreshMinutes'
   | 'environments'
+  | 'shownAgents'
   | 'github.cloneRoot';
 
 /**
@@ -149,6 +151,8 @@ export function settingsProblems(
       'Eine ganze Zahl von 1 bis 60 eingeben.';
   const environments = envsProblem(settings);
   if (environments) problems.environments = environments;
+  const agents = agentsProblem(settings);
+  if (agents) problems.shownAgents = agents;
   for (const agent of Object.keys(settings.agents) as AgentId[]) {
     const options = settings.agents[agent];
     const args = argsProblem(options.extraArgs);

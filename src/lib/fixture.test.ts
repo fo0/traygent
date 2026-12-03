@@ -86,6 +86,7 @@ describe('golden snapshot fixture', () => {
           'defaultAgent',
           'defaultEnv',
           'environments',
+          'shownAgents',
           'terminal',
           'sharedWindow',
           'agents',
@@ -105,6 +106,7 @@ describe('golden snapshot fixture', () => {
       'settings',
     );
     expect(settings.quotaRefreshMinutes).toBe(15);
+    expect(settings.shownAgents).toEqual(AGENTS);
     // A fresh install has no extra profile and starts every agent with its own.
     for (const agent of AGENTS) {
       const id = agent as keyof typeof settings.profiles;

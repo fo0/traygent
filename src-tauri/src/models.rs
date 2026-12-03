@@ -397,6 +397,10 @@ pub struct AppSettings {
     /// can start a session (Lokal or Docker). A display preference: recents keep their
     /// environment and restart unchanged.
     pub environments: Vec<EnvId>,
+    /// The agents the composer offers, in [`AgentId::ALL`] order; at least one, the default
+    /// among them. A display preference (ADR-0016): recents keep their agent and restart
+    /// unchanged; detection, quota commands and CLI updates still cover every agent.
+    pub shown_agents: Vec<AgentId>,
     pub terminal: TerminalId,
     /// Windows Terminal only: every start opens a tab in the one window named `traygent`
     /// (`wt -w traygent`) instead of a new window. No effect on the console.
