@@ -100,6 +100,17 @@
       }
       return;
     }
+    // A shortcut (Ctrl+1 … Ctrl+9 starts a row) runs with the list closed;
+    // a bare modifier waits, AltGr (Ctrl+Alt) types.
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      key !== 'Control' &&
+      key !== 'Meta'
+    ) {
+      open = false;
+      return;
+    }
     if (key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

@@ -112,6 +112,24 @@ test('the switch works by keyboard; Escape closes and keeps the focus', async ({
   expect(await readCalls(page, 'launch_session')).toEqual([]);
 });
 
+test('Ctrl+digit with the list open closes it and starts that row once', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.goto('/');
+  const button = row(page, 'Notizen').getByRole('combobox', {
+    name: /^Profil wechseln/,
+  });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('listbox', { name: 'Profil' });
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Control+1');
+  await expect(list).toHaveCount(0);
+  await expect.poll(() => readCalls(page, 'launch_session')).toHaveLength(1);
+  expect(await readCalls(page, 'update_recent')).toEqual([]);
+});
+
 test('a row whose profile was removed is fixed from the switch', async ({
   page,
 }) => {
