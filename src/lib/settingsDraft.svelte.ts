@@ -1,3 +1,4 @@
+import { resetAgent, resetDocker } from './draftReset';
 import { toggleEnv } from './environments';
 import { errorMessage } from './format';
 import { rebase, same } from './jsonValues';
@@ -10,6 +11,7 @@ import {
   type QuotaMetric,
 } from './quotaTypes';
 import type { AgentId, AgentProfile, AppSettings, EnvId } from './types';
+import { toggleAgent } from './shownAgents';
 import { settingsProblems, type SettingsField } from './validation';
 
 /** Saves settings at once (`save_settings`); rejects with the German message. */
@@ -51,7 +53,10 @@ export class SettingsDraft {
   }
 
   /** Whether a field of this group is invalid, e.g. `docker`, or the field itself. */
-  invalidIn(group: 'app' | 'agents' | 'docker' | 'environments' | 'github') {
+  invalidIn(
+    group:
+      'app' | 'agents' | 'docker' | 'environments' | 'shownAgents' | 'github',
+  ) {
     return Object.keys(this.problems).some(
       (field) => field === group || field.startsWith(`${group}.`),
     );
@@ -70,15 +75,17 @@ export class SettingsDraft {
    */
   toggleEnv(env: EnvId, on: boolean) {
     toggleEnv(this.value, env, on);
-    if (env !== 'docker' || on) return;
-    const docker = this.value.docker;
-    for (const field of Object.keys(this.problems) as SettingsField[]) {
-      if (field === 'docker.ports') docker.ports = [...this.saved.docker.ports];
-      else if (field.startsWith('docker.images.')) {
-        const agent = field.slice('docker.images.'.length) as AgentId;
-        docker.images[agent] = this.saved.docker.images[agent];
-      }
-    }
+    if (env === 'docker' && !on)
+      resetDocker(this.value, this.saved, this.problems);
+  }
+
+  /**
+   * Shows or hides one agent (#132). Hiding it resets each of its invalid
+   * fields to the saved value and keeps the valid edits staged, like Docker.
+   */
+  toggleAgent(agent: AgentId, on: boolean) {
+    toggleAgent(this.value, agent, on);
+    if (!on) resetAgent(this.value, this.saved, this.problems, agent);
   }
 
   /** An add or „Speichern“ runs: the other one waits. */

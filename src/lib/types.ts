@@ -219,6 +219,12 @@ export interface AppSettings {
    * preference: recents keep their environment and restart unchanged.
    */
   environments: EnvId[];
+  /**
+   * The agents the composer offers, in catalog order; at least one, the
+   * default among them. A display preference (ADR-0016): recents keep their
+   * agent and restart unchanged.
+   */
+  shownAgents: AgentId[];
   terminal: TerminalId;
   /**
    * Windows Terminal only: every session opens as a new tab of one shared

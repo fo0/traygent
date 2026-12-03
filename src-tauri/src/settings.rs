@@ -8,6 +8,7 @@ use crate::{catalog, launch, ports};
 pub mod profiles;
 pub mod quota_profiles;
 pub mod share;
+pub mod shown_agents;
 
 /// Base image for every agent's container (docs/AGENT_RECIPES.md §4).
 pub const DEFAULT_IMAGE: &str = "node:22-trixie";
@@ -45,6 +46,7 @@ impl Default for AppSettings {
             default_agent: AgentId::Claude,
             default_env: EnvId::Local,
             environments: EnvId::ALL.to_vec(),
+            shown_agents: AgentId::ALL.to_vec(),
             terminal: Default::default(),
             shared_window: false,
             agents: PerAgent::from_fn(|_| LaunchOptions::default()),
@@ -77,6 +79,7 @@ pub fn normalize(mut settings: AppSettings) -> AppSettings {
         }
     }
     settings.environments = normalize_environments(&settings.environments);
+    shown_agents::normalize(&mut settings);
     // Canonical when valid; an invalid list stays as typed for `validate` to name.
     if let Ok(ports) = ports::normalize_ports(&settings.docker.ports) {
         settings.docker.ports = ports;
@@ -162,6 +165,7 @@ pub fn sanitize(settings: AppSettings) -> AppSettings {
             .find(|&env| can_start(env));
         settings.default_env = first.unwrap_or(defaults.default_env);
     }
+    shown_agents::sanitize(&mut settings);
     for agent in AgentId::ALL {
         let options = settings.agents.get_mut(agent);
         let fallback = LaunchOptions::default();
@@ -196,6 +200,7 @@ pub fn validate(settings: &AppSettings) -> Result<(), String> {
         return Err(WSL_SOON.into());
     }
     validate_environments(&settings.environments, settings.default_env)?;
+    shown_agents::validate(settings)?;
     if !QUOTA_REFRESH_MINUTES.contains(&settings.quota_refresh_minutes) {
         return Err(
             "Das Aktualisierungsintervall für Kontingente muss zwischen 1 und 60 Minuten liegen."

@@ -8,6 +8,7 @@ import {
   knownProfile,
   profilesApply,
 } from './profiles';
+import { shownAgent, shownAgents } from './shownAgents';
 import { classifyTarget, repoLabel, type Target } from './target';
 import type {
   AgentId,
@@ -36,7 +37,8 @@ export const recentTarget = (recent: RecentSession | undefined) =>
  * The „Neue Session“ form. It starts from the saved defaults (agent,
  * environment, the agent's options) and the newest recent target; what the
  * user changes here applies to the next start only and never to the defaults.
- * Its environment is always one the settings show (`environments.ts`).
+ * Its agent and environment are always ones the settings show
+ * (`shownAgents.ts`, `environments.ts`).
  */
 export class Composer {
   agent = $state<AgentId>('claude');
@@ -73,7 +75,7 @@ export class Composer {
     this.#snapshot = snapshot;
     const settings = snapshot.settings;
     if (!previous) {
-      this.agent = settings.defaultAgent;
+      this.agent = shownAgent(settings.defaultAgent, settings);
       this.env = shownEnv(settings.defaultEnv, settings.environments);
       this.resetOptions();
       this.resetPorts();
@@ -81,11 +83,15 @@ export class Composer {
     }
     if (settings.defaultAgent !== previous.defaultAgent)
       this.agent = settings.defaultAgent;
+    // A saved settings dialog may have hidden the selected agent.
+    const hidden = !shownAgents(settings.shownAgents).includes(this.agent);
+    this.agent = shownAgent(this.agent, settings);
     if (settings.defaultEnv !== previous.defaultEnv)
       this.env = settings.defaultEnv;
     // A saved settings dialog may have hidden the selected environment.
     this.env = shownEnv(this.env, settings.environments);
     if (
+      hidden ||
       settings.defaultAgent !== previous.defaultAgent ||
       !same(settings.agents[this.agent], previous.agents[this.agent])
     )
@@ -98,6 +104,11 @@ export class Composer {
       !knownProfile(settings, this.agent, this.profile)
     )
       this.profile = defaultProfile(settings, this.agent);
+  }
+
+  /** The agents the form offers, in catalog order. */
+  get agents() {
+    return shownAgents(this.#snapshot?.settings.shownAgents);
   }
 
   /** The environments the form offers, in display order. */
@@ -149,20 +160,25 @@ export class Composer {
 
   /**
    * „In Composer übernehmen“: that session's target, options and ports; a
-   * hidden environment becomes the first shown one.
+   * hidden environment becomes the first shown one. A hidden agent becomes
+   * the shown fallback with its own saved defaults and default profile, as
+   * the recent's options belong to another agent.
    */
   adopt(recent: RecentSession) {
-    this.agent = recent.agent;
-    this.env = shownEnv(recent.env, this.#snapshot?.settings.environments);
-    this.folder = recentTarget(recent);
-    this.options = { ...recent.options };
     const settings = this.#snapshot?.settings;
-    const profile = recent.profile ?? DEFAULT_PROFILE;
-    this.profile =
-      !settings || knownProfile(settings, recent.agent, profile)
-        ? profile
-        : defaultProfile(settings, recent.agent);
-    this.session = 'new';
+    this.agent = shownAgent(recent.agent, settings);
+    this.env = shownEnv(recent.env, settings?.environments);
+    this.folder = recentTarget(recent);
+    if (this.agent !== recent.agent) this.resetOptions();
+    else {
+      this.options = { ...recent.options };
+      const profile = recent.profile ?? DEFAULT_PROFILE;
+      this.profile =
+        !settings || knownProfile(settings, recent.agent, profile)
+          ? profile
+          : defaultProfile(settings, recent.agent);
+      this.session = 'new';
+    }
     // A Lokal or WSL session published none; Docker then starts from the defaults.
     if (recent.env === 'docker' && this.env === 'docker')
       this.ports = [...recent.ports];

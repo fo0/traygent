@@ -19,6 +19,7 @@
   import { SettingsDraft } from './settingsDraft.svelte';
   import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
   import { isSaveShortcut } from './shortcuts';
+  import { listedAgents, shownAgents } from './shownAgents';
   import { appliedTheme, applyTheme, rememberTheme } from './theme';
   import type { AgentId, AppSettings, Snapshot } from './types';
   import type { Updater } from './updater.svelte';
@@ -85,6 +86,10 @@
   let agent = $state<AgentId>(
     untrack(() => initialAgent ?? snapshot.settings.defaultAgent),
   );
+  /** Opened at a hidden agent: „Agenten“ lists it while it stays selected. */
+  const pinned = untrack(() =>
+    shownAgents(snapshot.settings.shownAgents).includes(agent) ? null : agent,
+  );
   // Later snapshots (a finished detection) refresh the probes only.
   const draft = new SettingsDraft(
     untrack(() => snapshot.settings),
@@ -92,6 +97,9 @@
       Object.fromEntries(snapshot.catalog.map((item) => [item.id, item.label])),
     ),
   );
+  /** Hiding the selected agent moves „Agenten“ to the first one listed. */
+  const listed = $derived(listedAgents(draft.value.shownAgents, agent, pinned));
+  const selected = $derived(listed.includes(agent) ? agent : listed[0]!);
   let error = $state('');
   // In the draft: an add at once (#37) and this save or a close wait for each other.
   const saving = $derived(draft.saving);
@@ -131,7 +139,9 @@
     ...(draft.invalidIn('agents') && {
       agents: { text: 'Ungültige Eingabe', tone: 'danger' },
     }),
-    ...((draft.invalidIn('docker') || draft.invalidIn('environments')) && {
+    ...((draft.invalidIn('docker') ||
+      draft.invalidIn('environments') ||
+      draft.invalidIn('shownAgents')) && {
       environment: { text: 'Ungültige Eingabe', tone: 'danger' },
     }),
     ...(draft.invalidIn('github') && {
@@ -269,7 +279,8 @@
         {snapshot}
         {quotas}
         {draft}
-        bind:agent
+        bind:agent={() => selected, (id) => (agent = id)}
+        {listed}
         {demo}
         {profiles}
         onInstall={install}

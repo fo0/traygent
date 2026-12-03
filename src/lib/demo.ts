@@ -37,6 +37,7 @@ import {
   settingsProblems,
 } from './validation';
 import { normalizeEnvs } from './environments';
+import { normalizeAgents } from './shownAgents';
 import { normalizePorts } from './ports';
 
 export type { Bridge } from './bridgeTypes';
@@ -135,6 +136,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       const saved = structuredClone(settings);
       saved.docker.ports = normalizePorts(saved.docker.ports);
       saved.environments = normalizeEnvs(saved.environments);
+      saved.shownAgents = normalizeAgents(saved.shownAgents);
       const profiles = demoProfiles(saved, data.catalog, data.profiles);
       change({ settings: saved, profiles });
       return copy();
