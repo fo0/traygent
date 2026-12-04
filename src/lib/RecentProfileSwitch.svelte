@@ -12,6 +12,7 @@
   // above the start's hit area (26-recent-rows.css), and a press that only
   // closes the list never starts the row (`menu.ts → pressClosedPopup`).
   // Off while a start runs: its `record_launch` would overwrite the pick.
+  // Off via `aria-disabled`, so a Ctrl+digit start keeps the focus here.
   let {
     id,
     profiles,
@@ -35,7 +36,7 @@
     title={profiles.name}
     items={profiles.items}
     value={profiles.value}
-    {disabled}
+    busy={disabled}
     {onChange}
   >
     {#snippet lead()}<Icon
