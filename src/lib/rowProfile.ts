@@ -17,7 +17,7 @@ import {
 } from './profiles';
 import type { RecentSession, Snapshot } from './types';
 
-export const SWITCH_PROFILE = 'Profil wechseln';
+const SWITCH_PROFILE = 'Profil wechseln';
 
 /** The row's profile switch; `null` where „Bearbeiten …“ shows no „Profil“. */
 export interface RowProfiles {
