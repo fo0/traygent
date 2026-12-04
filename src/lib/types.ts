@@ -3,18 +3,19 @@
  * This file is the contract: the Rust side mirrors it field by field, the
  * golden fixture `fixtures/snapshot.default.json` (written by a Rust test)
  * must satisfy `Snapshot`. Product rules: docs/SPEC.md. The agent-update,
- * GitHub, profile and desktop-shell groups live in sibling modules and are
- * re-exported here.
+ * GitHub, profile, settings and desktop-shell groups live in sibling modules
+ * and are re-exported here.
  */
 import type { AgentUpdateStatus } from './agentUpdateTypes';
 import type { GithubState } from './githubTypes';
-import type { AgentProfile, ProfileShare, ProfileStatus } from './profileTypes';
-import type { QuotaMetric } from './quotaTypes';
+import type { ProfileStatus } from './profileTypes';
+import type { AppSettings, PortPreset } from './settingsTypes';
 
 export type * from './agentUpdateTypes';
 export type * from './githubTypes';
 export type * from './profileTypes';
 export type * from './quotaTypes';
+export type * from './settingsTypes';
 export type * from './shellTypes';
 
 /** The coding agents Traygent starts. */
@@ -173,100 +174,6 @@ export interface EnvStatus {
   version?: string;
   detail?: string;
 }
-
-export interface DockerSettings {
-  /** Base image per agent. */
-  images: Record<AgentId, string>;
-  /** Forward the connected Traygent GitHub account's token as GH_TOKEN. */
-  ghToken: boolean;
-  /** Ports every new Docker session starts with; the composer can change them per start. */
-  ports: string[];
-  /**
-   * Mount the host Docker socket into every new Docker session, so the agent
-   * can drive the host's Docker (docs/SPEC.md → Docker socket).
-   */
-  socket: boolean;
-  /**
-   * Let mise supply the container's Linux Node for project version files and
-   * Claude's NVM hooks; off uses the Node of the chosen image. On by default.
-   */
-  manageNode: boolean;
-}
-
-/** A well-known dev-server port the panel offers as a checkbox. */
-export interface PortPreset {
-  /** Container and host port, e.g. 3000. */
-  port: number;
-  /** Frameworks that use it, e.g. „Next.js · Node“. */
-  label: string;
-}
-
-export interface GithubSettings {
-  /**
-   * Folder repositories are cloned into as `<cloneRoot>\<owner>\<name>`;
-   * `''` = `GithubState.defaultCloneRoot`.
-   */
-  cloneRoot: string;
-}
-
-export interface AppSettings {
-  defaultAgent: AgentId;
-  /** Always one of `environments`, never `wsl`. */
-  defaultEnv: EnvId;
-  /**
-   * The environments the composer offers, in `local` · `docker` · `wsl`
-   * order; at least one of them starts sessions (Lokal or Docker). A display
-   * preference: recents keep their environment and restart unchanged.
-   */
-  environments: EnvId[];
-  /**
-   * The agents the composer offers, in catalog order; at least one, the
-   * default among them. A display preference (ADR-0016): recents keep their
-   * agent and restart unchanged.
-   */
-  shownAgents: AgentId[];
-  terminal: TerminalId;
-  /**
-   * Windows Terminal only: every session opens as a new tab of one shared
-   * window (`wt -w traygent new-tab …`) instead of a window of its own.
-   */
-  sharedWindow: boolean;
-  /** Defaults per agent. */
-  agents: Record<AgentId, LaunchOptions>;
-  /** Enabled quota bars of the selected agent, in display order. Defaults to the week. */
-  quotaBars?: Partial<Record<AgentId, QuotaMetric[]>>;
-  /**
-   * Whether the agent's subscription quota is read at all (ADR-0014). Defaults
-   * to `QUOTA_READ_DEFAULTS`: off for Claude and Codex, on for OpenCode Go.
-   */
-  quotaReads?: Partial<Record<AgentId, boolean>>;
-  /** Minutes between visible-panel subscription quota reads; defaults to 15. */
-  quotaRefreshMinutes?: number;
-  /**
-   * Profile ids per agent the dashboard's quota tile shows (#94), at most
-   * `MAX_QUOTA_PROFILES`; the start profile is always shown. Read through
-   * `shownQuotaProfiles`; absent or empty = the start profile only.
-   */
-  quotaProfiles?: Partial<Record<AgentId, string[]>>;
-  docker: DockerSettings;
-  github: GithubSettings;
-  /** Update the local agent CLIs every 4 hours while no session uses them. */
-  agentUpdates: boolean;
-  /** Extra profiles per agent; `[]` for an agent without `profiles`. */
-  profiles: Record<AgentId, AgentProfile[]>;
-  /** The profile a start begins with: `default` or one of `profiles`. */
-  agentProfile: Record<AgentId, string>;
-  /** Extra shared names per agent; empty lists by default. */
-  profileShare: Record<AgentId, ProfileShare>;
-  /**
-   * The local log's level (#109, „Protokoll“); `debug` also opens a profile
-   * sign-in in the visible terminal (#41).
-   */
-  logLevel: LogLevel;
-}
-
-/** Mirrors `Level` in src-tauri/src/app_log.rs. */
-export type LogLevel = 'info' | 'debug';
 
 /** Mirrors `Snapshot` in src-tauri/src/models.rs; replaced wholesale on every change. */
 export interface Snapshot {
