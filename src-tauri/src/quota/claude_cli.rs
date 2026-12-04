@@ -13,6 +13,7 @@ use crate::launch::HiddenLogin;
 use crate::models::QuotaMetric;
 use crate::profiles::login::{hidden_command, watch_child, LoginEnd};
 use chrono::{DateTime, TimeZone};
+use std::fmt::Write as _;
 use std::io::Read;
 use std::path::Path;
 use std::process::Stdio;
@@ -235,13 +236,13 @@ fn lines(
         quota.windows.len()
     );
     for (metric, window) in &quota.windows {
-        debug.push_str(&format!(" {}={}", metric_name(*metric), window.used));
+        let _ = write!(debug, " {}={}", metric_name(*metric), window.used);
     }
     // A sign-in without a subscription is a lasting state, not a failure: like Codex's
     // signed-out read (`read_log.rs`) it stays at the debug level, with its reason.
     let lasting = quota.detail.as_deref() == Some(claude_usage::NO_SUBSCRIPTION);
     if lasting {
-        debug.push_str(&format!(" reason={}", claude_usage::NO_SUBSCRIPTION));
+        let _ = write!(debug, " reason={}", claude_usage::NO_SUBSCRIPTION);
     }
     let info = quota
         .detail

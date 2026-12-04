@@ -5,6 +5,7 @@
 //! detail are written — never the token, a header, the body or the sign-in file's path.
 use super::AgentQuota;
 use crate::models::AgentId;
+use std::fmt::Write as _;
 use std::time::Duration;
 
 /// What the provider answered, filled in by the fetch; empty when no request was sent
@@ -32,7 +33,7 @@ pub(super) fn lines(
         .map_or_else(|| "no-response".to_string(), |status| status.to_string());
     let mut debug = format!("{who} -> {status} {}ms", took.as_millis());
     if let Err(reason) = result {
-        debug.push_str(&format!(" reason={reason}"));
+        let _ = write!(debug, " reason={reason}");
     }
     let info = match (exchange.status, result) {
         (Some(429), _) => Some(format!(
