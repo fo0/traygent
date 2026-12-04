@@ -159,9 +159,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    tile's mark follows; a refusal shows as a notice. A row whose profile was removed is fixed
    here too; when that leaves the agent without an extra profile the switch goes and ▶ takes
    its focus. It is off while a start runs (the start's record of the row would overwrite the
-   pick), through `aria-disabled`, so a Ctrl+digit start keeps the focus on it. It sits above the start's hit area; a press that only closes its list starts
-   nothing, the keys are the dropdown's (Enter / Space / ↓ open, Escape closes, the focus stays
-   on the button).
+   pick), through `aria-disabled`, so a Ctrl+digit start keeps the focus on it. It sits above
+   the start's hit area; a press that only closes its list starts nothing, the keys are the
+   dropdown's (Enter / Space / ↓ open, Escape closes, the focus stays on the button).
    „Modell & Denken“ (#43, a `Segmented` at the top of „Bearbeiten …“, explanation in the
    tooltips): „Traygent“ (default) — every ▶ sends the stored model and thinking level as
    today; „Agent“ — ▶ sends `keepAgentModel: true` and the launch builder passes no model or
