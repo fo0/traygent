@@ -1,7 +1,7 @@
 /**
- * The settings group of the IPC contract: what `state.json` saves and the
- * Settings dialog edits. Re-exported by `types.ts`; Rust mirrors it in
- * src-tauri/src/models.rs.
+ * The settings group of the IPC contract: `AppSettings` (saved in
+ * `state.json`, edited in the Settings dialog), its parts and the Docker port
+ * presets. Re-exported by `types.ts`; Rust mirrors it in src-tauri/src/models.rs.
  */
 import type { AgentProfile, ProfileShare } from './profileTypes';
 import type { QuotaMetric } from './quotaTypes';
