@@ -38,8 +38,17 @@
 </script>
 
 {#if snapshot.recents.length}
-  <!-- ↑ / ↓, Home and End move between the rows' starts (rowStart.ts). -->
-  <ul class="recent-list" use:rowKeys>
+  <!-- ↑ / ↓, Home and End move between the rows' starts, Entf removes a row
+       (rowStart.ts). -->
+  <ul
+    class="recent-list"
+    use:rowKeys={{
+      onDelete: async (index) => {
+        const recent = snapshot.recents[index];
+        if (recent) await onRemove(recent);
+      },
+    }}
+  >
     {#each snapshot.recents as recent, index (recent.id)}
       <!-- A profile removed since is named so, never by its raw id (#61). -->
       {@const profileRemoved = recentProfileRemoved(snapshot.settings, recent)}
