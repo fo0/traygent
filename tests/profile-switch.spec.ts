@@ -221,3 +221,32 @@ test('the switch is off while a start runs, so the start cannot overwrite it', a
   ).toBeDisabled();
   expect(await readCalls(page, 'update_recent')).toEqual([]);
 });
+
+test('a start from the keyboard keeps the focus on the switch it turns off', async ({
+  page,
+}) => {
+  await installTauriMock<Snapshot, Record<string, never>>(
+    page,
+    (snapshot) => async (cmd) => {
+      if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
+      // The start never answers: it keeps running.
+      if (cmd === 'launch_session') return new Promise(() => {});
+      return null;
+    },
+    { arg: nativeSnapshot(), state: {} },
+  );
+  await page.goto('/');
+  const button = row(page, 'Notizen').getByRole('combobox', {
+    name: /^Profil wechseln/,
+  });
+  await button.focus();
+  await page.keyboard.press('Control+1');
+  await expect.poll(() => readCalls(page, 'launch_session')).toHaveLength(1);
+  // Off via aria-disabled: the focus never drops to <body> (WCAG 2.4.3).
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await button.click({ force: true });
+  await expect(page.getByRole('listbox', { name: 'Profil' })).toHaveCount(0);
+  expect(await readCalls(page, 'update_recent')).toEqual([]);
+});

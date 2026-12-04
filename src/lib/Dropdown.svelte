@@ -16,6 +16,7 @@
     onChange,
     title,
     disabled = false,
+    busy = false,
     variant = 'chip',
     onEnter,
     lead,
@@ -31,6 +32,11 @@
     onChange: (value: string) => void;
     title?: string | undefined;
     disabled?: boolean;
+    /**
+     * Off for a while (a start runs): `aria-disabled`, so a focused control
+     * keeps its focus; it neither opens nor picks.
+     */
+    busy?: boolean;
     /**
      * A composer chip, a full-width form field or a small icon button (a
      * „Workspaces“ row, issue 119; it needs a `glyph`).
@@ -62,13 +68,14 @@
   let typedAt = 0;
 
   function show(index = selected) {
+    if (busy) return;
     active = Math.max(0, Math.min(index, items.length - 1));
     open = items.length > 0;
   }
   function pick(index: number) {
     const item = items[index];
     open = false;
-    if (item && item.id !== value) onChange(item.id);
+    if (item && item.id !== value && !busy) onChange(item.id);
   }
   /** Type-ahead: the next option whose label starts with the typed text. */
   function seek(key: string, from: number) {
@@ -155,6 +162,7 @@
     data-value={value}
     {title}
     {disabled}
+    aria-disabled={busy ? 'true' : undefined}
     onclick={() => (open ? (open = false) : show())}
     onkeydown={keydown}
     onblur={() => {
