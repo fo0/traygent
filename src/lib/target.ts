@@ -45,6 +45,35 @@ export function classifyTarget(input: string): Target {
   return repo ? { kind: 'repo', repo } : { kind: 'search', query: text };
 }
 
+/**
+ * Pasted text without the double quotes around it, as Explorer's „Als Pfad
+ * kopieren“ (Ctrl+Shift+C) copies a path; null when there are none to strip.
+ */
+export function unquotedPaste(text: string): string | null {
+  return /^\s*"([^"]*[^"\s][^"]*)"\s*$/.exec(text)?.[1]?.trim() ?? null;
+}
+
+/**
+ * Paste handler of the folder field: a quoted path lands without its quotes,
+ * as if typed (one `input` event); any other paste stays the browser's.
+ */
+export function pasteUnquoted(
+  event: ClipboardEvent & { currentTarget: HTMLInputElement },
+) {
+  const text = unquotedPaste(event.clipboardData?.getData('text/plain') ?? '');
+  if (text === null) return;
+  event.preventDefault();
+  const field = event.currentTarget;
+  const end = field.value.length;
+  field.setRangeText(
+    text,
+    field.selectionStart ?? end,
+    field.selectionEnd ?? end,
+    'end',
+  );
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 /** Why the native side would refuse this repository; empty when valid. */
 export function repoProblem(repo: RepoRef) {
   return repoRef(repo.owner, repo.name)?.name === repo.name

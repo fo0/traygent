@@ -7,6 +7,7 @@
     classifyTarget,
     matchFolders,
     matchRepos,
+    pasteUnquoted,
     repoLabel,
   } from './target';
   import type { RepoSummary } from './types';
@@ -167,6 +168,7 @@
       active = 0;
     }}
     onkeydown={keydown}
+    onpaste={pasteUnquoted}
     onfocus={() => onFocus()}
     onblur={() => {
       // A press elsewhere that closes the suggestions does nothing else.

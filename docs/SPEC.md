@@ -365,6 +365,9 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   `<owner>/<repo>` (exactly one `/`) → repository; empty → nothing;
   anything else → search. Owner: 1–39 of `A-Za-z0-9-`, no leading/trailing `-`; name: 1–100 of
   `A-Za-z0-9._-`, not `.`/`..`, a `.git` suffix dropped. Test vectors: `fixtures/targets.json`.
+- A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
+  kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed
+  quotes and any other paste stay as they are.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
   picks, Esc closes). A picked suggestion becomes `owner/name`. Without an account the list

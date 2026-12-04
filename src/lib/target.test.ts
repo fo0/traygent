@@ -9,6 +9,7 @@ import {
   matchRepos,
   repoLabel,
   targetProblem,
+  unquotedPaste,
   type Target,
 } from './target';
 import type { GithubState, RepoSummary } from './types';
@@ -76,6 +77,32 @@ const repo = (owner: string, name: string): RepoSummary => ({
   owner,
   name,
   private: false,
+});
+
+describe('unquotedPaste', () => {
+  it("strips the quotes of Explorer's „Als Pfad kopieren“", () => {
+    expect(unquotedPaste('"C:\\Users\\demo\\Mein Projekt"')).toBe(
+      'C:\\Users\\demo\\Mein Projekt',
+    );
+    expect(unquotedPaste(' "\\\\server\\share\\app"\r\n')).toBe(
+      '\\\\server\\share\\app',
+    );
+    expect(unquotedPaste('" owner/repo "')).toBe('owner/repo');
+  });
+
+  it('leaves everything else to the browser', () => {
+    for (const text of [
+      'C:\\dev\\app',
+      '"C:\\dev\\app',
+      'C:\\dev\\app"',
+      '""',
+      '"  "',
+      '"C:\\a" "C:\\b"',
+      'say "hi"',
+      '',
+    ])
+      expect(unquotedPaste(text), text).toBeNull();
+  });
 });
 
 describe('matchFolders', () => {

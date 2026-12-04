@@ -203,6 +203,40 @@ test('Entf on a row’s start removes it once; „Rückgängig“ puts it back',
   await expect(start(last!)).toBeFocused();
 });
 
+test('a quoted path pastes into the folder field without its quotes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const folder = composer(page).getByRole('combobox', {
+    name: 'Ordner oder Repo',
+  });
+  const paste = (text: string) =>
+    folder.evaluate((field, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      field.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }, text);
+  await folder.focus();
+  // Explorer's „Als Pfad kopieren“ (Ctrl+Shift+C) quotes the path.
+  await paste('"C:\\Users\\demo\\Mein Projekt"');
+  await expect(folder).toHaveValue('C:\\Users\\demo\\Mein Projekt');
+  await folder.press('Enter');
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Claude Code gestartet (Demo).' }),
+  ).toBeVisible();
+  await expect(rows(page).first().locator('.recent-name')).toHaveText(
+    'Mein Projekt',
+  );
+});
+
 test('„Pfad kopieren“ puts the folder on the clipboard', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
