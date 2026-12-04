@@ -1,3 +1,5 @@
+import { focusLost, landing } from './focus';
+
 /*
  * One start per press for a „Workspaces“ row. The whole row starts its session
  * (owner request, #17), so the second click of a double-click, a held Enter
@@ -93,17 +95,37 @@ export function typeaheadRow(
   return null;
 }
 
+export interface RowKeyOptions {
+  /** Entf on the start of row `index` (0-based): removes that row. */
+  onDelete?: (index: number) => Promise<void>;
+}
+
 /**
  * Svelte action for the „Workspaces“ list: on a row's start, ↑ / ↓, Home and
  * End move focus to another row's start instead of scrolling, and typed
  * letters move it to the next row whose folder name starts with them (a
  * Space in the middle of such a search belongs to it and never starts the
- * row). Keys with a modifier pass, and „⋯“ keeps its own keys (its arrow
- * keys open its menu).
+ * row). Entf removes the row like its „Entfernen“ — once per press, one
+ * removal at a time — and focus moves on to the neighbouring row's start.
+ * Keys with a modifier pass, and „⋯“ keeps its own keys (its arrow keys open
+ * its menu).
  */
-export function rowKeys(node: HTMLElement) {
+export function rowKeys(node: HTMLElement, options: RowKeyOptions = {}) {
   let typed = '';
   let typedAt = -Infinity;
+  let actions = options;
+  let removing = false;
+  /** Removes row `index`; focus follows only when it went with the row. */
+  const remove = (starts: HTMLElement[], index: number) => {
+    const target = starts[index]!;
+    const next = starts[index + 1] ?? starts[index - 1];
+    removing = true;
+    void actions.onDelete?.(index).finally(() => {
+      removing = false;
+      if (target.isConnected || !focusLost()) return;
+      (next?.isConnected ? next : landing())?.focus();
+    });
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     // Shift only types capitals into the search; Shift with ↑ / ↓ still passes.
@@ -113,6 +135,12 @@ export function rowKeys(node: HTMLElement) {
       return;
     const starts = [...node.querySelectorAll<HTMLElement>('.recent-start')];
     const current = starts.indexOf(target);
+    if (event.key === 'Delete' && !event.shiftKey && actions.onDelete) {
+      event.preventDefault();
+      // A held Entf removes one row, never the rows that move up after it.
+      if (!event.repeat && !removing) remove(starts, current);
+      return;
+    }
     const now = Date.now();
     const searching = now - typedAt < TYPEAHEAD_RESET;
     if (event.key.length === 1 && (event.key !== ' ' || (searching && typed))) {
@@ -135,6 +163,9 @@ export function rowKeys(node: HTMLElement) {
   };
   node.addEventListener('keydown', onKey);
   return {
+    update(next: RowKeyOptions = {}) {
+      actions = next;
+    },
     destroy() {
       node.removeEventListener('keydown', onKey);
     },

@@ -160,6 +160,49 @@ test('„Entfernen“ offers „Rückgängig“, which puts the row back', async
   await expect(notice).toHaveCount(0);
 });
 
+test('Entf on a row’s start removes it once; „Rückgängig“ puts it back', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const start = (name: string) => row(page, name).locator('.recent-start');
+  await expect(
+    rows(page).first().getByRole('menuitem', { name: 'Entfernen' }),
+  ).toHaveCount(0);
+  await start('kunden-portal').focus();
+  // A held Entf removes one row, never the rows that move up after it.
+  await page.keyboard.down('Delete');
+  await page.keyboard.down('Delete');
+  await page.keyboard.up('Delete');
+  await expect(rows(page)).toHaveCount(5);
+  await expect(row(page, 'kunden-portal')).toHaveCount(0);
+  // Focus moved on to the next row's start, never to <body>.
+  await expect(start('agent-tools')).toBeFocused();
+  const notice = page
+    .getByRole('status')
+    .filter({ hasText: 'Aus „Workspaces“ entfernt.' });
+  await notice.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page).nth(2).locator('.recent-name')).toHaveText(
+    'kunden-portal',
+  );
+  // „⋯“ and modified presses keep Entf for themselves.
+  await rows(page)
+    .first()
+    .getByRole('button', { name: /^Aktionen für / })
+    .focus();
+  await page.keyboard.press('Delete');
+  await rows(page).first().locator('.recent-start').focus();
+  await page.keyboard.press('Shift+Delete');
+  await page.keyboard.press('Control+Delete');
+  await expect(rows(page)).toHaveCount(6);
+  // The last row hands focus to the row above.
+  const last = await rows(page).nth(4).locator('.recent-name').textContent();
+  await rows(page).last().locator('.recent-start').focus();
+  await page.keyboard.press('Delete');
+  await expect(rows(page)).toHaveCount(5);
+  await expect(start(last!)).toBeFocused();
+});
+
 test('„Pfad kopieren“ puts the folder on the clipboard', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');

@@ -129,7 +129,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    warning colour) — each with its German label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
    starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen with 8 s „Rückgängig“) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
