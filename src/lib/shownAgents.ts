@@ -8,7 +8,7 @@
 import type { AgentId, AppSettings } from './types';
 
 /** Catalog order (`AgentId::ALL`). */
-export const AGENT_ORDER: readonly AgentId[] = ['claude', 'opencode', 'codex'];
+const AGENT_ORDER: readonly AgentId[] = ['claude', 'opencode', 'codex'];
 export const NO_AGENT = 'Mindestens ein Agent muss aktiv sein.';
 const DEFAULT_AGENT_OFF = 'Der Standard-Agent ist ausgeblendet.';
 

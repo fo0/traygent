@@ -73,20 +73,24 @@ describe('startState', () => {
   const snapshot = demoSnapshot();
   const folder = 'C:\\Users\\demo\\Projekte\\traygent';
 
-  it('is ready for an installed agent with a folder', () => {
-    expect(
-      startState(snapshot, { agent: 'claude', env: 'local', folder }),
-    ).toEqual({ kind: 'ready' });
-  });
-  it('turns a missing local CLI into an install, even without a folder', () => {
-    expect(
-      startState(snapshot, { agent: 'opencode', env: 'local', folder: '' }),
-    ).toEqual({ kind: 'install' });
-  });
-  it('lets Docker install the CLI itself', () => {
-    expect(
-      startState(snapshot, { agent: 'opencode', env: 'docker', folder }),
-    ).toEqual({ kind: 'ready' });
+  it.each([
+    [
+      'is ready for an installed agent with a folder',
+      { agent: 'claude', env: 'local', folder },
+      { kind: 'ready' },
+    ],
+    [
+      'turns a missing local CLI into an install, even without a folder',
+      { agent: 'opencode', env: 'local', folder: '' },
+      { kind: 'install' },
+    ],
+    [
+      'lets Docker install the CLI itself',
+      { agent: 'opencode', env: 'docker', folder },
+      { kind: 'ready' },
+    ],
+  ] as const)('%s', (_name, start, expected) => {
+    expect(startState(snapshot, start)).toEqual(expected);
   });
   it('blocks without a folder, in WSL and with Docker down', () => {
     expect(
