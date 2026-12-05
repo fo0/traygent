@@ -290,7 +290,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
 - **GitHub**: the one account (`login · Token` / `login · gh CLI`, „Trennen“ with inline
   confirm, „Aktualisieren“ for the listing) or, without one, two ways to connect: „Lokale
   Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
-  with „Verbinden“. Account actions apply at once; the clone root („Klon-Ordner“, placeholder
+  (an eye button, „Token anzeigen“ with `aria-pressed`, shows it in plain text; masked again
+  after a connect) with „Verbinden“. Account actions apply at once; the clone root („Klon-Ordner“, placeholder
   the default) is staged like every setting.
 - **App**: theme (System/Hell/Dunkel), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Icon from './Icon.svelte';
   import { errorMessage } from './format';
   import type { GithubActions } from './githubActions.svelte';
   import type { LocalAccounts } from './types';
@@ -12,6 +13,8 @@
   let local = $state<LocalAccounts | null>(null);
   let selected = $state('');
   let token = $state('');
+  /** The token shown in plain text, to check a paste before „Verbinden“. */
+  let reveal = $state(false);
   let localError = $state('');
   let tokenError = $state('');
   let alive = true;
@@ -54,7 +57,10 @@
       tokenError = '';
       try {
         await actions.connectToken(token.trim());
-        if (alive) token = '';
+        if (alive) {
+          token = '';
+          reveal = false;
+        }
       } catch (cause) {
         if (alive) tokenError = errorMessage(cause);
       }
@@ -120,24 +126,37 @@
   <label for="github-token">Token</label>
   <div class="field-cell">
     <div class="install-row">
-      <input
-        id="github-token"
-        class="text-field mono"
-        type="password"
-        placeholder="ghp_…"
-        title="Personal Access Token mit Lesezugriff auf die Repositories"
-        spellcheck="false"
-        autocomplete="off"
-        aria-invalid={tokenError ? 'true' : undefined}
-        aria-describedby={tokenError ? 'github-token-error' : undefined}
-        bind:value={token}
-        oninput={() => (tokenError = '')}
-        onkeydown={(event) => {
-          if (event.key !== 'Enter') return;
-          event.preventDefault();
-          void connectToken();
-        }}
-      />
+      <div class="secret-field">
+        <input
+          id="github-token"
+          class="text-field mono"
+          type={reveal ? 'text' : 'password'}
+          placeholder="ghp_…"
+          title="Personal Access Token mit Lesezugriff auf die Repositories"
+          spellcheck="false"
+          autocomplete="off"
+          aria-invalid={tokenError ? 'true' : undefined}
+          aria-describedby={tokenError ? 'github-token-error' : undefined}
+          bind:value={token}
+          oninput={() => (tokenError = '')}
+          onkeydown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            void connectToken();
+          }}
+        />
+        <button
+          type="button"
+          class="icon-button small"
+          aria-label="Token anzeigen"
+          aria-pressed={reveal}
+          aria-controls="github-token"
+          title="Token anzeigen"
+          onclick={() => (reveal = !reveal)}
+        >
+          <Icon name={reveal ? 'eye' : 'eyeOff'} size={14} />
+        </button>
+      </div>
       <button
         type="button"
         class="secondary-button compact"

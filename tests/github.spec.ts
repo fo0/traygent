@@ -241,6 +241,15 @@ test('GitHub tab: disconnect, connect by token, import the gh sign-in', async ({
   );
   await expect(token).toHaveAttribute('aria-invalid', 'true');
   await token.fill('ghp_demo1234');
+  // The eye shows the pasted token in plain text and masks it again.
+  const show = dialog.getByRole('button', { name: 'Token anzeigen' });
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await show.click();
+  await expect(token).toHaveAttribute('type', 'text');
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  await show.click();
+  await expect(token).toHaveAttribute('type', 'password');
+  await show.click();
   await token.press('Enter');
   await expect(account).toContainText('demo-user · Token');
   await expect(
@@ -248,6 +257,8 @@ test('GitHub tab: disconnect, connect by token, import the gh sign-in', async ({
   ).toBeFocused();
 
   await disconnectIn(dialog);
+  // A connected token never comes back shown.
+  await expect(token).toHaveAttribute('type', 'password');
   await dialog.getByRole('button', { name: 'Lokale Anmeldung prüfen' }).click();
   const logins = dialog.getByRole('radiogroup', {
     name: 'Anmeldungen der GitHub CLI',
