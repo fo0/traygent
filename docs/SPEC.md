@@ -184,6 +184,10 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 
+A tab's dot names its state in its tooltip and accessible name: red „Ungültige Eingabe“ (wins),
+filled „Update verfügbar“ on „Updates“, and a hollow ring „Nicht gespeichert“ while the tab holds
+staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the tab that edits it).
+
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
   shown) —, opening with „Kontingent“: the staged switch „Kontingent
@@ -286,8 +290,9 @@ button's tooltip names the key. The same holds for „Bearbeiten …“ of a „
 - **GitHub**: the one account (`login · Token` / `login · gh CLI`, „Trennen“ with inline
   confirm, „Aktualisieren“ for the listing) or, without one, two ways to connect: „Lokale
   Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
-  with „Verbinden“. Account actions apply at once; the clone root („Klon-Ordner“, placeholder
-  the default) is staged like every setting.
+  (an eye button, „Token anzeigen“ with `aria-pressed`, shows it in plain text; masked again
+  after a connect) with „Verbinden“. Account actions apply at once; the clone root
+  („Klon-Ordner“, placeholder the default) is staged like every setting.
 - **App**: theme (System/Hell/Dunkel), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,
   default `info`; tooltip on „Debug“ „Ausführliches Protokoll; Profil-Anmeldung im sichtbaren

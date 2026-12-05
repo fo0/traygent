@@ -85,6 +85,11 @@
 .tab-update-dot[data-tone='danger'] {
   background: var(--fail);
 }
+/* Staged, not saved yet: a hollow ring, apart from the filled update dot. */
+.tab-update-dot[data-tone='staged'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
 /* Updates tab: one version row, then at most one compact release block. */
 .update-panel {
   color: var(--text);

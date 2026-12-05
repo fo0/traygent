@@ -26,6 +26,12 @@
     height: number,
     rx = 2,
   ): Shape => ({ tag: 'rect', attributes: { x, y, width, height, rx } });
+  const EYE: Shape = {
+    tag: 'path',
+    attributes: {
+      d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z',
+    },
+  };
   const SHIELD = 'M12 3.5l7 2.6v5.4c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6.1Z';
 
   const glyphs = {
@@ -206,6 +212,9 @@
       box(5.5, 10.5, 13, 9.5),
       { tag: 'path', attributes: { d: 'M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5' } },
     ],
+    // A secret field's text shown; struck through while it is masked.
+    eye: [EYE, ring(12, 12, 3)],
+    eyeOff: [EYE, ring(12, 12, 3), line(4, 4, 20, 20)],
   } satisfies Record<string, Shape[]>;
 
   /**
