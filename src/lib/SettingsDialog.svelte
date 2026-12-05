@@ -87,7 +87,8 @@
 
   // Settings are staged and applied together by „Speichern“; updates act at
   // once. A new tab adds its entry to SETTINGS_TABS, its panel below and its
-  // staged changes to `changed` and `save()`.
+  // staged changes to `changed`, `staged` and `save()`; a new setting names
+  // its tab in `settingsTabs.ts`.
   let tab = $state<SettingsTab>(untrack(() => initialTab));
   let agent = $state<AgentId>(
     untrack(() => initialAgent ?? snapshot.settings.defaultAgent),
