@@ -17,7 +17,13 @@
   import type { GithubActions } from './githubActions.svelte';
   import type { ProfileActions } from './profileActions.svelte';
   import { SettingsDraft } from './settingsDraft.svelte';
-  import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+  import {
+    changedTabs,
+    SETTINGS_TABS,
+    tabBadge,
+    type SettingsTab,
+    type TabBadge,
+  } from './settingsTabs';
   import { isSaveShortcut } from './shortcuts';
   import { listedAgents, shownAgents } from './shownAgents';
   import { appliedTheme, applyTheme, rememberTheme } from './theme';
@@ -125,30 +131,31 @@
   const saveBlocked = $derived(
     !dirty || saving || draft.adding || draft.invalid,
   );
-  /**
-   * Tab states: a dot whose text is part of the tab's name. An invalid value
-   * marks its tab with `tone: 'danger'`, so a blocked „Speichern“ is
-   * explained from every tab.
-   */
-  const badges = $derived<
-    Partial<Record<SettingsTab, { text: string; tone?: 'danger' }>>
-  >({
-    ...(draft.invalidIn('app') && {
-      app: { text: 'Ungültige Eingabe', tone: 'danger' },
-    }),
-    ...(draft.invalidIn('agents') && {
-      agents: { text: 'Ungültige Eingabe', tone: 'danger' },
-    }),
-    ...((draft.invalidIn('docker') ||
-      draft.invalidIn('environments') ||
-      draft.invalidIn('shownAgents')) && {
-      environment: { text: 'Ungültige Eingabe', tone: 'danger' },
-    }),
-    ...(draft.invalidIn('github') && {
-      github: { text: 'Ungültige Eingabe', tone: 'danger' },
-    }),
-    ...(updater.info && { updates: { text: 'Update verfügbar' } }),
+  /** Tabs with staged changes; theme and autostart live on „App“. */
+  const staged = $derived.by(() => {
+    const tabs = changedTabs(draft.saved, $state.snapshot(draft.value));
+    if (changed.theme || changed.autostart) tabs.add('app');
+    return tabs;
   });
+  /** Tab states: a dot whose text is part of the tab's name (`tabBadge`). */
+  const invalidIn = (tab: SettingsTab) =>
+    tab === 'environment'
+      ? draft.invalidIn('docker') ||
+        draft.invalidIn('environments') ||
+        draft.invalidIn('shownAgents')
+      : tab !== 'updates' && draft.invalidIn(tab);
+  const badges = $derived(
+    Object.fromEntries(
+      SETTINGS_TABS.map(({ id }) => [
+        id,
+        tabBadge({
+          invalid: invalidIn(id),
+          update: id === 'updates' && !!updater.info,
+          staged: staged.has(id),
+        }),
+      ]),
+    ) as Record<SettingsTab, TabBadge | null>,
+  );
 
   /**
    * Applies every staged change in turn and closes. A change that applied

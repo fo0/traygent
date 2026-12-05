@@ -135,6 +135,15 @@ test('invalid extra arguments block „Speichern“ and mark their tab', async (
   await expect(dialog).toBeVisible();
   await args.fill('--verbose');
   await expect(saveButton(page)).not.toHaveAttribute('aria-disabled');
+  // A valid edit still marks its tab, as staged; no other tab has a dot.
+  const dot = dialog
+    .getByRole('tab', { name: /^Agenten/ })
+    .locator('.tab-update-dot');
+  await expect(dot).toHaveAttribute('aria-label', 'Nicht gespeichert');
+  await expect(dot).toHaveAttribute('data-tone', 'staged');
+  await expect(dialog.locator('.tab-update-dot')).toHaveCount(1);
+  await args.fill('');
+  await expect(dialog.locator('.tab-update-dot')).toHaveCount(0);
 });
 
 test('Umgebung: default environment, terminal and Docker image save together', async ({

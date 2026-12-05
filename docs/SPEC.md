@@ -184,6 +184,10 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 
+A tab's dot names its state in its tooltip and accessible name: red „Ungültige Eingabe“ (wins),
+filled „Update verfügbar“ on „Updates“, and a hollow ring „Nicht gespeichert“ while the tab holds
+staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the tab that edits it).
+
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
   shown) —, opening with „Kontingent“: the staged switch „Kontingent
