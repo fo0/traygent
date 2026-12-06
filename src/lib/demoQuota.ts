@@ -20,6 +20,8 @@ const samples: Record<
     spark: [26, 2],
     sparkWeek: [44, 11],
   },
+  // No quota source; `quotaReadOn` is never true for it.
+  antigravity: {},
 };
 
 /**

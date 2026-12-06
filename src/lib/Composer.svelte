@@ -21,6 +21,7 @@
   import { quotaView } from './quotaDisplay';
   import {
     configuredQuotaBars,
+    hasQuota,
     quotaReadOn,
     quotaRefreshMinutes,
   } from './quotaTypes';
@@ -120,7 +121,10 @@
           dot: status?.state ?? ('unknown' as const),
           active,
           view,
-          hint: [agentHint(item.label, status), view.hint].join('\n'),
+          // An agent without a quota source names no quota state.
+          hint: [agentHint(item.label, status), hasQuota(item.id) && view.hint]
+            .filter(Boolean)
+            .join('\n'),
         };
       }),
   );

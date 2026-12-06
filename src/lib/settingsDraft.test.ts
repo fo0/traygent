@@ -97,6 +97,7 @@ describe('SettingsDraft', () => {
       claude: true,
       opencode: true,
       codex: false,
+      antigravity: false,
     });
     draft.setQuotaRead('claude', false);
     expect(draft.dirty).toBe(false);
@@ -108,6 +109,7 @@ describe('SettingsDraft', () => {
       claude: false,
       opencode: false,
       codex: false,
+      antigravity: false,
     });
     draft.setQuotaRead('codex', true);
     expect(draft.dirty).toBe(true);

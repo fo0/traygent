@@ -19,9 +19,15 @@ describe('shown agents', () => {
       'claude',
       'codex',
     ]);
-    expect(shownAgents(undefined)).toEqual(['claude', 'opencode', 'codex']);
-    expect(shownAgents([])).toEqual(['claude', 'opencode', 'codex']);
+    const all = ['claude', 'opencode', 'codex', 'antigravity'];
+    expect(shownAgents(undefined)).toEqual(all);
+    expect(shownAgents([])).toEqual(all);
     expect(shownAgents(['codex'])).toEqual(['codex']);
+    // Antigravity comes last (`AgentId::ALL`).
+    expect(normalizeAgents(['antigravity', 'claude'])).toEqual([
+      'claude',
+      'antigravity',
+    ]);
   });
 
   it('falls back to the default agent, else to the first shown', () => {
@@ -37,6 +43,7 @@ describe('shown agents', () => {
 
   it('stages a toggle; a hidden default moves to the first shown agent', () => {
     const settings = demoSettings();
+    settings.shownAgents = ['claude', 'opencode', 'codex'];
     toggleAgent(settings, 'claude', false);
     expect(settings.shownAgents).toEqual(['opencode', 'codex']);
     expect(settings.defaultAgent).toBe('opencode');

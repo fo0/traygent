@@ -325,6 +325,12 @@ test('agents, Docker and GitHub carry their product marks; the name stays access
     row(page, 'agent-tools').locator('.agent-badge svg.mark-opencode'),
   ).toBeVisible();
   await expect(
+    row(page, 'terraform-module').getByRole('img', { name: 'Antigravity' }),
+  ).toBeVisible();
+  await expect(
+    row(page, 'terraform-module').locator('.agent-badge svg.mark-antigravity'),
+  ).toBeVisible();
+  await expect(
     row(page, 'repo-watch').getByRole('img', { name: /^GitHub-Repository / }),
   ).toBeVisible();
   // The composer's agent radios keep their label beside the mark.

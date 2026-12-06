@@ -24,6 +24,7 @@ describe('demo profiles', () => {
       true,
       false,
       false,
+      false,
     ]);
     // Two profiles with the same initial: „Test“ has a mark of its own (#119).
     expect(snapshot.settings.profiles).toEqual({
@@ -33,12 +34,14 @@ describe('demo profiles', () => {
       ],
       opencode: [],
       codex: [],
+      antigravity: [],
     });
     expect(snapshot.settings.agentProfile.claude).toBe('default');
     expect(snapshot.settings.profileShare).toEqual({
       claude: { dirs: ['.caveman-sessions'], files: ['orca-state.json'] },
       opencode: { dirs: [], files: [] },
       codex: { dirs: [], files: [] },
+      antigravity: { dirs: [], files: [] },
     });
     expect(
       snapshot.profiles.map((p) => [

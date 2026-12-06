@@ -29,6 +29,7 @@ export function demoProfileSettings(): Record<AgentId, AgentProfile[]> {
     ],
     opencode: [],
     codex: [],
+    antigravity: [],
   };
 }
 
@@ -38,6 +39,7 @@ export function demoProfileShare(): Record<AgentId, ProfileShare> {
     claude: { dirs: ['.caveman-sessions'], files: ['orca-state.json'] },
     opencode: { dirs: [], files: [] },
     codex: { dirs: [], files: [] },
+    antigravity: { dirs: [], files: [] },
   };
 }
 

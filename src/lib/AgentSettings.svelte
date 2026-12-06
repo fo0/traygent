@@ -17,6 +17,7 @@
   } from './agents';
   import { errorMessage } from './format';
   import { installNote } from './panel.svelte';
+  import { hasQuota } from './quotaTypes';
   import type { ProfileActions } from './profileActions.svelte';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, ProbeState, Snapshot } from './types';
@@ -128,7 +129,8 @@
   }}
 />
 {#if entry}
-  <QuotaSettings {entry} {draft} {quotas} />
+  <!-- An agent without a quota source gets no switch and no preview. -->
+  {#if hasQuota(entry.id)}<QuotaSettings {entry} {draft} {quotas} />{/if}
   <section class="settings-group" aria-label={entry.label}>
     <dl class="status-lines">
       <div>

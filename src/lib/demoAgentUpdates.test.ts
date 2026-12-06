@@ -56,7 +56,11 @@ describe('demo update_agents', () => {
     expect(started.agentUpdates).toEqual([]);
     expect(pushed).toEqual([]);
 
-    await vi.advanceTimersByTimeAsync(300 * 5);
+    await vi.advanceTimersByTimeAsync(300 * 7);
+    const both: [string, string][] = [
+      ['claude', 'updated'],
+      ['codex', 'current'],
+    ];
     expect(pushed.map(states)).toEqual([
       [['claude', 'running']],
       [['claude', 'updated']],
@@ -64,16 +68,14 @@ describe('demo update_agents', () => {
         ['claude', 'updated'],
         ['codex', 'running'],
       ],
-      [
-        ['claude', 'updated'],
-        ['codex', 'current'],
-      ],
-      [
-        ['claude', 'updated'],
-        ['codex', 'current'],
-      ],
+      both,
+      [...both, ['antigravity', 'running']],
+      [...both, ['antigravity', 'current']],
+      [...both, ['antigravity', 'current']],
     ]);
     expect(pushed.map((s) => s.agentUpdatesRunning)).toEqual([
+      true,
+      true,
       true,
       true,
       true,
@@ -100,6 +102,12 @@ describe('demo update_agents', () => {
         version: '2.1.318',
       },
       { agent: 'codex', state: 'current', from: undefined, version: '0.166.0' },
+      {
+        agent: 'antigravity',
+        state: 'current',
+        from: undefined,
+        version: '1.5.22',
+      },
     ]);
     for (const status of done.agentUpdates)
       expect(Number.isNaN(Date.parse(status.at))).toBe(false);
@@ -109,7 +117,7 @@ describe('demo update_agents', () => {
     );
     expect(claude?.version).toBe('2.1.318');
     await vi.advanceTimersByTimeAsync(3000);
-    expect(pushed).toHaveLength(5);
+    expect(pushed).toHaveLength(7);
   });
 
   it('rejects a second run while one is in progress, then runs again', async () => {
@@ -118,7 +126,7 @@ describe('demo update_agents', () => {
     const rejected = expect(second).rejects.toThrow(AGENT_UPDATES_BUSY);
     await vi.advanceTimersByTimeAsync(0);
     await rejected;
-    await vi.advanceTimersByTimeAsync(300 * 5);
+    await vi.advanceTimersByTimeAsync(300 * 7);
     // Settled: a new run starts again and keeps the last results meanwhile.
     const third = bridge.updateAgents();
     await vi.advanceTimersByTimeAsync(0);
@@ -127,6 +135,7 @@ describe('demo update_agents', () => {
     expect(states(again)).toEqual([
       ['claude', 'updated'],
       ['codex', 'current'],
+      ['antigravity', 'current'],
     ]);
   });
 
@@ -186,6 +195,7 @@ describe('demo update_agents', () => {
       ['claude', 'updated'],
       ['opencode', 'inUse'],
       ['codex', 'current'],
+      ['antigravity', 'current'],
     ]);
     expect(snapshot.agentUpdatesRunning).toBe(false);
   });

@@ -70,7 +70,8 @@ export interface AppSettings {
   quotaBars?: Partial<Record<AgentId, QuotaMetric[]>>;
   /**
    * Whether the agent's subscription quota is read at all (ADR-0014). Defaults
-   * to `QUOTA_READ_DEFAULTS`: off for Claude and Codex, on for OpenCode Go.
+   * to `QUOTA_READ_DEFAULTS`: off for Claude, Codex and Antigravity (no
+   * quota source), on for OpenCode Go.
    */
   quotaReads?: Partial<Record<AgentId, boolean>>;
   /** Minutes between visible-panel subscription quota reads; defaults to 15. */

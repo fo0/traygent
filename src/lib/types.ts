@@ -19,7 +19,7 @@ export type * from './settingsTypes';
 export type * from './shellTypes';
 
 /** The coding agents Traygent starts. */
-export type AgentId = 'claude' | 'opencode' | 'codex';
+export type AgentId = 'claude' | 'opencode' | 'codex' | 'antigravity';
 /** Where a session runs; `wsl` is reserved and never ready yet. */
 export type EnvId = 'local' | 'docker' | 'wsl';
 /** Unified permission mode; every agent maps it to its own flags. */

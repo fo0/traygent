@@ -24,6 +24,16 @@
 .composer .segmented.collapse .segment:has(input:checked) {
   flex: 1 1 0;
 }
+/* Four shown agents: from the default window on, the collapsed ones narrow
+   to mark and dot, so the selected one keeps room for its figures. */
+@container (min-width: 366px) {
+  .composer
+    .segmented.collapse:has(> .segment:nth-of-type(4))
+    .segment:not(:has(input:checked)) {
+    flex-basis: clamp(34px, 10%, 44px);
+    padding-inline: 5px;
+  }
+}
 @container (max-width: 365px) {
   .composer .segmented.collapse .segment {
     flex-basis: 34px;

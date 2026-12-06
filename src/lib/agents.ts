@@ -25,6 +25,7 @@ export const AGENT_ICONS: Record<AgentId, IconName> = {
   claude: 'claude',
   opencode: 'opencode',
   codex: 'codex',
+  antigravity: 'antigravity',
 };
 
 export interface EnvInfo {

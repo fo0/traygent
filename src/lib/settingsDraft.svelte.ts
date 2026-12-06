@@ -6,6 +6,7 @@ import { emptyShare, type ShareKind } from './profileShare';
 import { DEFAULT_PROFILE, newProfileProblem, profileId } from './profiles';
 import {
   MAX_QUOTA_PROFILES,
+  QUOTA_READ_DEFAULTS,
   quotaReadOn,
   shownQuotaProfiles,
   type QuotaMetric,
@@ -228,7 +229,7 @@ export class SettingsDraft {
    * so the save never leaves another agent to a type default.
    */
   setQuotaRead(agent: AgentId, on: boolean) {
-    const reads = { claude: false, opencode: false, codex: false };
+    const reads = { ...QUOTA_READ_DEFAULTS };
     for (const id of Object.keys(reads) as AgentId[])
       reads[id] = id === agent ? on : quotaReadOn(this.value, id);
     // Back at an older snapshot's implicit defaults: nothing staged.

@@ -19,9 +19,12 @@ async function serveQuotas(
     claude: true,
     opencode: true,
     codex: true,
+    antigravity: true,
   },
+  shown?: AgentId[],
 ) {
   const snapshot = nativeSnapshot();
+  if (shown) snapshot.settings.shownAgents = shown;
   snapshot.settings.quotaBars = {
     claude: ['session', 'week', 'fable'],
     codex: ['week', 'spark'],
@@ -149,7 +152,7 @@ test('the selected CLI shows its ordered bars, while the other radios expose wee
   await expect(codex.locator('.quota-name, .quota-countdown')).toHaveCount(0);
 });
 
-test('an agent whose read is off is never asked and shows no figure or bar', async ({
+test('an agent whose read is off, or that has no quota, is never asked and shows no figure or bar', async ({
   page,
 }) => {
   const reading: AgentQuota = {
@@ -158,8 +161,14 @@ test('an agent whose read is off is never asked and shows no figure or bar', asy
   };
   await serveQuotas(
     page,
-    { claude: reading, opencode: reading, codex: reading },
-    { claude: false, opencode: true, codex: false },
+    {
+      claude: reading,
+      opencode: reading,
+      codex: reading,
+      antigravity: reading,
+    },
+    // A stray saved `true` for Antigravity reads nothing: it has no quota source.
+    { claude: false, opencode: true, codex: false, antigravity: true },
   );
   const claude = segment(page, 'claude');
   await expect(segment(page, 'opencode').locator('.quota-fill')).toHaveCount(1);
@@ -169,6 +178,11 @@ test('an agent whose read is off is never asked and shows no figure or bar', asy
     claude.getByRole('radio', { name: 'Claude Code', exact: true }),
   ).toHaveAccessibleDescription(/Kontingentabfrage ausgeschaltet/);
   await expect(segment(page, 'codex').locator('.quota-meter')).toHaveCount(0);
+  const antigravity = segment(page, 'antigravity');
+  await expect(antigravity.locator('.quota-meter')).toHaveCount(0);
+  const agyRadio = antigravity.getByRole('radio', { name: 'Antigravity' });
+  await expect(agyRadio).toHaveAccessibleDescription(/^Antigravity 1\.5\.22/);
+  await expect(agyRadio).not.toHaveAccessibleDescription(/Kontingent/);
   const asked = await page.evaluate(() =>
     window
       .__traygentIpcMock!.calls.filter((c) => c.cmd === 'get_agent_quota')
@@ -213,16 +227,8 @@ test('expired readings disappear while a still-current window stays visible', as
   ]);
 });
 
-test('a long countdown and fractional reading fit at narrow widths', async ({
-  page,
-}) => {
-  await serveQuotas(page, {
-    claude: {
-      windows: { week: { used: 0.3, resetAt: '2026-11-22T12:59:00Z' } },
-      detail: null,
-    },
-  });
-  await pinFont(page, 'DejaVu Sans');
+/** Fits the selected tile's label line at each width: no cut name or figure, one line. */
+async function expectFit(page: Page, widths: number[]) {
   const selected = segment(page, 'claude');
   await expect(selected.locator('.quota-metric')).toHaveText([
     'Session –',
@@ -230,7 +236,7 @@ test('a long countdown and fractional reading fit at narrow widths', async ({
     'Fable –',
   ]);
   await expect(selected.locator('.quota-countdown')).toHaveText('59 Min.');
-  for (const width of [320, 351, 375, 398]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 760 });
     const { cut, figures, overflow, lines } = await selected.evaluate(
       (node) => {
@@ -259,4 +265,34 @@ test('a long countdown and fractional reading fit at narrow widths', async ({
     expect(overflow, `${width}px`).toBeLessThan(1);
     expect(lines, `${width}px`).toBe(1);
   }
+}
+
+const narrowReading = {
+  claude: {
+    windows: { week: { used: 0.3, resetAt: '2026-11-22T12:59:00Z' } },
+    detail: null,
+  },
+};
+
+test('a long countdown and fractional reading fit at narrow widths', async ({
+  page,
+}) => {
+  // Three shown agents; with a fourth, narrower windows cut the figures
+  // (the description keeps them).
+  await serveQuotas(page, narrowReading, undefined, [
+    'claude',
+    'opencode',
+    'codex',
+  ]);
+  await pinFont(page, 'DejaVu Sans');
+  await expectFit(page, [320, 351, 375, 398]);
+});
+
+test('with four shown agents the figures fit from the default window on', async ({
+  page,
+}) => {
+  await serveQuotas(page, narrowReading);
+  await pinFont(page, 'DejaVu Sans');
+  await expect(group(page).getByRole('radio')).toHaveCount(4);
+  await expectFit(page, [480, 560]);
 });
