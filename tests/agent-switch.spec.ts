@@ -148,3 +148,37 @@ test('the agent switch is disabled while a start is running', async ({
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   expect(await readCalls(page, 'update_recent')).toEqual([]);
 });
+
+test('the open agent switch popup stays in front of lower rows and their icons', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.goto('/');
+  const firstRow = page.locator('.recent-row').first();
+  await expect(page.locator('.recent-row')).toHaveCount(6);
+  const button = firstRow.locator('.recent-agent-switch .dropdown-icon');
+  await button.click();
+
+  const list = page.getByRole('listbox', { name: 'Agent' });
+  await expect(list).toBeVisible();
+  const options = list.getByRole('option');
+  const count = await options.count();
+  expect(count).toBe(4);
+
+  for (let i = 0; i < count; i++) {
+    const option = options.nth(i);
+    const box = await option.boundingBox();
+    expect(box).not.toBeNull();
+    const y = box!.y + box!.height / 2;
+    for (const x of [box!.x + 16, box!.x + box!.width / 2]) {
+      const hitInsideListbox = await page.evaluate(
+        ([px, py]) => {
+          const hit = document.elementFromPoint(px, py);
+          return hit?.closest('[role="listbox"][aria-label="Agent"]') !== null;
+        },
+        [x, y] as const,
+      );
+      expect(hitInsideListbox, `option ${i} at (${x}, ${y})`).toBe(true);
+    }
+  }
+});

@@ -70,13 +70,13 @@
    hit area, keeps the 22 px tile footprint, and shows a clear clickable frame. */
 .recent-agent-switch {
   position: relative;
-  z-index: 1;
   flex-shrink: 0;
   width: 22px;
   height: 22px;
 }
 .recent-agent-switch .dropdown-icon {
   position: relative;
+  z-index: 1;
   width: 24px;
   height: 24px;
   min-width: 24px;
@@ -102,7 +102,8 @@
   color: var(--text);
 }
 .recent-agent-switch .choice-list {
-  left: 0;
+  top: calc(100% + 5px);
+  left: -1px;
   right: auto;
 }
 .recent-agent-switch .profile-mark {
@@ -164,7 +165,7 @@
 .recent-meta {
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: auto 14px 14px 18px 14px 14px 14px 6em;
+  grid-template-columns: auto 14px 14px 18px 14px 24px 14px 6em;
   align-items: center;
   /* 3 px: the profile switch's column (issue 119) keeps the name's room. */
   column-gap: 3px;
@@ -210,15 +211,16 @@
   display: inline-flex;
   justify-content: center;
 }
-/* A 14 px column like the other icons; the button's 24 px target reaches
-   into the gaps (the permission beside it stays on top) and shows a button frame
-   so it reads as interactive even before hovering. */
+/* A 24 px column matching the leading agent switch: keeps a 24 px target
+   and clear clickable frame without overflowing into neighbouring icons. */
 .recent-profile-switch .dropdown-icon {
   position: relative;
   z-index: 1;
+  width: 24px;
+  height: 24px;
   min-width: 24px;
   min-height: 24px;
-  margin: 0 -5px;
+  margin: 0;
   padding: 2px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
@@ -388,13 +390,28 @@
     display: none;
   }
 }
-/* The 360 px minimum: „⋯“ narrows to its 24 px target, as on RepoWatch's
-   favorite rows, so the folder name keeps its room. */
+/* The 360 px minimum: „⋯“ and ▶ narrow to 24 px targets and row spacing
+   tightens slightly so the folder name keeps its room beside the 24 px
+   profile switch. */
 @media (max-width: 400px) {
+  .recent-row {
+    gap: 4px;
+    padding-left: 6px;
+  }
+  .recent-meta {
+    grid-template-columns: auto 14px 14px 18px 14px 22px 14px 6em;
+  }
+  .recent-profile-switch .dropdown-icon {
+    margin: 0 -1px;
+  }
   .recent-actions {
     gap: 2px;
   }
   .recent-actions .recent-more {
     min-width: 24px;
+  }
+  .recent-start {
+    width: 24px;
+    height: 24px;
   }
 }
