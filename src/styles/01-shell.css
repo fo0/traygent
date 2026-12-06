@@ -107,6 +107,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-2);
   border-radius: 8px;
@@ -115,16 +116,20 @@
   min-height: 32px;
   transition:
     background 0.15s,
-    color 0.15s;
+    color 0.15s,
+    border-color 0.15s;
 }
 .icon-button:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--border-strong);
   background: var(--hover);
   color: var(--text);
 }
 .app-bar .icon-button {
   min-width: 34px;
   min-height: 34px;
+  border-color: var(--border);
   border-radius: 9px;
+  background: var(--raised);
 }
 .icon-button.small {
   padding: 3px;

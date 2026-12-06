@@ -288,14 +288,17 @@ impl Service {
         self.commit_recents(list)
     }
 
-    /// „Bearbeiten …“ of a „Workspaces“ row: replaces the options, ports, profile,
-    /// „Modell & Denken“ mode (`keep_agent_model`, #43) and Docker socket (#46) the next
-    /// restart sends, validated and normalized like a start (the profile none for „Standard“
-    /// and for unsupported agents, the socket false outside Docker); the entry keeps
-    /// its place, start time and count.
+    /// „Bearbeiten …“ of a „Workspaces“ row (and the row's agent/profile shortcuts): replaces the
+    /// agent, options, ports, profile, „Modell & Denken“ mode (`keep_agent_model`, #43) and Docker
+    /// socket (#46) the next restart sends, validated and normalized like a start (the profile
+    /// none for „Standard“ and for unsupported agents, the socket false outside Docker); the
+    /// entry keeps its place, start time and count. When switching agent changes `id`, any other
+    /// existing entry with that target id is dropped so `(folder, agent, env)` stays unique.
+    #[allow(clippy::too_many_arguments)]
     pub fn update_recent(
         &mut self,
         id: &str,
+        agent: AgentId,
         options: LaunchOptions,
         ports: Vec<String>,
         profile: Option<String>,
@@ -303,22 +306,43 @@ impl Service {
         docker_socket: bool,
     ) -> Result<Snapshot, String> {
         let mut list = self.state.recents.clone();
-        let recent = list
-            .iter_mut()
-            .find(|recent| recent.id == id)
+        let index = list
+            .iter()
+            .position(|recent| recent.id == id)
             .ok_or(RECENT_GONE)?;
+        let env = list[index].env;
+        if !catalog::entry(agent).environments.contains(&env) {
+            return Err(format!(
+                "{} kann in dieser Umgebung nicht starten.",
+                agent.label()
+            ));
+        }
         let options = settings::normalize_options(options);
-        settings::validate_options(recent.agent, &options)?;
+        settings::validate_options(agent, &options)?;
         let ports = ports::normalize_ports(&ports)?;
-        if !ports.is_empty() && recent.env != EnvId::Docker {
+        if !ports.is_empty() && env != EnvId::Docker {
             return Err(ports::DOCKER_ONLY.into());
         }
-        let profile = self.launch_profile(recent.agent, recent.env, profile.as_deref())?;
-        recent.options = options;
-        recent.ports = ports;
-        recent.profile = profile;
-        recent.keep_agent_model = keep_agent_model;
-        recent.docker_socket = recents::stored_socket(recent.env, docker_socket);
+        let profile = self.launch_profile(agent, env, profile.as_deref())?;
+        let new_id = recents::recent_id(&list[index].folder, agent, env);
+        {
+            let recent = &mut list[index];
+            recent.id = new_id.clone();
+            recent.agent = agent;
+            recent.options = options;
+            recent.ports = ports;
+            recent.profile = profile;
+            recent.keep_agent_model = keep_agent_model;
+            recent.docker_socket = recents::stored_socket(env, docker_socket);
+        }
+        if new_id != id {
+            let mut pos = 0;
+            list.retain(|entry| {
+                let keep = pos == index || entry.id != new_id;
+                pos += 1;
+                keep
+            });
+        }
         self.commit_recents(list)
     }
 
@@ -374,7 +398,9 @@ pub fn build_snapshot(
     Snapshot {
         demo: false,
         settings: settings.clone(),
-        catalog: catalog::catalog(),
+        catalog: catalog::catalog_with(
+            detection.and_then(|found| found.antigravity_models.as_deref()),
+        ),
         port_presets: ports::presets(),
         agents,
         environments,

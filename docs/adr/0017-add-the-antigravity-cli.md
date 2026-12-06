@@ -1,6 +1,6 @@
 # ADR-0017: Add the Antigravity CLI
 
-- **Status:** Accepted
+- **Status:** Accepted (partially superseded: Antigravity's CLI quota read via `agy usage --json` and live `agy models` / per-model effort discovery supersede the "no quota read" statement below per owner request)
 - **Date:** 2026-12-06
 - **Decider(s):** both (owner request #143, design by agent)
 - **Tags:** agents, docker, authentication, settings

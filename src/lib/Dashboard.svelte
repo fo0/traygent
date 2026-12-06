@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Composer from './Composer.svelte';
   import EmptyState from './EmptyState.svelte';
   import RecentList from './RecentList.svelte';
@@ -9,6 +9,7 @@
   import { quotaContexts } from './quotaContexts';
   import { catalogEntry, sentOptions } from './agents';
   import { errorMessage } from './format';
+  import { agentSwitchEdit } from './rowAgent';
   import { profileSwitchEdit } from './rowProfile';
   import { RestartGate } from './rowStart';
   import type { Panel } from './panel.svelte';
@@ -101,6 +102,36 @@
         panel.showNotice(errorMessage(cause), 'danger'),
       );
   }
+  /**
+   * „Agent wechseln“ on a row: stores the target agent and its defaults at
+   * once through `update_recent` without starting the session; restores focus
+   * onto the updated row's agent switch when invoked from it.
+   */
+  async function switchAgent(recent: RecentSession, nextAgent: AgentId) {
+    if (!snapshot || panel.launching || nextAgent === recent.agent) return;
+    const keepFocus =
+      document.activeElement?.closest('.recent-agent-switch') !== null;
+    const edit = agentSwitchEdit(snapshot, recent, nextAgent);
+    try {
+      await panel.updateRecent(recent, ...edit);
+      if (!keepFocus) return;
+      const updated = panel.snapshot?.recents.find(
+        (item) =>
+          item.agent === nextAgent &&
+          item.env === recent.env &&
+          item.folder.toLowerCase() === recent.folder.toLowerCase(),
+      );
+      if (!updated) return;
+      await tick();
+      document
+        .querySelector<HTMLElement>(
+          `.recent-row[data-recent-id="${CSS.escape(updated.id)}"] .recent-agent-switch .dropdown-icon`,
+        )
+        ?.focus();
+    } catch (cause) {
+      panel.showNotice(errorMessage(cause), 'danger');
+    }
+  }
 </script>
 
 <div class="dashboard" aria-busy={loading ? 'true' : undefined}>
@@ -148,6 +179,7 @@
         onCopyFolder={(path) => void panel.copyFolder(path)}
         onRemove={(recent) => panel.removeRecent(recent)}
         {onInstall}
+        onAgent={switchAgent}
         onProfile={switchProfile}
       />
     {/if}

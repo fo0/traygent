@@ -86,3 +86,28 @@ fn a_ready_antigravity_reports_version_and_path() {
     assert_eq!(status.detail, None);
     assert!(!cli.unwrap().shim);
 }
+
+#[test]
+fn detect_collects_live_antigravity_models_when_available() {
+    let fs = FakeFs::with(&[AGY]);
+    let runner = FakeRunner::default()
+        .reply(&format!("{AGY} --version"), "1.5.25\n")
+        .reply(
+            &format!("{AGY} models"),
+            "gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-pro-orchestrator-neon\tOrchestrator (Neon)\n",
+        );
+    let images = PerAgent::from_fn(|_| "node:22-trixie".to_string());
+    let now = chrono::DateTime::parse_from_rfc3339("2026-12-06T20:00:00Z")
+        .unwrap()
+        .to_utc();
+    let found = detect(&windows_host(), &fs, &runner, &images, now);
+    let models = found.antigravity_models.unwrap();
+    assert_eq!(models.len(), 2);
+    assert_eq!(models[0].id, "gemini-4-neon");
+    assert_eq!(
+        models[0].efforts.as_deref(),
+        Some(&["high".to_string()][..])
+    );
+    assert_eq!(models[1].id, "gemini-pro-orchestrator-neon");
+    assert_eq!(models[1].efforts.as_deref(), Some(&[][..]));
+}

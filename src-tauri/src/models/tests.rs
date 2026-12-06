@@ -125,6 +125,7 @@ fn optional_fields_are_skipped_when_absent() {
         id: "default".into(),
         label: "Standard".into(),
         hint: None,
+        efforts: None,
     };
     assert_eq!(
         serde_json::to_value(&choice).unwrap(),

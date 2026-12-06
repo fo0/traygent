@@ -100,6 +100,7 @@ fn detection(agent_path: Option<(AgentId, &str, bool)>) -> Detection {
         environments,
         clis,
         docker: None,
+        antigravity_models: None,
         checked_at: "2026-11-03T09:30:00Z".into(),
     }
 }

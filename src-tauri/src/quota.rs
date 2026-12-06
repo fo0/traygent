@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 pub use claude_cli::{end_cli_reads, wait_for_cli_reads, CliRead, READ_LIMIT};
 use claude_cli::{CliRunner, ProcessCliRunner};
 
+mod antigravity_usage;
 mod claude_cli;
 mod claude_usage;
 #[cfg(feature = "updates")]
@@ -94,10 +95,9 @@ pub fn read(
     })
 }
 
-/// Whether Traygent can read this agent's quota at all; Antigravity has no documented
-/// quota source, so its read is always off.
-pub fn supported(agent: AgentId) -> bool {
-    agent != AgentId::Antigravity
+/// Every agent has a quota source (Codex / OpenCode via file, Claude / Antigravity via CLI).
+pub fn supported(_agent: AgentId) -> bool {
+    true
 }
 
 fn read_with(
@@ -118,10 +118,13 @@ fn read_with(
 /// The read itself: the CLI through `runner`, a file source as a provider request.
 fn fetch(agent: AgentId, profile: &str, source: Source, runner: &dyn CliRunner) -> AgentQuota {
     match source {
-        Source::Cli(read) => claude_cli::read(runner, profile, &read, &chrono::Local::now()),
-        // Claude Code's quota is never read over HTTP any more (ADR-0015).
-        Source::File(_) if agent == AgentId::Claude => {
-            AgentQuota::unavailable(claude_usage::UNREADABLE)
+        Source::Cli(read) => claude_cli::read(agent, runner, profile, &read, &chrono::Local::now()),
+        // Claude Code and Antigravity read their quota through the CLI, never over HTTP.
+        Source::File(_) if matches!(agent, AgentId::Claude | AgentId::Antigravity) => {
+            AgentQuota::unavailable(match agent {
+                AgentId::Antigravity => antigravity_usage::UNREADABLE,
+                _ => claude_usage::UNREADABLE,
+            })
         }
         Source::File(path) => fetch_file(agent, profile, &path),
     }

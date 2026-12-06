@@ -10,6 +10,7 @@
     SESSION_LABELS,
     choiceTitle,
     effortChoices,
+    modelChangedPatch,
     permissionChoice,
   } from './agents';
   import { toItems } from './choices';
@@ -59,7 +60,11 @@
       id={`composer-model-${entry.id}`}
       models={entry.models}
       value={options.model}
-      onChange={(model) => (composer.options.model = model)}
+      onChange={(model) =>
+        Object.assign(
+          composer.options,
+          modelChangedPatch(entry, model, options.effort),
+        )}
       title={modelTitle}
       invalid={invalidModel}
       {onEnter}
@@ -70,7 +75,11 @@
       label="Modell"
       items={toItems(entry.models, options.model)}
       value={options.model}
-      onChange={(model) => (composer.options.model = model)}
+      onChange={(model) =>
+        Object.assign(
+          composer.options,
+          modelChangedPatch(entry, model, options.effort),
+        )}
       title={modelTitle}
       {onEnter}
     >

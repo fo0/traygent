@@ -158,8 +158,8 @@ fn antigravity_flags_in_recipe_order() {
     assert_eq!(antigravity(&o, s, vec![]), ["--effort", "high"]);
     let (o, s) = with(
         PermissionId::Bypass,
-        "gemini-4-neon-xhigh",
-        "max",
+        "gemini-4-neon",
+        "xhigh",
         SessionMode::Continue,
     );
     assert_eq!(
@@ -168,11 +168,32 @@ fn antigravity_flags_in_recipe_order() {
             "--continue",
             "--dangerously-skip-permissions",
             "--model",
-            "gemini-4-neon-xhigh",
+            "gemini-4-neon",
             "--effort",
-            "max",
+            "xhigh",
             "--sandbox"
         ]
+    );
+    // Variant slugs (`-<effort>`) and Orchestrator models never combine with `--effort`.
+    let (o, s) = with(
+        PermissionId::Ask,
+        "gemini-4-neon-medium",
+        "high",
+        SessionMode::New,
+    );
+    assert_eq!(
+        antigravity(&o, s, vec![]),
+        ["--model", "gemini-4-neon-medium"]
+    );
+    let (o, s) = with(
+        PermissionId::Ask,
+        "gemini-pro-orchestrator-neon",
+        "high",
+        SessionMode::New,
+    );
+    assert_eq!(
+        antigravity(&o, s, vec![]),
+        ["--model", "gemini-pro-orchestrator-neon"]
     );
     // Never the sandbox-dependent `--mode auto`, and the same argv in both environments.
     for permission in [PermissionId::Ask, PermissionId::Auto, PermissionId::Bypass] {

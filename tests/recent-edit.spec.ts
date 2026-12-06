@@ -205,6 +205,7 @@ for (const [name, stale] of STALE)
     const [call] = await readCalls(page, 'update_recent');
     expect(call?.args).toEqual({
       id: notes.id,
+      agent: 'claude',
       options: notes.options,
       ports: [],
       profile: null,
@@ -310,4 +311,38 @@ test('natively: a Docker row restarts with its stored socket and Claude profile'
     dockerSocket: true,
     folder: workspace.folder,
   });
+});
+
+test('switches the workspace agent inside „Bearbeiten …“, loads its defaults and saves without starting', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const target = row(page, 'Notizen');
+  await expect(target.getByRole('img', { name: 'Profil Team' })).toBeVisible();
+  const dialog = await openEdit(page, 'Notizen');
+  await expect(dialog.locator('.eyebrow')).toHaveText('CLAUDE CODE · LOKAL');
+  const agentField = dialog.getByRole('combobox', { name: 'Agent' });
+  await agentField.click();
+  await dialog
+    .getByRole('listbox', { name: 'Agent' })
+    .getByRole('option', { name: 'Antigravity' })
+    .click();
+  await expect(dialog.locator('.eyebrow')).toHaveText('ANTIGRAVITY · LOKAL');
+  // Antigravity has no profiles and starts from its saved defaults.
+  await expect(dialog.getByRole('combobox', { name: 'Profil' })).toHaveCount(0);
+  await expect(
+    dialog.getByRole('combobox', { name: 'Modell', exact: true }),
+  ).toHaveValue('');
+  await dialog
+    .getByRole('combobox', { name: 'Modell', exact: true })
+    .fill('gemini-4-neon');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    target.getByRole('combobox', { name: 'Agent wechseln · Antigravity' }),
+  ).toBeVisible();
+  await expect(target.locator('.profile-mark')).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'gestartet' }),
+  ).toHaveCount(0);
 });

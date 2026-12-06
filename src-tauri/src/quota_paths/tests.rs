@@ -23,7 +23,9 @@ fn credentials_path(
 ) -> Result<PathBuf, &'static str> {
     quota_source(agent, profile, env, settings, host).map(|source| match source {
         QuotaSource::File(path) => path,
-        QuotaSource::ClaudeCli { .. } => panic!("{agent:?} reads through its CLI"),
+        QuotaSource::ClaudeCli { .. } | QuotaSource::AntigravityCli => {
+            panic!("{agent:?} reads through its CLI")
+        }
     })
 }
 
@@ -36,6 +38,7 @@ fn claude_dir(
 ) -> Result<Option<String>, &'static str> {
     quota_source(AgentId::Claude, profile, env, settings, host).map(|source| match source {
         QuotaSource::ClaudeCli { profile_dir } => profile_dir,
+        QuotaSource::AntigravityCli => panic!("antigravity source for claude"),
         QuotaSource::File(path) => panic!("a file read of {path:?}"),
     })
 }
@@ -139,12 +142,14 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
             Err(WSL)
         );
     }
-    for env in [EnvId::Local, EnvId::Docker] {
-        assert_eq!(
-            quota_source(AgentId::Antigravity, None, env, &settings, &host),
-            Err(UNSUPPORTED)
-        );
-    }
+    assert_eq!(
+        quota_source(AgentId::Antigravity, None, EnvId::Local, &settings, &host),
+        Ok(QuotaSource::AntigravityCli)
+    );
+    assert_eq!(
+        quota_source(AgentId::Antigravity, None, EnvId::Docker, &settings, &host),
+        Err(DOCKER_ANTIGRAVITY)
+    );
     for invalid in [
         "relative",
         r"\\server\share",

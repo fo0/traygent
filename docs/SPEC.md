@@ -60,9 +60,10 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      Claude Code's figures come from its own CLI, `claude -p /usage --output-format json
 --no-session-persistence --setting-sources user` run hidden on the host with the profile's
      sign-in (also for a Docker session; never in a profile directory that is missing or not
-     Claude Code's; [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)); Codex
-     and OpenCode Go are read from the provider (ADR-0014). Antigravity has no quota read (no known
-     endpoint; no metrics, `quotaReads.antigravity` false): its tile shows no figure or bar.
+     Claude Code's; [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)); Antigravity's
+     figures come from `agy usage --json` run hidden on the host (local sessions; Docker uses its own
+     container sign-in), mapping Gemini (`week`, `session`) and partner (`partner`, `partnerWeek`)
+     buckets; Codex and OpenCode Go are read from the provider (ADR-0014).
      A read the provider limits (HTTP 429, #100; `get_agent_quota` answers no windows, the
      detail and `retryAfterSecs`, its `Retry-After` in seconds, at most a day, `0` without one)
      keeps the last figures with their „Stand“ until their own reset; the tooltip names the
@@ -114,7 +115,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      next start only (not the defaults).
 3. **Workspaces** (recent sessions — where RepoWatch lists repositories): one single-line row per
    (folder, agent, env), newest first, max 20 kept, in one bordered list card with dividers
-   (RepoWatch's list card). Row: agent mark on a tile — a profile other than „Standard“ sits on
+   (RepoWatch's list card). Row: clickable agent-switch icon (`RecentAgentSwitch.svelte`, opens
+   the shown agents supporting this row's environment and switches the row via `update_recent`
+   without starting) on a 22 px tile — a profile other than „Standard“ sits on
    its corner as its mark (_Profiles → Mark_, #119) on a 15 px round accent tile, two letters in
    a smaller, tighter type („Profil <label>“, also in the row's tooltip), so it takes no width
    from the folder name — folder name (primary) + parent path
@@ -137,14 +140,16 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
    „Ports“ popover, the folder suggestions). Hiding an environment is a display preference, not
    a ban: its recents keep their environment and ▶ restarts them unchanged. „Bearbeiten …“
-   (#3) opens a staged dialog with the row's model, thinking level, permission, extra
+   (#3) opens a staged dialog with the row's agent (when more than one shown agent supports this
+   row's environment; switching loads the target agent's saved defaults and default profile),
+   model, thinking level, permission, extra
    arguments, (Docker) ports and (an agent with at least one extra profile or an entry
    that still stores one, #37) „Profil“ — „Standard“ and the agent's profiles; a stored profile
    removed since shows as „Standard“, and saving stores that. „Speichern“ (or Ctrl+S) stores them on the entry without a start
-   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay, the next ▶
+   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and deduplicating any colliding `(folder, agent, env)` entry when the agent changed), the next ▶
    sends them. The profile follows the start rule (_Profiles_): absent, blank or `default`
    store none; local and Docker entries retain a chosen profile. An id the agent does not list is refused („Profil nicht
-   gefunden.“). The agent, environment and folder define the entry and are not editable.
+   gefunden.“). The environment and folder define the entry and are not editable.
    A row's profile: ▶ restarts with it. One removed since never falls back to another (#61):
    the tile's mark turns into a warning „?“ named „Profil entfernt“, ▶ and its Ctrl+digit are
    blocked („Profil entfernt · in „Bearbeiten …“ ein anderes wählen“), and a start that slips
@@ -193,10 +198,10 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
   shown) —, opening with „Kontingent“: the staged switch „Kontingent
-  abfragen“ (`settings.quotaReads`, default off for Claude Code and Codex, on for OpenCode; none
-  for Antigravity, which has no quota read;
+  abfragen“ (`settings.quotaReads`, default off for Claude Code, Codex and Antigravity, on for OpenCode;
   tooltip for Claude Code „Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses
-  Profils“, for Codex „Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte
+  Profils“, for Antigravity „Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung“,
+  for Codex „Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte
   Schnittstelle des Anbieters“, for OpenCode „Nutzt den eigenen OpenCode-Go-Schlüssel aus der
   OpenCode-Anmeldung“; [ADR-0014](adr/0014-opt-in-subscription-quota-reads.md),
   [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)), then the bar choices

@@ -25,6 +25,7 @@ fn an_edited_recent_keeps_its_place_time_and_count_and_is_saved() {
     let snapshot = service
         .update_recent(
             &older.id,
+            AgentId::Claude,
             bypass(" opus "),
             vec![" 3000 ".into()],
             None,
@@ -52,6 +53,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
     assert_eq!(
         service.update_recent(
             &local.id,
+            AgentId::Claude,
             LaunchOptions::default(),
             vec!["3000".into()],
             None,
@@ -61,18 +63,35 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
         Err(crate::ports::DOCKER_ONLY.into())
     );
     assert!(service
-        .update_recent(&local.id, bypass("-p"), Vec::new(), None, false, false)
+        .update_recent(
+            &local.id,
+            AgentId::Claude,
+            bypass("-p"),
+            Vec::new(),
+            None,
+            false,
+            false
+        )
         .is_err());
     let quoted = LaunchOptions {
         extra_args: "\"x\"".into(),
         ..LaunchOptions::default()
     };
     assert!(service
-        .update_recent(&local.id, quoted, Vec::new(), None, false, false)
+        .update_recent(
+            &local.id,
+            AgentId::Claude,
+            quoted,
+            Vec::new(),
+            None,
+            false,
+            false
+        )
         .is_err());
     assert_eq!(
         service.update_recent(
             "unknown",
+            AgentId::Claude,
             LaunchOptions::default(),
             Vec::new(),
             None,
@@ -107,6 +126,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
         let snapshot = service
             .update_recent(
                 &local.id,
+                AgentId::Claude,
                 LaunchOptions::default(),
                 Vec::new(),
                 profile.map(Into::into),
@@ -135,6 +155,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
     let snapshot = service
         .update_recent(
             &docker.id,
+            AgentId::Claude,
             LaunchOptions::default(),
             Vec::new(),
             Some("team".into()),
@@ -154,14 +175,15 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
         service.record_launch(&request(AgentId::Claude, EnvId::Local, r"C:\a"), Utc::now());
     let codex = service.record_launch(&request(AgentId::Codex, EnvId::Local, r"C:\b"), Utc::now());
     let before = service.snapshot().recents;
-    for (id, profile) in [
-        (&claude.id, "gone"),
-        (&claude.id, "Team"),
-        (&codex.id, "team"),
+    for (id, agent, profile) in [
+        (&claude.id, AgentId::Claude, "gone"),
+        (&claude.id, AgentId::Claude, "Team"),
+        (&codex.id, AgentId::Codex, "team"),
     ] {
         assert_eq!(
             service.update_recent(
                 id,
+                agent,
                 bypass("opus"),
                 Vec::new(),
                 Some(profile.into()),
@@ -177,6 +199,7 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
     let snapshot = service
         .update_recent(
             &codex.id,
+            AgentId::Codex,
             LaunchOptions::default(),
             Vec::new(),
             None,
@@ -194,7 +217,15 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
     let mut service = Service::open(&dir.0);
     let local = service.record_launch(&request(AgentId::Claude, EnvId::Local, r"C:\a"), Utc::now());
     let snapshot = service
-        .update_recent(&local.id, bypass("opus"), Vec::new(), None, true, false)
+        .update_recent(
+            &local.id,
+            AgentId::Claude,
+            bypass("opus"),
+            Vec::new(),
+            None,
+            true,
+            false,
+        )
         .unwrap();
     assert!(snapshot.recents[0].keep_agent_model);
     let saved = Service::open(&dir.0).snapshot().recents;
@@ -209,10 +240,78 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
     assert!(started.keep_agent_model);
     assert_eq!(started.options, bypass("opus"));
     let snapshot = service
-        .update_recent(&local.id, bypass("opus"), Vec::new(), None, false, false)
+        .update_recent(
+            &local.id,
+            AgentId::Claude,
+            bypass("opus"),
+            Vec::new(),
+            None,
+            false,
+            false,
+        )
         .unwrap();
     assert!(
         !snapshot.recents[0].keep_agent_model,
         "only an edit clears it"
     );
+}
+
+#[test]
+fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
+    let dir = TempDir::new("service-recents-switch-agent");
+    let mut service = with_team(&dir);
+    let claude = service.record_launch(
+        &request(AgentId::Claude, EnvId::Local, r"C:\a"),
+        "2026-11-03T08:00:00Z".parse().unwrap(),
+    );
+    // Invalid model for Antigravity (`provider/model` is refused for Antigravity).
+    assert!(service
+        .update_recent(
+            &claude.id,
+            AgentId::Antigravity,
+            bypass("google/gemini"),
+            Vec::new(),
+            None,
+            false,
+            false,
+        )
+        .is_err());
+    // Valid switch from Claude to Antigravity updates id, agent, and drops profile.
+    let snapshot = service
+        .update_recent(
+            &claude.id,
+            AgentId::Antigravity,
+            bypass("gemini-4-neon"),
+            Vec::new(),
+            None,
+            false,
+            false,
+        )
+        .unwrap();
+    let expected_id = crate::recents::recent_id(r"C:\a", AgentId::Antigravity, EnvId::Local);
+    assert_eq!(snapshot.recents.len(), 1);
+    assert_eq!(snapshot.recents[0].id, expected_id);
+    assert_eq!(snapshot.recents[0].agent, AgentId::Antigravity);
+    assert_eq!(snapshot.recents[0].profile, None);
+
+    // Collision: a second entry for the same folder under Claude switches to Antigravity
+    // and keeps its own slot while dropping the duplicate target.
+    let second = service.record_launch(
+        &request(AgentId::Claude, EnvId::Local, r"C:\a"),
+        "2026-11-03T09:00:00Z".parse().unwrap(),
+    );
+    let snapshot = service
+        .update_recent(
+            &second.id,
+            AgentId::Antigravity,
+            LaunchOptions::default(),
+            Vec::new(),
+            None,
+            false,
+            false,
+        )
+        .unwrap();
+    assert_eq!(snapshot.recents.len(), 1);
+    assert_eq!(snapshot.recents[0].id, expected_id);
+    assert_eq!(snapshot.recents[0].starts, second.starts);
 }

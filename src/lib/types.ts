@@ -37,6 +37,7 @@ export interface Choice {
   id: string;
   label: string;
   hint?: string;
+  efforts?: string[];
 }
 
 export interface PermissionChoice {

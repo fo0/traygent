@@ -27,9 +27,9 @@ fn cli_read() -> CliRead {
     })
 }
 
-/// A present, well-formed sign-in with a synthetic key for a file read, the CLI for Claude.
+/// A present, well-formed sign-in with a synthetic key for a file read, the CLI for Claude and Antigravity.
 fn source(dir: &TempDir, agent: AgentId) -> Source {
-    if agent == AgentId::Claude {
+    if matches!(agent, AgentId::Claude | AgentId::Antigravity) {
         return Source::Cli(cli_read());
     }
     let path = dir.0.join("auth.json");
@@ -43,6 +43,7 @@ fn the_defaults_read_only_opencode_go() {
     let settings = AppSettings::default();
     assert!(!settings.quota_reads.claude);
     assert!(!settings.quota_reads.codex);
+    assert!(!settings.quota_reads.antigravity);
     assert!(settings.quota_reads.opencode);
 }
 
@@ -144,29 +145,29 @@ fn a_switched_on_read_resolves_the_source_and_fetches_it() {
     assert!(!fetched.get());
 }
 
-/// #143: Antigravity has no quota source; even a stored `true` resolves and starts nothing.
 #[test]
-fn an_agent_without_a_quota_source_never_reads() {
+fn a_switched_on_antigravity_read_runs_the_cli_once_and_never_a_file() {
     let mut settings = AppSettings::default();
     assert!(!settings.quota_reads.antigravity);
-    assert!(settings.quota_bars.antigravity.is_empty());
+    assert_eq!(settings.quota_bars.antigravity, [QuotaMetric::Week]);
     settings.quota_reads.antigravity = true;
-    let resolved = Cell::new(false);
-    let fetched = Cell::new(false);
+    let runner = Counting::default();
     let quota = read_with(
         AgentId::Antigravity,
         &settings,
-        || {
-            resolved.set(true);
-            Err("unreachable".into())
-        },
-        |_, _| {
-            fetched.set(true);
-            AgentQuota::off()
-        },
+        || Ok(Source::Cli(cli_read())),
+        |agent, source| fetch(agent, "default", source, &runner),
     );
-    assert_eq!(quota, AgentQuota::off());
-    assert!(!resolved.get() && !fetched.get());
-    assert!(!supported(AgentId::Antigravity));
-    assert!(AgentId::ALL[..3].iter().all(|agent| supported(*agent)));
+    assert_eq!(runner.0.load(Ordering::SeqCst), 1);
+    assert!(quota.windows.is_empty() && quota.detail.is_some());
+    // A file source for Antigravity is never read over HTTP.
+    let dir = TempDir::new("quota-gate-antigravity-file");
+    let file = dir.0.join("antigravity.json");
+    let quota = fetch(AgentId::Antigravity, "default", Source::File(file), &runner);
+    assert_eq!(
+        quota,
+        AgentQuota::unavailable(antigravity_usage::UNREADABLE)
+    );
+    assert_eq!(runner.0.load(Ordering::SeqCst), 1);
+    assert!(AgentId::ALL.iter().all(|agent| supported(*agent)));
 }

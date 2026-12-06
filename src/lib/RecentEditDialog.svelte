@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import Dropdown from './Dropdown.svelte';
+  import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
   import OptionFields from './OptionFields.svelte';
   import PortPicker from './PortPicker.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
   import {
+    AGENT_ICONS,
     catalogEntry,
     effortProblem,
     envInfo,
@@ -16,9 +18,20 @@
   } from './agents';
   import { errorMessage } from './format';
   import { normalizePorts } from './ports';
-  import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
+  import {
+    DEFAULT_PROFILE,
+    defaultProfile,
+    profilesApply,
+    recentProfileItems,
+  } from './profiles';
+  import { listedAgents, shownAgents } from './shownAgents';
   import { isSaveShortcut } from './shortcuts';
-  import type { LaunchOptions, RecentSession, Snapshot } from './types';
+  import type {
+    AgentId,
+    LaunchOptions,
+    RecentSession,
+    Snapshot,
+  } from './types';
   import {
     argsProblem,
     launchPortsProblem,
@@ -42,6 +55,7 @@
     returnFocus?: () => HTMLElement | null | undefined;
     /** Rejects with the German message; the dialog then stays open. */
     onSave: (
+      agent: AgentId,
       options: LaunchOptions,
       ports: string[],
       profile: string | undefined,
@@ -51,14 +65,31 @@
     onClose: () => void;
   } = $props();
 
-  const entry = $derived(catalogEntry(snapshot, recent.agent));
+  let agent = $state<AgentId>(untrack(() => recent.agent));
+  const agentChoices = $derived(
+    listedAgents(shownAgents(snapshot.settings.shownAgents), recent.agent)
+      .filter((id) =>
+        catalogEntry(snapshot, id)?.environments.includes(recent.env),
+      )
+      .map((id) => ({
+        id,
+        label: catalogEntry(snapshot, id)?.label ?? id,
+      })),
+  );
+  const entry = $derived(catalogEntry(snapshot, agent));
+  const originalEntry = $derived(catalogEntry(snapshot, recent.agent));
   const docker = $derived(recent.env === 'docker');
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
   let socket = $state(untrack(() => !!recent.dockerSocket));
   /** „Standard“ first; `[]` when the entry has no profile to choose. */
   const profiles = $derived(
-    recentProfileItems(snapshot, recent.agent, recent.env, recent.profile),
+    recentProfileItems(
+      snapshot,
+      agent,
+      recent.env,
+      agent === recent.agent ? recent.profile : undefined,
+    ),
   );
   /** A profile no longer listed shows (and saves) as „Standard“. */
   let profile = $state(
@@ -69,6 +100,28 @@
         : DEFAULT_PROFILE;
     }),
   );
+  function selectAgent(nextAgent: AgentId) {
+    if (nextAgent === agent) return;
+    agent = nextAgent;
+    if (nextAgent === recent.agent) {
+      options = { ...recent.options };
+      const items = recentProfileItems(
+        snapshot,
+        nextAgent,
+        recent.env,
+        recent.profile,
+      );
+      profile =
+        items.some((item) => item.id === recent.profile) && recent.profile
+          ? recent.profile
+          : DEFAULT_PROFILE;
+    } else {
+      options = { ...snapshot.settings.agents[nextAgent] };
+      profile = profilesApply(snapshot, nextAgent, recent.env)
+        ? defaultProfile(snapshot.settings, nextAgent)
+        : DEFAULT_PROFILE;
+    }
+  }
   type ModelMode = 'traygent' | 'agent';
   const MODES: Segment<ModelMode>[] = [
     {
@@ -91,11 +144,11 @@
   let alive = true;
   onDestroy(() => (alive = false));
 
-  const model = $derived(modelProblem(options.model, recent.agent));
+  const model = $derived(modelProblem(options.model, agent));
   /** As the row's ▶ checks them: an npm `.cmd` shim re-parses the arguments. */
   const args = $derived(
     argsProblem(options.extraArgs) ||
-      (shimStart(snapshot, recent.agent, recent.env)
+      (shimStart(snapshot, agent, recent.env)
         ? shimArgsProblem(options.extraArgs)
         : ''),
   );
@@ -104,6 +157,7 @@
   const invalid = $derived(!!(model || args || effort || portsProblem));
   /** What „Speichern“ would store, compared with what the row has. */
   const next = $derived({
+    agent,
     options: sentOptions(entry, options),
     ports: docker ? normalizePorts(ports) : [],
     profile:
@@ -114,7 +168,8 @@
   const dirty = $derived(
     JSON.stringify(next) !==
       JSON.stringify({
-        options: sentOptions(entry, recent.options),
+        agent: recent.agent,
+        options: sentOptions(originalEntry, recent.options),
         ports: recent.ports,
         profile: recent.profile,
         keepAgentModel: !!recent.keepAgentModel,
@@ -129,6 +184,7 @@
     error = '';
     try {
       await onSave(
+        next.agent,
         $state.snapshot(next.options),
         [...next.ports],
         next.profile,
@@ -154,7 +210,7 @@
 
 <Modal
   title={folderName(recent.folder)}
-  eyebrow={`${(entry?.label ?? recent.agent).toUpperCase()} · ${envInfo(recent.env).label.toUpperCase()}`}
+  eyebrow={`${(entry?.label ?? agent).toUpperCase()} · ${envInfo(recent.env).label.toUpperCase()}`}
   {returnFocus}
   closeDisabled={saving}
   onClose={() => !saving && onClose()}
@@ -178,6 +234,27 @@
           modelOff={keepAgentModel ? 'Modell & Denken vom Agent' : ''}
         >
           {#snippet lead()}
+            {#if agentChoices.length > 1}
+              <label for="recent-agent">Agent</label>
+              <div class="field-cell">
+                <Dropdown
+                  id="recent-agent"
+                  label="Agent"
+                  items={agentChoices}
+                  value={agent}
+                  onChange={(id) => selectAgent(id as AgentId)}
+                  variant="field"
+                >
+                  {#snippet lead()}<Icon
+                      name={AGENT_ICONS[agent]}
+                      size={14}
+                    />{/snippet}{#snippet itemLead(item)}<Icon
+                      name={AGENT_ICONS[item.id as AgentId]}
+                      size={14}
+                    />{/snippet}
+                </Dropdown>
+              </div>
+            {/if}
             <span class="field-label" aria-hidden="true">Modell & Denken</span>
             <Segmented
               name="recent-model-mode"

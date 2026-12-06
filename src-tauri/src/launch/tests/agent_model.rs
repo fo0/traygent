@@ -83,7 +83,7 @@ fn opencode_gets_no_model_key_but_keeps_the_bypass_rule() {
 #[test]
 fn antigravity_gets_no_model_or_effort() {
     const AGY: &str = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
-    let model = "gemini-4-neon-xhigh";
+    let model = "gemini-4-neon";
     let set = plan_script(&kept(AgentId::Antigravity, model, false), AGY);
     assert!(set.contains(&format!(
         "& '{AGY}' '--continue' '--mode' 'accept-edits' '--model' '{model}' '--effort' 'high' '--verbose'"

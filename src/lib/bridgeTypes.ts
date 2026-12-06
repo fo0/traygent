@@ -14,6 +14,7 @@ import type {
 
 /** „Bearbeiten …“ of a recent, after its id (`Bridge.updateRecent`). */
 export type RecentEdit = [
+  agent: AgentId,
   options: LaunchOptions,
   ports: string[],
   profile: string | undefined,

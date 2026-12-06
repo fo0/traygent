@@ -180,7 +180,14 @@
 .quota-settings-row {
   display: flex;
   align-items: center;
+  gap: 4px;
   border-bottom: 1px solid var(--border);
+}
+.quota-settings-row .icon-button {
+  min-width: 24px;
+  min-height: 24px;
+  border-color: var(--border);
+  background: var(--surface);
 }
 .quota-settings-row .env-toggle {
   flex: 1;
@@ -202,9 +209,13 @@
   flex: none;
   min-width: 24px;
   min-height: 24px;
+  border-color: var(--border);
+  background: var(--surface);
   color: var(--text-3);
 }
 .profile-list .profile-tile[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
   color: var(--accent);
 }
 .profile-list .profile-tile[aria-disabled='true'] {

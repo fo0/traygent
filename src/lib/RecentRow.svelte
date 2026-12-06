@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentBadge from './AgentBadge.svelte';
   import Icon from './Icon.svelte';
+  import RecentAgentSwitch from './RecentAgentSwitch.svelte';
   import RecentMeta from './RecentMeta.svelte';
   import RecentProfileSwitch from './RecentProfileSwitch.svelte';
   import {
@@ -18,6 +19,7 @@
   import { landing } from './focus';
   import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
+  import { rowAgents } from './rowAgent';
   import { rowProfiles } from './rowProfile';
   import { rowDetails, rowPorts } from './rowTitle';
   import { repeatClick, repeatKey, startThrough } from './rowStart';
@@ -42,6 +44,7 @@
     onCopyFolder,
     onRemove,
     onInstall,
+    onAgent,
     onProfile,
   }: {
     recent: RecentSession;
@@ -73,6 +76,8 @@
     onInstall: (agent: AgentId) => void;
     /** „Profil wechseln“ (issue 119): stores the row's profile at once. */
     onProfile: (recent: RecentSession, profile: string) => void;
+    /** „Agent wechseln“: switches the row's agent at once without starting. */
+    onAgent: (recent: RecentSession, agent: AgentId) => void;
   } = $props();
   const uid = $props.id();
 
@@ -96,6 +101,7 @@
     optionsProblem(recent, shimStart(snapshot, recent.agent, recent.env)),
   );
   const start = $derived(startState(snapshot, recent));
+  const agents = $derived(rowAgents(snapshot, recent, profile));
   const profiles = $derived(rowProfiles(snapshot, recent));
   const blockedBy = $derived(profileRemoved ? PROFILE_REMOVED_REASON : problem);
   const target = $derived(
@@ -194,8 +200,23 @@
       onChange={(id) => onProfile(recent, id)}
     />{/if}{/snippet}
 
-<li class="recent-row" use:startThrough={restart}>
-  <AgentBadge agent={recent.agent} {label} {profile} {mark} {profileRemoved} />
+<li class="recent-row" data-recent-id={recent.id} use:startThrough={restart}>
+  {#if agents}<RecentAgentSwitch
+      id={`${uid}-agent`}
+      agent={recent.agent}
+      {agents}
+      {profile}
+      {mark}
+      {profileRemoved}
+      disabled={launching}
+      onChange={(next) => onAgent(recent, next)}
+    />{:else}<AgentBadge
+      agent={recent.agent}
+      {label}
+      {profile}
+      {mark}
+      {profileRemoved}
+    />{/if}
   <span class="recent-text">
     <span class="recent-name">{name}</span>{#if parent}<span
         class="recent-parent"

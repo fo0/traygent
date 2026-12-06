@@ -20,8 +20,12 @@ const samples: Record<
     spark: [26, 2],
     sparkWeek: [44, 11],
   },
-  // No quota source; `quotaReadOn` is never true for it.
-  antigravity: {},
+  antigravity: {
+    week: [18, 162],
+    session: [12, 4],
+    partner: [25, 3],
+    partnerWeek: [40, 162],
+  },
 };
 
 /**
@@ -49,7 +53,10 @@ export function demoQuota(
   epoch: number,
 ): AgentQuota {
   if (!quotaReadOn(settings, agent)) return { windows: {}, detail: null };
-  if (env === 'wsl' || (agent === 'opencode' && env === 'docker'))
+  if (
+    env === 'wsl' ||
+    ((agent === 'opencode' || agent === 'antigravity') && env === 'docker')
+  )
     return {
       windows: {},
       detail: 'Kontingent in dieser Umgebung nicht verfügbar.',

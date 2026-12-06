@@ -42,6 +42,7 @@ fn detected_with(service: &mut Service, clis: PerAgent<Option<Candidate>>) {
         environments,
         clis,
         docker: Some(DOCKER.into()),
+        antigravity_models: None,
         checked_at: "2026-11-10T07:59:00Z".into(),
     }));
 }

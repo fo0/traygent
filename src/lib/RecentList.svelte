@@ -21,6 +21,7 @@
     onCopyFolder,
     onRemove,
     onInstall,
+    onAgent,
     onProfile,
   }: {
     snapshot: Snapshot;
@@ -33,6 +34,7 @@
     onCopyFolder: (path: string) => void;
     onRemove: (recent: RecentSession) => Promise<void>;
     onInstall: (agent: AgentId) => void;
+    onAgent: (recent: RecentSession, agent: AgentId) => void;
     onProfile: (recent: RecentSession, profile: string) => void;
   } = $props();
 </script>
@@ -74,6 +76,7 @@
         {onCopyFolder}
         {onRemove}
         {onInstall}
+        {onAgent}
         {onProfile}
       />
     {/each}

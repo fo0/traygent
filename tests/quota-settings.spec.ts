@@ -157,7 +157,7 @@ test('profiles shown in the quota tile are staged per row while the read is on (
   await expect(standard).toHaveCount(0);
 });
 
-test('an agent without a quota source shows no quota group in „Agenten“', async ({
+test('Antigravity offers opt-in quota reads and its weekly, session and partner bars', async ({
   page,
 }) => {
   await page.goto('/');
@@ -166,15 +166,34 @@ test('an agent without a quota source shows no quota group in „Agenten“', as
     .click();
   const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
   const group = dialog.getByRole('region', { name: 'Kontingent', exact: true });
+  const preview = group.getByRole('group', { name: 'Vorschau' });
   const agent = dialog.getByRole('radiogroup', { name: 'Agent', exact: true });
-  await expect(group).toBeVisible();
   await agent.getByRole('radio', { name: 'Antigravity' }).check();
-  await expect(group).toHaveCount(0);
-  await expect(
-    dialog.getByRole('checkbox', { name: 'Kontingent abfragen' }),
-  ).toHaveCount(0);
-  // Its install line names the subscription it needs.
-  await expect(dialog).toContainText('kein Workspace-Konto');
-  await agent.getByRole('radio', { name: 'Codex' }).check();
   await expect(group).toBeVisible();
+  await expect(group.locator('label.switch-row')).toHaveAttribute(
+    'title',
+    'Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung',
+  );
+  const read = group.getByRole('checkbox', { name: 'Kontingent abfragen' });
+  await expect(read).not.toBeChecked();
+  const partner = group.getByRole('checkbox', { name: 'Partner', exact: true });
+  await expect(partner).toBeDisabled();
+  await group.getByText('Kontingent abfragen', { exact: true }).click();
+  await expect(read).toBeChecked();
+  await expect(partner).toBeEnabled();
+  await partner.check();
+  await group
+    .getByRole('checkbox', { name: 'Partner-Woche', exact: true })
+    .check();
+  await expect(preview.locator('.quota-track')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  // Its install line still names the subscription it needs.
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await agent.getByRole('radio', { name: 'Antigravity' }).check();
+  await expect(read).toBeChecked();
+  await expect(partner).toBeChecked();
+  await expect(dialog).toContainText('kein Workspace-Konto');
 });

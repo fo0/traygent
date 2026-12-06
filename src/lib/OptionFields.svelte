@@ -3,7 +3,13 @@
   import Dropdown from './Dropdown.svelte';
   import ModelCombo from './ModelCombo.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
-  import { choiceTitle, effortNeedsModel } from './agents';
+  import {
+    choiceTitle,
+    effortChoices,
+    effortDisabledReason,
+    effortNeedsModel,
+    modelChangedPatch,
+  } from './agents';
   import { toItems } from './choices';
   import type { AgentCatalogEntry, LaunchOptions, PermissionId } from './types';
 
@@ -39,13 +45,14 @@
     children?: Snippet;
   } = $props();
   const id = $derived(entry.id);
-  /** Kept as stored, but off: without a model no thinking level is sent. */
+  const efforts = $derived(effortChoices(entry, options.model));
+  /** Kept as stored, but off: without a model or when model has fixed effort. */
   const effortOff = $derived(effortNeedsModel(entry, options.model));
   const effortTitle = $derived(
     modelOff ||
       (effortOff
-        ? 'Denken: nur mit gewähltem Modell'
-        : choiceTitle('Denken', entry.efforts, options.effort)),
+        ? effortDisabledReason(entry, options.model)
+        : choiceTitle('Denken', efforts, options.effort)),
   );
   const modelTitle = $derived(
     modelOff || choiceTitle('Modell', entry.models, options.model),
@@ -69,7 +76,8 @@
         id={`${prefix}-model`}
         models={entry.models}
         value={options.model}
-        onChange={(model) => onChange({ model })}
+        onChange={(model) =>
+          onChange(modelChangedPatch(entry, model, options.effort))}
         title={modelTitle}
         invalid={modelProblem}
         describedBy={modelProblem ? `${prefix}-model-error` : undefined}
@@ -82,7 +90,8 @@
         label="Modell"
         items={toItems(entry.models, options.model)}
         value={options.model}
-        onChange={(model) => onChange({ model })}
+        onChange={(model) =>
+          onChange(modelChangedPatch(entry, model, options.effort))}
         title={modelTitle}
         disabled={!!modelOff}
         variant="field"
@@ -99,7 +108,10 @@
       <Dropdown
         id={`${prefix}-effort`}
         label="Denken"
-        items={toItems(entry.efforts, options.effort)}
+        items={toItems(
+          efforts.length ? efforts : entry.efforts,
+          options.effort,
+        )}
         value={options.effort}
         onChange={(effort) => onChange({ effort })}
         title={effortTitle}

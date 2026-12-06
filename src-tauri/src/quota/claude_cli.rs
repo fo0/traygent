@@ -8,9 +8,9 @@
 //! `/usage` prints no sign-in material, so its stdout is read — but never logged: it lists
 //! the user's skills, subagents and MCP servers. The log gets the exit, the duration, the
 //! number of windows and, at the debug level, the parsed metrics and percentages.
-use super::{claude_usage, AgentQuota};
+use super::{antigravity_usage, claude_usage, AgentQuota};
 use crate::launch::HiddenLogin;
-use crate::models::QuotaMetric;
+use crate::models::{AgentId, QuotaMetric};
 use crate::profiles::login::{hidden_command, watch_child, LoginEnd};
 use chrono::{DateTime, TimeZone};
 use std::fmt::Write as _;
@@ -174,10 +174,39 @@ pub fn wait_for_cli_reads(wait: Duration) -> bool {
     }
 }
 
+fn timed_out(agent: AgentId) -> &'static str {
+    match agent {
+        AgentId::Antigravity => "Die Antigravity-CLI hat nicht rechtzeitig geantwortet.",
+        _ => TIMED_OUT,
+    }
+}
+
+fn not_started(agent: AgentId) -> &'static str {
+    match agent {
+        AgentId::Antigravity => "Die Antigravity-CLI konnte nicht gestartet werden.",
+        _ => NOT_STARTED,
+    }
+}
+
+fn failed(agent: AgentId) -> &'static str {
+    match agent {
+        AgentId::Antigravity => "Die Antigravity-CLI konnte das Kontingent nicht lesen.",
+        _ => FAILED,
+    }
+}
+
+fn unreadable(agent: AgentId) -> &'static str {
+    match agent {
+        AgentId::Antigravity => antigravity_usage::UNREADABLE,
+        _ => claude_usage::UNREADABLE,
+    }
+}
+
 /// One read, logged (#109): a debug line for every read, an info line when it failed (not
 /// for a sign-in without a subscription).
 /// `now` carries the local zone the CLI prints its reset times in.
 pub(super) fn read<Tz: TimeZone>(
+    agent: AgentId,
     runner: &dyn CliRunner,
     profile: &str,
     read: &CliRead,
@@ -185,8 +214,8 @@ pub(super) fn read<Tz: TimeZone>(
 ) -> AgentQuota {
     let started = Instant::now();
     let end = runner.run(&read.plan, READ_LIMIT);
-    let quota = answer(&end, now);
-    let (debug, info) = lines(profile, &end, &quota, started.elapsed());
+    let quota = answer(agent, &end, now);
+    let (debug, info) = lines(agent, profile, &end, &quota, started.elapsed());
     crate::app_log::debug(|| debug);
     if let Some(info) = info {
         crate::app_log::info(&info);
@@ -195,33 +224,37 @@ pub(super) fn read<Tz: TimeZone>(
 }
 
 /// The quota a run's end gives.
-fn answer<Tz: TimeZone>(end: &CliEnd, now: &DateTime<Tz>) -> AgentQuota {
+fn answer<Tz: TimeZone>(agent: AgentId, end: &CliEnd, now: &DateTime<Tz>) -> AgentQuota {
     match end {
-        CliEnd::TimedOut => AgentQuota::unavailable(TIMED_OUT),
-        CliEnd::NotStarted => AgentQuota::unavailable(NOT_STARTED),
+        CliEnd::TimedOut => AgentQuota::unavailable(timed_out(agent)),
+        CliEnd::NotStarted => AgentQuota::unavailable(not_started(agent)),
         CliEnd::Exited { stdout, .. } if stdout.len() > MAX_OUTPUT => {
-            AgentQuota::unavailable(claude_usage::UNREADABLE)
+            AgentQuota::unavailable(unreadable(agent))
         }
         CliEnd::Exited {
             code: Some(0),
             stdout,
-        } => match claude_usage::result_text(stdout) {
-            Ok(text) => claude_usage::parse(&text, now),
-            Err(reason) => AgentQuota::unavailable(reason),
+        } => match agent {
+            AgentId::Antigravity => antigravity_usage::parse(stdout),
+            _ => match claude_usage::result_text(stdout) {
+                Ok(text) => claude_usage::parse(&text, now),
+                Err(reason) => AgentQuota::unavailable(reason),
+            },
         },
-        CliEnd::Exited { .. } => AgentQuota::unavailable(FAILED),
+        CliEnd::Exited { .. } => AgentQuota::unavailable(failed(agent)),
     }
 }
 
-/// `quota claude profile=<id> -> cli exit=<code|signal|timeout|not-started> <ms>ms
+/// `quota <agent> profile=<id> -> cli exit=<code|signal|timeout|not-started> <ms>ms
 /// windows=<n>` plus the parsed `<metric>=<percent>` pairs; the info line when no window came.
 fn lines(
+    agent: AgentId,
     profile: &str,
     end: &CliEnd,
     quota: &AgentQuota,
     took: Duration,
 ) -> (String, Option<String>) {
-    let who = format!("quota claude profile={profile}");
+    let who = format!("quota {} profile={profile}", agent.id());
     let exit = match end {
         CliEnd::Exited {
             code: Some(code), ..
@@ -238,11 +271,18 @@ fn lines(
     for (metric, window) in &quota.windows {
         let _ = write!(debug, " {}={}", metric_name(*metric), window.used);
     }
-    // A sign-in without a subscription is a lasting state, not a failure: like Codex's
-    // signed-out read (`read_log.rs`) it stays at the debug level, with its reason.
-    let lasting = quota.detail.as_deref() == Some(claude_usage::NO_SUBSCRIPTION);
+    // A sign-in without a subscription (or signed out) is a lasting state, not a failure:
+    // like Codex's signed-out read (`read_log.rs`) it stays at the debug level, with its reason.
+    let lasting = matches!(
+        quota.detail.as_deref(),
+        Some(claude_usage::NO_SUBSCRIPTION)
+            | Some(antigravity_usage::NO_SUBSCRIPTION)
+            | Some(antigravity_usage::SIGNED_OUT)
+    );
     if lasting {
-        let _ = write!(debug, " reason={}", claude_usage::NO_SUBSCRIPTION);
+        if let Some(reason) = quota.detail.as_deref() {
+            let _ = write!(debug, " reason={reason}");
+        }
     }
     let info = quota
         .detail
@@ -262,6 +302,8 @@ fn metric_name(metric: QuotaMetric) -> &'static str {
         QuotaMetric::Spark => "spark",
         QuotaMetric::SparkWeek => "sparkWeek",
         QuotaMetric::Month => "month",
+        QuotaMetric::Partner => "partner",
+        QuotaMetric::PartnerWeek => "partnerWeek",
     }
 }
 

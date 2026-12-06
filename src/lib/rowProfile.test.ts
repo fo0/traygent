@@ -59,12 +59,19 @@ describe('the row profile switch', () => {
     const before = await bridge.snapshot();
     const docker = find(before.recents, 'kunden-portal');
     const edit = profileSwitchEdit(before, docker, 'team');
-    expect(edit).toEqual([docker.options, docker.ports, 'team', false, false]);
+    expect(edit).toEqual([
+      'claude',
+      docker.options,
+      docker.ports,
+      'team',
+      false,
+      false,
+    ]);
     const after = await bridge.updateRecent(docker.id, ...edit);
     const switched = find(after.recents, 'kunden-portal');
     expect(switched).toEqual({ ...docker, profile: 'team' });
     const back = profileSwitchEdit(after, switched, 'default');
-    expect(back[2]).toBeUndefined();
+    expect(back[3]).toBeUndefined();
     const standard = await bridge.updateRecent(docker.id, ...back);
     expect(find(standard.recents, 'kunden-portal')).not.toHaveProperty(
       'profile',
@@ -78,7 +85,7 @@ describe('the row profile switch', () => {
       keepAgentModel: true,
       dockerSocket: true,
     };
-    const [, , , keep, socket] = profileSwitchEdit(snapshot, recent, 'team');
+    const [, , , , keep, socket] = profileSwitchEdit(snapshot, recent, 'team');
     expect([keep, socket]).toEqual([true, true]);
   });
 });

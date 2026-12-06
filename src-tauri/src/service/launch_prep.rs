@@ -245,7 +245,7 @@ impl Service {
         fs: &dyn Fs,
     ) -> Result<HiddenLogin, String> {
         let name = agent.label();
-        if agent != AgentId::Claude {
+        if !matches!(agent, AgentId::Claude | AgentId::Antigravity) {
             return Err(format!("{name} liest sein Kontingent nicht über die CLI."));
         }
         if self.agent_updating(agent) {
@@ -255,6 +255,14 @@ impl Service {
         if resolved.cli.is_none() {
             return Err(format!("{name} ist nicht installiert."));
         }
+        let cwd = self
+            .dir
+            .to_str()
+            .filter(|dir| !dir.is_empty() && fs.is_dir(dir))
+            .ok_or(NO_APP_DIR)?;
+        if agent == AgentId::Antigravity {
+            return launch::hidden_antigravity_usage_plan(&resolved, cwd);
+        }
         if let Some(dir) = &profile_dir {
             if !fs.is_dir(dir) {
                 return Err(PROFILE_SIGNED_OUT.into());
@@ -263,11 +271,6 @@ impl Service {
         }
         resolved.profile_dir = profile_dir;
         let profiled = !self.state.settings.profiles.get(agent).is_empty();
-        let cwd = self
-            .dir
-            .to_str()
-            .filter(|dir| !dir.is_empty() && fs.is_dir(dir))
-            .ok_or(NO_APP_DIR)?;
         launch::hidden_usage_plan(&resolved, cwd, profiled)
     }
 

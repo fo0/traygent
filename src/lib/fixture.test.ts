@@ -40,7 +40,10 @@ function expectShape(value: unknown, shape: Shape, where: string) {
 const OPTIONS: Shape = {
   required: ['model', 'effort', 'permission', 'extraArgs'],
 };
-const CHOICE: Shape = { required: ['id', 'label'], optional: ['hint'] };
+const CHOICE: Shape = {
+  required: ['id', 'label'],
+  optional: ['hint', 'efforts'],
+};
 
 describe('golden snapshot fixture', () => {
   it('has exactly the Snapshot keys and is never demo', () => {
@@ -110,10 +113,7 @@ describe('golden snapshot fixture', () => {
     // A fresh install has no extra profile and starts every agent with its own.
     for (const agent of AGENTS) {
       const id = agent as keyof typeof settings.profiles;
-      // An agent without a quota source has no bar (#143).
-      expect(settings.quotaBars?.[id]).toEqual(
-        agent === 'antigravity' ? [] : ['week'],
-      );
+      expect(settings.quotaBars?.[id]).toEqual(['week']);
       expect(settings.quotaReads?.[id], `quotaReads.${agent}`).toBe(
         agent === 'opencode',
       );

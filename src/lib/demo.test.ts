@@ -205,6 +205,7 @@ describe('demo bridge', () => {
         await revision(
           bridge.updateRecent(
             recent.id,
+            recent.agent,
             recent.options,
             [],
             recent.profile,
@@ -262,6 +263,7 @@ describe('demo bridge', () => {
     };
     const after = await bridge.updateRecent(
       docker.id,
+      docker.agent,
       options,
       [' 3000 '],
       undefined,
@@ -277,6 +279,7 @@ describe('demo bridge', () => {
     await expect(
       bridge.updateRecent(
         local.id,
+        local.agent,
         local.options,
         ['3000'],
         local.profile,
@@ -287,6 +290,7 @@ describe('demo bridge', () => {
     await expect(
       bridge.updateRecent(
         local.id,
+        local.agent,
         { ...local.options, extraArgs: '"x"' },
         [],
         local.profile,
@@ -297,6 +301,7 @@ describe('demo bridge', () => {
     await expect(
       bridge.updateRecent(
         local.id,
+        local.agent,
         { ...local.options, effort: 'turbo' },
         [],
         local.profile,
@@ -305,7 +310,15 @@ describe('demo bridge', () => {
       ),
     ).rejects.toThrow('Unbekannte Denkstufe für Claude Code.');
     await expect(
-      bridge.updateRecent('weg', local.options, [], undefined, false, false),
+      bridge.updateRecent(
+        'weg',
+        local.agent,
+        local.options,
+        [],
+        undefined,
+        false,
+        false,
+      ),
     ).rejects.toThrow('Dieser Workspace steht nicht mehr in „Workspaces“.');
   });
 
@@ -316,6 +329,7 @@ describe('demo bridge', () => {
     const options = { ...local.options, model: 'opus', effort: 'high' };
     const after = await bridge.updateRecent(
       local.id,
+      local.agent,
       options,
       [],
       local.profile,
