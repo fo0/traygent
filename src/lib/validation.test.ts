@@ -113,6 +113,15 @@ describe('model', () => {
     // Other agents take a bare id.
     expect(modelProblem('big-pickle', 'claude')).toBe('');
   });
+  it('needs Antigravity’s plain slug', () => {
+    for (const model of ['gemini-4-neon-xhigh', 'a.b:c-d1', 'default', ''])
+      expect(modelProblem(model, 'antigravity'), model).toBe('');
+    for (const model of ['google/gemini', 'model@1', 'a[1]', ':model', '.x'])
+      expect(modelProblem(model, 'antigravity'), model).toBe(
+        'Modell als Slug angeben (agy models).',
+      );
+    expect(modelProblem('-m', 'antigravity')).toBe('Ungültiges Modell.');
+  });
 });
 
 describe('Docker image and folder', () => {

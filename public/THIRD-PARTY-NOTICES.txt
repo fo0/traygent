@@ -6,8 +6,9 @@ owners; the marks only identify the products by name.
 Claude, OpenCode, Docker, GitHub marks
   Simple Icons 16.36.0, https://simpleicons.org, CC0-1.0
 
-Codex mark
-  LobeHub Icons 1.102.0 (@lobehub/icons-static-svg), MIT License
+Codex and Antigravity marks
+  LobeHub Icons 1.102.0 (Codex) and 1.107.0 (Antigravity)
+  (@lobehub/icons-static-svg), MIT License
 
   Copyright (c) 2023 LobeHub
 

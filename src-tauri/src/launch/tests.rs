@@ -425,9 +425,9 @@ fn no_plan_ever_contains_powershell_51_pitfalls() {
                                 req.ports = vec!["3000".into(), "0.0.0.0:53:53/udp".into()];
                             }
                             let Ok(plan) = plan(&req, &settings, &resolved) else {
-                                assert_eq!(
-                                    (agent, session),
-                                    (AgentId::Opencode, SessionMode::Resume)
+                                assert!(
+                                    matches!(agent, AgentId::Opencode | AgentId::Antigravity)
+                                        && session == SessionMode::Resume
                                 );
                                 continue;
                             };
@@ -448,7 +448,7 @@ fn no_plan_ever_contains_powershell_51_pitfalls() {
             }
         }
     }
-    assert_eq!(count, 2 * 2 * 3 * 5 * (3 + 2 + 3));
+    assert_eq!(count, 2 * 2 * 3 * 5 * (3 + 2 + 3 + 2));
 }
 
 mod agent_model;

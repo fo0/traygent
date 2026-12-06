@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  configuredQuotaBars,
+  hasQuota,
   MAX_QUOTA_PROFILES,
+  quotaReadOn,
   quotaReadTip,
   shownQuotaProfiles,
 } from './quotaTypes';
@@ -82,5 +85,24 @@ describe('quotaReadTip', () => {
       /CLI-Anmeldung.*nicht offiziell dokumentierte Schnittstelle/,
     );
     expect(quotaReadTip('opencode')).toMatch(/OpenCode-Go-Schlüssel/);
+  });
+});
+
+describe('an agent without a quota source', () => {
+  it('is never read and has no bar, whatever is saved', () => {
+    expect(hasQuota('antigravity')).toBe(false);
+    expect(hasQuota('codex')).toBe(true);
+    expect(quotaReadOn({}, 'antigravity')).toBe(false);
+    expect(
+      quotaReadOn({ quotaReads: { antigravity: true } }, 'antigravity'),
+    ).toBe(false);
+    expect(configuredQuotaBars({}, 'antigravity')).toEqual([]);
+    expect(
+      configuredQuotaBars(
+        { quotaBars: { antigravity: ['week'] } },
+        'antigravity',
+      ),
+    ).toEqual([]);
+    expect(configuredQuotaBars({}, 'codex')).toEqual(['week']);
   });
 });

@@ -21,10 +21,11 @@ pub enum AgentId {
     Claude,
     Opencode,
     Codex,
+    Antigravity,
 }
 
 impl AgentId {
-    pub const ALL: [AgentId; 3] = [Self::Claude, Self::Opencode, Self::Codex];
+    pub const ALL: [AgentId; 4] = [Self::Claude, Self::Opencode, Self::Codex, Self::Antigravity];
 
     /// The contract id, as it appears in JSON.
     pub fn id(self) -> &'static str {
@@ -32,6 +33,7 @@ impl AgentId {
             Self::Claude => "claude",
             Self::Opencode => "opencode",
             Self::Codex => "codex",
+            Self::Antigravity => "antigravity",
         }
     }
 
@@ -41,6 +43,7 @@ impl AgentId {
             Self::Claude => "Claude Code",
             Self::Opencode => "OpenCode",
             Self::Codex => "Codex",
+            Self::Antigravity => "Antigravity",
         }
     }
 }
@@ -312,6 +315,7 @@ pub struct PerAgent<T: Default> {
     pub claude: T,
     pub opencode: T,
     pub codex: T,
+    pub antigravity: T,
 }
 
 impl<T: Default> PerAgent<T> {
@@ -320,6 +324,7 @@ impl<T: Default> PerAgent<T> {
             claude: value(AgentId::Claude),
             opencode: value(AgentId::Opencode),
             codex: value(AgentId::Codex),
+            antigravity: value(AgentId::Antigravity),
         }
     }
 
@@ -328,6 +333,7 @@ impl<T: Default> PerAgent<T> {
             AgentId::Claude => &self.claude,
             AgentId::Opencode => &self.opencode,
             AgentId::Codex => &self.codex,
+            AgentId::Antigravity => &self.antigravity,
         }
     }
 
@@ -336,6 +342,7 @@ impl<T: Default> PerAgent<T> {
             AgentId::Claude => &mut self.claude,
             AgentId::Opencode => &mut self.opencode,
             AgentId::Codex => &mut self.codex,
+            AgentId::Antigravity => &mut self.antigravity,
         }
     }
 }

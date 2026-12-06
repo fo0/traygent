@@ -29,6 +29,7 @@ fn detected(service: &mut Service) {
                 path: CODEX_CMD.into(),
                 shim: true,
             }),
+            antigravity: None,
         },
     );
 }

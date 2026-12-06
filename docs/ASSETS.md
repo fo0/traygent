@@ -21,15 +21,16 @@ The generator uses only Node.js standard-library file operations and its own geo
 
 `src/lib/brandGlyphs.ts` holds single-path marks of the tools Traygent starts or reaches, drawn filled in `currentColor` through `Icon.svelte` (class `mark-<name>`). They identify those products next to their names (nominative use) and imply no endorsement; the trademarks belong to their owners. Only Claude has a colour of its own, the token `--brand-claude`; the others follow the text colour.
 
-| Mark       | Source                                                                                       | License |
-| ---------- | -------------------------------------------------------------------------------------------- | ------- |
-| `claude`   | [Simple Icons](https://simpleicons.org) 16.36.0                                              | CC0-1.0 |
-| `opencode` | Simple Icons 16.36.0                                                                         | CC0-1.0 |
-| `docker`   | Simple Icons 16.36.0                                                                         | CC0-1.0 |
-| `github`   | Simple Icons 16.36.0                                                                         | CC0-1.0 |
-| `codex`    | [LobeHub Icons](https://github.com/lobehub/lobe-icons) 1.102.0 (`@lobehub/icons-static-svg`) | MIT     |
+| Mark          | Source                                                                                       | License |
+| ------------- | -------------------------------------------------------------------------------------------- | ------- |
+| `claude`      | [Simple Icons](https://simpleicons.org) 16.36.0                                              | CC0-1.0 |
+| `opencode`    | Simple Icons 16.36.0                                                                         | CC0-1.0 |
+| `docker`      | Simple Icons 16.36.0                                                                         | CC0-1.0 |
+| `github`      | Simple Icons 16.36.0                                                                         | CC0-1.0 |
+| `codex`       | [LobeHub Icons](https://github.com/lobehub/lobe-icons) 1.102.0 (`@lobehub/icons-static-svg`) | MIT     |
+| `antigravity` | LobeHub Icons 1.107.0 (`@lobehub/icons-static-svg`, `icons/antigravity.svg`)                 | MIT     |
 
-Simple Icons has no OpenAI or Codex mark, hence LobeHub for `codex`. The build ships the notices as `public/THIRD-PARTY-NOTICES.txt` (copied into `dist/`, so the app carries them). Its MIT notice:
+Simple Icons has no OpenAI, Codex or Google Antigravity mark, hence LobeHub for `codex` and `antigravity`. The build ships the notices as `public/THIRD-PARTY-NOTICES.txt` (copied into `dist/`, so the app carries them). Its MIT notice:
 
 > Copyright (c) 2023 LobeHub
 >

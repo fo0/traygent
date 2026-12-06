@@ -34,7 +34,7 @@ const LIST_SCRIPT: &str = r"$ErrorActionPreference = 'Stop'
 $packages = 'claude-code|@opencode|opencode-ai|@openai[\\/]codex|codex\.js'
 $found = foreach ($process in Get-CimInstance Win32_Process -Property Name,ExecutablePath,CommandLine) {
   $name = ([string]$process.Name).ToLowerInvariant()
-  if ($name -match '^(claude|opencode2?|codex)\.exe$') {
+  if ($name -match '^(claude|opencode2?|codex|agy)\.exe$') {
     ('exe ' + $name + ' ' + [string]$process.ExecutablePath).Trim()
   }
   elseif ($name -match '^(node|bun)\.exe$') {
@@ -98,7 +98,7 @@ pub fn list_args() -> Vec<String> {
 /// The CLI's own update command (docs/AGENT_RECIPES.md, `InstallInfo.update`).
 pub fn update_args(agent: AgentId) -> &'static [&'static str] {
     match agent {
-        AgentId::Claude | AgentId::Codex => &["update"],
+        AgentId::Claude | AgentId::Codex | AgentId::Antigravity => &["update"],
         AgentId::Opencode => &["upgrade"],
     }
 }
@@ -135,6 +135,7 @@ fn read_line<'a>(line: &'a str, cli: &str) -> Option<Line<'a>> {
                 "claude.exe" => AgentId::Claude,
                 "opencode.exe" | "opencode2.exe" => AgentId::Opencode,
                 "codex.exe" => AgentId::Codex,
+                "agy.exe" => AgentId::Antigravity,
                 _ => return None,
             };
             let path = path.trim();

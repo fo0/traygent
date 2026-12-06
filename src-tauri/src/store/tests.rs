@@ -111,7 +111,7 @@ fn save_then_load_round_trips_with_a_version() {
     );
     assert_eq!(
         value["settings"]["quotaReads"],
-        json!({ "claude": true, "opencode": false, "codex": false })
+        json!({ "claude": true, "opencode": false, "codex": false, "antigravity": false })
     );
     assert_eq!(value["settings"]["logLevel"], "debug");
     assert!(value["settings"].get("debug").is_none());
@@ -123,12 +123,13 @@ fn save_then_load_round_trips_with_a_version() {
         json!({
             "claude": [{ "id": "team", "label": "Team" }, { "id": "max-2", "label": "Max 2" }],
             "opencode": [],
-            "codex": []
+            "codex": [],
+            "antigravity": []
         })
     );
     assert_eq!(
         value["settings"]["agentProfile"],
-        json!({ "claude": "team", "opencode": "default", "codex": "default" })
+        json!({ "claude": "team", "opencode": "default", "codex": "default", "antigravity": "default" })
     );
     assert_eq!(
         value["github"],
@@ -180,7 +181,12 @@ fn quota_bars_recover_individually_and_keep_the_selected_order() {
     dir.write(r#"{"version":1,"settings":{}}"#);
     let old = load(&dir.0).state.settings;
     for agent in AgentId::ALL {
-        assert_eq!(old.quota_bars.get(agent).as_slice(), [Week]);
+        let bars: &[QuotaMetric] = match agent {
+            // No quota read, so no bars (#143).
+            AgentId::Antigravity => &[],
+            _ => &[Week],
+        };
+        assert_eq!(old.quota_bars.get(agent).as_slice(), bars);
     }
 }
 

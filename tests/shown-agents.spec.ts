@@ -26,7 +26,7 @@ test('a hidden agent leaves the composer and its tile room goes to the others', 
   // Widths are read at once: no grow transition in between.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(composerAgents(page).getByRole('radio')).toHaveCount(3);
+  await expect(composerAgents(page).getByRole('radio')).toHaveCount(4);
   const before = await chosenWidth(page);
 
   const dialog = await openEnvironment(page);
@@ -39,12 +39,12 @@ test('a hidden agent leaves the composer and its tile room goes to the others', 
     dialog
       .getByRole('radiogroup', { name: 'Standard-Agent' })
       .getByRole('radio'),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   const radios = composerAgents(page).getByRole('radio');
-  await expect(radios).toHaveCount(2);
+  await expect(radios).toHaveCount(3);
   await expect(
     composerAgents(page).getByRole('radio', { name: 'OpenCode' }),
   ).toHaveCount(0);
@@ -74,6 +74,7 @@ test('the last shown agent stays on; the default follows a hidden one', async ({
       .getByRole('radio', { name: 'OpenCode' }),
   ).toBeChecked();
   await shown.getByRole('checkbox', { name: 'OpenCode' }).uncheck();
+  await shown.getByRole('checkbox', { name: 'Antigravity' }).uncheck();
   // Codex is the last one: locked on, still focusable, the tooltip says why.
   await expect(codex).toBeChecked();
   await expect(codex).toHaveAttribute('aria-disabled', 'true');

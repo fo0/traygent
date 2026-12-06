@@ -33,6 +33,10 @@ const MODEL = /^[A-Za-z0-9._:/@[\]-]+$/;
 const PROVIDER_MODEL = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.:@/-]+$/;
 /** Agents whose model must name its provider. */
 const NEEDS_PROVIDER: ReadonlySet<AgentId> = new Set(['opencode']);
+/** A model slug as `agy models` lists it: no `/`, `@` or brackets. */
+const SLUG = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
+/** Agents whose model is a plain slug. */
+const NEEDS_SLUG: ReadonlySet<AgentId> = new Set(['antigravity']);
 /** Docker references: ASCII letters, digits and `._/:@-`, starting alphanumeric. */
 const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/;
 
@@ -55,7 +59,10 @@ export function shimArgsProblem(text: string) {
     : '';
 }
 
-/** A model id, or `provider/model` where the agent needs it; empty is the default. */
+/**
+ * A model id, `provider/model` or a plain slug where the agent needs it;
+ * empty is the default.
+ */
 export function modelProblem(text: string, agent?: AgentId) {
   const value = text.trim();
   if (!value || value === 'default') return '';
@@ -64,6 +71,8 @@ export function modelProblem(text: string, agent?: AgentId) {
   if (value.startsWith('-') || !MODEL.test(value)) return 'Ungültiges Modell.';
   if (agent && NEEDS_PROVIDER.has(agent) && !PROVIDER_MODEL.test(value))
     return 'Modell als provider/model angeben.';
+  if (agent && NEEDS_SLUG.has(agent) && !SLUG.test(value))
+    return 'Modell als Slug angeben (agy models).';
   return '';
 }
 

@@ -31,7 +31,7 @@ fn defaults_show_no_extra_profile() {
     let value = serde_json::to_value(&settings).unwrap();
     assert_eq!(
         value["quotaProfiles"],
-        json!({"claude": [], "opencode": [], "codex": []})
+        json!({"claude": [], "opencode": [], "codex": [], "antigravity": []})
     );
 }
 

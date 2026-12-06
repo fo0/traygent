@@ -42,6 +42,8 @@ impl Runner for FakeRunner {
     }
 }
 
+mod antigravity;
+
 const CLAUDE_EXE: &str = r"C:\Users\max\.local\bin\claude.exe";
 const DOCKER_EXE: &str = r"C:\Program Files\Docker\Docker\resources\bin\docker.exe";
 const DOCKER_VERSION: &str = "version --format {{.Server.Version}}/{{.Server.Os}}";
@@ -374,7 +376,8 @@ fn docker_agents_note_what_the_first_start_downloads() {
         [
             None,
             Some("CLI wird beim ersten Start installiert"),
-            Some("Image wird beim ersten Start geladen")
+            Some("Image wird beim ersten Start geladen"),
+            Some("CLI wird beim ersten Start installiert")
         ]
     );
     assert!(statuses

@@ -7,7 +7,7 @@ describe('SettingsDraft shown agents', () => {
     const draft = new SettingsDraft(demoSettings());
     draft.toggleAgent('claude', false);
     expect(draft.current()).toMatchObject({
-      shownAgents: ['opencode', 'codex'],
+      shownAgents: ['opencode', 'codex', 'antigravity'],
       defaultAgent: 'opencode',
     });
     expect(draft.dirty).toBe(true);
@@ -17,6 +17,7 @@ describe('SettingsDraft shown agents', () => {
       'claude',
       'opencode',
       'codex',
+      'antigravity',
     ]);
   });
 

@@ -73,7 +73,7 @@ test('„Jetzt aktualisieren“ takes one agent after the other and settles', as
   const rows = list.getByRole('listitem');
 
   // Only ready local CLIs: OpenCode is not installed locally in the demo.
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
   await expect(button).not.toHaveAttribute('aria-disabled');
   await expect(rows.nth(0)).toContainText('aktualisiert auf 2.1.318');
   const updated = rows.nth(0).locator('.agent-update-state');
@@ -87,12 +87,14 @@ test('„Jetzt aktualisieren“ takes one agent after the other and settles', as
   await expect(rows.nth(1)).toContainText('Codex');
   await expect(rows.nth(1)).toContainText('aktuell · 0.166.0');
   await expect(rows.nth(1)).toContainText('gerade eben');
+  await expect(rows.nth(2)).toContainText('Antigravity');
+  await expect(rows.nth(2)).toContainText('aktuell · 1.5.22');
   // One agent at a time, never all at once.
   expect(
     await page.evaluate(
       () => (window as unknown as { runningSeen: string[][] }).runningSeen,
     ),
-  ).toEqual([['Claude Code'], ['Codex']]);
+  ).toEqual([['Claude Code'], ['Codex'], ['Antigravity']]);
   // The rows are announced politely as they change.
   await expect(
     dialog.getByRole('region', { name: 'Agenten' }).getByRole('status'),

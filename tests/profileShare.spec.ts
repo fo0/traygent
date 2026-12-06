@@ -140,5 +140,6 @@ test('natively „Speichern“ sends the parsed names in `profileShare`', async 
     claude: { dirs: ['.caveman-sessions', 'notes'], files: [] },
     opencode: { dirs: [], files: [] },
     codex: { dirs: [], files: [] },
+    antigravity: { dirs: [], files: [] },
   });
 });

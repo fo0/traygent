@@ -156,3 +156,25 @@ test('profiles shown in the quota tile are staged per row while the read is on (
   await list.getByRole('button', { name: 'Test entfernen' }).click();
   await expect(standard).toHaveCount(0);
 });
+
+test('an agent without a quota source shows no quota group in „Agenten“', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  const group = dialog.getByRole('region', { name: 'Kontingent', exact: true });
+  const agent = dialog.getByRole('radiogroup', { name: 'Agent', exact: true });
+  await expect(group).toBeVisible();
+  await agent.getByRole('radio', { name: 'Antigravity' }).check();
+  await expect(group).toHaveCount(0);
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Kontingent abfragen' }),
+  ).toHaveCount(0);
+  // Its install line names the subscription it needs.
+  await expect(dialog).toContainText('kein Workspace-Konto');
+  await agent.getByRole('radio', { name: 'Codex' }).check();
+  await expect(group).toBeVisible();
+});

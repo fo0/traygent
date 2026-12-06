@@ -26,13 +26,16 @@ describe('demo snapshot', () => {
       'claude',
       'opencode',
       'codex',
+      'antigravity',
     ]);
-    expect(snapshot.agents).toHaveLength(6);
+    expect(snapshot.agents).toHaveLength(8);
     const state = (agent: string, env: string) =>
       snapshot.agents.find((s) => s.agent === agent && s.env === env)?.state;
     expect(state('claude', 'local')).toBe('ready');
     expect(state('opencode', 'local')).toBe('missing');
     expect(state('codex', 'local')).toBe('ready');
+    expect(state('antigravity', 'local')).toBe('ready');
+    expect(state('antigravity', 'docker')).toBe('ready');
     expect(snapshot.environments.map((env) => env.state)).toEqual([
       'ready',
       'ready',
@@ -45,7 +48,7 @@ describe('demo snapshot', () => {
     const bypass = snapshot.catalog.map(
       (entry) => entry.permissions.find((p) => p.id === 'bypass')?.label,
     );
-    expect(bypass).toEqual(['Bypass', 'YOLO', 'YOLO']);
+    expect(bypass).toEqual(['Bypass', 'YOLO', 'YOLO', 'Bypass']);
     expect(snapshot.settings.sharedWindow).toBe(false);
   });
 
@@ -55,7 +58,7 @@ describe('demo snapshot', () => {
     expect(recents.length).toBeLessThanOrEqual(6);
     const times = recents.map((recent) => Date.parse(recent.lastStartedAt));
     expect(times).toEqual([...times].sort((a, b) => b - a));
-    expect(new Set(recents.map((r) => r.agent)).size).toBe(3);
+    expect(new Set(recents.map((r) => r.agent)).size).toBe(4);
     expect(new Set(recents.map((r) => r.env))).toEqual(
       new Set(['local', 'docker']),
     );

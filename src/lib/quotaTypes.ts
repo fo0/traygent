@@ -47,13 +47,19 @@ export const QUOTA_METRICS: Record<AgentId, readonly QuotaMetric[]> = {
   claude: ['week', 'session', 'fable', 'sonnet'],
   opencode: ['week', 'session', 'month'],
   codex: ['week', 'session', 'spark', 'sparkWeek'],
+  // No quota source: no switch, no read, no bar (#143).
+  antigravity: [],
 };
+
+/** Whether Traygent can read `agent`'s subscription quota at all. */
+export const hasQuota = (agent: AgentId) => QUOTA_METRICS[agent].length > 0;
 
 /** Preserve the saved order and include the mandatory weekly bar for old settings. */
 export function configuredQuotaBars(
   settings: Pick<AppSettings, 'quotaBars'>,
   agent: AgentId,
 ): QuotaMetric[] {
+  if (!hasQuota(agent)) return [];
   const list = settings.quotaBars?.[agent];
   if (!Array.isArray(list)) return ['week'];
   const ordered = [
@@ -66,19 +72,25 @@ export function configuredQuotaBars(
 /**
  * Claude and Codex are read with the CLI's subscription sign-in from an
  * undocumented endpoint, so only on request; OpenCode Go uses the user's own
- * API key (ADR-0014). Mirrors `settings::default_quota_read` in Rust.
+ * API key (ADR-0014); Antigravity has none. Mirrors
+ * `settings::default_quota_read` in Rust.
  */
 export const QUOTA_READ_DEFAULTS: Record<AgentId, boolean> = {
   claude: false,
   opencode: true,
   codex: false,
+  antigravity: false,
 };
 
-/** Whether the panel reads `agent`'s quota; an older snapshot uses the defaults. */
+/**
+ * Whether the panel reads `agent`'s quota; an older snapshot uses the
+ * defaults, an agent without a quota is never read.
+ */
 export function quotaReadOn(
   settings: Pick<AppSettings, 'quotaReads'>,
   agent: AgentId,
 ): boolean {
+  if (!hasQuota(agent)) return false;
   const value = settings.quotaReads?.[agent];
   return typeof value === 'boolean' ? value : QUOTA_READ_DEFAULTS[agent];
 }

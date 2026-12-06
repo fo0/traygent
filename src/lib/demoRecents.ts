@@ -59,7 +59,7 @@ export function demoRecents(
     ],
     [
       'D:\\Arbeit\\infra\\terraform-module',
-      'codex',
+      'antigravity',
       'docker',
       { permission: 'auto' },
       3 * 24 * 60,

@@ -5,7 +5,7 @@
 # Traygent
 
 **Coding agents within reach.**<br />
-Start Claude Code, OpenCode or Codex from your Windows tray — in one click, locally or in Docker.
+Start Claude Code, OpenCode, Codex or Antigravity from your Windows tray — in one click, locally or in Docker.
 
 [![Desktop Release](https://github.com/fo0/traygent/actions/workflows/desktop-release.yml/badge.svg?branch=main)](https://github.com/fo0/traygent/actions/workflows/desktop-release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -34,17 +34,17 @@ Every start lands in **Workspaces**, so the next one is a single click.
 
 ## Features
 
-| Feature                               | What you get                                                                                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ⚡ **One-click starts**               | Agent, folder, environment, Enter. Model, effort and permission default to your settings; the session mode starts at **Neu**.                                      |
-| **Subscription quotas**               | See the used quota and weekly reset beside the selected CLI, for up to three of its profiles. Opt-in per agent: off for Claude Code and Codex, on for OpenCode Go. |
-| 🕘 **Workspaces**                     | Up to 20 folder · agent · environment rows; a click restarts one as it was, or lets the agent keep its own model and effort.                                       |
-| 🐳 **Local or Docker**                | Run the agent on the host or in a container with shared host sign-in for Claude Code and Codex, plus optional port publishing.                                     |
-| 🐙 **Start from a GitHub repository** | Paste a URL, type `owner/name` or search your repositories; Traygent clones it on first use and reuses the folder afterwards.                                      |
-| 👥 **Several Claude accounts**        | One profile per sign-in; skills, plugins, settings, MCP servers and history stay the same in all of them, synced in the background every 15 minutes too.           |
-| 🔍 **Detects what is installed**      | Agent CLIs, their versions and Docker are detected; a missing CLI offers its install command instead of a dead start.                                              |
-| 🔄 **Updates in the app**             | Check, read the changelog and install without leaving the app.                                                                                                     |
-| 🌗 **Small and native**               | Rust + Tauri, light and dark theme, starts with Windows if you want it to.                                                                                         |
+| Feature                               | What you get                                                                                                                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ⚡ **One-click starts**               | Agent, folder, environment, Enter. Model, effort and permission default to your settings; the session mode starts at **Neu**.                                                            |
+| **Subscription quotas**               | See the used quota and weekly reset beside the selected CLI, for up to three of its profiles. Opt-in per agent: off for Claude Code and Codex, on for OpenCode Go; none for Antigravity. |
+| 🕘 **Workspaces**                     | Up to 20 folder · agent · environment rows; a click restarts one as it was, or lets the agent keep its own model and effort.                                                             |
+| 🐳 **Local or Docker**                | Run the agent on the host or in a container with shared host sign-in for Claude Code and Codex, plus optional port publishing.                                                           |
+| 🐙 **Start from a GitHub repository** | Paste a URL, type `owner/name` or search your repositories; Traygent clones it on first use and reuses the folder afterwards.                                                            |
+| 👥 **Several Claude accounts**        | One profile per sign-in; skills, plugins, settings, MCP servers and history stay the same in all of them, synced in the background every 15 minutes too.                                 |
+| 🔍 **Detects what is installed**      | Agent CLIs, their versions and Docker are detected; a missing CLI offers its install command instead of a dead start.                                                                    |
+| 🔄 **Updates in the app**             | Check, read the changelog and install without leaving the app.                                                                                                                           |
+| 🌗 **Small and native**               | Rust + Tauri, light and dark theme, starts with Windows if you want it to.                                                                                                               |
 
 Every control is described in the [user guide](docs/USAGE.md).
 
@@ -55,6 +55,7 @@ Every control is described in the [user guide](docs/USAGE.md).
 | Claude Code | `irm https://claude.ai/install.ps1 \| iex`                     | Ask · Auto · Bypass | New · Continue · Pick |
 | OpenCode V2 | `npm install -g @opencode/cli@latest`                          | Ask · Auto · YOLO   | New · Continue        |
 | Codex       | `irm https://chatgpt.com/codex/install.ps1 \| iex`             | Ask · Auto · YOLO   | New · Continue · Pick |
+| Antigravity | `irm https://antigravity.google/cli/install.ps1 \| iex`        | Ask · Auto · Bypass | New · Continue        |
 
 How each mode maps to the CLI's own flags: [user guide → Supported agents in detail](docs/USAGE.md#supported-agents-in-detail) and [agent recipes](docs/AGENT_RECIPES.md).
 

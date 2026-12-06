@@ -1,7 +1,7 @@
-//! `docker run` recipes per agent (docs/AGENT_RECIPES.md §1–§3, "… in Docker").
+//! `docker run` recipes per agent (docs/AGENT_RECIPES.md §1–§4, "… in Docker").
 //!
 //! Claude and Codex use the host CLI's config, including its sign-in. Linux tools and
-//! OpenCode's state live in named volumes. The init script travels as `TRAYGENT_INIT` (Base64 in the PS
+//! OpenCode's and Antigravity's state live in named volumes. The init script travels as `TRAYGENT_INIT` (Base64 in the PS
 //! script, LF only) and is sourced by a fixed loader, which keeps `"$@"` intact.
 use super::quote::{ps_literal, set_env_base64};
 use super::Resolved;
@@ -10,6 +10,7 @@ use crate::recents::hex_prefix;
 use crate::settings;
 use sha2::{Digest, Sha256};
 
+mod antigravity;
 pub mod claude_hooks;
 mod home;
 pub use home::AgentHome;
@@ -19,6 +20,7 @@ pub const OPENCODE_BIN: &str = "traygent-opencode-bin";
 pub const OPENCODE_DATA: &str = "traygent-opencode-data";
 pub const OPENCODE_CONFIG: &str = "traygent-opencode-config";
 pub const CODEX_TOOLS: &str = "traygent-codex-tools";
+pub use antigravity::{CONFIG as ANTIGRAVITY_CONFIG, TOOLS as ANTIGRAVITY_TOOLS};
 const CONTAINER_PATH: &str = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 /// Loader verified to keep `"$@"` intact (`opus[1m]`, `a b` arrive as single args).
 pub const LOADER: &str = "printenv TRAYGENT_INIT >/tmp/traygent-init.sh && . /tmp/traygent-init.sh";
@@ -32,6 +34,7 @@ pub fn tools_volume(agent: AgentId) -> &'static str {
         AgentId::Claude => CLAUDE_TOOLS,
         AgentId::Opencode => OPENCODE_BIN,
         AgentId::Codex => CODEX_TOOLS,
+        AgentId::Antigravity => ANTIGRAVITY_TOOLS,
     }
 }
 
@@ -140,6 +143,7 @@ pub fn init_script(agent: AgentId, socket: bool) -> String {
         AgentId::Claude => CLAUDE_INIT,
         AgentId::Opencode => OPENCODE_INIT,
         AgentId::Codex => CODEX_INIT,
+        AgentId::Antigravity => antigravity::INIT,
     };
     let mut all = if socket { socket_init() } else { Vec::new() };
     all.push(". /opt/traygent/install-gh.sh || exit 1".into());
@@ -379,6 +383,7 @@ pub fn run(
             // Name-only: forwarded only when the user's own environment sets it.
             push(&mut args, &["-e", "OPENAI_API_KEY"]);
         }
+        AgentId::Antigravity => args.extend(antigravity::args(CONTAINER_PATH)),
     }
     // Without these `git commit` has no identity and git refuses the bind mount ("dubious
     // ownership", uid mismatch).

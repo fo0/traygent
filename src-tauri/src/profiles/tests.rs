@@ -183,11 +183,12 @@ fn only_claude_has_a_recipe_and_the_catalog_says_so() {
     assert!(recipe(AgentId::Claude).is_some());
     assert_eq!(recipe(AgentId::Opencode), None);
     assert_eq!(recipe(AgentId::Codex), None);
+    assert_eq!(recipe(AgentId::Antigravity), None);
     let flags: Vec<_> = crate::catalog::catalog()
         .into_iter()
         .map(|entry| entry.profiles)
         .collect();
-    assert_eq!(flags, [true, false, false]);
+    assert_eq!(flags, [true, false, false, false]);
     let claude = recipe(AgentId::Claude).unwrap();
     assert_eq!(claude.env_var, "CLAUDE_CONFIG_DIR");
     // The sign-in is in no list: no rule can reach it.

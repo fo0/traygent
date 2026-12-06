@@ -1,11 +1,11 @@
 use super::*;
 
 #[test]
-fn lists_the_three_agents_in_contract_order() {
+fn lists_the_agents_in_contract_order() {
     let ids: Vec<_> = catalog().into_iter().map(|entry| entry.id).collect();
     assert_eq!(ids, AgentId::ALL);
     let labels: Vec<_> = catalog().into_iter().map(|entry| entry.label).collect();
-    assert_eq!(labels, ["Claude Code", "OpenCode", "Codex"]);
+    assert_eq!(labels, ["Claude Code", "OpenCode", "Codex", "Antigravity"]);
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn permissions_are_ask_auto_bypass_with_german_labels() {
         let labels: Vec<_> = entry.permissions.iter().map(|p| p.label.as_str()).collect();
         // The bypass choice is named the way the CLI names it.
         let bypass = match entry.id {
-            AgentId::Claude => "Bypass",
+            AgentId::Claude | AgentId::Antigravity => "Bypass",
             AgentId::Opencode | AgentId::Codex => "YOLO",
         };
         assert_eq!(labels, ["Nachfragen", "Auto", bypass]);
@@ -69,6 +69,13 @@ fn models_and_sessions_follow_the_recipes() {
     let full = [SessionMode::New, SessionMode::Continue, SessionMode::Resume];
     assert_eq!(entry(AgentId::Claude).sessions, full);
     assert_eq!(entry(AgentId::Codex).sessions, full);
+    let antigravity = entry(AgentId::Antigravity);
+    assert_eq!(antigravity.models.len(), 1);
+    assert_eq!(
+        antigravity.sessions,
+        [SessionMode::New, SessionMode::Continue]
+    );
+    assert!(!antigravity.profiles);
 }
 
 #[test]
@@ -85,6 +92,17 @@ fn install_commands_are_the_official_ones() {
         "irm https://chatgpt.com/codex/install.ps1 | iex"
     );
     assert_eq!(codex.update.as_deref(), Some("codex update"));
+    let antigravity = entry(AgentId::Antigravity).install;
+    assert_eq!(
+        antigravity.command,
+        "irm https://antigravity.google/cli/install.ps1 | iex"
+    );
+    assert_eq!(antigravity.update.as_deref(), Some("agy update"));
+    assert_eq!(
+        antigravity.docs_url,
+        "https://antigravity.google/docs/cli/overview"
+    );
+    assert!(antigravity.requires.unwrap().contains("kein Workspace"));
     for entry in catalog() {
         assert!(entry.install.docs_url.starts_with("https://"));
         // Installs run inside a PowerShell -Command script passed through wt.exe.

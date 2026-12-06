@@ -18,7 +18,7 @@ const fixture: Record<string, unknown> = JSON.parse(
   readFileSync(join(process.cwd(), 'fixtures/snapshot.default.json'), 'utf8'),
 );
 
-const AGENTS = ['claude', 'opencode', 'codex'];
+const AGENTS = ['claude', 'opencode', 'codex', 'antigravity'];
 const ENVS = ['local', 'docker', 'wsl'];
 const PERMISSIONS = ['ask', 'auto', 'bypass'];
 const SESSIONS = ['new', 'continue', 'resume'];
@@ -110,7 +110,10 @@ describe('golden snapshot fixture', () => {
     // A fresh install has no extra profile and starts every agent with its own.
     for (const agent of AGENTS) {
       const id = agent as keyof typeof settings.profiles;
-      expect(settings.quotaBars?.[id]).toEqual(['week']);
+      // An agent without a quota source has no bar (#143).
+      expect(settings.quotaBars?.[id]).toEqual(
+        agent === 'antigravity' ? [] : ['week'],
+      );
       expect(settings.quotaReads?.[id], `quotaReads.${agent}`).toBe(
         agent === 'opencode',
       );
@@ -192,6 +195,11 @@ describe('golden snapshot fixture', () => {
           DEMO_CATALOG.find((demo) => demo.id === 'codex')?.models,
         ).toEqual(entry.models);
       }
+      // The demo's Antigravity entry is the native one, field by field.
+      if (entry.id === 'antigravity')
+        expect(DEMO_CATALOG.find((demo) => demo.id === 'antigravity')).toEqual(
+          entry,
+        );
       for (const choice of [...entry.models, ...entry.efforts])
         expectShape(choice, CHOICE, `${entry.id} choice`);
       expect(entry.permissions.map((p) => p.id)).toEqual(PERMISSIONS);

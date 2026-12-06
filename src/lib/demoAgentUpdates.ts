@@ -1,8 +1,8 @@
 /*
  * The browser demo's agent CLI update run: synthetic results, never read from
  * the machine. Like natively, a run takes the ready local CLIs one after the
- * other: Claude Code updates, Codex is current; OpenCode, not installed
- * locally in the demo, would be in use.
+ * other: Claude Code updates, Codex and Antigravity are current; OpenCode,
+ * not installed locally in the demo, would be in use.
  */
 import { agentLabel, agentStatus } from './agents';
 import {

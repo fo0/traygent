@@ -12,6 +12,7 @@ fn cli(agent: AgentId) -> &'static str {
         AgentId::Claude => CLAUDE,
         AgentId::Opencode => r"C:\Users\max\.opencode\bin\opencode.exe",
         AgentId::Codex => r"C:\x\codex.exe",
+        AgentId::Antigravity => r"C:\Users\max\AppData\Local\agy\bin\agy.exe",
     }
 }
 
@@ -30,6 +31,7 @@ fn titles_are_the_agent_glyph_and_the_folder_name() {
     );
     assert_eq!(title(AgentId::Codex, r"C:\"), "\u{276F} C:");
     assert_eq!(title(AgentId::Opencode, r"\\srv\share"), "\u{25A3} share");
+    assert_eq!(title(AgentId::Antigravity, r"C:\Code\x"), "\u{25B2} x");
     for agent in AgentId::ALL {
         let plan = plan(
             &request(agent, EnvId::Local, r"C:\Code\demo"),

@@ -26,6 +26,24 @@ pub fn validate(settings: &AppSettings) -> Result<(), String> {
     Ok(())
 }
 
+/// The agents a `state.json` without `knownAgents` was written with: every Traygent before
+/// Antigravity (#143).
+pub const LEGACY_AGENTS: [AgentId; 3] = [AgentId::Claude, AgentId::Opencode, AgentId::Codex];
+
+/// Loaded settings: an agent this Traygent added since the file was written (`known`, the
+/// file's `knownAgents`) is shown once; one the user hid after it was known stays hidden.
+/// An empty list stays empty: [`sanitize`] shows every agent then.
+pub fn reveal_new(settings: &mut AppSettings, known: &[AgentId]) {
+    if settings.shown_agents.is_empty() {
+        return;
+    }
+    for agent in AgentId::ALL {
+        if !known.contains(&agent) && !settings.shown_agents.contains(&agent) {
+            settings.shown_agents.push(agent);
+        }
+    }
+}
+
 /// Loaded settings: an empty list shows every agent, a hidden default becomes the first
 /// shown agent.
 pub fn sanitize(settings: &mut AppSettings) {

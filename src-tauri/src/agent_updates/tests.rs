@@ -72,7 +72,7 @@ fn clock() -> DateTime<Utc> {
     "2026-11-10T08:00:00Z".parse().unwrap()
 }
 
-fn used(stdout: &str) -> [bool; 3] {
+fn used(stdout: &str) -> [bool; 4] {
     AgentId::ALL.map(|agent| held(stdout, agent).is_some())
 }
 
@@ -119,51 +119,67 @@ fn update_commands_are_the_catalog_ones() {
 
 #[test]
 fn a_running_cli_binary_marks_only_its_agent() {
-    assert_eq!(used("traygent-end\n"), [false, false, false]);
+    assert_eq!(used("traygent-end\n"), [false, false, false, false]);
     assert_eq!(
         used("exe claude.exe\r\ntraygent-end\r\n"),
-        [true, false, false]
+        [true, false, false, false]
     );
     assert_eq!(
         used("exe opencode.exe\ntraygent-end\n"),
-        [false, true, false]
+        [false, true, false, false]
     );
     assert_eq!(
         used("exe opencode2.exe\ntraygent-end\n"),
-        [false, true, false]
+        [false, true, false, false]
     );
-    assert_eq!(used("exe codex.exe\ntraygent-end\n"), [false, false, true]);
+    assert_eq!(
+        used("exe codex.exe\ntraygent-end\n"),
+        [false, false, true, false]
+    );
+    assert_eq!(
+        used("exe agy.exe\ntraygent-end\n"),
+        [false, false, false, true]
+    );
+    assert!(LIST_SCRIPT.contains("'^(claude|opencode2?|codex|agy)\\.exe$'"));
+    // Shims of the Antigravity desktop app never reach the list: only `.exe` images count.
+    assert_eq!(read_line("exe agy.cmd", CODEX), None);
 }
 
 #[test]
 fn a_node_shim_naming_the_package_marks_only_its_agent() {
     assert_eq!(
         used("pkg claude-code\ntraygent-end\n"),
-        [true, false, false]
+        [true, false, false, false]
     );
-    assert_eq!(used("pkg @opencode\ntraygent-end\n"), [false, true, false]);
+    assert_eq!(
+        used("pkg @opencode\ntraygent-end\n"),
+        [false, true, false, false]
+    );
     assert_eq!(
         used("pkg opencode-ai\ntraygent-end\n"),
-        [false, true, false]
+        [false, true, false, false]
     );
     assert_eq!(
         used("pkg @openai\\codex\ntraygent-end\n"),
-        [false, false, true]
+        [false, false, true, false]
     );
     assert_eq!(
         used("pkg @openai/codex\ntraygent-end\n"),
-        [false, false, true]
+        [false, false, true, false]
     );
-    assert_eq!(used("pkg codex.js\ntraygent-end\n"), [false, false, true]);
+    assert_eq!(
+        used("pkg codex.js\ntraygent-end\n"),
+        [false, false, true, false]
+    );
     assert_eq!(
         used("exe claude.exe\npkg codex.js\n\ntraygent-end\n"),
-        [true, false, true]
+        [true, false, true, false]
     );
 }
 
 #[test]
 fn an_unreadable_process_list_counts_every_agent_as_in_use() {
-    let all = [true, true, true];
+    let all = [true, true, true, true];
     // No end marker: cut output or a script that stopped.
     assert_eq!(used(""), all);
     assert_eq!(used("exe claude.exe\n"), all);
@@ -201,10 +217,13 @@ fn an_unreadable_process_list_counts_every_agent_as_in_use() {
 fn a_node_process_with_an_unreadable_command_line_counts_for_every_agent() {
     assert!(LIST_SCRIPT.contains("IsNullOrWhiteSpace($line)) { 'pkg unknown' }"));
     assert_eq!(read_line("pkg unknown", CODEX), Some(Line::Unknown));
-    assert_eq!(used("pkg unknown\ntraygent-end\n"), [true, true, true]);
+    assert_eq!(
+        used("pkg unknown\ntraygent-end\n"),
+        [true, true, true, true]
+    );
     assert_eq!(
         used("exe claude.exe\npkg unknown\ntraygent-end\n"),
-        [true, true, true]
+        [true, true, true, true]
     );
     // A process that is known keeps its name; the others get the reason.
     let list = "exe claude.exe\npkg unknown\ntraygent-end\n";
@@ -229,11 +248,11 @@ fn a_binary_another_program_bundles_does_not_hold_the_cli() {
         assert_eq!(read_line(line, CODEX), Some(Line::Bundled), "{line}");
     }
     let list = format!("{}\ntraygent-end\n", bundles.join("\n"));
-    assert_eq!(used(&list), [false, false, false]);
+    assert_eq!(used(&list), [false, false, false, false]);
     // The CLI next to a bundled copy still counts, named by its path.
     let cli = r"C:\Users\Max Muster\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe";
     let list = format!("{}\nexe codex.exe {cli}\ntraygent-end\n", bundles[4]);
-    assert_eq!(used(&list), [false, false, true]);
+    assert_eq!(used(&list), [false, false, true, false]);
     assert_eq!(held(&list, AgentId::Codex).as_deref(), Some(cli));
     // Without a readable path nothing says it is a bundle: it counts, named by its image.
     assert_eq!(
@@ -272,7 +291,7 @@ fn a_binary_another_program_bundles_does_not_hold_the_cli() {
     // An image the script never prints fails closed, whatever its path.
     assert_eq!(
         used("exe other.exe C:\\x\\other.exe\ntraygent-end\n"),
-        [true, true, true]
+        [true, true, true, true]
     );
 }
 
