@@ -289,7 +289,7 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   the first shown agent. A newly added agent shows up once: `state.json` records the agents known
   when the settings were written (top-level `knownAgents`, store-internal, not in the IPC contract), each agent of the catalog missing from that record is appended to
   the list on load (no record = Claude Code, OpenCode and Codex), and one hidden after it was known
-  stays hidden ([ADR-0017](adr/0017-add-the-antigravity-cli.md)). Unticking an agent resets each of its invalid fields (options, Docker
+  stays hidden — until a downgrade drops the record ([ADR-0017](adr/0017-add-the-antigravity-cli.md)). Unticking an agent resets each of its invalid fields (options, Docker
   image, profiles, shared names) to its saved value, valid edits stay staged. Hiding is display
   only: recents of a hidden agent restart unchanged; detection, quota commands and agent CLI
   updates still cover it.

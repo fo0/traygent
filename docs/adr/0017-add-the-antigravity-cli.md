@@ -31,6 +31,7 @@ We will add `antigravity` („Antigravity“) as the fourth agent, last in catal
 - „Auto“ asks before commands; the stronger `--mode auto` stays unused until its Windows sandbox is known.
 - `--dangerously-skip-permissions`, `--effort`, `--continue` and the Docker sign-in are unverified on Windows (BACKLOG).
 - No quota tile figures and no second account for Antigravity.
+- A downgrade drops `knownAgents` on its next save; back on this build, a hidden Antigravity is shown once more.
 
 ### Neutral
 
