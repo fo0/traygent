@@ -146,3 +146,42 @@ fn codex_flags_per_environment() {
         );
     }
 }
+
+#[test]
+fn antigravity_flags_in_recipe_order() {
+    let (o, s) = with(PermissionId::Ask, "default", "default", SessionMode::New);
+    assert!(antigravity(&o, s, vec![]).is_empty());
+    let (o, s) = with(PermissionId::Auto, "default", "default", SessionMode::New);
+    assert_eq!(antigravity(&o, s, vec![]), ["--mode", "accept-edits"]);
+    // Effort needs no model (unlike OpenCode); extra args stay last.
+    let (o, s) = with(PermissionId::Ask, "default", "high", SessionMode::New);
+    assert_eq!(antigravity(&o, s, vec![]), ["--effort", "high"]);
+    let (o, s) = with(
+        PermissionId::Bypass,
+        "gemini-4-neon-xhigh",
+        "max",
+        SessionMode::Continue,
+    );
+    assert_eq!(
+        antigravity(&o, s, vec!["--sandbox".into()]),
+        [
+            "--continue",
+            "--dangerously-skip-permissions",
+            "--model",
+            "gemini-4-neon-xhigh",
+            "--effort",
+            "max",
+            "--sandbox"
+        ]
+    );
+    // Never the sandbox-dependent `--mode auto`, and the same argv in both environments.
+    for permission in [PermissionId::Ask, PermissionId::Auto, PermissionId::Bypass] {
+        let (o, s) = with(permission, "default", "default", SessionMode::New);
+        let local = args(AgentId::Antigravity, EnvId::Local, &o, s, vec![]);
+        assert_eq!(local, args(AgentId::Antigravity, EnvId::Docker, &o, s, vec![]));
+        assert!(!local.windows(2).any(|pair| pair == ["--mode", "auto"]));
+    }
+    // A kept agent model (#43) sends neither flag.
+    let (o, s) = with(PermissionId::Ask, "gemini-4-neon-xhigh", "high", SessionMode::New);
+    assert!(antigravity(&without_model(&o), s, vec![]).is_empty());
+}

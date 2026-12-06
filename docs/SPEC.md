@@ -14,14 +14,15 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 
 ## Domain
 
-- **Agents** (`AgentId`): `claude` (Claude Code CLI), `opencode` (OpenCode V2), `codex` (OpenAI Codex CLI).
-  `settings.shownAgents` lists the ones the composer offers (default: all three, #132).
+- **Agents** (`AgentId`): `claude` (Claude Code CLI), `opencode` (OpenCode V2), `codex` (OpenAI Codex CLI),
+  `antigravity` (Google Antigravity CLI `agy`, #143, [ADR-0017](adr/0017-add-the-antigravity-cli.md)).
+  `settings.shownAgents` lists the ones the composer offers (default: all four, #132).
 - **Environments** (`EnvId`): `local` (CLI on the Windows host), `docker` (CLI in a container,
   workspace bind-mounted), `wsl` (reserved, shown disabled as „bald“ — not implemented).
   `settings.environments` lists the ones the composer offers (default: all three).
 - **Permission mode** (`PermissionId`, unified): `ask` (Nachfragen), `auto` (Auto), `bypass`
-  (skip all prompts, `danger: true`; labelled the way the CLI names it: „Bypass“ for Claude Code,
-  „YOLO“ for OpenCode and Codex). Each agent maps it to its own flags.
+  (skip all prompts, `danger: true`; labelled the way the CLI names it: „Bypass“ for Claude Code and
+  Antigravity, „YOLO“ for OpenCode and Codex). Each agent maps it to its own flags.
 - **Session mode** (`SessionMode`, per start, never a default): `new`, `continue` (last session
   of that folder), `resume` (agent's session picker). Agents without support omit the option.
 - **Terminal** (`TerminalId`): `windowsTerminal` (wt.exe, default when found) or `console`
@@ -60,7 +61,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 --no-session-persistence --setting-sources user` run hidden on the host with the profile's
      sign-in (also for a Docker session; never in a profile directory that is missing or not
      Claude Code's; [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)); Codex
-     and OpenCode Go are read from the provider (ADR-0014).
+     and OpenCode Go are read from the provider (ADR-0014). Antigravity has no quota read (no known
+     endpoint; no metrics, `quotaReads.antigravity` false): its tile shows no figure or bar.
      A read the provider limits (HTTP 429, #100; `get_agent_quota` answers no windows, the
      detail and `retryAfterSecs`, its `Retry-After` in seconds, at most a day, `0` without one)
      keeps the last figures with their „Stand“ until their own reset; the tooltip names the
@@ -165,7 +167,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    „Modell & Denken“ (#43, a `Segmented` at the top of „Bearbeiten …“, explanation in the
    tooltips): „Traygent“ (default) — every ▶ sends the stored model and thinking level as
    today; „Agent“ — ▶ sends `keepAgentModel: true` and the launch builder passes no model or
-   effort to any agent (Claude `--model` / `--effort`, Codex `-m` /
+   effort to any agent (Claude and Antigravity `--model` / `--effort`, Codex `-m` /
    `-c model_reasoning_effort`, OpenCode's `model` key in `OPENCODE_CONFIG_CONTENT`), so the
    agent continues with what it last used (e.g. after `/model` in Claude Code); permission,
    session, extra arguments, profile and ports are unchanged. While „Agent“ is chosen the
@@ -191,7 +193,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
   shown) —, opening with „Kontingent“: the staged switch „Kontingent
-  abfragen“ (`settings.quotaReads`, default off for Claude Code and Codex, on for OpenCode;
+  abfragen“ (`settings.quotaReads`, default off for Claude Code and Codex, on for OpenCode; none
+  for Antigravity, which has no quota read;
   tooltip for Claude Code „Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses
   Profils“, for Codex „Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte
   Schnittstelle des Anbieters“, for OpenCode „Nutzt den eigenen OpenCode-Go-Schlüssel aus der
@@ -263,8 +266,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   extra profile hides them; a list that is then invalid goes back to its saved value.
 - **Umgebung**: „Umgebungen“ — one checkbox per environment the composer shows (Lokal / Docker /
   WSL, all on by default; the last of Lokal and Docker cannot be turned off and says why in its
-  tooltip), „Agenten“ — one checkbox per agent the composer shows (Claude Code / OpenCode / Codex,
-  all on by default; the last one cannot be turned off and says why in its tooltip), default
+  tooltip), „Agenten“ — one checkbox per agent the composer shows (Claude Code / OpenCode / Codex /
+  Antigravity, all on by default; the last one cannot be turned off and says why in its tooltip), default
   environment (one of the shown ones, WSL disabled; it moves to the first shown
   one when its own is hidden, the row hides with a single one), default agent (likewise one of
   the shown agents; it moves to the first shown one, the row hides with a single one), terminal
@@ -282,8 +285,11 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   ([ADR-0016](adr/0016-persisted-agent-visibility.md)): Rust stores it each once in catalog
   order and refuses an empty one („Mindestens ein Agent muss aktiv sein.“) or one without the
   default agent („Der Standard-Agent ist ausgeblendet.“); a `state.json` without the field shows
-  all three, an unknown id is dropped, an empty list loads as all three and a hidden default as
-  the first shown agent. Unticking an agent resets each of its invalid fields (options, Docker
+  all agents, an unknown id is dropped, an empty list loads as all agents and a hidden default as
+  the first shown agent. A newly added agent shows up once: `state.json` records the agents known
+  when the settings were written (top-level `knownAgents`, store-internal, not in the IPC contract), each agent of the catalog missing from that record is appended to
+  the list on load (no record = Claude Code, OpenCode and Codex), and one hidden after it was known
+  stays hidden ([ADR-0017](adr/0017-add-the-antigravity-cli.md)). Unticking an agent resets each of its invalid fields (options, Docker
   image, profiles, shared names) to its saved value, valid edits stay staged. Hiding is display
   only: recents of a hidden agent restart unchanged; detection, quota commands and agent CLI
   updates still cover it.
@@ -411,7 +417,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
 ## Agent updates ([ADR-0008](adr/0008-background-updates-of-the-agent-clis.md))
 
 - With `settings.agentUpdates` on, Rust runs each locally installed CLI's own update command
-  (`claude update`, `opencode upgrade`, `codex update`) on its resolved path — hidden, closed
+  (`claude update`, `opencode upgrade`, `codex update`, `agy update`) on its resolved path — hidden, closed
   stdin, 10-minute timeout: about a minute after the app started, then every 4 hours.
   `update_agents` („Jetzt aktualisieren“) starts a run at once, whatever the setting; a second
   run while one is going is refused („Agenten werden bereits aktualisiert.“), as is one while a
@@ -442,7 +448,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
 ## Profiles ([ADR-0009](adr/0009-agent-profiles-with-linked-config-directories.md), [ADR-0010](adr/0010-three-way-merge-of-the-profiles-settings-and-state-file.md))
 
 - **Recipe** (`profiles.rs → Recipe`, data per agent): Claude Code only — variable
-  `CLAUDE_CONFIG_DIR`, login `<cli> auth login`. OpenCode and Codex have none: any extra profile
+  `CLAUDE_CONFIG_DIR`, login `<cli> auth login`. OpenCode, Codex and Antigravity have none: any extra profile
   for them is refused („<Agent> unterstützt keine Profile.“).
 - **Directories** (`profiles.rs → Homes`, the only path builder; from the user profile, which
   must be absolute and fully expanded): „Standard“ = `%USERPROFILE%\.claude` with its state file
@@ -728,7 +734,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
 
 ## Linux runtimes in Docker
 
-`settings.docker.manageNode` defaults to true, including for existing installations. The Docker section of **Umgebung** stages this switch with the other environment settings. All three agents use the workspace's first available `.nvmrc` or `.node-version`. Supported values are numeric majors, minors or releases with an optional `v` prefix, plus `lts` and `lts/*`. An unsupported value produces a notice. When there is one hook pin and no project version, it also supplies the session's Node. Otherwise the image supplies the default.
+`settings.docker.manageNode` defaults to true, including for existing installations. The Docker section of **Umgebung** stages this switch with the other environment settings. Every agent uses the workspace's first available `.nvmrc` or `.node-version`. Supported values are numeric majors, minors or releases with an optional `v` prefix, plus `lts` and `lts/*`. An unsupported value produces a notice. When there is one hook pin and no project version, it also supplies the session's Node. Otherwise the image supplies the default.
 
 An exec-form Node hook in the selected Claude user settings can reference a mounted script by its Windows path. Traygent projects its argument list into Linux paths after profile sync and cloning. Each NVM hook can request its own exact release. Disabling mise selects the image runtime and retains path translation. The read-only settings projection belongs to this session. [ADR-0013](adr/0013-prepare-linux-node-for-docker-sessions.md)
 
@@ -784,7 +790,7 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   quote or space, so wt.exe never splits or expands it (ADR-0003).
 - Folder must exist, be absolute, be a directory; reject control chars, device paths (`\\?\`, `\\.\`), alternate streams and reserved names. Extra args: split on
   whitespace, reject control chars and quotes; each becomes its own literal.
-- Window title: `<agent glyph> <folder name>` (Claude Code ✳, OpenCode ▣, Codex ❯; a repository
+- Window title: `<agent glyph> <folder name>` (Claude Code ✳, OpenCode ▣, Codex ❯, Antigravity ▲; a repository
   start's folder name is the repository name). Windows Terminal tabs get `--title` plus
   `--suppressApplicationTitle`; Claude Code also gets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`
   (locally and in the container), so the CLI cannot replace it.
@@ -799,8 +805,9 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   the call stopped by Ctrl+C) closes the terminal with `[Environment]::Exit(0)`, after the Docker
   token cleanup; any other code stays open with „[traygent] <Agent> wurde mit Code <n> beendet.“
   The install terminal always stays open.
-- Docker bind-mounts the workspace and, for Claude Code and Codex, the host agent configuration read-write (ADR-0011). Linux tools and OpenCode state use named volumes. The Git config is mounted read-only when present and the Docker socket is optional (_Docker socket_).
-- Detection: local — find the CLI on PATH + known install locations, run `<cli> --version` with
+- Docker bind-mounts the workspace and, for Claude Code and Codex, the host agent configuration read-write (ADR-0011). Linux tools, OpenCode state and Antigravity's own Docker sign-in (`traygent-antigravity-config` at `/home/node/.gemini`, copy/paste sign-in through a fixed `SSH_CONNECTION`; ADR-0017) use named volumes. The Git config is mounted read-only when present and the Docker socket is optional (_Docker socket_).
+- Detection: local — find the CLI on PATH + known install locations (Antigravity: `agy.exe` only, never a
+  shim or a path inside `\Programs\Antigravity\`, the desktop app's), run `<cli> --version` with
   a timeout, capped output, closed stdin, no console window (`CREATE_NO_WINDOW`); docker —
   `docker version --format {{.Server.Version}}` with timeout (CLI missing → `missing`, daemon
   down → `stopped`). Detection runs at startup and on `refresh_detection`, off the UI thread.

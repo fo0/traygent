@@ -7,7 +7,7 @@ section), and local probes of the real CLIs in a Linux sandbox (`npm view`, `--h
 **UNVERIFIED** = not confirmed (no Windows, no Docker in the research sandbox). Nothing below was run on Windows.
 
 Versions seen: Claude Code npm `2.1.317`; OpenCode `@opencode/cli` `2.2.5` (`latest` tag, bins `opencode` and
-`opencode2`); Codex `@openai/codex` `0.166.0`.
+`opencode2`); Codex `@openai/codex` `0.166.0`; Antigravity `agy`: none (researched 2026-12-06 without a probe, see §4).
 
 ## 0. Cross-cutting rules (read first)
 
@@ -44,15 +44,15 @@ Versions seen: Claude Code npm `2.1.317`; OpenCode `@opencode/cli` `2.2.5` (`lat
    (UNVERIFIED on Windows PowerShell 5.1, BACKLOG #45).
 4. **Env via the spawned process is unreliable with wt.exe**: a `wt` call can hand the tab to an already running
    Windows Terminal process whose env is not Traygent's (UNVERIFIED for current WT). Set env _inside_ the PS script.
-5. **Working dir:** none of the three CLIs needs a cwd flag locally —
+5. **Working dir:** none of the four CLIs needs a cwd flag locally —
    `Set-Location -LiteralPath '<folder>' -ErrorAction Stop` in the script (and `wt new-tab -d '<folder>'`, left out
    when the folder contains `;` or `%`, which wt would split at or expand; the tab title gets `,` and `％` instead,
    and `--suppressApplicationTitle` keeps the CLI from replacing it). `-ErrorAction Stop` ends the script
    when the folder is gone, so with `-NoExit` the user lands at a prompt instead of an agent in the wrong folder
    (UNVERIFIED on Windows). Folders are absolute; device (`\\?\`, `\\.\`) and alternate-stream forms (a `:` after
    the drive), `< > " | ? *` and reserved device names (`CON`, `NUL`, `COM1` … with any extension) are refused.
-   Codex additionally accepts `-C/--cd <dir>`, OpenCode a positional `[<directory>]` (verified `--help`). Use cwd
-   only, for all three.
+   Codex additionally accepts `-C/--cd <dir>`, OpenCode a positional `[<directory>]` (verified `--help`),
+   Antigravity `--project` (UNVERIFIED, §4). Use cwd only, for all four.
 6. **Version probes:** stdout only, regex `\d+\.\d+\.\d+`, timeout ~5 s, stdin closed. Codex prints a stderr warning
    when `CODEX_HOME` is under a temp dir (seen in sandbox) — ignore stderr.
 7. **Docker:** `docker version --format {{.Server.Version}}` (spec). Also check `{{.Server.Os}}` == `linux`: Docker
@@ -285,25 +285,119 @@ Keep the Linux CLI in `traygent-codex-tools` at `/home/node/.local`. Verify the 
 
 The generated invocation is in [the launch builder](../src-tauri/src/launch/docker.rs). The workspace mounts at `/workspace/<pdn>` so project trust and `resume --last` remain per folder.
 
-## 4. Catalog summary (`AgentCatalogEntry`)
+## 4. Antigravity CLI (`agy`)
 
-| field           | claude                                        | opencode                                                   | codex                                              |
-| --------------- | --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
-| models          | default, fable, opus, sonnet, haiku, opusplan | default                                                    | default + the 11 bundled presets above             |
-| freeModel       | true                                          | true (`provider/model`)                                    | true                                               |
-| efforts         | default, low, medium, high, xhigh, max        | default, low, medium, high, xhigh, max (only with a model) | default, low, medium, high, xhigh, max             |
-| sessions        | new, continue, resume                         | new, continue                                              | new, continue, resume                              |
-| environments    | local, docker                                 | local, docker                                              | local, docker                                      |
-| install.command | `irm https://claude.ai/install.ps1 \| iex`    | `npm install -g @opencode/cli@latest`                      | `irm https://chatgpt.com/codex/install.ps1 \| iex` |
-| install.update  | `claude update`                               | `opencode upgrade`                                         | `codex update`                                     |
-| docker image    | `node:22-trixie`                              | `node:22-trixie`                                           | `node:22-trixie`                                   |
+Research 2026-12-06 for #143; nothing here ran in a sandbox (`antigravity.google` is not reachable from the research
+container). **Verified** below = seen in a fetched page this session: the vendor README and issue #1194. Everything
+else is **UNVERIFIED**, tagged with its source kind — _[docs]_ = the `antigravity.google` docs as quoted in search
+results, _[kits]_ = third-party Docker kits, _[README]_ = the vendor README. The owner confirmed that `agy` starts and
+works on his Windows machine; no flag below was checked there.
+
+- **Docs:** https://antigravity.google/docs/cli/overview · reference https://antigravity.google/docs/cli/reference/ ·
+  modes https://antigravity.google/docs/cli/modes/ · headless https://antigravity.google/docs/cli/headless/ · README
+  https://github.com/google-antigravity/antigravity-cli · Docker kits https://github.com/shelajev/agy-sbx-kit,
+  https://github.com/dceoy/docker-antigravity-cli. Google's successor of the Gemini CLI; same engine and settings as
+  the Antigravity desktop app _[docs]_.
+- **Install (Windows):** `irm https://antigravity.google/cli/install.ps1 | iex` (verified README; CMD alternative
+  `curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd`). Target
+  `%LOCALAPPDATA%\agy\bin\agy.exe`, a single native binary; the installer may only warn that the folder is not on PATH
+  _[docs]_. Linux/macOS: `curl -fsSL https://antigravity.google/cli/install.sh | bash` (verified README) →
+  `~/.local/bin/agy` _[docs]_; its PATH flags are unclear (`--skip-path` reported), so Traygent passes none and calls
+  the binary by absolute path. **Requires** a Google AI subscription (Free, Plus, Pro, Ultra); Google Workspace plans
+  are not covered _[docs]_ — catalog `requires`.
+- **Update:** `agy update`; the CLI also updates itself in the background _[docs]_. The README names no update command.
+- **Detect:** `agy.exe` only — PATH, registry PATH, then `%LOCALAPPDATA%\agy\bin\agy.exe`. **Desktop-app rule:** the
+  Antigravity desktop app (a VS Code fork) has shipped its own `agy` / `antigravity` launcher shims that open the IDE
+  _[docs]_, so `.cmd` / `.ps1` / `.bat` candidates are never taken and any path with a `\Programs\Antigravity\`
+  segment (case-insensitive) is rejected. `agy --version` prints a bare version (e.g. `1.5.22`) _[docs]_; regex as §0.6.
+- **Model** `--model <slug>`; slugs come from `agy models` and depend on the account (e.g. `gemini-4-neon-xhigh`);
+  display names do not work _[docs]_. Catalog: `models: [default]` (no flag: account and settings default),
+  `freeModel: true`, a slug validated as `^[A-Za-z0-9][A-Za-z0-9._:-]*$` (no `/`, no blanks).
+- **Effort** `--effort <low|medium|high|xhigh|max>`, model-dependent _[docs]_. `default` = no flag. Unlike OpenCode it
+  needs no model.
+- **Permissions** (bypass label „Bypass“):
+
+  | unified | argv                             | source                                                                                         |
+  | ------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+  | ask     | nothing (the default mode)       | _[docs]_ `--mode <accept-edits\|auto\|plan>`, no flag = default mode                           |
+  | auto    | `--mode accept-edits`            | _[docs]_; edits without asking, still asks before commands                                     |
+  | bypass  | `--dangerously-skip-permissions` | _[kits]_ both kits start `agy` with it (dceoy verified in its README); not in the docs excerpt |
+
+  Not `--mode auto`: it needs the OS terminal sandbox, is not offered to business accounts and then silently falls
+  back to the default mode _[docs]_ — BACKLOG #109.
+
+- **Session:** new = nothing · continue = `-c/--continue` (latest conversation of the folder) _[docs]_ · resume =
+  **unsupported**: the picker is the TUI command `/resume`; the CLI only has `--conversation <id>` _[docs]_ →
+  `sessions: ['new','continue']`. Not used: `-i/--prompt-interactive`, `-p` (headless), `--sandbox`, `--project`,
+  `--log-file` _[docs]_.
+- **Extra args:** after the built flags. Order: [`--continue`] · perm · [`--model`] · [`--effort`] · extra.
+- **Login:** Google account. Verified README: the CLI authenticates via the system keyring, falls back to Google
+  Sign-In in the default browser, and over SSH prints an authorization URL to complete locally; `/logout` clears it.
+  Storage _[docs]_: settings and state under `~/.gemini` (CLI state in `~/.gemini/antigravity-cli/`: `settings.json`,
+  per-conversation SQLite databases, logs); credentials in the keyring (Windows Credential Manager), where none
+  exists (Linux containers) in `~/.gemini/antigravity-cli/antigravity-oauth-token` (mode 0600). `SSH_CONNECTION` set
+  is what selects the copy/paste flow _[docs]_.
+- **Profiles:** not implemented (no recipe, `catalog.profiles: false`). Whether one directory per account is
+  enough is unknown while the Windows sign-in lives in the Credential Manager — BACKLOG #108.
+- **Quota:** none. No known usage endpoint; `quotaReads.antigravity` stays off and the agent has no metrics (BACKLOG #107).
+
+### Antigravity in Docker
+
+Own sign-in in a named volume, not the host `~/.gemini` ([ADR-0017](adr/0017-add-the-antigravity-cli.md)): the
+host sign-in sits in the Windows Credential Manager, host MCP servers and settings carry Windows commands, and two
+processes refreshing one copied token file desynchronize — headless container sign-in is an open feature request
+(verified: [issue #1194](https://github.com/google-antigravity/antigravity-cli/issues/1194), open). Plain
+`node:22-trixie`, first-run install of the Linux binary into the tools volume, workspace at `/workspace/<pdn>`
+(conversations are per folder). The generated argv is in [the launch builder](../src-tauri/src/launch/docker.rs);
+the outline:
+
+```text
+docker run --rm -it --init …            (same skeleton, git env, .gitconfig, GH_TOKEN and socket as the others)
+  -v <HOSTDIR>:/workspace/<pdn>  -w /workspace/<pdn>
+  -v traygent-antigravity-tools:/home/node/.local
+  -v traygent-antigravity-config:/home/node/.gemini
+  -e HOME=/home/node -e TRAYGENT_INIT -e 'SSH_CONNECTION=traygent 0 localhost 0' -e TERM=xterm-256color -e COLORTERM=truecolor
+  node:22-trixie
+  bash -c 'printenv TRAYGENT_INIT >/tmp/traygent-init.sh && . /tmp/traygent-init.sh' traygent <agy args...>
+```
+
+```bash
+mkdir -p /home/node/.local /home/node/.gemini
+chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null
+if ! runuser -u node -- /home/node/.local/bin/agy --version >/dev/null 2>&1; then
+  echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'
+  runuser -u node -- bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1
+  runuser -u node -- /home/node/.local/bin/agy --version >/dev/null 2>&1 || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }
+fi
+exec runuser -u node -- /home/node/.local/bin/agy "$@"
+```
+
+**Sign-in (copy/paste):** the fixed `SSH_CONNECTION` makes `agy` print the authorization URL and wait for a pasted
+code or callback URL instead of opening a browser or a localhost callback the host cannot reach _[docs]_; the dceoy
+kit describes the same headless flow inside its container (verified README). Without a keyring the token lands in
+`traygent-antigravity-config` (`antigravity-cli/antigravity-oauth-token`) _[docs]_, so one sign-in serves every
+folder. UNVERIFIED end to end: the installer target under `runuser`, the token file, and that the sign-in survives
+`--rm` (`docs/VALIDATION.md` item 24, BACKLOG #106). Docker readiness: `docker volume inspect traygent-antigravity-tools` as for the others.
+
+## 5. Catalog summary (`AgentCatalogEntry`)
+
+| field           | claude                                        | opencode                                                   | codex                                              | antigravity                                             |
+| --------------- | --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| models          | default, fable, opus, sonnet, haiku, opusplan | default                                                    | default + the 11 bundled presets above             | default                                                 |
+| freeModel       | true                                          | true (`provider/model`)                                    | true                                               | true (slug from `agy models`)                           |
+| efforts         | default, low, medium, high, xhigh, max        | default, low, medium, high, xhigh, max (only with a model) | default, low, medium, high, xhigh, max             | default, low, medium, high, xhigh, max                  |
+| sessions        | new, continue, resume                         | new, continue                                              | new, continue, resume                              | new, continue                                           |
+| environments    | local, docker                                 | local, docker                                              | local, docker                                      | local, docker                                           |
+| install.command | `irm https://claude.ai/install.ps1 \| iex`    | `npm install -g @opencode/cli@latest`                      | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `irm https://antigravity.google/cli/install.ps1 \| iex` |
+| install.update  | `claude update`                               | `opencode upgrade`                                         | `codex update`                                     | `agy update`                                            |
+| docker image    | `node:22-trixie`                              | `node:22-trixie`                                           | `node:22-trixie`                                   | `node:22-trixie`                                        |
 
 Docker readiness per agent without starting a container: engine `ready` + `docker image inspect node:22-trixie`
 (else „Image wird beim ersten Start geladen“) + `docker volume inspect <tools volume>` (else „CLI wird beim ersten
 Start installiert“). First start pulls ~0.4 GB image + CLI download: never suppress that output (starter rule
 "suppress noise, not duration").
 
-## 5. Pitfalls checklist
+## 6. Pitfalls checklist
 
 - `-v C:\path:/workspace` works with the Windows docker CLI (drive colon handled); spaces fine as one argv element;
   prefer `-v` over `--mount` (commas in paths break `--mount`'s CSV). UNC (`\\server\share`) and `\\wsl$\` paths are
@@ -322,5 +416,5 @@ Start installiert“). First start pulls ~0.4 GB image + CLI download: never sup
   before `docker image inspect`: it sits right before `bash` in the argv, where `--privileged` would become a flag.
 - Claude native auto-update runs inside the container and writes to `claude-code-tools` — fine; an update while
   another session runs keeps the old version alive (versioned dirs).
-- Parallel Claude or OpenCode first starts on an empty tools volume can race the installer (two containers installing at once) — UNVERIFIED
+- Parallel Claude, OpenCode or Antigravity first starts on an empty tools volume can race the installer (two containers installing at once) — UNVERIFIED
   impact; optionally serialize Docker first-starts per agent in Traygent.
