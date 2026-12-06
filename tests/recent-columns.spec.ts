@@ -27,6 +27,21 @@ const columns = (page: Page) =>
         ),
         timeFits: time.scrollWidth <= time.clientWidth,
         nameWidth: row.querySelector<HTMLElement>('.recent-name')!.offsetWidth,
+        profileBounds: (() => {
+          const profileBtn = meta.querySelector(
+            '.recent-profile-switch .dropdown-icon',
+          );
+          if (!profileBtn) return null;
+          const profileBox = profileBtn.getBoundingClientRect();
+          const effort = meta.querySelector('.recent-effort');
+          const permission = meta.querySelector('.recent-permission')!;
+          return {
+            profileLeft: profileBox.left,
+            profileRight: profileBox.right,
+            effortRight: effort?.getBoundingClientRect().right ?? null,
+            permissionLeft: permission.getBoundingClientRect().left,
+          };
+        })(),
       };
     }),
   );
@@ -48,6 +63,15 @@ for (const width of [480, 360]) {
     for (const row of rest) {
       expect(row.cells).toEqual(first!.cells);
       expect(row.permission).toBe(first!.permission);
+    }
+    const profiledRows = rows.filter((row) => row.profileBounds !== null);
+    expect(profiledRows.length).toBeGreaterThan(0);
+    for (const row of profiledRows) {
+      const bounds = row.profileBounds!;
+      if (bounds.effortRight !== null) {
+        expect(bounds.effortRight).toBeLessThanOrEqual(bounds.profileLeft);
+      }
+      expect(bounds.profileRight).toBeLessThanOrEqual(bounds.permissionLeft);
     }
     expect(rows.every((row) => row.timeFits)).toBe(true);
     expect(rows.every((row) => row.nameWidth > 40)).toBe(true);
