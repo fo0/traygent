@@ -13,7 +13,7 @@ fn text<T: Serialize>(value: T) -> String {
 #[test]
 fn enums_serialize_to_the_exact_ts_unions() {
     let agents: Vec<_> = AgentId::ALL.into_iter().map(text).collect();
-    assert_eq!(agents, ["claude", "opencode", "codex"]);
+    assert_eq!(agents, ["claude", "opencode", "codex", "antigravity"]);
     let envs: Vec<_> = EnvId::ALL.into_iter().map(text).collect();
     assert_eq!(envs, ["local", "docker", "wsl"]);
     let permissions = [PermissionId::Ask, PermissionId::Auto, PermissionId::Bypass].map(text);
@@ -45,7 +45,7 @@ fn ids_and_labels_match_the_serialized_form() {
         assert_eq!(text(env), env.id());
     }
     let labels = AgentId::ALL.map(AgentId::label);
-    assert_eq!(labels, ["Claude Code", "OpenCode", "Codex"]);
+    assert_eq!(labels, ["Claude Code", "OpenCode", "Codex", "Antigravity"]);
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn per_agent_maps_serialize_as_records_and_fill_missing_keys() {
     let map = PerAgent::from_fn(|agent| agent.id().len());
     assert_eq!(
         serde_json::to_value(&map).unwrap(),
-        json!({ "claude": 6, "opencode": 8, "codex": 5 })
+        json!({ "claude": 6, "opencode": 8, "codex": 5, "antigravity": 11 })
     );
     let partial: PerAgent<String> = serde_json::from_value(json!({ "codex": "x" })).unwrap();
     assert_eq!(partial.get(AgentId::Codex), "x");

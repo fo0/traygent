@@ -94,13 +94,19 @@ pub fn read(
     })
 }
 
+/// Whether Traygent can read this agent's quota at all; Antigravity has no documented
+/// quota source, so its read is always off.
+pub fn supported(agent: AgentId) -> bool {
+    agent != AgentId::Antigravity
+}
+
 fn read_with(
     agent: AgentId,
     settings: &AppSettings,
     source: impl FnOnce() -> Result<Source, String>,
     fetch: impl FnOnce(AgentId, Source) -> AgentQuota,
 ) -> AgentQuota {
-    if !*settings.quota_reads.get(agent) {
+    if !supported(agent) || !*settings.quota_reads.get(agent) {
         return AgentQuota::off();
     }
     match source() {

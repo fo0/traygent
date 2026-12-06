@@ -104,11 +104,15 @@ fn back_up(file: &Path) -> Loaded {
 }
 
 fn parse(object: &Map<String, Value>) -> Persisted {
-    let settings = object
+    let mut settings = object
         .get("settings")
         .and_then(Value::as_object)
         .map(parse_settings)
         .unwrap_or_default();
+    // Store-internal, never part of the IPC contract (#143).
+    let known = known_items(object.get("knownAgents"))
+        .unwrap_or_else(|| settings::shown_agents::LEGACY_AGENTS.to_vec());
+    settings::shown_agents::reveal_new(&mut settings, &known);
     let recents = object
         .get("recents")
         .and_then(Value::as_array)
@@ -250,8 +254,11 @@ fn field<T: DeserializeOwned>(object: &Map<String, Value>, key: &str, fallback: 
 }
 
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 struct File<'a> {
     version: u64,
+    /// The agents this Traygent knows; on load, one missing here is new and shown once.
+    known_agents: &'a [AgentId],
     settings: &'a AppSettings,
     recents: &'a [RecentSession],
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -262,6 +269,7 @@ struct File<'a> {
 pub fn save(dir: &Path, state: &Persisted) -> Result<(), String> {
     let file = File {
         version: VERSION,
+        known_agents: &AgentId::ALL,
         settings: &state.settings,
         recents: &state.recents,
         github: state.github.as_ref(),

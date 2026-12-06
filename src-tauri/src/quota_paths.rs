@@ -9,6 +9,7 @@ use std::path::PathBuf;
 const NO_HOME: &str = "Der Anmeldeordner ist nicht verfügbar.";
 const DOCKER_OPENCODE: &str =
     "OpenCode verwendet in Docker eine eigene Anmeldung im Docker-Volume.";
+const UNSUPPORTED: &str = "Für Antigravity ist keine Kontingentabfrage verfügbar.";
 const WSL: &str = "Für WSL ist keine Kontingentabfrage verfügbar.";
 const ENV_LOGIN: &str =
     "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.";
@@ -53,6 +54,9 @@ fn choose_source(
 ) -> Result<QuotaSource, &'static str> {
     if env == EnvId::Wsl {
         return Err(WSL);
+    }
+    if !crate::quota::supported(agent) {
+        return Err(UNSUPPORTED);
     }
     if agent == AgentId::Opencode && env == EnvId::Docker {
         return Err(DOCKER_OPENCODE);

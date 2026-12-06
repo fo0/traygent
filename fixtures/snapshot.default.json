@@ -4,7 +4,7 @@
     "defaultAgent": "claude",
     "defaultEnv": "local",
     "environments": ["local", "docker", "wsl"],
-    "shownAgents": ["claude", "opencode", "codex"],
+    "shownAgents": ["claude", "opencode", "codex", "antigravity"],
     "terminal": "windowsTerminal",
     "sharedWindow": false,
     "agents": {
@@ -25,29 +25,39 @@
         "effort": "default",
         "permission": "auto",
         "extraArgs": ""
+      },
+      "antigravity": {
+        "model": "default",
+        "effort": "default",
+        "permission": "auto",
+        "extraArgs": ""
       }
     },
     "quotaBars": {
       "claude": ["week"],
       "opencode": ["week"],
-      "codex": ["week"]
+      "codex": ["week"],
+      "antigravity": []
     },
     "quotaReads": {
       "claude": false,
       "opencode": true,
-      "codex": false
+      "codex": false,
+      "antigravity": false
     },
     "quotaRefreshMinutes": 15,
     "quotaProfiles": {
       "claude": [],
       "opencode": [],
-      "codex": []
+      "codex": [],
+      "antigravity": []
     },
     "docker": {
       "images": {
         "claude": "node:22-trixie",
         "opencode": "node:22-trixie",
-        "codex": "node:22-trixie"
+        "codex": "node:22-trixie",
+        "antigravity": "node:22-trixie"
       },
       "ghToken": false,
       "ports": [],
@@ -61,12 +71,14 @@
     "profiles": {
       "claude": [],
       "opencode": [],
-      "codex": []
+      "codex": [],
+      "antigravity": []
     },
     "agentProfile": {
       "claude": "default",
       "opencode": "default",
-      "codex": "default"
+      "codex": "default",
+      "antigravity": "default"
     },
     "profileShare": {
       "claude": {
@@ -78,6 +90,10 @@
         "files": []
       },
       "codex": {
+        "dirs": [],
+        "files": []
+      },
+      "antigravity": {
         "dirs": [],
         "files": []
       }
@@ -355,6 +371,74 @@
         "requires": "Windows 10 1809+ mit winget"
       },
       "profiles": false
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "models": [
+        {
+          "id": "default",
+          "label": "Standard",
+          "hint": "Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"
+        }
+      ],
+      "freeModel": true,
+      "efforts": [
+        {
+          "id": "default",
+          "label": "Standard",
+          "hint": "Ohne --effort: Standard des Modells"
+        },
+        {
+          "id": "low",
+          "label": "Niedrig"
+        },
+        {
+          "id": "medium",
+          "label": "Mittel"
+        },
+        {
+          "id": "high",
+          "label": "Hoch"
+        },
+        {
+          "id": "xhigh",
+          "label": "Sehr hoch"
+        },
+        {
+          "id": "max",
+          "label": "Maximal"
+        }
+      ],
+      "permissions": [
+        {
+          "id": "ask",
+          "label": "Nachfragen",
+          "hint": "Standardmodus: fragt vor Änderungen und Befehlen",
+          "danger": false
+        },
+        {
+          "id": "auto",
+          "label": "Auto",
+          "hint": "Übernimmt Dateiänderungen ohne Rückfrage, fragt vor Befehlen",
+          "danger": false
+        },
+        {
+          "id": "bypass",
+          "label": "Bypass",
+          "hint": "Überspringt alle Rückfragen",
+          "danger": true
+        }
+      ],
+      "sessions": ["new", "continue"],
+      "environments": ["local", "docker"],
+      "install": {
+        "command": "irm https://antigravity.google/cli/install.ps1 | iex",
+        "docsUrl": "https://antigravity.google/docs/cli/overview",
+        "update": "agy update",
+        "requires": "Google-AI-Abo (Free, Plus, Pro, Ultra), kein Workspace-Konto"
+      },
+      "profiles": false
     }
   ],
   "portPresets": [
@@ -419,6 +503,16 @@
     },
     {
       "agent": "codex",
+      "env": "docker",
+      "state": "unknown"
+    },
+    {
+      "agent": "antigravity",
+      "env": "local",
+      "state": "unknown"
+    },
+    {
+      "agent": "antigravity",
       "env": "docker",
       "state": "unknown"
     }

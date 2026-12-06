@@ -178,10 +178,18 @@ fn antigravity_flags_in_recipe_order() {
     for permission in [PermissionId::Ask, PermissionId::Auto, PermissionId::Bypass] {
         let (o, s) = with(permission, "default", "default", SessionMode::New);
         let local = args(AgentId::Antigravity, EnvId::Local, &o, s, vec![]);
-        assert_eq!(local, args(AgentId::Antigravity, EnvId::Docker, &o, s, vec![]));
+        assert_eq!(
+            local,
+            args(AgentId::Antigravity, EnvId::Docker, &o, s, vec![])
+        );
         assert!(!local.windows(2).any(|pair| pair == ["--mode", "auto"]));
     }
     // A kept agent model (#43) sends neither flag.
-    let (o, s) = with(PermissionId::Ask, "gemini-4-neon-xhigh", "high", SessionMode::New);
+    let (o, s) = with(
+        PermissionId::Ask,
+        "gemini-4-neon-xhigh",
+        "high",
+        SessionMode::New,
+    );
     assert!(antigravity(&without_model(&o), s, vec![]).is_empty());
 }

@@ -1,4 +1,4 @@
-//! The static agent catalog (docs/AGENT_RECIPES.md §1–§4): labels, choices, install commands.
+//! The static agent catalog (docs/AGENT_RECIPES.md §1–§5): labels, choices, install commands.
 use crate::models::{
     AgentCatalogEntry, AgentId, Choice, EnvId, InstallInfo, PermissionChoice, PermissionId,
     SessionMode,
@@ -28,6 +28,7 @@ pub fn entry(agent: AgentId) -> AgentCatalogEntry {
         AgentId::Claude => claude(),
         AgentId::Opencode => opencode(),
         AgentId::Codex => codex(),
+        AgentId::Antigravity => antigravity(),
     }
 }
 
@@ -175,6 +176,40 @@ fn codex() -> AgentCatalogEntry {
             requires: Some("Windows 10 1809+ mit winget".into()),
         },
         profiles: crate::profiles::recipe(AgentId::Codex).is_some(),
+    }
+}
+
+fn antigravity() -> AgentCatalogEntry {
+    AgentCatalogEntry {
+        id: AgentId::Antigravity,
+        label: AgentId::Antigravity.label().into(),
+        // Model slugs depend on the account (`agy models`); display names do not work.
+        models: vec![choice(
+            "default",
+            "Standard",
+            Some("Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"),
+        )],
+        free_model: true,
+        efforts: efforts("Ohne --effort: Standard des Modells"),
+        // Ask = no flag, Auto = `--mode accept-edits`, Bypass = `--dangerously-skip-permissions`.
+        permissions: permissions(
+            "Bypass",
+            [
+                "Standardmodus: fragt vor Änderungen und Befehlen",
+                "Übernimmt Dateiänderungen ohne Rückfrage, fragt vor Befehlen",
+                "Überspringt alle Rückfragen",
+            ],
+        ),
+        // The resume picker is the TUI's `/resume` only; no CLI flag opens it.
+        sessions: vec![SessionMode::New, SessionMode::Continue],
+        environments: vec![EnvId::Local, EnvId::Docker],
+        install: InstallInfo {
+            command: "irm https://antigravity.google/cli/install.ps1 | iex".into(),
+            docs_url: "https://antigravity.google/docs/cli/overview".into(),
+            update: Some("agy update".into()),
+            requires: Some("Google-AI-Abo (Free, Plus, Pro, Ultra), kein Workspace-Konto".into()),
+        },
+        profiles: crate::profiles::recipe(AgentId::Antigravity).is_some(),
     }
 }
 

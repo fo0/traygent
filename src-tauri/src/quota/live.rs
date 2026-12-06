@@ -128,7 +128,8 @@ fn login(agent: AgentId, path: &Path) -> Result<Login, &'static str> {
             })
         }
         AgentId::Codex => check_codex_store(path)?,
-        AgentId::Claude => return Err(UNREADABLE),
+        // No HTTP read for these (ADR-0015; Antigravity has no quota read).
+        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE),
     }
     let mut bytes = read_local_file(path)
         .map_err(|_| UNREADABLE)?
@@ -205,7 +206,7 @@ fn read_bounded(source: impl Read, limit: u64, expected: usize) -> Option<Vec<u8
 fn parse_cli_login(agent: AgentId, auth: &[u8]) -> Result<Login, &'static str> {
     let (section, token_field) = match agent {
         AgentId::Codex => ("tokens", "access_token"),
-        AgentId::Claude | AgentId::Opencode => return Err(UNREADABLE),
+        AgentId::Claude | AgentId::Opencode | AgentId::Antigravity => return Err(UNREADABLE),
     };
     // Borrow raw sections from the file so unrelated accounts and refresh tokens are
     // never materialized. The caller clears the file buffer after extracting the token.
@@ -245,7 +246,7 @@ fn usage_request(
     let url = match agent {
         AgentId::Codex => "https://chatgpt.com/backend-api/wham/usage",
         AgentId::Opencode => "https://opencode.ai/zen/go/v1/usage",
-        AgentId::Claude => return Err(UNREADABLE),
+        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE),
     };
     let mut request = login.token.with_secret(|token| {
         client

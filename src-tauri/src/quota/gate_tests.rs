@@ -143,3 +143,30 @@ fn a_switched_on_read_resolves_the_source_and_fetches_it() {
     );
     assert!(!fetched.get());
 }
+
+/// #143: Antigravity has no quota source; even a stored `true` resolves and starts nothing.
+#[test]
+fn an_agent_without_a_quota_source_never_reads() {
+    let mut settings = AppSettings::default();
+    assert!(!settings.quota_reads.antigravity);
+    assert!(settings.quota_bars.antigravity.is_empty());
+    settings.quota_reads.antigravity = true;
+    let resolved = Cell::new(false);
+    let fetched = Cell::new(false);
+    let quota = read_with(
+        AgentId::Antigravity,
+        &settings,
+        || {
+            resolved.set(true);
+            Err("unreachable".into())
+        },
+        |_, _| {
+            fetched.set(true);
+            AgentQuota::off()
+        },
+    );
+    assert_eq!(quota, AgentQuota::off());
+    assert!(!resolved.get() && !fetched.get());
+    assert!(!supported(AgentId::Antigravity));
+    assert!(AgentId::ALL[..3].iter().all(|agent| supported(*agent)));
+}

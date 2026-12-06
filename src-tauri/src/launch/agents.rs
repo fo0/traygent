@@ -1,5 +1,5 @@
 //! Per-agent CLI arguments for permission, model, effort and session
-//! (docs/AGENT_RECIPES.md §1–§3, order as listed there; extra args always last).
+//! (docs/AGENT_RECIPES.md §1–§4, order as listed there; extra args always last).
 use crate::models::{AgentId, EnvId, LaunchOptions, PermissionId, SessionMode};
 
 fn set(value: &str) -> Option<&str> {
@@ -132,6 +132,34 @@ pub fn codex(
     args
 }
 
+/// Order: [`--continue`] · permission · `--model` · `--effort` · extra. Ask sends no mode flag
+/// (the CLI's default mode); `--mode auto` is not used: it needs the OS terminal sandbox and
+/// falls back silently for business accounts (docs/AGENT_RECIPES.md §4).
+pub fn antigravity(
+    options: &LaunchOptions,
+    session: SessionMode,
+    extra: Vec<String>,
+) -> Vec<String> {
+    let mut args = Vec::new();
+    if session == SessionMode::Continue {
+        args.push("--continue".to_string());
+    }
+    args.extend(match options.permission {
+        PermissionId::Ask => Vec::new(),
+        PermissionId::Auto => strings(&["--mode", "accept-edits"]),
+        // UNVERIFIED flag (docs/AGENT_RECIPES.md §4).
+        PermissionId::Bypass => strings(&["--dangerously-skip-permissions"]),
+    });
+    if let Some(model) = set(&options.model) {
+        args.extend(strings(&["--model", model]));
+    }
+    if let Some(effort) = set(&options.effort) {
+        args.extend(strings(&["--effort", effort]));
+    }
+    args.extend(extra);
+    args
+}
+
 /// The options a start that keeps the agent's model and effort builds from (#43): both
 /// `default`, so no agent gets a model or effort flag (Claude `--model` / `--effort`, Codex
 /// `-m` / `model_reasoning_effort`, OpenCode's `model` key); everything else unchanged.
@@ -155,6 +183,7 @@ pub fn args(
         AgentId::Claude => claude(options, session, extra),
         AgentId::Opencode => opencode(options, session, extra, env),
         AgentId::Codex => codex(options, session, extra, env),
+        AgentId::Antigravity => antigravity(options, session, extra),
     }
 }
 

@@ -46,7 +46,7 @@ impl AgentHome {
         profile: Option<&str>,
     ) -> Result<Option<Self>, String> {
         let override_dir = match agent {
-            AgentId::Opencode => return Ok(None),
+            AgentId::Opencode | AgentId::Antigravity => return Ok(None),
             AgentId::Codex => host.codex_home.as_deref(),
             // Local Standard ignores CLAUDE_CONFIG_DIR when Traygent manages profiles.
             AgentId::Claude if settings.profiles.claude.is_empty() => {

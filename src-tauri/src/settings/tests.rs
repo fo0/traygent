@@ -139,6 +139,12 @@ fn models_accept_aliases_ids_and_provider_paths() {
             Ok(())
         );
     }
+    for model in ["gemini-4-neon-xhigh", "Model.2:x_y"] {
+        assert_eq!(
+            validate_options(AgentId::Antigravity, &options(model, "max", "")),
+            Ok(())
+        );
+    }
 }
 
 #[test]
@@ -175,6 +181,14 @@ fn models_reject_unsafe_text() {
         validate_options(AgentId::Opencode, &options("big-pickle", "default", "")),
         Err("Modell für OpenCode als provider/model angeben.".into())
     );
+    // Slugs only: no provider path, no `@` or brackets, no leading punctuation.
+    for model in ["google/gemini", "a@b", "x[1m]", ".hidden", "_x"] {
+        assert_eq!(
+            validate_options(AgentId::Antigravity, &options(model, "default", "")),
+            Err("Modell für Antigravity als Slug angeben (agy models).".into()),
+            "{model}"
+        );
+    }
 }
 
 #[test]

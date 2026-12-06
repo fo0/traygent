@@ -79,3 +79,32 @@ fn opencode_gets_no_model_key_but_keeps_the_bypass_rule() {
     );
     assert!(script.contains("'--standalone' '--auto' '--continue' '--verbose'"));
 }
+
+#[test]
+fn antigravity_gets_no_model_or_effort() {
+    const AGY: &str = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
+    let model = "gemini-4-neon-xhigh";
+    let set = plan_script(&kept(AgentId::Antigravity, model, false), AGY);
+    assert!(set.contains(&format!(
+        "& '{AGY}' '--continue' '--mode' 'accept-edits' '--model' '{model}' '--effort' 'high' '--verbose'"
+    )), "{set}");
+    // The folder through Set-Location, no cwd flag; the ▲ mark in the tab title.
+    assert!(set.contains("Set-Location -LiteralPath 'C:\\x' -ErrorAction Stop"));
+    assert!(
+        set.starts_with("$Host.UI.RawUI.WindowTitle='\u{25B2} x'"),
+        "{set}"
+    );
+    let script = plan_script(&kept(AgentId::Antigravity, model, true), AGY);
+    assert!(
+        script.contains(&format!(
+            "& '{AGY}' '--continue' '--mode' 'accept-edits' '--verbose'"
+        )),
+        "{script}"
+    );
+    let mut resume = kept(AgentId::Antigravity, model, false);
+    resume.session = SessionMode::Resume;
+    assert_eq!(
+        plan(&resume, &console(), &resolved(Some((AGY, false)))),
+        Err("Antigravity unterstützt diesen Session-Modus nicht.".into())
+    );
+}

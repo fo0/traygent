@@ -76,7 +76,11 @@ fn the_list_loads_with_its_default_and_drops_unknown_ids() {
         "shownAgents": ["aider", "codex", "opencode", "codex"],
         "defaultAgent": "claude",
     }));
-    assert_eq!(settings.shown_agents, [AgentId::Opencode, AgentId::Codex]);
+    // Legacy file: Antigravity is new to it and shows up too.
+    assert_eq!(
+        settings.shown_agents,
+        [AgentId::Opencode, AgentId::Codex, AgentId::Antigravity]
+    );
     assert_eq!(settings.default_agent, AgentId::Opencode);
     let settings = load(json!({"shownAgents": [], "defaultAgent": "opencode"}));
     assert_eq!(settings.shown_agents, AgentId::ALL.to_vec());
@@ -95,5 +99,53 @@ fn the_list_round_trips_through_the_state_file() {
     store::save(&dir.0, &state).unwrap();
     let text = std::fs::read_to_string(store::path(&dir.0)).unwrap();
     assert!(text.contains(r#""shownAgents": ["#));
+    assert_eq!(store::load(&dir.0).state, state);
+}
+
+/// #143: an agent added after the file was written shows up once; one the user hid after
+/// it was known stays hidden.
+#[test]
+fn a_newly_added_agent_shows_up_once() {
+    let dir = TempDir::new("shown-agents-new");
+    let load = |state: serde_json::Value| {
+        std::fs::write(store::path(&dir.0), state.to_string()).unwrap();
+        store::load(&dir.0).state.settings.shown_agents
+    };
+    let hidden = json!({"shownAgents": ["claude", "codex"], "defaultAgent": "claude"});
+    // Legacy file without `knownAgents`: claude, opencode and codex were known.
+    let shown = load(json!({"version": 1, "settings": hidden}));
+    assert_eq!(
+        shown,
+        [AgentId::Claude, AgentId::Codex, AgentId::Antigravity]
+    );
+    // Known since the file was written, then hidden: stays hidden, OpenCode too.
+    let known = json!(["claude", "opencode", "codex", "antigravity"]);
+    let shown = load(json!({"version": 1, "knownAgents": known, "settings": hidden}));
+    assert_eq!(shown, [AgentId::Claude, AgentId::Codex]);
+    // A newer build's unknown id in the list is ignored; a missing known agent still shows.
+    let known = json!(["claude", "opencode", "codex", "aider"]);
+    let shown = load(json!({"version": 1, "knownAgents": known, "settings": hidden}));
+    assert_eq!(
+        shown,
+        [AgentId::Claude, AgentId::Codex, AgentId::Antigravity]
+    );
+}
+
+#[test]
+fn the_state_file_records_every_known_agent_outside_the_settings() {
+    let dir = TempDir::new("shown-agents-known");
+    let state = store::Persisted {
+        settings: with(vec![AgentId::Claude, AgentId::Codex], AgentId::Claude),
+        ..store::Persisted::default()
+    };
+    store::save(&dir.0, &state).unwrap();
+    let text = std::fs::read_to_string(store::path(&dir.0)).unwrap();
+    let file: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        file["knownAgents"],
+        json!(["claude", "opencode", "codex", "antigravity"])
+    );
+    assert!(file["settings"].get("knownAgents").is_none());
+    // Saved hidden after it was known: the next load keeps it hidden.
     assert_eq!(store::load(&dir.0).state, state);
 }

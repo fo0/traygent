@@ -195,7 +195,7 @@ const CLAUDE: Recipe = Recipe {
 pub fn recipe(agent: AgentId) -> Option<&'static Recipe> {
     match agent {
         AgentId::Claude => Some(&CLAUDE),
-        AgentId::Opencode | AgentId::Codex => None,
+        AgentId::Opencode | AgentId::Codex | AgentId::Antigravity => None,
     }
 }
 

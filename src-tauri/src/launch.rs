@@ -1,5 +1,5 @@
 //! The launch builder: a pure function from a request to the argv of a terminal process
-//! (docs/SPEC.md → Launch rules, docs/AGENT_RECIPES.md §0/§5).
+//! (docs/SPEC.md → Launch rules, docs/AGENT_RECIPES.md §0/§6).
 //!
 //! The terminal always runs `powershell.exe -NoLogo -NoExit -EncodedCommand <Base64>`, the
 //! script as UTF-16LE in Base64, so no `;`, `%`, quote or space of it reaches wt.exe or
@@ -82,12 +82,13 @@ pub struct Resolved {
 }
 
 /// The agent's mark in a tab title: Claude Code's own title mark, OpenCode's square logo,
-/// Codex's prompt mark.
+/// Codex's prompt mark, the peak of Antigravity's mark.
 pub fn glyph(agent: AgentId) -> char {
     match agent {
         AgentId::Claude => '\u{2733}',
         AgentId::Opencode => '\u{25A3}',
         AgentId::Codex => '\u{276F}',
+        AgentId::Antigravity => '\u{25B2}',
     }
 }
 

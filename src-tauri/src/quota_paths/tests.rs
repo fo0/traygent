@@ -139,6 +139,12 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
             Err(WSL)
         );
     }
+    for env in [EnvId::Local, EnvId::Docker] {
+        assert_eq!(
+            quota_source(AgentId::Antigravity, None, env, &settings, &host),
+            Err(UNSUPPORTED)
+        );
+    }
     for invalid in [
         "relative",
         r"\\server\share",

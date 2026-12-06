@@ -1,5 +1,5 @@
 //! Where CLIs live: the host's search dirs and the known install locations per tool
-//! (docs/AGENT_RECIPES.md §0–§3). Paths are plain strings joined with the host's separator,
+//! (docs/AGENT_RECIPES.md §0–§4). Paths are plain strings joined with the host's separator,
 //! so the Windows rules are testable on any platform with a fake [`Fs`].
 use crate::models::{AgentId, ProfileShare};
 
@@ -312,6 +312,7 @@ pub fn agent_candidates(agent: AgentId, host: &Host) -> Vec<Candidate> {
             AgentId::Claude => &["claude"],
             AgentId::Opencode => &["opencode2", "opencode"],
             AgentId::Codex => &["codex"],
+            AgentId::Antigravity => &["agy"],
         };
         for name in names {
             list.extend(host.in_path(name).map(exe));
@@ -320,6 +321,7 @@ pub fn agent_candidates(agent: AgentId, host: &Host) -> Vec<Candidate> {
             AgentId::Claude => host.under(profile, &[".local", "bin", "claude"]),
             AgentId::Opencode => host.under(profile, &[".opencode", "bin", "opencode"]),
             AgentId::Codex => None,
+            AgentId::Antigravity => host.under(profile, &[".local", "bin", "agy"]),
         };
         list.extend(known.map(exe));
         return unique(list, false);
@@ -363,8 +365,22 @@ pub fn agent_candidates(agent: AgentId, host: &Host) -> Vec<Candidate> {
             list.extend(host.in_path("codex.cmd").map(shim));
             list.extend(npm("codex.cmd").map(shim));
         }
+        AgentId::Antigravity => {
+            // `agy.exe` only: the Antigravity desktop app ships `agy` / `antigravity` launcher
+            // shims (and its own folder) that open the IDE, never the CLI.
+            list.extend(host.in_path("agy.exe").map(exe));
+            let native = ["agy", "bin", "agy.exe"];
+            list.extend(host.under(&host.local_app_data, &native).map(exe));
+            list.retain(|candidate| !antigravity_desktop(&candidate.path));
+        }
     }
     unique(list, true)
+}
+
+/// Whether a path lies in the Antigravity desktop app's install folder
+/// (`…\Programs\Antigravity\…`, any case).
+fn antigravity_desktop(path: &str) -> bool {
+    path.to_lowercase().contains(r"\programs\antigravity\")
 }
 
 fn unique(list: Vec<Candidate>, windows: bool) -> Vec<Candidate> {

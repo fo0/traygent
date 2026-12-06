@@ -37,8 +37,8 @@ fn the_native_snapshot_before_detection() {
     assert!(!snapshot.demo && !snapshot.detecting);
     assert_eq!(snapshot.checked_at, None);
     assert!(snapshot.recents.is_empty());
-    assert_eq!(snapshot.catalog.len(), 3);
-    assert_eq!(snapshot.agents.len(), 6);
+    assert_eq!(snapshot.catalog.len(), 4);
+    assert_eq!(snapshot.agents.len(), 8);
     assert!(snapshot
         .agents
         .iter()

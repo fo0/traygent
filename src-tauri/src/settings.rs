@@ -10,7 +10,7 @@ pub mod quota_profiles;
 pub mod share;
 pub mod shown_agents;
 
-/// Base image for every agent's container (docs/AGENT_RECIPES.md §4).
+/// Base image for every agent's container (docs/AGENT_RECIPES.md §5).
 pub const DEFAULT_IMAGE: &str = "node:22-trixie";
 const QUOTA_REFRESH_MINUTES: std::ops::RangeInclusive<u32> = 1..=60;
 const MAX_MODEL_CHARS: usize = 128;
@@ -50,7 +50,7 @@ impl Default for AppSettings {
             terminal: Default::default(),
             shared_window: false,
             agents: PerAgent::from_fn(|_| LaunchOptions::default()),
-            quota_bars: PerAgent::from_fn(|_| vec![QuotaMetric::Week]),
+            quota_bars: PerAgent::from_fn(|agent| normalize_quota_bars(agent, &[])),
             quota_reads: PerAgent::from_fn(default_quota_read),
             quota_refresh_minutes: 15,
             quota_profiles: PerAgent::default(),
@@ -105,6 +105,8 @@ fn normalize_quota_bars(agent: AgentId, bars: &[QuotaMetric]) -> Vec<QuotaMetric
         AgentId::Claude => &[Week, Session, Fable, Sonnet],
         AgentId::Opencode => &[Week, Session, Month],
         AgentId::Codex => &[Week, Session, Spark, SparkWeek],
+        // No quota read at all, so no bars either.
+        AgentId::Antigravity => return Vec::new(),
     };
     let mut ordered = Vec::new();
     for &metric in bars {
@@ -276,7 +278,18 @@ fn validate_model(agent: AgentId, model: &str) -> Result<(), String> {
     if agent == AgentId::Opencode && !is_provider_model(model) {
         return Err("Modell für OpenCode als provider/model angeben.".into());
     }
+    if agent == AgentId::Antigravity && !is_slug(model) {
+        return Err("Modell für Antigravity als Slug angeben (agy models).".into());
+    }
     Ok(())
+}
+
+/// Antigravity's model slugs (`^[A-Za-z0-9][A-Za-z0-9._:-]*$`); display names do not work.
+fn is_slug(model: &str) -> bool {
+    model.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
 }
 
 /// OpenCode's `provider/model` form (`^[\w.-]+/[\w.:@/-]+$`); the variant is Traygent's effort.

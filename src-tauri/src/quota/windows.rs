@@ -15,8 +15,9 @@ pub(super) fn parse(
     use QuotaMetric::*;
     let mut windows = Windows::new();
     match agent {
-        // Claude Code's quota is read through its CLI (`claude_usage.rs`, ADR-0015).
-        AgentId::Claude => {}
+        // Claude Code's quota is read through its CLI (`claude_usage.rs`, ADR-0015);
+        // Antigravity's is not read at all.
+        AgentId::Claude | AgentId::Antigravity => {}
         AgentId::Codex => {
             codex_windows(
                 &mut windows,
