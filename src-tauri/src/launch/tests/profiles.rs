@@ -357,3 +357,29 @@ fn the_hidden_usage_read_runs_the_print_call_in_the_profile_without_other_sign_i
         "Der Pfad zu PowerShell ist kein absoluter Windows-Pfad."
     );
 }
+
+#[test]
+fn the_hidden_antigravity_usage_read_runs_usage_json() {
+    let cwd = r"C:\Users\max\AppData\Roaming\io.github.fo0.traygent";
+    let agy = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
+    let hidden = hidden_antigravity_usage_plan(&resolved(Some((agy, false))), cwd).unwrap();
+    assert_eq!(hidden.program, PS);
+    assert_eq!(hidden.cwd, cwd);
+    assert!(hidden
+        .args
+        .iter()
+        .all(|arg| !arg.is_empty() && !arg.contains('"')));
+    let script = decode_command(&hidden.args[4]);
+    let expected = [
+        "$LASTEXITCODE=$null",
+        "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)",
+        &format!("& '{agy}' 'usage' '--json'"),
+        "if ($null -eq $LASTEXITCODE) { exit 1 }",
+        "exit $LASTEXITCODE",
+    ];
+    assert_eq!(script.split("; ").collect::<Vec<_>>(), expected);
+    assert_eq!(
+        hidden_antigravity_usage_plan(&resolved(None), cwd).unwrap_err(),
+        "Antigravity ist nicht installiert."
+    );
+}

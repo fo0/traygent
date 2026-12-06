@@ -123,7 +123,9 @@ describe('recents', () => {
   it('edits options and ports in place and keeps time and count', () => {
     const list = [recent('C:\\a', 1), recent('C:\\b', 2)];
     const next = { ...options, model: ' opus ', permission: 'bypass' as const };
-    const edited = editRecent(list, list[1]!.id, next, ['127.0.0.1:80:80'])!;
+    const edited = editRecent(list, list[1]!.id, 'claude', next, [
+      '127.0.0.1:80:80',
+    ])!;
     expect(edited.map((r) => r.id)).toEqual(list.map((r) => r.id));
     expect(edited[1]).toEqual({
       ...list[1],
@@ -131,9 +133,11 @@ describe('recents', () => {
       ports: ['127.0.0.1:80:80'],
     });
     expect(edited[0]).toBe(list[0]);
-    expect(editRecent(list, 'unknown', next, [])).toBeNull();
+    expect(editRecent(list, 'unknown', 'claude', next, [])).toBeNull();
     const blank = { ...options, model: ' ', effort: '' };
-    expect(editRecent(list, list[0]!.id, blank, [])![0]!.options).toEqual({
+    expect(
+      editRecent(list, list[0]!.id, 'claude', blank, [])![0]!.options,
+    ).toEqual({
       ...options,
       model: 'default',
       effort: 'default',
@@ -156,10 +160,10 @@ describe('recents', () => {
     expect(recordStart([], start)).not.toHaveProperty('profile');
     // „Bearbeiten …“ stores the profile it is given, none for „Standard“.
     const entry = recordStart([], { ...start, profile: 'team' });
-    expect(editRecent([entry], entry.id, options, [], 'team')![0]).toEqual(
-      entry,
-    );
-    const standard = editRecent([entry], entry.id, options, [])![0]!;
+    expect(
+      editRecent([entry], entry.id, 'claude', options, [], 'team')![0],
+    ).toEqual(entry);
+    const standard = editRecent([entry], entry.id, 'claude', options, [])![0]!;
     expect(standard).not.toHaveProperty('profile');
     expect(standard).toEqual({ ...entry, profile: undefined });
   });
@@ -185,6 +189,7 @@ describe('recents', () => {
     const off = editRecent(
       list,
       docker.id,
+      'codex',
       options,
       [],
       undefined,
@@ -192,11 +197,21 @@ describe('recents', () => {
       false,
     )!;
     expect(off[0]).not.toHaveProperty('dockerSocket');
-    const on = editRecent(off, docker.id, options, [], undefined, false, true)!;
+    const on = editRecent(
+      off,
+      docker.id,
+      'codex',
+      options,
+      [],
+      undefined,
+      false,
+      true,
+    )!;
     expect(on[0]!.dockerSocket).toBe(true);
     const ignored = editRecent(
       list,
       local.id,
+      'codex',
       options,
       [],
       undefined,
@@ -234,6 +249,7 @@ describe('recents', () => {
     const flagged = editRecent(
       [entry],
       entry.id,
+      'claude',
       entry.options,
       [],
       undefined,
@@ -249,7 +265,30 @@ describe('recents', () => {
     expect(composed.keepAgentModel).toBe(true);
     expect(composed.options.model).toBe('sonnet');
     expect(
-      editRecent([flagged], entry.id, entry.options, [])![0],
+      editRecent([flagged], entry.id, 'claude', entry.options, [])![0],
     ).not.toHaveProperty('keepAgentModel');
+  });
+
+  it('switches agent, recomputes id, and deduplicates against an existing collision before or after it', () => {
+    const first = recent('C:\\a', 1);
+    const second: RecentSession = {
+      ...recent('C:\\a', 2),
+      id: recentId('C:\\a', 'antigravity', 'local'),
+      agent: 'antigravity',
+    };
+    const third = recent('C:\\b', 3);
+    const switched = editRecent(
+      [second, first, third],
+      first.id,
+      'antigravity',
+      options,
+      [],
+    )!;
+    expect(switched.map((r) => [r.folder, r.agent])).toEqual([
+      ['C:\\a', 'antigravity'],
+      ['C:\\b', 'claude'],
+    ]);
+    expect(switched[0]!.id).toBe(second.id);
+    expect(switched[0]!.lastStartedAt).toBe(first.lastStartedAt);
   });
 });

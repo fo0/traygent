@@ -168,8 +168,16 @@
       {snapshot}
       {recent}
       returnFocus={modals.returnFocus}
-      onSave={(options, ports, profile, keep, socket) =>
-        panel.updateRecent(recent, options, ports, profile, keep, socket)}
+      onSave={(agent, options, ports, profile, keep, socket) =>
+        panel.updateRecent(
+          recent,
+          agent,
+          options,
+          ports,
+          profile,
+          keep,
+          socket,
+        )}
       onClose={modals.close}
     />
   {/if}

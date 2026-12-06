@@ -97,6 +97,7 @@ export function restoreRecent(
 
 /**
  * „Bearbeiten …“, as natively (src-tauri/src/service.rs → update_recent): new
+ * agent (recomputes `id` and drops any duplicate entry colliding on that id),
  * options (trimmed, a blank model or effort `default`), ports, profile
  * (already normalized, `undefined` for „Standard“), „Modell & Denken“ mode
  * and Docker socket (Docker entries only) on the entry; its place, start time
@@ -105,34 +106,42 @@ export function restoreRecent(
 export function editRecent(
   list: readonly RecentSession[],
   id: string,
+  agent: AgentId,
   options: LaunchOptions,
   ports: readonly string[],
   profile?: string,
   keepAgentModel = false,
   dockerSocket = false,
 ): RecentSession[] | null {
-  if (!list.some((item) => item.id === id)) return null;
+  const index = list.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  const current = list[index]!;
+  const newId = recentId(current.folder, agent, current.env);
   const trimmed = {
     ...options,
     model: options.model.trim() || 'default',
     effort: options.effort.trim() || 'default',
     extraArgs: options.extraArgs.trim(),
   };
-  return list.map((item) => {
-    if (item.id !== id) return item;
-    const edited: RecentSession = {
-      ...item,
-      options: trimmed,
-      ports: [...ports],
-    };
-    if (profile) edited.profile = profile;
-    else delete edited.profile;
-    if (keepAgentModel) edited.keepAgentModel = true;
-    else delete edited.keepAgentModel;
-    if (dockerSocket && item.env === 'docker') edited.dockerSocket = true;
-    else delete edited.dockerSocket;
-    return edited;
-  });
+  const edited: RecentSession = {
+    ...current,
+    id: newId,
+    agent,
+    options: trimmed,
+    ports: [...ports],
+  };
+  if (profile) edited.profile = profile;
+  else delete edited.profile;
+  if (keepAgentModel) edited.keepAgentModel = true;
+  else delete edited.keepAgentModel;
+  if (dockerSocket && current.env === 'docker') edited.dockerSocket = true;
+  else delete edited.dockerSocket;
+  const result: RecentSession[] = [];
+  for (let i = 0; i < list.length; i++) {
+    if (i === index) result.push(edited);
+    else if (list[i]!.id !== newId) result.push(list[i]!);
+  }
+  return result;
 }
 
 /** Distinct folders of the recent sessions, newest first. */

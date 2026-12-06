@@ -103,6 +103,26 @@ pub fn hidden_usage_plan(
     })
 }
 
+/// Antigravity CLI's own quota read: `agy usage --json`.
+pub const ANTIGRAVITY_USAGE_ARGS: [&str; 2] = ["usage", "--json"];
+
+/// The hidden `agy usage --json` read of Antigravity in `cwd`: the CLI by absolute path with
+/// [`ANTIGRAVITY_USAGE_ARGS`]. stdout is UTF-8, so the JSON reaches the caller unchanged also
+/// when PowerShell relays it.
+pub fn hidden_antigravity_usage_plan(
+    resolved: &Resolved,
+    cwd: &str,
+) -> Result<HiddenLogin, String> {
+    hidden(resolved, cwd, || {
+        let cli = cli_path(AgentId::Antigravity, resolved)?;
+        let args = ANTIGRAVITY_USAGE_ARGS.map(String::from);
+        Ok(vec![
+            "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)".into(),
+            invoke(&cli.path, &args),
+        ])
+    })
+}
+
 fn hidden(
     resolved: &Resolved,
     cwd: &str,

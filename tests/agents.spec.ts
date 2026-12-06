@@ -186,6 +186,50 @@ test('the catalog hints of model and effort live in the tooltips only', async ({
   );
 });
 
+test('Antigravity offers its models and filters reasoning effort per model across Composer and Settings', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const form = composer(page);
+  await form.getByRole('radio', { name: 'Antigravity' }).check();
+  const model = form.getByRole('combobox', { name: 'Modell' });
+  await model.fill('gemini-4-neon');
+  const effort = form.getByRole('combobox', { name: 'Denken' });
+  await effort.click();
+  await expect(
+    page.getByRole('listbox', { name: 'Denken' }).getByRole('option'),
+  ).toHaveText(['Standard', 'Niedrig', 'Mittel', 'Hoch', 'Sehr hoch']);
+  await page
+    .getByRole('listbox', { name: 'Denken' })
+    .getByRole('option', { name: 'Sehr hoch' })
+    .click();
+
+  // Switching to Carbon (max high) resets an unsupported xhigh effort back to Standard.
+  await model.fill('gemini-4-carbon');
+  await expect(effort).toContainText('Standard');
+  await effort.click();
+  await expect(
+    page.getByRole('listbox', { name: 'Denken' }).getByRole('option'),
+  ).toHaveText(['Standard', 'Niedrig', 'Mittel', 'Hoch']);
+  await page.keyboard.press('Escape');
+
+  // Orchestrator has a fixed reasoning budget: effort chip is hidden in Composer.
+  await model.fill('gemini-pro-orchestrator-neon');
+  await expect(effort).toHaveCount(0);
+
+  // In Settings → Agenten → Antigravity: Denken is disabled for Orchestrator and enabled for Gemini 4 Neon.
+  const dialog = await openSettings(page);
+  await dialog
+    .getByRole('radiogroup', { name: 'Agent', exact: true })
+    .getByRole('radio', { name: 'Antigravity' })
+    .check();
+  const defaultModel = dialog.getByRole('combobox', { name: 'Modell' });
+  await defaultModel.fill('gemini-pro-orchestrator-neon');
+  await expect(dialog.getByRole('combobox', { name: 'Denken' })).toBeDisabled();
+  await defaultModel.fill('gemini-4-neon');
+  await expect(dialog.getByRole('combobox', { name: 'Denken' })).toBeEnabled();
+});
+
 test('a restart names the extra arguments it passes', async ({ page }) => {
   const base = nativeSnapshot();
   const args = '--search --profile work';
@@ -318,14 +362,18 @@ test('agents, Docker and GitHub carry their product marks; the name stays access
   page,
 }) => {
   await page.goto('/');
-  // „Workspaces“: the badge is an image named after the agent, drawn as its mark.
-  const badge = row(page, 'traygent').getByRole('img', { name: 'Claude Code' });
-  await expect(badge.locator('svg.mark-claude')).toBeVisible();
+  // „Workspaces“: the badge sits inside the agent-switch combobox and carries the product mark.
+  const claudeSwitch = row(page, 'traygent').getByRole('combobox', {
+    name: /^Agent wechseln · Claude Code/,
+  });
+  await expect(claudeSwitch.locator('svg.mark-claude')).toBeVisible();
   await expect(
     row(page, 'agent-tools').locator('.agent-badge svg.mark-opencode'),
   ).toBeVisible();
   await expect(
-    row(page, 'terraform-module').getByRole('img', { name: 'Antigravity' }),
+    row(page, 'terraform-module').getByRole('combobox', {
+      name: 'Agent wechseln · Antigravity',
+    }),
   ).toBeVisible();
   await expect(
     row(page, 'terraform-module').locator('.agent-badge svg.mark-antigravity'),

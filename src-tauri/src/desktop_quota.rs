@@ -30,6 +30,13 @@ pub async fn get_agent_quota(
                     drop(service);
                     Ok(Source::Cli(read))
                 }
+                QuotaSource::AntigravityCli => {
+                    let service = state.lock();
+                    let plan = service.prepare_quota_read(agent, None, &host, &RealFs)?;
+                    let read = CliRead::new(plan);
+                    drop(service);
+                    Ok(Source::Cli(read))
+                }
             }
         })
     })

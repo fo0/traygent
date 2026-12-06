@@ -310,18 +310,23 @@ works on his Windows machine; no flag below was checked there.
   Antigravity desktop app (a VS Code fork) has shipped its own `agy` / `antigravity` launcher shims that open the IDE
   _[docs]_, so `.cmd` / `.ps1` / `.bat` candidates are never taken and any path with a `\Programs\Antigravity\`
   segment (case-insensitive) is rejected. `agy --version` prints a bare version (e.g. `1.5.22`) _[docs]_; regex as §0.6.
-- **Model** `--model <slug>`; slugs come from `agy models` and depend on the account (e.g. `gemini-4-neon-xhigh`);
-  display names do not work _[docs]_. Catalog: `models: [default]` (no flag: account and settings default),
-  `freeModel: true`, a slug validated as `^[A-Za-z0-9][A-Za-z0-9._:-]*$` (no `/`, no blanks).
-- **Effort** `--effort <low|medium|high|xhigh|max>`, model-dependent _[docs]_. `default` = no flag. Unlike OpenCode it
-  needs no model.
+- **Model** `--model <slug>`; slugs come from `agy models` and depend on the account (e.g. `gemini-4-neon`,
+  `gemini-4-carbon`, `gemini-4-hydrogen`, `gemini-pro-orchestrator-neon`, `claude-opus-5-5`, `claude-sonnet-5-5`);
+  display names do not work _[docs]_. Verified on `agy.exe` 1.5.25: `agy models` prints `<slug>\t<Display Name>` with
+  effort variants (`gemini-4-neon-high\tGemini 4 Neon (High)`). Traygent groups effort variants onto their base slug
+  during detection (falling back to static presets when `agy models` is unavailable) and records per-model supported
+  efforts (`Choice.efforts`), with `freeModel: true` validated as `^[A-Za-z0-9][A-Za-z0-9._:-]*$` (no `/`, no blanks).
+- **Effort** `--effort <low|medium|high|xhigh|max>`, model-dependent _[verified `agy.exe` 1.5.25]_. `default` = no flag.
+  Verified conflicts: passing `--effort` alongside a variant slug (`gemini-4-neon-medium`) or a fixed-budget
+  Orchestrator model (`gemini-pro-orchestrator*`) fails in `agy`, so Traygent filters effort choices per model in the
+  UI and omits `--effort` for variant slugs and Orchestrator models.
 - **Permissions** (bypass label „Bypass“):
 
-  | unified | argv                             | source                                                                                         |
-  | ------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
-  | ask     | nothing (the default mode)       | _[docs]_ `--mode <accept-edits\|auto\|plan>`, no flag = default mode                           |
-  | auto    | `--mode accept-edits`            | _[docs]_; edits without asking, still asks before commands                                     |
-  | bypass  | `--dangerously-skip-permissions` | _[kits]_ both kits start `agy` with it (dceoy verified in its README); not in the docs excerpt |
+  | unified | argv                             | source                                                               |
+  | ------- | -------------------------------- | -------------------------------------------------------------------- |
+  | ask     | nothing (the default mode)       | _[docs]_ `--mode <accept-edits\|auto\|plan>`, no flag = default mode |
+  | auto    | `--mode accept-edits`            | _[docs]_; edits without asking, still asks before commands           |
+  | bypass  | `--dangerously-skip-permissions` | _[verified `agy.exe` 1.5.25 --help]_                                 |
 
   Not `--mode auto`: it needs the OS terminal sandbox, is not offered to business accounts and then silently falls
   back to the default mode _[docs]_ — BACKLOG #109.
@@ -339,7 +344,7 @@ works on his Windows machine; no flag below was checked there.
   is what selects the copy/paste flow _[docs]_.
 - **Profiles:** not implemented (no recipe, `catalog.profiles: false`). Whether one directory per account is
   enough is unknown while the Windows sign-in lives in the Credential Manager — BACKLOG #108.
-- **Quota:** none. No known usage endpoint; `quotaReads.antigravity` stays off and the agent has no metrics (BACKLOG #107).
+- **Quota:** `agy usage --json` (verified on `agy.exe` 1.5.25). Returns `command.name == "usage"` with `groups` (`Gemini Models`: `gemini-weekly` → `week`, `gemini-5h` → `session`; `Claude and GPT models`: `3p-weekly` → `partnerWeek`, `3p-5h` → `partner`). Used share is `1.0 - remaining_fraction`; epoch-0 reset times (`1970-01-01T00:00:00Z`) are treated as unset (`null`). Opt-in (`quotaReads.antigravity` default `false`), local host CLI only (Docker uses its own container sign-in).
 
 ### Antigravity in Docker
 
@@ -381,16 +386,16 @@ folder. UNVERIFIED end to end: the installer target under `runuser`, the token f
 
 ## 5. Catalog summary (`AgentCatalogEntry`)
 
-| field           | claude                                        | opencode                                                   | codex                                              | antigravity                                             |
-| --------------- | --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
-| models          | default, fable, opus, sonnet, haiku, opusplan | default                                                    | default + the 11 bundled presets above             | default                                                 |
-| freeModel       | true                                          | true (`provider/model`)                                    | true                                               | true (slug from `agy models`)                           |
-| efforts         | default, low, medium, high, xhigh, max        | default, low, medium, high, xhigh, max (only with a model) | default, low, medium, high, xhigh, max             | default, low, medium, high, xhigh, max                  |
-| sessions        | new, continue, resume                         | new, continue                                              | new, continue, resume                              | new, continue                                           |
-| environments    | local, docker                                 | local, docker                                              | local, docker                                      | local, docker                                           |
-| install.command | `irm https://claude.ai/install.ps1 \| iex`    | `npm install -g @opencode/cli@latest`                      | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `irm https://antigravity.google/cli/install.ps1 \| iex` |
-| install.update  | `claude update`                               | `opencode upgrade`                                         | `codex update`                                     | `agy update`                                            |
-| docker image    | `node:22-trixie`                              | `node:22-trixie`                                           | `node:22-trixie`                                   | `node:22-trixie`                                        |
+| field           | claude                                        | opencode                                                   | codex                                              | antigravity                                               |
+| --------------- | --------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------- |
+| models          | default, fable, opus, sonnet, haiku, opusplan | default                                                    | default + the 11 bundled presets above             | default + live `agy models` base slugs (8 static presets) |
+| freeModel       | true                                          | true (`provider/model`)                                    | true                                               | true (slug from `agy models`)                             |
+| efforts         | default, low, medium, high, xhigh, max        | default, low, medium, high, xhigh, max (only with a model) | default, low, medium, high, xhigh, max             | default, low, medium, high, xhigh, max                    |
+| sessions        | new, continue, resume                         | new, continue                                              | new, continue, resume                              | new, continue                                             |
+| environments    | local, docker                                 | local, docker                                              | local, docker                                      | local, docker                                             |
+| install.command | `irm https://claude.ai/install.ps1 \| iex`    | `npm install -g @opencode/cli@latest`                      | `irm https://chatgpt.com/codex/install.ps1 \| iex` | `irm https://antigravity.google/cli/install.ps1 \| iex`   |
+| install.update  | `claude update`                               | `opencode upgrade`                                         | `codex update`                                     | `agy update`                                              |
+| docker image    | `node:22-trixie`                              | `node:22-trixie`                                           | `node:22-trixie`                                   | `node:22-trixie`                                          |
 
 Docker readiness per agent without starting a container: engine `ready` + `docker image inspect node:22-trixie`
 (else „Image wird beim ersten Start geladen“) + `docker volume inspect <tools volume>` (else „CLI wird beim ersten

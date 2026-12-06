@@ -54,6 +54,7 @@ fn an_edit_stores_the_socket_for_docker_rows_only() {
         let snapshot = service
             .update_recent(
                 id,
+                AgentId::Codex,
                 LaunchOptions::default(),
                 Vec::new(),
                 None,

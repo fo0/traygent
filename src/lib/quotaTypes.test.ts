@@ -85,24 +85,27 @@ describe('quotaReadTip', () => {
       /CLI-Anmeldung.*nicht offiziell dokumentierte Schnittstelle/,
     );
     expect(quotaReadTip('opencode')).toMatch(/OpenCode-Go-Schlüssel/);
+    expect(quotaReadTip('antigravity')).toBe(
+      'Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung',
+    );
   });
 });
 
-describe('an agent without a quota source', () => {
-  it('is never read and has no bar, whatever is saved', () => {
-    expect(hasQuota('antigravity')).toBe(false);
+describe('antigravity quota configuration', () => {
+  it('supports opt-in reads and defaults to the weekly bar', () => {
+    expect(hasQuota('antigravity')).toBe(true);
     expect(hasQuota('codex')).toBe(true);
     expect(quotaReadOn({}, 'antigravity')).toBe(false);
     expect(
       quotaReadOn({ quotaReads: { antigravity: true } }, 'antigravity'),
-    ).toBe(false);
-    expect(configuredQuotaBars({}, 'antigravity')).toEqual([]);
+    ).toBe(true);
+    expect(configuredQuotaBars({}, 'antigravity')).toEqual(['week']);
     expect(
       configuredQuotaBars(
-        { quotaBars: { antigravity: ['week'] } },
+        { quotaBars: { antigravity: ['partner', 'week'] } },
         'antigravity',
       ),
-    ).toEqual([]);
+    ).toEqual(['partner', 'week']);
     expect(configuredQuotaBars({}, 'codex')).toEqual(['week']);
   });
 });

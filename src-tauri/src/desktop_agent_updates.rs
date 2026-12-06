@@ -111,10 +111,10 @@ fn update_all(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
             app,
             agent_updates::status(*agent, running, chrono::Utc::now()),
         );
-        // `running` refuses new quota reads of Claude Code; one already counted ends within
+        // `running` refuses new quota reads of CLI-read agents; one already counted ends within
         // its limit, so its short-lived CLI process does not make the in-use check skip the
         // update (ADR-0015).
-        if *agent == AgentId::Claude {
+        if matches!(*agent, AgentId::Claude | AgentId::Antigravity) {
             traygent_core::quota::wait_for_cli_reads(
                 traygent_core::quota::READ_LIMIT + std::time::Duration::from_secs(5),
             );

@@ -70,12 +70,63 @@ fn models_and_sessions_follow_the_recipes() {
     assert_eq!(entry(AgentId::Claude).sessions, full);
     assert_eq!(entry(AgentId::Codex).sessions, full);
     let antigravity = entry(AgentId::Antigravity);
-    assert_eq!(antigravity.models.len(), 1);
+    assert_eq!(antigravity.models.len(), 9);
+    assert_eq!(antigravity.models[1].id, "gemini-4-neon");
+    assert_eq!(
+        antigravity.models[1].efforts.as_deref(),
+        Some(&["low".into(), "medium".into(), "high".into(), "xhigh".into()][..])
+    );
+    assert_eq!(
+        antigravity
+            .models
+            .iter()
+            .find(|m| m.id == "gemini-pro-orchestrator-neon")
+            .unwrap()
+            .efforts
+            .as_deref(),
+        Some(&[][..])
+    );
     assert_eq!(
         antigravity.sessions,
         [SessionMode::New, SessionMode::Continue]
     );
     assert!(!antigravity.profiles);
+}
+
+#[test]
+fn parses_live_antigravity_models_into_grouped_base_choices() {
+    let raw = "\
+Fetching available models...\n\
+gemini-4-neon-high\tGemini 4 Neon (High)\n\
+gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n\
+gemini-4-neon-medium\tGemini 4 Neon (Medium)\n\
+gemini-4-neon-low\tGemini 4 Neon (Low)\n\
+gemini-pro-orchestrator-neon\tOrchestrator (Neon)\n\
+bad slug\tIgnored\n\
+claude-opus-5-5-medium\tClaude Opus 5.5 (Medium)\n";
+    let parsed = parse_antigravity_models(raw);
+    assert_eq!(parsed.len(), 3);
+    assert_eq!(parsed[0].id, "gemini-4-neon");
+    assert_eq!(parsed[0].label, "Gemini 4 Neon");
+    assert_eq!(
+        parsed[0].efforts.as_deref(),
+        Some(&["low".into(), "medium".into(), "high".into(), "xhigh".into()][..])
+    );
+    assert_eq!(parsed[1].id, "gemini-pro-orchestrator-neon");
+    assert_eq!(parsed[1].label, "Orchestrator (Neon)");
+    assert_eq!(parsed[1].efforts.as_deref(), Some(&[][..]));
+    assert_eq!(parsed[2].id, "claude-opus-5-5");
+    assert_eq!(parsed[2].label, "Claude Opus 5.5");
+    assert_eq!(parsed[2].efforts.as_deref(), Some(&["medium".into()][..]));
+
+    let combined = catalog_with(Some(&parsed));
+    let agy = combined
+        .iter()
+        .find(|e| e.id == AgentId::Antigravity)
+        .unwrap();
+    assert_eq!(agy.models.len(), 4);
+    assert_eq!(agy.models[0].id, "default");
+    assert_eq!(agy.models[1].id, "gemini-4-neon");
 }
 
 #[test]

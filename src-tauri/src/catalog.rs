@@ -20,7 +20,17 @@ const CODEX_MODELS: [&str; 11] = [
 ];
 
 pub fn catalog() -> Vec<AgentCatalogEntry> {
-    AgentId::ALL.into_iter().map(entry).collect()
+    catalog_with(None)
+}
+
+pub fn catalog_with(antigravity_models: Option<&[Choice]>) -> Vec<AgentCatalogEntry> {
+    AgentId::ALL
+        .into_iter()
+        .map(|agent| match agent {
+            AgentId::Antigravity => antigravity_with(antigravity_models),
+            _ => entry(agent),
+        })
+        .collect()
 }
 
 pub fn entry(agent: AgentId) -> AgentCatalogEntry {
@@ -37,6 +47,16 @@ fn choice(id: &str, label: &str, hint: Option<&str>) -> Choice {
         id: id.into(),
         label: label.into(),
         hint: hint.map(Into::into),
+        efforts: None,
+    }
+}
+
+fn choice_with_efforts(id: &str, label: &str, hint: Option<&str>, efforts: &[&str]) -> Choice {
+    Choice {
+        id: id.into(),
+        label: label.into(),
+        hint: hint.map(Into::into),
+        efforts: Some(efforts.iter().map(|s| (*s).into()).collect()),
     }
 }
 
@@ -180,15 +200,160 @@ fn codex() -> AgentCatalogEntry {
 }
 
 fn antigravity() -> AgentCatalogEntry {
+    antigravity_with(None)
+}
+
+const ANTIGRAVITY_EFFORTS: [(&str, &str); 5] = [
+    ("low", "(Low)"),
+    ("medium", "(Medium)"),
+    ("high", "(High)"),
+    ("xhigh", "(XHigh)"),
+    ("max", "(Max)"),
+];
+
+/// Parses `agy models` stdout (`<slug>\t<Display Name>`) into grouped base choices with
+/// per-model supported reasoning effort levels. Variant suffixes `-<effort>` / `(<Effort>)`
+/// collapse onto their base slug while preserving first-seen order; models without variants
+/// keep `efforts: Some(vec![])` (fixed reasoning budget, e.g. Orchestrator).
+pub fn parse_antigravity_models(stdout: &str) -> Vec<Choice> {
+    let mut order: Vec<String> = Vec::new();
+    let mut labels: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut efforts_by_slug: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    for line in stdout.lines() {
+        let Some((slug_raw, label_raw)) = line.trim().split_once('\t') else {
+            continue;
+        };
+        let slug = slug_raw.trim();
+        let label = label_raw.trim();
+        if slug.is_empty() || label.is_empty() || !crate::settings::is_slug(slug) {
+            continue;
+        }
+        let mut matched = None;
+        let slug_lower = slug.to_ascii_lowercase();
+        let label_lower = label.to_ascii_lowercase();
+        for (effort, suffix) in ANTIGRAVITY_EFFORTS {
+            let slug_suffix = format!("-{effort}");
+            let label_suffix = format!(" {}", suffix.to_ascii_lowercase());
+            if slug_lower.ends_with(&slug_suffix) && label_lower.ends_with(&label_suffix) {
+                let base_slug = &slug[..slug.len() - slug_suffix.len()];
+                let base_label = label[..label.len() - label_suffix.len()].trim_end();
+                if !base_slug.is_empty()
+                    && !base_label.is_empty()
+                    && crate::settings::is_slug(base_slug)
+                {
+                    matched = Some((base_slug.to_string(), base_label.to_string(), effort));
+                }
+                break;
+            }
+        }
+        match matched {
+            Some((base_slug, base_label, effort)) => {
+                if !labels.contains_key(&base_slug) {
+                    order.push(base_slug.clone());
+                    labels.insert(base_slug.clone(), base_label);
+                }
+                let list = efforts_by_slug.entry(base_slug).or_default();
+                if !list.iter().any(|existing| existing == effort) {
+                    list.push(effort.to_string());
+                }
+            }
+            None => {
+                let key = slug.to_string();
+                if !labels.contains_key(&key) {
+                    order.push(key.clone());
+                    labels.insert(key.clone(), label.to_string());
+                }
+                efforts_by_slug.entry(key).or_default();
+            }
+        }
+    }
+    order
+        .into_iter()
+        .map(|id| {
+            let label = labels.remove(&id).unwrap_or_else(|| id.clone());
+            let raw = efforts_by_slug.remove(&id).unwrap_or_default();
+            let ordered: Vec<String> = ANTIGRAVITY_EFFORTS
+                .iter()
+                .map(|(effort, _)| *effort)
+                .filter(|effort| raw.iter().any(|item| item == effort))
+                .map(str::to_string)
+                .collect();
+            Choice {
+                id,
+                label,
+                hint: None,
+                efforts: Some(ordered),
+            }
+        })
+        .collect()
+}
+
+fn antigravity_with(live_models: Option<&[Choice]>) -> AgentCatalogEntry {
+    let mut models = vec![choice(
+        "default",
+        "Standard",
+        Some("Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"),
+    )];
+    if let Some(live) = live_models.filter(|list| !list.is_empty()) {
+        models.extend(live.iter().cloned());
+    } else {
+        models.extend([
+            choice_with_efforts(
+                "gemini-4-neon",
+                "Gemini 4 Neon",
+                None,
+                &["low", "medium", "high", "xhigh"],
+            ),
+            choice_with_efforts(
+                "gemini-4-carbon",
+                "Gemini 4 Carbon",
+                None,
+                &["low", "medium", "high"],
+            ),
+            choice_with_efforts(
+                "gemini-4-hydrogen",
+                "Gemini 4 Hydrogen",
+                None,
+                &["low", "medium", "high", "xhigh"],
+            ),
+            choice_with_efforts(
+                "gemini-pro-orchestrator-neon",
+                "Orchestrator (Neon)",
+                None,
+                &[],
+            ),
+            choice_with_efforts(
+                "gemini-pro-orchestrator",
+                "Orchestrator (Carbon)",
+                None,
+                &[],
+            ),
+            choice_with_efforts(
+                "gemini-pro-orchestrator-argon",
+                "Orchestrator (Argon)",
+                None,
+                &[],
+            ),
+            choice_with_efforts(
+                "claude-opus-5-5",
+                "Claude Opus 5.5",
+                None,
+                &["low", "medium", "high"],
+            ),
+            choice_with_efforts(
+                "claude-sonnet-5-5",
+                "Claude Sonnet 5.5",
+                None,
+                &["low", "medium", "high"],
+            ),
+        ]);
+    }
     AgentCatalogEntry {
         id: AgentId::Antigravity,
         label: AgentId::Antigravity.label().into(),
         // Model slugs depend on the account (`agy models`); display names do not work.
-        models: vec![choice(
-            "default",
-            "Standard",
-            Some("Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"),
-        )],
+        models,
         free_model: true,
         efforts: efforts("Ohne --effort: Standard des Modells"),
         // Ask = no flag, Auto = `--mode accept-edits`, Bypass = `--dangerously-skip-permissions`.

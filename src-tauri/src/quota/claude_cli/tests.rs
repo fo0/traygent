@@ -61,12 +61,33 @@ fn exited(code: i32, stdout: Vec<u8>) -> CliEnd {
 #[test]
 fn a_good_run_gives_the_windows_once_within_the_limit() {
     let fake = Fake::new(exited(0, printed(SUBSCRIPTION)));
-    let quota = read(&fake, "team", &CliRead::new(plan()), &now());
+    let quota = read(
+        AgentId::Claude,
+        &fake,
+        "team",
+        &CliRead::new(plan()),
+        &now(),
+    );
     assert_eq!(quota.detail, None);
     assert_eq!(quota.retry_after_secs, None);
     assert_eq!(quota.windows[&QuotaMetric::Week].used, 82.0);
     assert_eq!(quota.windows[&QuotaMetric::Fable].used, 74.0);
     assert_eq!(*fake.runs.lock().unwrap(), [(plan(), READ_LIMIT)]);
+
+    let agy_sub = include_bytes!("../../../../fixtures/antigravity-usage/subscription.json");
+    let fake_agy = Fake::new(exited(0, agy_sub.to_vec()));
+    let agy_quota = read(
+        AgentId::Antigravity,
+        &fake_agy,
+        "default",
+        &CliRead::new(plan()),
+        &now(),
+    );
+    assert_eq!(agy_quota.detail, None);
+    assert_eq!(agy_quota.windows[&QuotaMetric::Week].used, 3.7);
+    assert_eq!(agy_quota.windows[&QuotaMetric::Session].used, 2.6);
+    assert_eq!(agy_quota.windows[&QuotaMetric::PartnerWeek].used, 0.0);
+    assert_eq!(agy_quota.windows[&QuotaMetric::Partner].used, 0.0);
 }
 
 #[test]
@@ -102,6 +123,7 @@ fn every_failed_run_has_its_german_reason_and_no_retry_wait() {
         ),
     ] {
         let quota = read(
+            AgentId::Claude,
             &Fake::new(end.clone()),
             "default",
             &CliRead::new(plan()),
@@ -112,7 +134,7 @@ fn every_failed_run_has_its_german_reason_and_no_retry_wait() {
     // Exactly the cap still counts.
     let mut full = printed(SUBSCRIPTION);
     full.resize(MAX_OUTPUT, b' ');
-    let quota = answer(&exited(0, full), &now());
+    let quota = answer(AgentId::Claude, &exited(0, full), &now());
     assert_eq!(quota.windows.len(), 2);
 }
 
@@ -120,8 +142,8 @@ fn every_failed_run_has_its_german_reason_and_no_retry_wait() {
 fn the_log_names_the_exit_the_windows_and_never_the_output() {
     let took = Duration::from_millis(1500);
     let good = exited(0, printed(SUBSCRIPTION));
-    let quota = answer(&good, &now());
-    let (debug, info) = lines("team", &good, &quota, took);
+    let quota = answer(AgentId::Claude, &good, &now());
+    let (debug, info) = lines(AgentId::Claude, "team", &good, &quota, took);
     assert_eq!(
         debug,
         "quota claude profile=team -> cli exit=0 1500ms windows=2 week=82 fable=74"
@@ -139,8 +161,8 @@ fn the_log_names_the_exit_the_windows_and_never_the_output() {
             "signal",
         ),
     ] {
-        let quota = answer(&end, &now());
-        let (debug, info) = lines("default", &end, &quota, took);
+        let quota = answer(AgentId::Claude, &end, &now());
+        let (debug, info) = lines(AgentId::Claude, "default", &end, &quota, took);
         assert_eq!(
             debug,
             format!("quota claude profile=default -> cli exit={exit} 1500ms windows=0")
@@ -155,8 +177,8 @@ fn the_log_names_the_exit_the_windows_and_never_the_output() {
     }
     // No subscription is a lasting state: the debug line names it, the info level stays quiet.
     let api_key = exited(0, printed("Estimated cost: $0.0000"));
-    let quota = answer(&api_key, &now());
-    let (debug, info) = lines("default", &api_key, &quota, took);
+    let quota = answer(AgentId::Claude, &api_key, &now());
+    let (debug, info) = lines(AgentId::Claude, "default", &api_key, &quota, took);
     assert_eq!(
         debug,
         format!(
@@ -166,8 +188,8 @@ fn the_log_names_the_exit_the_windows_and_never_the_output() {
     );
     assert_eq!(info, None);
     let private = exited(0, printed("Top skills: /private-skill 1%"));
-    let quota = answer(&private, &now());
-    let (debug, info) = lines("default", &private, &quota, took);
+    let quota = answer(AgentId::Claude, &private, &now());
+    let (debug, info) = lines(AgentId::Claude, "default", &private, &quota, took);
     assert!(!format!("{debug}{info:?}").contains("private"));
 }
 

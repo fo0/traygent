@@ -9,7 +9,8 @@ use std::path::PathBuf;
 const NO_HOME: &str = "Der Anmeldeordner ist nicht verfügbar.";
 const DOCKER_OPENCODE: &str =
     "OpenCode verwendet in Docker eine eigene Anmeldung im Docker-Volume.";
-const UNSUPPORTED: &str = "Für Antigravity ist keine Kontingentabfrage verfügbar.";
+const DOCKER_ANTIGRAVITY: &str =
+    "Antigravity verwendet in Docker eine eigene Anmeldung im Docker-Volume.";
 const WSL: &str = "Für WSL ist keine Kontingentabfrage verfügbar.";
 const ENV_LOGIN: &str =
     "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.";
@@ -22,6 +23,8 @@ pub enum QuotaSource {
     /// Claude Code's own CLI (`/usage`, ADR-0015) in this profile directory, checked like a
     /// start's; `None` = the default profile, which sets no `CLAUDE_CONFIG_DIR`.
     ClaudeCli { profile_dir: Option<String> },
+    /// Antigravity CLI's own `agy usage --json` command (local host sign-in).
+    AntigravityCli,
 }
 
 /// A saved profile ID is the only caller-supplied component that can enter a path.
@@ -55,11 +58,11 @@ fn choose_source(
     if env == EnvId::Wsl {
         return Err(WSL);
     }
-    if !crate::quota::supported(agent) {
-        return Err(UNSUPPORTED);
-    }
     if agent == AgentId::Opencode && env == EnvId::Docker {
         return Err(DOCKER_OPENCODE);
+    }
+    if agent == AgentId::Antigravity && env == EnvId::Docker {
+        return Err(DOCKER_ANTIGRAVITY);
     }
     let id = profile.unwrap_or(DEFAULT_PROFILE);
     if id != DEFAULT_PROFILE
@@ -86,6 +89,9 @@ fn choose_source(
         return Err(ENV_LOGIN);
     }
 
+    if agent == AgentId::Antigravity {
+        return Ok(QuotaSource::AntigravityCli);
+    }
     if agent == AgentId::Opencode {
         let database = local_path(opencode_database(host).ok_or(NO_HOME)?, host.windows)?;
         return Ok(QuotaSource::File(PathBuf::from(database)));

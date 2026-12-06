@@ -23,6 +23,8 @@ export const QUOTA_LABELS = {
   spark: 'Spark',
   sparkWeek: 'Spark-Woche',
   month: 'Monat',
+  partner: 'Partner',
+  partnerWeek: 'Partner-Woche',
 };
 
 export type QuotaMetric = keyof typeof QUOTA_LABELS;
@@ -47,8 +49,7 @@ export const QUOTA_METRICS: Record<AgentId, readonly QuotaMetric[]> = {
   claude: ['week', 'session', 'fable', 'sonnet'],
   opencode: ['week', 'session', 'month'],
   codex: ['week', 'session', 'spark', 'sparkWeek'],
-  // No quota source: no switch, no read, no bar (#143).
-  antigravity: [],
+  antigravity: ['week', 'session', 'partner', 'partnerWeek'],
 };
 
 /** Whether Traygent can read `agent`'s subscription quota at all. */
@@ -132,6 +133,8 @@ export function quotaReadTip(agent: AgentId): string {
       return 'Nutzt den eigenen OpenCode-Go-Schlüssel aus der OpenCode-Anmeldung';
     case 'claude':
       return 'Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses Profils';
+    case 'antigravity':
+      return 'Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung';
     default:
       return 'Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte Schnittstelle des Anbieters';
   }

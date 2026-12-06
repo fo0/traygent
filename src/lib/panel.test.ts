@@ -331,9 +331,18 @@ describe('Panel', () => {
     panel.accept(snapshot());
     const recent = panel.snapshot!.recents[0]!;
     const options = { ...recent.options, permission: 'bypass' as const };
-    await panel.updateRecent(recent, options, [], 'team', false, true);
+    await panel.updateRecent(
+      recent,
+      recent.agent,
+      options,
+      [],
+      'team',
+      false,
+      true,
+    );
     expect(updateRecent).toHaveBeenCalledWith(
       recent.id,
+      recent.agent,
       options,
       [],
       'team',
@@ -343,7 +352,15 @@ describe('Panel', () => {
     expect(panel.snapshot).toBe(edited);
     updateRecent.mockRejectedValueOnce(new Error('Ungültiges Modell.'));
     await expect(
-      panel.updateRecent(recent, options, [], undefined, false, false),
+      panel.updateRecent(
+        recent,
+        recent.agent,
+        options,
+        [],
+        undefined,
+        false,
+        false,
+      ),
     ).rejects.toThrow('Ungültiges Modell.');
   });
 

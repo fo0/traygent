@@ -36,18 +36,24 @@ const FAMILIES: Readonly<Record<string, string>> = {
   astra: 'A',
   terra: 'T',
   luna: 'L',
+  neon: 'N',
+  carbon: 'C',
+  hydrogen: 'H',
+  argon: 'A',
+  orchestrator: 'O',
 };
 
 /**
- * The badge letter of a model id: a known family word anywhere in it (the
- * last one wins), else the first letter of the first alphabetic word after
- * the last `/` — the model's own name, not its provider's
- * (`google/gemini-2.5-flash` → G, `opencode/big-pickle` → B, `gpt-5.5` → G)
- * — else of the id's first word, else its first character. A free model
- * string always gets one.
+ * The badge letter of a model id: `orchestrator` wins over its variant word,
+ * else a known family word anywhere in it (the last one wins), else the first
+ * letter of the first alphabetic word after the last `/` — the model's own
+ * name, not its provider's (`google/gemini-2.5-flash` → G,
+ * `opencode/big-pickle` → B, `gpt-5.5` → G) — else of the id's first word,
+ * else its first character. A free model string always gets one.
  */
 export function modelLetter(model: string): string {
-  const words = model.toLowerCase().match(/[a-z]+/g) ?? [];
+  const words: readonly string[] = model.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.includes('orchestrator')) return FAMILIES.orchestrator!;
   const family = [...words]
     .reverse()
     .find((word) => Object.hasOwn(FAMILIES, word));

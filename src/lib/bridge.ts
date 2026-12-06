@@ -17,9 +17,18 @@ const nativeBridge: Bridge = {
   launchSession: (request) => call('launch_session', { request }),
   removeRecent: (id) => call('remove_recent', { id }),
   restoreRecent: (recent) => call('restore_recent', { recent }),
-  updateRecent: (id, options, ports, profile, keepAgentModel, dockerSocket) =>
+  updateRecent: (
+    id,
+    agent,
+    options,
+    ports,
+    profile,
+    keepAgentModel,
+    dockerSocket,
+  ) =>
     call('update_recent', {
       id,
+      agent,
       options,
       ports,
       profile: profile ?? null,

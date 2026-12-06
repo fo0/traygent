@@ -149,6 +149,9 @@ export function choiceTitle(
  */
 const EFFORT_NEEDS_MODEL: ReadonlySet<AgentId> = new Set(['opencode']);
 
+/** Antigravity variant slugs ending in `-<effort>` already encode their effort. */
+const ANTIGRAVITY_VARIANT = /-(?:low|medium|high|xhigh|max)$/i;
+
 /** The effort choices that apply to `model`; `[]` when none is sent. */
 export function effortChoices(
   entry: AgentCatalogEntry | undefined,
@@ -156,7 +159,28 @@ export function effortChoices(
 ): readonly Choice[] {
   if (!entry) return [];
   if (EFFORT_NEEDS_MODEL.has(entry.id) && model === 'default') return [];
+  if (entry.id === 'antigravity' && ANTIGRAVITY_VARIANT.test(model.trim()))
+    return [];
+  const matched = entry.models.find((choice) => choice.id === model);
+  if (matched?.efforts !== undefined) {
+    if (!matched.efforts.length) return [];
+    return entry.efforts.filter(
+      (choice) =>
+        choice.id === 'default' || matched.efforts!.includes(choice.id),
+    );
+  }
   return entry.efforts;
+}
+
+/** Why `Denken` is disabled for `model`; empty when effort is selectable. */
+export function effortDisabledReason(
+  entry: AgentCatalogEntry | undefined,
+  model: string,
+): string {
+  if (!entry?.efforts.length || effortChoices(entry, model).length) return '';
+  return EFFORT_NEEDS_MODEL.has(entry.id) && model === 'default'
+    ? 'Denken: nur mit gewähltem Modell'
+    : 'Denken: von diesem Modell nicht unterstützt';
 }
 
 /** Whether the catalog lists efforts that the current model cannot use. */
@@ -168,8 +192,30 @@ export function effortNeedsModel(
 }
 
 /**
+ * Patch when the user selects `model`: resets `effort` to `default` when the
+ * new model supports effort selection but not `currentEffort` (preserving the
+ * stored effort when effort is disabled, like OpenCode's default model).
+ */
+export function modelChangedPatch(
+  entry: AgentCatalogEntry | undefined,
+  model: string,
+  currentEffort: string,
+): Partial<LaunchOptions> {
+  if (currentEffort !== 'default') {
+    const allowed = effortChoices(entry, model);
+    if (
+      allowed.length > 0 &&
+      !allowed.some((choice) => choice.id === currentEffort)
+    ) {
+      return { model, effort: 'default' };
+    }
+  }
+  return { model };
+}
+
+/**
  * Why native refuses the effort a start would send (`validate_options`): one
- * the catalog no longer lists. Empty when it is fine or not sent.
+ * the model's supported efforts no longer list. Empty when fine or not sent.
  */
 export function effortProblem(
   entry: AgentCatalogEntry | undefined,
@@ -177,7 +223,9 @@ export function effortProblem(
 ) {
   const sent = sentOptions(entry, options).effort;
   if (!entry || sent === 'default') return '';
-  return entry.efforts.some((choice) => choice.id === sent)
+  return effortChoices(entry, options.model).some(
+    (choice) => choice.id === sent,
+  )
     ? ''
     : `Unbekannte Denkstufe für ${entry.label}.`;
 }

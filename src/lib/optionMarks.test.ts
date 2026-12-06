@@ -58,6 +58,22 @@ describe('modelLetter', () => {
       'gpt-5.5': 'G',
     });
   });
+  it('names the Antigravity models by their family or orchestrator role', () => {
+    expect(
+      Object.fromEntries(
+        ids('antigravity', 'models').map((id) => [id, modelLetter(id)]),
+      ),
+    ).toEqual({
+      'gemini-4-neon': 'N',
+      'gemini-4-carbon': 'C',
+      'gemini-4-hydrogen': 'H',
+      'gemini-pro-orchestrator-neon': 'O',
+      'gemini-pro-orchestrator': 'O',
+      'gemini-pro-orchestrator-argon': 'O',
+      'claude-opus-5-5': 'O',
+      'claude-sonnet-5-5': 'S',
+    });
+  });
   it('finds a family word inside a free model string', () => {
     expect(modelLetter('claude-opus-5-5')).toBe('O');
     expect(modelLetter('anthropic/claude-sonnet-4')).toBe('S');

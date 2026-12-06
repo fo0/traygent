@@ -59,6 +59,8 @@ pub enum QuotaMetric {
     Spark,
     SparkWeek,
     Month,
+    Partner,
+    PartnerWeek,
 }
 
 /// Where a session runs; `wsl` is reserved and never ready yet.
@@ -132,6 +134,10 @@ pub struct Choice {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    /// Supported reasoning effort ids when model-specific (e.g. Antigravity);
+    /// `Some(vec![])` means fixed reasoning budget (no effort selectable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub efforts: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

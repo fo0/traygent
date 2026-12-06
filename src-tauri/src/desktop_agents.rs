@@ -181,10 +181,12 @@ pub async fn restore_recent(
     work(app, move |service| service.restore_recent(recent)).await
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn update_recent(
     app: AppHandle,
     id: String,
+    agent: AgentId,
     options: LaunchOptions,
     ports: Vec<String>,
     profile: Option<String>,
@@ -194,6 +196,7 @@ pub async fn update_recent(
     work(app, move |service| {
         service.update_recent(
             &id,
+            agent,
             options,
             ports,
             profile,

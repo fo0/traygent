@@ -66,6 +66,50 @@
   color: var(--text-2);
 }
 
+/* „Agent wechseln“ on the leading coding-seal icon: sits above the start's
+   hit area, keeps the 22 px tile footprint, and shows a clear clickable frame. */
+.recent-agent-switch {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+.recent-agent-switch .dropdown-icon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: -1px;
+  padding: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+}
+.recent-agent-switch .agent-badge {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: inherit;
+}
+.recent-agent-switch
+  .dropdown-icon:hover:not(:disabled):not([aria-disabled='true']),
+.recent-agent-switch .dropdown-icon[aria-expanded='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.recent-agent-switch .choice-list {
+  left: 0;
+  right: auto;
+}
+.recent-agent-switch .profile-mark {
+  pointer-events: none;
+  z-index: 2;
+}
+
 /*
  * Name and parent on one line. The parent needs room for a few characters;
  * with less it wraps onto a second line that the fixed height hides.
@@ -167,20 +211,26 @@
   justify-content: center;
 }
 /* A 14 px column like the other icons; the button's 24 px target reaches
-   into the gaps (the permission beside it stays on top). */
+   into the gaps (the permission beside it stays on top) and shows a button frame
+   so it reads as interactive even before hovering. */
 .recent-profile-switch .dropdown-icon {
   position: relative;
   z-index: 1;
   min-width: 24px;
-  min-height: 26px;
+  min-height: 24px;
   margin: 0 -5px;
   padding: 2px;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  color: var(--text-3);
+  background: var(--surface);
+  color: var(--text-2);
 }
+.recent-profile-switch
+  .dropdown-icon:hover:not(:disabled):not([aria-disabled='true']),
 .recent-profile-switch .dropdown-icon[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--text);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 /* Under the button, its right edge on the button's: the row's end is near. */
 .recent-profile-switch .choice-list {
@@ -266,6 +316,17 @@
   fill: currentColor;
 }
 .recent-start:is(:hover, :focus-visible):not([aria-disabled='true']) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.recent-row:hover .recent-start:not([aria-disabled='true']) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.recent-row:hover .recent-start:hover:not([aria-disabled='true']) {
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -285,10 +346,17 @@
   min-width: 28px;
   min-height: 28px;
   padding: 4px 2px;
-  color: var(--text-3);
+  border: 1px solid transparent;
+  color: var(--text-2);
 }
+.recent-row:hover .recent-more {
+  border-color: var(--border);
+  background: var(--surface);
+}
+.recent-actions .recent-more:hover,
 .recent-more[aria-expanded='true'] {
-  background: var(--hover);
+  border-color: var(--border-strong);
+  background: var(--raised);
   color: var(--text);
 }
 .row-menu {

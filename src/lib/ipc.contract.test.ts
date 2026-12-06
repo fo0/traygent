@@ -79,6 +79,7 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
   restore_recent: { recent: {} as RecentSession },
   update_recent: {
     id: 'local:claude:c:\\x',
+    agent: 'claude' as AgentId,
     options: {} as LaunchOptions,
     ports: [],
     profile: null,

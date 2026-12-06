@@ -169,7 +169,8 @@ fn quota_bars_recover_individually_and_keep_the_selected_order() {
         &json!({ "version": 1, "settings": { "quotaBars": {
             "claude": ["fable", 42, "new", "fable", "week", "sonnet", "spark"],
             "opencode": ["session", "month", "spark"],
-            "codex": false
+            "codex": false,
+            "antigravity": ["partner", "week", "partnerWeek", "fable"]
         }}})
         .to_string(),
     );
@@ -177,16 +178,12 @@ fn quota_bars_recover_individually_and_keep_the_selected_order() {
     assert_eq!(bars.claude, [Fable, Week, Sonnet]);
     assert_eq!(bars.opencode, [Week, Session, Month]);
     assert_eq!(bars.codex, [Week]);
+    assert_eq!(bars.antigravity, [Partner, Week, PartnerWeek]);
 
     dir.write(r#"{"version":1,"settings":{}}"#);
     let old = load(&dir.0).state.settings;
     for agent in AgentId::ALL {
-        let bars: &[QuotaMetric] = match agent {
-            // No quota read, so no bars (#143).
-            AgentId::Antigravity => &[],
-            _ => &[Week],
-        };
-        assert_eq!(old.quota_bars.get(agent).as_slice(), bars);
+        assert_eq!(old.quota_bars.get(agent).as_slice(), &[Week]);
     }
 }
 

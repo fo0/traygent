@@ -132,6 +132,19 @@ pub fn codex(
     args
 }
 
+/// Whether `--effort` can be combined with `model` for Antigravity:
+/// - Variant slugs ending in `-<effort>` already encode their effort (`agy` rejects `--effort`).
+/// - `gemini-pro-orchestrator*` models have a fixed reasoning budget (`agy` rejects `--effort`).
+pub fn antigravity_effort_supported(model: &str) -> bool {
+    let lower = model.trim().to_ascii_lowercase();
+    if lower.starts_with("gemini-pro-orchestrator") {
+        return false;
+    }
+    !["-low", "-medium", "-high", "-xhigh", "-max"]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+}
+
 /// Order: [`--continue`] · permission · `--model` · `--effort` · extra. Ask sends no mode flag
 /// (the CLI's default mode); `--mode auto` is not used: it needs the OS terminal sandbox and
 /// falls back silently for business accounts (docs/AGENT_RECIPES.md §4).
@@ -153,7 +166,9 @@ pub fn antigravity(
     if let Some(model) = set(&options.model) {
         args.extend(strings(&["--model", model]));
     }
-    if let Some(effort) = set(&options.effort) {
+    if let Some(effort) =
+        set(&options.effort).filter(|_| antigravity_effort_supported(&options.model))
+    {
         args.extend(strings(&["--effort", effort]));
     }
     args.extend(extra);

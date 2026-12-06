@@ -61,6 +61,8 @@
   --quota-spark: var(--accent);
   --quota-spark-week: var(--quota-sonnet);
   --quota-month: var(--quota-sonnet);
+  --quota-partner: var(--accent);
+  --quota-partner-week: var(--quota-sonnet);
 
   --scrollbar: #3a3a42;
   --backdrop: rgba(5, 5, 7, 0.72);

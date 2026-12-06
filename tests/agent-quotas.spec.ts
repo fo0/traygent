@@ -1,5 +1,5 @@
 import type { AgentQuota } from '../src/lib/quotaTypes';
-import type { AgentId } from '../src/lib/types';
+import type { AgentId, AppSettings } from '../src/lib/types';
 import { pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock } from './support/tauriMock';
@@ -22,13 +22,14 @@ async function serveQuotas(
     antigravity: true,
   },
   shown?: AgentId[],
+  bars: AppSettings['quotaBars'] = {
+    claude: ['session', 'week', 'fable'],
+    codex: ['week', 'spark'],
+  },
 ) {
   const snapshot = nativeSnapshot();
   if (shown) snapshot.settings.shownAgents = shown;
-  snapshot.settings.quotaBars = {
-    claude: ['session', 'week', 'fable'],
-    codex: ['week', 'spark'],
-  };
+  snapshot.settings.quotaBars = bars;
   snapshot.settings.quotaReads = reads;
   snapshot.settings.quotaRefreshMinutes = 12;
   await installTauriMock(
@@ -152,7 +153,7 @@ test('the selected CLI shows its ordered bars, while the other radios expose wee
   await expect(codex.locator('.quota-name, .quota-countdown')).toHaveCount(0);
 });
 
-test('an agent whose read is off, or that has no quota, is never asked and shows no figure or bar', async ({
+test('an agent whose read is off is never asked and shows no figure or bar', async ({
   page,
 }) => {
   const reading: AgentQuota = {
@@ -167,8 +168,7 @@ test('an agent whose read is off, or that has no quota, is never asked and shows
       codex: reading,
       antigravity: reading,
     },
-    // A stray saved `true` for Antigravity reads nothing: it has no quota source.
-    { claude: false, opencode: true, codex: false, antigravity: true },
+    { claude: false, opencode: true, codex: false, antigravity: false },
   );
   const claude = segment(page, 'claude');
   await expect(segment(page, 'opencode').locator('.quota-fill')).toHaveCount(1);
@@ -181,14 +181,53 @@ test('an agent whose read is off, or that has no quota, is never asked and shows
   const antigravity = segment(page, 'antigravity');
   await expect(antigravity.locator('.quota-meter')).toHaveCount(0);
   const agyRadio = antigravity.getByRole('radio', { name: 'Antigravity' });
-  await expect(agyRadio).toHaveAccessibleDescription(/^Antigravity 1\.5\.22/);
-  await expect(agyRadio).not.toHaveAccessibleDescription(/Kontingent/);
+  await expect(agyRadio).toHaveAccessibleDescription(
+    /^Antigravity 1\.5\.22.*Kontingentabfrage ausgeschaltet/s,
+  );
   const asked = await page.evaluate(() =>
     window
       .__traygentIpcMock!.calls.filter((c) => c.cmd === 'get_agent_quota')
       .map((c) => c.args?.agent),
   );
   expect([...new Set(asked)]).toEqual(['opencode']);
+});
+
+test('antigravity quota appears when enabled and reads partner buckets', async ({
+  page,
+}) => {
+  await serveQuotas(
+    page,
+    {
+      claude: { windows: { week: { used: 32, resetAt } }, detail: null },
+      opencode: { windows: { week: { used: 74, resetAt } }, detail: null },
+      codex: { windows: { week: { used: 94, resetAt } }, detail: null },
+      antigravity: {
+        windows: {
+          week: { used: 3.7, resetAt },
+          session: { used: 2.6, resetAt },
+          partner: { used: 0, resetAt: null },
+          partnerWeek: { used: 12, resetAt },
+        },
+        detail: null,
+      },
+    },
+    { claude: false, opencode: true, codex: false, antigravity: true },
+    undefined,
+    {
+      claude: ['session', 'week', 'fable'],
+      codex: ['week', 'spark'],
+      antigravity: ['week', 'session', 'partnerWeek', 'partner'],
+    },
+  );
+  const antigravity = segment(page, 'antigravity');
+  await expect(antigravity.locator('.quota-fill')).toHaveCount(1);
+  await antigravity.getByRole('radio', { name: 'Antigravity' }).check();
+  await expect(antigravity.locator('.quota-metric')).toHaveText([
+    'Woche 3,7 %',
+    'Session 2,6 %',
+    'Partner-Woche 12 %',
+    'Partner 0 %',
+  ]);
 });
 
 test('expired readings disappear while a still-current window stays visible', async ({

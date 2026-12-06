@@ -3,7 +3,7 @@
 //! Pure orchestration over [`Fs`] and [`Runner`]; every probe runs on its own thread, so a
 //! full detection takes about one probe timeout (two when Docker is ready).
 use crate::launch::docker::tools_volume;
-use crate::models::{AgentId, AgentStatus, EnvId, EnvStatus, PerAgent, ProbeState};
+use crate::models::{AgentId, AgentStatus, Choice, EnvId, EnvStatus, PerAgent, ProbeState};
 use crate::settings;
 use chrono::{DateTime, Utc};
 
@@ -39,6 +39,8 @@ pub struct Detection {
     /// The local CLI each agent launches with, when one is ready.
     pub clis: PerAgent<Option<Candidate>>,
     pub docker: Option<String>,
+    /// Live `agy models` base choices when Antigravity is ready; `None` keeps static presets.
+    pub antigravity_models: Option<Vec<Choice>>,
     pub checked_at: String,
 }
 
@@ -303,6 +305,13 @@ pub fn detect(
         agents.push(local);
         agents.push(in_docker);
     }
+    let antigravity_models = clis
+        .antigravity
+        .as_ref()
+        .and_then(|cli| runner.run(&cli.path, &["models"]).ok())
+        .filter(|output| output.success)
+        .map(|output| crate::catalog::parse_antigravity_models(&output.stdout))
+        .filter(|list| !list.is_empty());
     Detection {
         agents,
         environments: vec![
@@ -312,6 +321,7 @@ pub fn detect(
         ],
         clis,
         docker,
+        antigravity_models,
         checked_at: crate::recents::timestamp(now),
     }
 }

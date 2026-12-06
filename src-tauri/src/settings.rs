@@ -105,8 +105,7 @@ fn normalize_quota_bars(agent: AgentId, bars: &[QuotaMetric]) -> Vec<QuotaMetric
         AgentId::Claude => &[Week, Session, Fable, Sonnet],
         AgentId::Opencode => &[Week, Session, Month],
         AgentId::Codex => &[Week, Session, Spark, SparkWeek],
-        // No quota read at all, so no bars either.
-        AgentId::Antigravity => return Vec::new(),
+        AgentId::Antigravity => &[Week, Session, Partner, PartnerWeek],
     };
     let mut ordered = Vec::new();
     for &metric in bars {
@@ -285,7 +284,7 @@ fn validate_model(agent: AgentId, model: &str) -> Result<(), String> {
 }
 
 /// Antigravity's model slugs (`^[A-Za-z0-9][A-Za-z0-9._:-]*$`); display names do not work.
-fn is_slug(model: &str) -> bool {
+pub(crate) fn is_slug(model: &str) -> bool {
     model.starts_with(|c: char| c.is_ascii_alphanumeric())
         && model
             .chars()

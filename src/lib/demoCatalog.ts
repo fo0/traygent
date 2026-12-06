@@ -119,9 +119,53 @@ export const DEMO_CATALOG: AgentCatalogEntry[] = [
   {
     id: 'antigravity',
     label: 'Antigravity',
-    models: models(
-      'Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)',
-    ),
+    models: [
+      {
+        id: 'default',
+        label: 'Standard',
+        hint: 'Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)',
+      },
+      {
+        id: 'gemini-4-neon',
+        label: 'Gemini 4 Neon',
+        efforts: ['low', 'medium', 'high', 'xhigh'],
+      },
+      {
+        id: 'gemini-4-carbon',
+        label: 'Gemini 4 Carbon',
+        efforts: ['low', 'medium', 'high'],
+      },
+      {
+        id: 'gemini-4-hydrogen',
+        label: 'Gemini 4 Hydrogen',
+        efforts: ['low', 'medium', 'high', 'xhigh'],
+      },
+      {
+        id: 'gemini-pro-orchestrator-neon',
+        label: 'Orchestrator (Neon)',
+        efforts: [],
+      },
+      {
+        id: 'gemini-pro-orchestrator',
+        label: 'Orchestrator (Carbon)',
+        efforts: [],
+      },
+      {
+        id: 'gemini-pro-orchestrator-argon',
+        label: 'Orchestrator (Argon)',
+        efforts: [],
+      },
+      {
+        id: 'claude-opus-5-5',
+        label: 'Claude Opus 5.5',
+        efforts: ['low', 'medium', 'high'],
+      },
+      {
+        id: 'claude-sonnet-5-5',
+        label: 'Claude Sonnet 5.5',
+        efforts: ['low', 'medium', 'high'],
+      },
+    ],
     freeModel: true,
     efforts: efforts('Ohne --effort: Standard des Modells'),
     permissions: permissions('Bypass', [

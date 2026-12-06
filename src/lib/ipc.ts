@@ -42,12 +42,13 @@ export interface Commands {
   /** The undo of `remove_recent`: puts the removed entry back. */
   restore_recent: { args: { recent: RecentSession }; result: Snapshot };
   /**
-   * „Bearbeiten …“: the options, ports, profile, „Modell & Denken“ mode
-   * and Docker socket the next restart sends.
+   * „Bearbeiten …“: the agent, options, ports, profile, „Modell & Denken“
+   * mode and Docker socket the next restart sends.
    */
   update_recent: {
     args: {
       id: string;
+      agent: AgentId;
       options: LaunchOptions;
       ports: string[];
       /** `null` (or `default`) for „Standard“. */

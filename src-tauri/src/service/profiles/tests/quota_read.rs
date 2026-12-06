@@ -54,12 +54,28 @@ fn a_quota_read_runs_the_hosts_cli_in_the_app_data_dir() {
         refused(&service, AgentId::Codex, &in_app),
         "Codex liest sein Kontingent nicht über die CLI."
     );
+    let agy_exe = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
+    let in_app_agy = FakeFs::with(&[agy_exe]).dir(&app_dir);
+    let agy_plan = service
+        .prepare_quota_read(AgentId::Antigravity, None, &host, &in_app_agy)
+        .unwrap();
+    assert_eq!(agy_plan.cwd, app_dir);
+    let agy_script = decode_command(agy_plan.args.last().unwrap());
+    assert!(agy_script.contains(&format!("& '{agy_exe}' 'usage' '--json'; ")));
+
     let now = "2026-11-27T08:00:00Z".parse().unwrap();
     let running = crate::agent_updates::status(AgentId::Claude, AgentUpdateState::Running, now);
     service.set_agent_update(running);
     assert_eq!(
         refused(&service, AgentId::Claude, &in_app),
         "Claude Code wird gerade aktualisiert."
+    );
+    let agy_running =
+        crate::agent_updates::status(AgentId::Antigravity, AgentUpdateState::Running, now);
+    service.set_agent_update(agy_running);
+    assert_eq!(
+        refused(&service, AgentId::Antigravity, &in_app_agy),
+        "Antigravity wird gerade aktualisiert."
     );
 }
 
