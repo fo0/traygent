@@ -74,7 +74,7 @@ Rust 2021 · Tauri 2 (dialog, opener, single-instance, updater plugins) · Cargo
 
 ## Project Overview
 
-Windows tray app that starts coding-agent sessions (Claude Code, OpenCode, Codex) fast — locally or in Docker, in Windows Terminal or a console. Svelte panel → Tauri IPC → Rust service owning detection, launching and the state file. Status: agent domain in place, Windows checks open — contract: `docs/SPEC.md`.
+Windows tray app that starts coding-agent sessions (Claude Code, OpenCode, Codex, Antigravity) fast — locally or in Docker, in Windows Terminal or a console. Svelte panel → Tauri IPC → Rust service owning detection, launching and the state file. Status: agent domain in place, Windows checks open — contract: `docs/SPEC.md`.
 
 ## Project Structure
 
