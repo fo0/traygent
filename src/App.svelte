@@ -11,6 +11,7 @@
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
   import { createShortcuts } from './lib/shortcuts';
+  import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
 
   const appVersion = appPackage.version;
@@ -30,13 +31,11 @@
 
   onMount(() => {
     const stop = panel.load(() => {
-      if (native) void updater.check(true);
+      if (native) updater.checkAtStartup();
     });
-    const updateTimer = native
-      ? setInterval(() => void updater.check(true), 6 * 60 * 60 * 1000)
-      : undefined;
+    const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
     return () => {
-      clearInterval(updateTimer);
+      stopChecks?.();
       stop();
     };
   });
@@ -45,7 +44,7 @@
   async function refreshPanel() {
     const recovering = !panel.snapshot;
     const next = await panel.refresh();
-    if (native && recovering && next) void updater.check(true);
+    if (native && recovering && next) updater.checkAtStartup();
   }
   // „Bearbeiten …“ of an entry that is gone (removed elsewhere) closes.
   $effect(() => {
