@@ -319,7 +319,7 @@ fn the_hidden_usage_read_runs_the_print_call_in_the_profile_without_other_sign_i
         r"$env:CLAUDE_CONFIG_DIR='C:\Users\Max O''Neil\.claude-team'".to_string(),
         format!(
             "& '{CLAUDE}' '-p' '/usage' '--output-format' 'json' '--no-session-persistence' \
-             '--setting-sources' 'user'"
+             '--setting-sources' 'user' '--strict-mcp-config'"
         ),
         "if ($null -eq $LASTEXITCODE) { exit 1 }".into(),
         "exit $LASTEXITCODE".into(),
@@ -327,6 +327,9 @@ fn the_hidden_usage_read_runs_the_print_call_in_the_profile_without_other_sign_i
     assert_eq!(script.split("; ").collect::<Vec<_>>(), expected);
     // Never `--bare`: it may change which sign-in the CLI uses.
     assert!(!USAGE_ARGS.contains(&"--bare"));
+    // No MCP server (#154): strict, and no `--mcp-config` that would bring one back.
+    assert!(USAGE_ARGS.contains(&"--strict-mcp-config"));
+    assert!(!USAGE_ARGS.contains(&"--mcp-config"));
 
     // The default profile: a stray variable is removed only while extra profiles exist, as
     // for a local start; an npm shim is called the same way.

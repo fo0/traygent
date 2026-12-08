@@ -53,9 +53,11 @@ pub fn hidden_login_plan(
 
 /// Claude Code's own quota read (#110): `/usage` in print mode, as JSON, without a session
 /// file, with the user-scope settings only (no project or local settings of whatever folder
-/// it runs in; CLI 2.1.332 answers the same with it). No `--bare`: it may change which
-/// sign-in the CLI uses.
-pub const USAGE_ARGS: [&str; 7] = [
+/// it runs in; CLI 2.1.332 answers the same with it) and no MCP server at all (#154:
+/// `--strict-mcp-config` without any `--mcp-config` — `/usage` needs none, and each read
+/// would otherwise connect to every server of the profile and leave its session open; CLI
+/// 2.1.339 answers the same with it). No `--bare`: it may change which sign-in the CLI uses.
+pub const USAGE_ARGS: [&str; 8] = [
     "-p",
     "/usage",
     "--output-format",
@@ -63,6 +65,7 @@ pub const USAGE_ARGS: [&str; 7] = [
     "--no-session-persistence",
     "--setting-sources",
     "user",
+    "--strict-mcp-config",
 ];
 
 /// The variables that replace Claude Code's stored sign-in. The quota read of a local
