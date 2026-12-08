@@ -93,7 +93,7 @@ fn update_all(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
         timeout: agent_updates::LIST_TIMEOUT,
         ..SystemRunner::default()
     };
-    let probe = SystemRunner::default();
+    let probe = SystemRunner::probe();
     // A timed-out npm shim must not leave its node updater running.
     let update = SystemRunner {
         timeout: agent_updates::UPDATE_TIMEOUT,

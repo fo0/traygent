@@ -14,6 +14,14 @@ const KILL_TREE_WAIT: Duration = Duration::from_secs(5);
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+/// Set on every `agy` process Traygent starts in the background (#157): past its 15-minute
+/// check interval the Antigravity CLI starts a detached `--bg-updater`, whose own child gets
+/// a visible console — a terminal window that flashes although the probe itself has none.
+/// The CLI is reported to read the value literally, only `true` counting (third-party
+/// reports, unverified here). Other CLIs ignore the variable;
+/// sessions the user starts do not get it and keep updating themselves.
+pub const NO_BACKGROUND_UPDATE: (&str, &str) = ("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunOutput {
     pub success: bool,
@@ -48,6 +56,18 @@ impl Default for SystemRunner {
             timeout: TIMEOUT,
             kill_tree: false,
             env: Vec::new(),
+        }
+    }
+}
+
+impl SystemRunner {
+    /// The runner of background probes (`--version`, `agy models`): the default one with
+    /// [`NO_BACKGROUND_UPDATE`] in the child's environment.
+    pub fn probe() -> Self {
+        let (name, value) = NO_BACKGROUND_UPDATE;
+        Self {
+            env: vec![(name.into(), value.into())],
+            ..Self::default()
         }
     }
 }

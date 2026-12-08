@@ -38,7 +38,7 @@ pub(crate) fn run_detection(app: &AppHandle, service: &mut Service) {
 fn detection_thread(app: &AppHandle, mut images: PerAgent<String>) {
     loop {
         let detection = std::panic::catch_unwind(|| {
-            let runner = SystemRunner::default();
+            let runner = SystemRunner::probe();
             detect::detect(
                 &Host::current(),
                 &RealFs,

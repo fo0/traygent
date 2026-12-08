@@ -11,7 +11,7 @@ pub mod host;
 pub mod runner;
 
 pub use host::{Candidate, Fs, Host, RealFs};
-pub use runner::{RunError, RunOutput, Runner, SystemRunner};
+pub use runner::{RunError, RunOutput, Runner, SystemRunner, NO_BACKGROUND_UPDATE};
 
 /// At most this many existing candidates get a `--version` probe (OpenCode V1 collisions).
 const MAX_PROBES: usize = 3;
