@@ -58,7 +58,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      90 % `--fail` and bold, and the bar ends in a short cap of that colour. No data, a
      signed-out profile or a failed read: `–` and a dashed track, the detail in the tooltip.
      Claude Code's figures come from its own CLI, `claude -p /usage --output-format json
---no-session-persistence --setting-sources user` run hidden on the host with the profile's
+--no-session-persistence --setting-sources user --strict-mcp-config` (no MCP server starts) run
+     hidden on the host with the profile's
      sign-in (also for a Docker session; never in a profile directory that is missing or not
      Claude Code's; [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)); Antigravity's
      figures come from `agy usage --json` run hidden on the host (local sessions; Docker uses its own

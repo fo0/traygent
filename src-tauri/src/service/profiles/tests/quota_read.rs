@@ -5,7 +5,7 @@ use crate::launch::tests::decode_command;
 use crate::models::AgentUpdateState;
 
 const USAGE: &str = "'-p' '/usage' '--output-format' 'json' '--no-session-persistence' \
-                     '--setting-sources' 'user'";
+                     '--setting-sources' 'user' '--strict-mcp-config'";
 const TEAM_DIR: &str = r"C:\Users\max\.claude-team";
 
 fn team() -> Option<String> {
