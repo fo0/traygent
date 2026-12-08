@@ -6,7 +6,7 @@ use super::{
     is_windows_absolute, profile_env, tab, wrap, LaunchPlan, Resolved, COMMAND_TOO_LONG,
     MAX_ENCODED_CHARS,
 };
-use crate::detect::Candidate;
+use crate::detect::{Candidate, NO_BACKGROUND_UPDATE};
 use crate::models::{AgentId, AppSettings};
 
 /// Opens a terminal in `home` that signs the agent's profile in: the CLI by absolute path
@@ -111,7 +111,8 @@ pub const ANTIGRAVITY_USAGE_ARGS: [&str; 2] = ["usage", "--json"];
 
 /// The hidden `agy usage --json` read of Antigravity in `cwd`: the CLI by absolute path with
 /// [`ANTIGRAVITY_USAGE_ARGS`]. stdout is UTF-8, so the JSON reaches the caller unchanged also
-/// when PowerShell relays it.
+/// when PowerShell relays it. The CLI's background updater stays off for this run
+/// ([`NO_BACKGROUND_UPDATE`], #157): its child would open a visible terminal window.
 pub fn hidden_antigravity_usage_plan(
     resolved: &Resolved,
     cwd: &str,
@@ -119,8 +120,10 @@ pub fn hidden_antigravity_usage_plan(
     hidden(resolved, cwd, || {
         let cli = cli_path(AgentId::Antigravity, resolved)?;
         let args = ANTIGRAVITY_USAGE_ARGS.map(String::from);
+        let (name, value) = NO_BACKGROUND_UPDATE;
         Ok(vec![
             "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)".into(),
+            format!("$env:{name}={}", ps_literal(value)),
             invoke(&cli.path, &args),
         ])
     })

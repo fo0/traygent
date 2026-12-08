@@ -376,6 +376,8 @@ fn the_hidden_antigravity_usage_read_runs_usage_json() {
     let expected = [
         "$LASTEXITCODE=$null",
         "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)",
+        // #157: no background updater, whose child would flash a terminal window.
+        "$env:AGY_CLI_DISABLE_AUTO_UPDATE='true'",
         &format!("& '{agy}' 'usage' '--json'"),
         "if ($null -eq $LASTEXITCODE) { exit 1 }",
         "exit $LASTEXITCODE",

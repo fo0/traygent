@@ -510,6 +510,18 @@ mod system_runner {
     }
 
     #[test]
+    fn the_probe_runner_turns_the_background_updater_off() {
+        let probe = SystemRunner {
+            timeout: Duration::from_millis(5000),
+            ..SystemRunner::probe()
+        };
+        let output = probe
+            .run("sh", &["-c", "echo \"$AGY_CLI_DISABLE_AUTO_UPDATE\""])
+            .unwrap();
+        assert_eq!(output.stdout.trim(), "true");
+    }
+
+    #[test]
     fn stdin_is_closed() {
         let started = Instant::now();
         assert!(runner(5000).run("cat", &[]).unwrap().success);

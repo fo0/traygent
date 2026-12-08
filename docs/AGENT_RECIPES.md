@@ -306,6 +306,12 @@ works on his Windows machine; no flag below was checked there.
   the binary by absolute path. **Requires** a Google AI subscription (Free, Plus, Pro, Ultra); Google Workspace plans
   are not covered _[docs]_ — catalog `requires`.
 - **Update:** `agy update`; the CLI also updates itself in the background _[docs]_. The README names no update command.
+  **Background updater (#157):** past a 15-minute check interval any `agy` run starts a detached `agy.exe --bg-updater`,
+  whose own `agy.exe` child gets a visible console on Windows — a terminal window flashes although the caller is hidden
+  (owner's process trace; upstream [#942](https://github.com/google-antigravity/antigravity-cli/issues/942)). Traygent
+  sets `AGY_CLI_DISABLE_AUTO_UPDATE=true` on the `agy` processes it starts in the background — the quota read and the
+  detection probes (`detect/runner.rs → NO_BACKGROUND_UPDATE`) — never on a session or on `agy update`. Only the
+  literal `true` counts, `1` is ignored _[third-party reports]_ — UNVERIFIED on the owner's machine.
 - **Detect:** `agy.exe` only — PATH, registry PATH, then `%LOCALAPPDATA%\agy\bin\agy.exe`. **Desktop-app rule:** the
   Antigravity desktop app (a VS Code fork) has shipped its own `agy` / `antigravity` launcher shims that open the IDE
   _[docs]_, so `.cmd` / `.ps1` / `.bat` candidates are never taken and any path with a `\Programs\Antigravity\`
