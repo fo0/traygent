@@ -1,7 +1,7 @@
-; Traygent NSIS installer hooks, wired in tauri.conf.json →
+; Traygent NSIS installer hooks, wired in tauri.conf.json ->
 ; bundle.windows.nsis.installerHooks.
 
-; Uninstalling removes Traygent's own login Run value (startup.rs → VALUE_NAME),
+; Uninstalling removes Traygent's own login Run value (startup.rs -> VALUE_NAME),
 ; but only when it still starts this installation: a value for another install
 ; path is left alone, like the app's own conflict rule. An in-app update runs the
 ; old uninstaller with /UPDATE; that keeps the value, so autostart survives it.
