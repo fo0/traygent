@@ -16,7 +16,7 @@ src-tauri/  Rust core crate (traygent_core: catalog, settings/ (profiles, share,
             + desktop bin (desktop*.rs incl. desktop_agents.rs, desktop_github.rs, desktop_agent_updates.rs,
             desktop_profiles.rs, desktop_quota.rs, desktop_startup.rs, desktop_updates.rs, desktop_log.rs,
             docker_credential.rs, tray_popup/),
-            Tauri config, capabilities, icons
+            Tauri config, capabilities, icons, windows/hooks.nsh (NSIS uninstall hook)
 fixtures/   snapshot.default.json — golden native snapshot (written by a Rust test, checked by Vitest);
             profile-share-names.json — extra-name lists (written by a Rust test, checked by Vitest);
             targets.json, port-vectors.json — test vectors shared by the panel and Rust;

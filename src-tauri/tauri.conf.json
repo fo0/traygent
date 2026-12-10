@@ -43,7 +43,8 @@
       "nsis": {
         "displayLanguageSelector": true,
         "languages": ["English", "German"],
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
       },
       "allowDowngrades": false
     }

@@ -76,11 +76,15 @@ Tauri updater pass the launch arguments on (`/ARGS`) and restart hidden after an
 Moving the executable or changing installation directory requires disabling
 startup from the old installation, then enabling it from the new one. The new
 installation treats an old-path value as a conflict, even if the filename is
-the same. **Disable startup before uninstalling**; the installer has no NSIS
-uninstall hook for it. If the old executable is already gone, remove only that
-identified Traygent Run value yourself in an authorized Windows session. Do not
-delete the Run key or unrelated entries. No claim is made about which version a
-particular user's computer currently has installed.
+the same. Uninstalling removes the Run value through an NSIS post-uninstall
+hook (`src-tauri/windows/hooks.nsh`), but only when it still starts the
+uninstalled installation (`"<install dir>\<exe>" --autostart`); a value for
+another path stays. An in-app update runs the old uninstaller with `/UPDATE`,
+which keeps the value. If the value survived because the executable was already
+gone or moved, remove only that identified Traygent Run value yourself in an
+authorized Windows session. Do not delete the Run key or unrelated entries. No
+claim is made about which version a particular user's computer currently has
+installed.
 
 ## Verification and remaining acceptance
 
@@ -103,8 +107,10 @@ and inspect the exact user Run value; log out/in and confirm no first-frame
 window flash; open/close/hide via tray and a second manual launch; launch a second
 `--autostart` instance with the panel both open and hidden; disable/re-enable in
 Task Manager and verify refresh; remove in the app and confirm the Run value is
-gone; test an in-place upgrade and stable-path restart. Also confirm the tray
-icon after Explorer restart and check any enterprise startup restrictions.
+gone; test an in-place upgrade and stable-path restart and confirm the Run
+value survives it; uninstall with startup enabled and confirm the value is gone.
+Also confirm the tray icon after Explorer restart and check any enterprise
+startup restrictions.
 Mocks, Linux builds and isolated Windows registry tests do not establish these
 interactive login/installer outcomes. No setting on a user's PC is changed by
 this implementation or its automated checks.
