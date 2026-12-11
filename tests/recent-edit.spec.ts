@@ -341,6 +341,10 @@ test('switches the workspace agent inside „Bearbeiten …“, loads its defaul
   await expect(
     target.getByRole('combobox', { name: 'Agent wechseln · Antigravity' }),
   ).toBeVisible();
+  // The new agent re-keys the row; focus still returns to its „⋯“.
+  await expect(
+    target.getByRole('button', { name: 'Aktionen für Notizen' }),
+  ).toBeFocused();
   await expect(target.locator('.profile-mark')).toHaveCount(0);
   await expect(
     page.getByRole('status').filter({ hasText: 'gestartet' }),

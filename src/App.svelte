@@ -13,6 +13,7 @@
   import { createShortcuts } from './lib/shortcuts';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
+  import type { RecentSession } from './lib/types';
 
   const appVersion = appPackage.version;
   const panel = new Panel({ bridge, native, observe: observeSnapshots });
@@ -45,6 +46,29 @@
     const recovering = !panel.snapshot;
     const next = await panel.refresh();
     if (native && recovering && next) updater.checkAtStartup();
+  }
+  /**
+   * A „Bearbeiten …“ save that changes the agent re-keys its row, so the
+   * opener „⋯“ is gone: focus returns to the same row's new „⋯“ instead.
+   */
+  let edited: Pick<RecentSession, 'agent' | 'env' | 'folder'> | null = null;
+  function editReturnFocus() {
+    const opener = modals.returnFocus();
+    const saved = edited;
+    edited = null;
+    if (opener?.isConnected || !saved) return opener;
+    const { agent, env, folder } = saved;
+    const row = snapshot?.recents.find(
+      (item) =>
+        item.agent === agent &&
+        item.env === env &&
+        item.folder.toLowerCase() === folder.toLowerCase(),
+    );
+    return row
+      ? document.querySelector<HTMLElement>(
+          `.recent-row[data-recent-id="${CSS.escape(row.id)}"] .recent-more`,
+        )
+      : opener;
   }
   // „Bearbeiten …“ of an entry that is gone (removed elsewhere) closes.
   $effect(() => {
@@ -173,9 +197,10 @@
     <RecentEditDialog
       {snapshot}
       {recent}
-      returnFocus={modals.returnFocus}
-      onSave={(agent, options, ports, profile, keep, socket) =>
-        panel.updateRecent(
+      returnFocus={editReturnFocus}
+      onSave={(agent, options, ports, profile, keep, socket) => {
+        edited = { agent, env: recent.env, folder: recent.folder };
+        const saving = panel.updateRecent(
           recent,
           agent,
           options,
@@ -183,7 +208,11 @@
           profile,
           keep,
           socket,
-        )}
+        );
+        // A failed save leaves the row as it was; the dialog stays open.
+        saving.catch(() => (edited = null));
+        return saving;
+      }}
       onClose={modals.close}
     />
   {/if}
