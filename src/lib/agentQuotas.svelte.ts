@@ -13,10 +13,11 @@ import type { AgentId } from './types';
 
 // A provider that keeps reporting a reset moments away must not turn into a request loop.
 const MIN_INTERVAL = 30_000;
-// A failed read keeps the last good windows this long: enough for a network blip,
-// short enough that a signed-out account does not keep its old figures. A read the
-// provider limited (429, #100) says nothing about the account: windows with a reset
-// stay until it; only those without one follow this limit.
+// A failed read keeps the last good windows this long from the first failure after a
+// good read (later failures do not extend it): enough for a network blip, short enough
+// that a signed-out account does not keep its old figures. A read the provider limited
+// (429, #100) says nothing about the account: windows with a reset stay until it; only
+// those without one follow this limit, counted from the last good read.
 const STALE_LIMIT = 15 * 60_000;
 const unavailable: AgentQuota = {
   windows: {},
@@ -44,6 +45,7 @@ interface Entry {
   nextRead: number;
   lastRead?: number;
   goodAt?: number;
+  failedAt?: number;
   staleUntil?: number;
 }
 
@@ -244,9 +246,11 @@ export class AgentQuotas {
     delete entry.staleUntil;
     if (hasWindows(result)) {
       entry.goodAt = now;
+      delete entry.failedAt;
       this.#backoff.clear(entry.key);
       return result;
     }
+    const keepUntil = (entry.failedAt ??= now) + STALE_LIMIT;
     if (rateLimited(result)) {
       this.#backoff.limited(entry.key, now, result.retryAfterSecs);
       const windows = fresh ? previous : withReset(previous);
@@ -255,8 +259,8 @@ export class AgentQuotas {
       // `#setNextRead` names the next attempt in the detail.
       return { ...result, windows };
     }
-    if (result.detail && shown && fresh) {
-      entry.staleUntil = entry.goodAt! + STALE_LIMIT;
+    if (result.detail && shown && now < keepUntil) {
+      entry.staleUntil = keepUntil;
       return { windows: previous, detail: result.detail };
     }
     return result;

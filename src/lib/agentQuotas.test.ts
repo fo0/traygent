@@ -104,16 +104,47 @@ describe('agent quotas', () => {
     const quotas = new AgentQuotas(get);
     quotas.follow([standard], 5);
     await Promise.resolve();
-    for (const minutes of [5, 10]) {
+    // Counted from the first failed read (minute 5), not the good one (BUG-09).
+    for (const minutes of [5, 10, 15]) {
       vi.setSystemTime(now + minutes * 60_000);
       quotas.refresh();
       await Promise.resolve();
       expect(quotas.read('claude')?.windows).toEqual(good.windows);
     }
-    vi.setSystemTime(now + 15 * 60_000);
+    vi.setSystemTime(now + 20 * 60_000);
     quotas.refresh();
     await Promise.resolve();
     expect(quotas.read('claude')?.windows).toEqual({});
+  });
+
+  it('keeps the last reading after a failed read at the default interval (BUG-09)', async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(usage(40))
+      .mockResolvedValue({ windows: {}, detail: 'Netzwerkfehler.' });
+    const quotas = new AgentQuotas(get);
+    quotas.follow([standard], 15);
+    await Promise.resolve();
+    vi.setSystemTime(now + 15 * 60_000);
+    quotas.refresh();
+    await Promise.resolve();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(quotas.read('claude')).toEqual({
+      windows: usage(40).windows,
+      detail: 'Netzwerkfehler.',
+    });
+    expect(quotas.updatedAt('claude')).toBe(now);
+    // The next failure, a quarter of an hour after the first, ends it.
+    vi.setSystemTime(now + 30 * 60_000);
+    quotas.refresh();
+    await Promise.resolve();
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(quotas.read('claude')).toEqual({
+      windows: {},
+      detail: 'Netzwerkfehler.',
+    });
   });
 
   it('expires a failed manual refresh before a long polling interval elapses', async () => {
@@ -132,7 +163,10 @@ describe('agent quotas', () => {
     quotas.refresh(true);
     await Promise.resolve();
     expect(quotas.read('claude')?.windows).toEqual(usage(25).windows);
-    await vi.advanceTimersByTimeAsync(12 * 60_000);
+    // Kept a quarter of an hour from the failed read at minute 3 (BUG-09).
+    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
+    expect(quotas.read('claude')?.windows).toEqual(usage(25).windows);
+    await vi.advanceTimersByTimeAsync(1);
     expect(quotas.read('claude')?.windows).toEqual({});
     expect(quotas.updatedAt('claude')).toBe(now);
     expect(get).toHaveBeenCalledTimes(2);
