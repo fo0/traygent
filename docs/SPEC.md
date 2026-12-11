@@ -579,7 +579,9 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
      `HTTPS_PROXY` and `NO_PROXY` stay shared on purpose: they describe the machine's network,
      not an account. Own keys and variables never leave their file, never
      reach the base and never make two sides differ; `env` is shared only while it holds a shared
-     variable. Lists of strings below `permissions.` and `autoMode.` merge as sets: an item one
+     variable — and still merges variable by variable against the pair's base when one side
+     holds none any more or no `env` at all: a variable that side removed goes, one the other
+     side added or changed stays. Lists of strings below `permissions.` and `autoMode.` merge as sets: an item one
      side added stays, one a side removed since the base goes; „Standard“'s order, then the
      profile's new items. Each side becomes the merged shared part plus its own keys and
      variables, in its own key order at every depth (new keys appended); an `env` object it had
