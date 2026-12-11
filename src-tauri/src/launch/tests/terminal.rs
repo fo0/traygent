@@ -71,6 +71,37 @@ fn every_windows_terminal_tab_keeps_its_title() {
     }
 }
 
+/// BUG-10: whatever title a plan carries, the tab's argv holds no `"` (ADR-0003).
+#[test]
+fn no_title_puts_a_double_quote_into_the_argv() {
+    let title = "\u{2733} \"demo\"; 100%";
+    for shared in [false, true] {
+        let plan = wrap(
+            title,
+            r"C:\Code\demo",
+            "Write-Host 'x'",
+            PS,
+            Some(Tab { wt: WT, shared }),
+            false,
+        )
+        .unwrap();
+        assert_eq!(plan.program, WT);
+        assert_eq!(plan.title, title);
+        assert!(
+            plan.args
+                .iter()
+                .all(|arg| !arg.is_empty() && !arg.contains('"')),
+            "{:?}",
+            plan.args
+        );
+        let at = plan.args.iter().position(|arg| arg == "--title").unwrap();
+        assert_eq!(
+            plan.args[at + 1],
+            "\u{2733} \u{FF02}demo\u{FF02}, 100\u{FF05}"
+        );
+    }
+}
+
 #[test]
 fn a_windows_terminal_launch_opens_a_tab_without_separators() {
     let plan = plan(
