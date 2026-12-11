@@ -6,6 +6,10 @@ test-results/
 .env
 .env.*
 !.env.example
+
+# Tauri updater signing keys (the .key.pub half stays public).
+*.key
+
 .DS_Store
 
 src-tauri/gen/schemas/
