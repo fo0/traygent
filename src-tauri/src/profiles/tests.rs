@@ -10,6 +10,7 @@ use chrono::{DateTime, TimeZone, Utc};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+mod failed_link;
 mod files;
 mod links;
 mod projects;

@@ -2,7 +2,8 @@
 //! in its sign-in and its own identity keys.
 //!
 //! Std file system only, over paths [`Homes`] built. No file or directory is ever deleted
-//! except an empty directory that makes room for a link; what a rule replaces goes to a
+//! except an empty directory that makes room for a link and, when that link fails, the
+//! unchanged copies the attempt itself just made; what a rule replaces goes to a
 //! backup folder first — the one of the home it was in (a profile's directory or the default
 //! home), so nothing crosses profiles. One sync runs at a time.
 use super::files::{problem, sync_file, Backup, Backups, Change, ACCESS_FAILED};
@@ -434,13 +435,17 @@ pub fn sync_agent(
             .map(|(_, _, pending)| pending.link.clone())
             .collect();
         linker.link(&list);
-        for (index, name, pending) in &wanted {
+        for (at, (index, name, pending)) in wanted.iter().enumerate() {
             let pair = &mut pairs[*index];
             match links::verify(name, &pending.link) {
                 Ok(()) => pair.report.changed = true,
                 Err(error) => {
                     pending.undo(&mut pair.backup);
                     pair.report.errors.push(error);
+                    for (other, name, later) in &wanted[at + 1..] {
+                        let again = later.adopt_again(name, pending);
+                        pairs[*other].report.errors.extend(again.err());
+                    }
                 }
             }
         }

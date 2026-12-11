@@ -563,7 +563,16 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
      removed and linked; a non-empty one first hands every entry „Standard“ lacks over
      (recursively, no file overwritten, links not followed, file times and the read-only flag
      kept), then moves to the backup and is linked. Each new link is checked; a link that failed
-     gives the profile its directory back (from the backup, or the removed empty one anew).
+     gives the profile its directory back (from the backup, or the removed empty one anew) and
+     then takes what this attempt handed over out of „Standard“ again, so the next sync starts
+     from the same state and a later link hands over what the session wrote since instead of
+     finding an early copy in its place: only a file this very attempt created, that still
+     holds the bytes it wrote (SHA-256) and whose source is back in the profile, and only a
+     directory it created that is empty — a file „Standard“ had before, a copy changed since
+     and a directory that got other content stay; a directory that could not be handed back
+     keeps its copies. An adoption that stops before the move does the same. A profile
+     prepared later in the same run whose link into that directory succeeded then hands over
+     from its backup what those copies stood in for (again no file overwritten).
      Errors: „<name>: Verknüpfung zeigt auf ein anderes Ziel“ (also a dangling link), „<name>:
      ist kein Ordner“, „<name>: ist im Standard-Profil kein Ordner“, „<name>: Verknüpfung konnte
      nicht angelegt werden“, „<name>: Inhalt konnte nicht übernommen werden“, „<name>: Zugriff
