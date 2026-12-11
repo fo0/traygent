@@ -108,7 +108,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      in → warning colour and „Nicht angemeldet“ (tooltip and list). Starts at the agent's saved
      „Standard-Profil“, back to it after every start and agent change; a removed profile falls
      back to it. Sent only when it applies and is not `default`.
-   - Primary button „Starten“ bottom right; Enter starts. Missing CLI → button becomes
+   - Primary button „Starten“ bottom right; Enter starts — once per press: a held Enter's
+     repeats start nothing, in a field, on „Starten“ or on a closed chip. Missing CLI → button becomes
      „Installieren …“ (opens Settings → Agenten for that agent) — never a dead start. While
      blocked, the reason is the button's tooltip; a press shows it as an error line below the
      button until nothing blocks.
