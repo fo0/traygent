@@ -19,8 +19,12 @@ const SUGGESTION_LIMIT = 8;
 /** A listing older than this is read again when the field gets focus. */
 export const LISTING_MAX_AGE = 15 * 60_000;
 
-/** 1–39 of `A-Za-z0-9-`, no leading or trailing `-`. */
-const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+/**
+ * 1–39 of `A-Za-z0-9-_`, no leading or trailing `-` or `_`, at most one `_`
+ * (the `<name>_<shortcode>` login of an Enterprise Managed User).
+ */
+const OWNER =
+  /^(?=.{1,39}$)[A-Za-z0-9](?:[A-Za-z0-9-]*(?:_[A-Za-z0-9-]*)?[A-Za-z0-9])?$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const URL =
   /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#\s]+)\/([^/?#\s]+)(?:[/?#]\S*)?$/i;

@@ -8,6 +8,7 @@ import {
   matchFolders,
   matchRepos,
   repoLabel,
+  repoProblem,
   targetProblem,
   unquotedPaste,
   type Target,
@@ -60,6 +61,16 @@ describe('classifyTarget', () => {
     expect(classifyTarget(`o/${'n'.repeat(100)}`).kind).toBe('repo');
     expect(classifyTarget(`o/${'n'.repeat(101)}`).kind).toBe('search');
     expect(classifyTarget('o/.git').kind).toBe('search');
+    expect(classifyTarget(`${'a'.repeat(37)}_b/x`).kind).toBe('repo');
+    expect(classifyTarget(`${'a'.repeat(38)}_b/x`).kind).toBe('search');
+  });
+
+  it('takes an Enterprise Managed User as owner, one underscore inside', () => {
+    expect(repoProblem({ owner: 'mona_acme', name: 'tool' })).toBe('');
+    for (const owner of ['_a', 'a_', 'a__b', 'a_b_c', 'a-_'])
+      expect(repoProblem({ owner, name: 'tool' })).toBe(
+        'Ungültiges Repository.',
+      );
   });
 
   it('names what a start still needs', () => {

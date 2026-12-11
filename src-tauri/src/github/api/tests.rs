@@ -145,6 +145,29 @@ fn repos_follow_link_pages_and_sort_newest_push_first() {
     assert!(REPOS_URL.contains("sort=pushed") && REPOS_URL.contains("per_page=100"));
 }
 
+/// An Enterprise Managed User (`<name>_<shortcode>`) and its repositories stay (BUG-08).
+#[test]
+fn an_enterprise_managed_user_and_its_repos_are_kept() {
+    let api = FakeApi::default().user(42, "mona_acme");
+    assert_eq!(fetch_user(&api, &token()).unwrap().login, "mona_acme");
+    let api = FakeApi::default().on(
+        REPOS_URL,
+        200,
+        None,
+        &page(&[
+            repo("mona_acme", "tool", Some("2026-12-01T00:00:00Z")),
+            repo("acme-org", "shared", Some("2026-11-01T00:00:00Z")),
+            repo("a_b_c", "dropped", None),
+        ]),
+    );
+    let names: Vec<_> = fetch_repos(&api, &token())
+        .unwrap()
+        .iter()
+        .map(|r| format!("{}/{}", r.owner, r.name))
+        .collect();
+    assert_eq!(names, ["mona_acme/tool", "acme-org/shared"]);
+}
+
 #[test]
 fn repos_stop_after_ten_pages() {
     let mut api = FakeApi::default().on(

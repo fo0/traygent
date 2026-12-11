@@ -383,7 +383,8 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   Windows path → folder; `[http[s]://][www.]github.com/<owner>/<repo>[.git][/…|?…|#…]`
   (case-insensitive host, no whitespace), `git@github.com:<owner>/<repo>[.git]` or
   `<owner>/<repo>` (exactly one `/`) → repository; empty → nothing;
-  anything else → search. Owner: 1–39 of `A-Za-z0-9-`, no leading/trailing `-`; name: 1–100 of
+  anything else → search. Owner: 1–39 of `A-Za-z0-9-_`, no leading/trailing `-` or `_`, at most one
+  `_` (an Enterprise Managed User's `<name>_<shortcode>`; GitHub logins follow the same rule); name: 1–100 of
   `A-Za-z0-9._-`, not `.`/`..`, a `.git` suffix dropped. Test vectors: `fixtures/targets.json`.
 - A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
   kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed

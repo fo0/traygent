@@ -32,15 +32,17 @@ pub const TOKEN_EMPTY: &str = "Bitte ein GitHub-Token eingeben.";
 pub const TOKEN_MALFORMED: &str = "Das GitHub-Token enthält ungültige Zeichen.";
 pub const TOKEN_MISSING: &str = "GitHub-Token fehlt im Tresor – Konto neu verbinden.";
 
-/// A GitHub login: 1–39 of `A-Za-z0-9-`, no leading or trailing `-`, not credential-shaped.
+/// A GitHub login: 1–39 of `A-Za-z0-9-_`, no leading or trailing `-` or `_`, at most one `_`
+/// (the `<name>_<shortcode>` login of an Enterprise Managed User), not credential-shaped.
 pub fn valid_login(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 39
-        && !value.starts_with('-')
-        && !value.ends_with('-')
+        && !value.starts_with(['-', '_'])
+        && !value.ends_with(['-', '_'])
         && value
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        && value.matches('_').count() <= 1
         && !secret::looks_like_credential(value)
 }
 

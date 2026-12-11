@@ -20,15 +20,17 @@ pub enum Target {
     Search(String),
 }
 
-/// 1–39 of `A-Za-z0-9-`, no leading or trailing `-`.
+/// 1–39 of `A-Za-z0-9-_`, no leading or trailing `-` or `_`, at most one `_` (the
+/// `<name>_<shortcode>` login of an Enterprise Managed User).
 pub fn is_valid_owner(owner: &str) -> bool {
     !owner.is_empty()
         && owner.len() <= MAX_OWNER_CHARS
         && owner
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        && !owner.starts_with('-')
-        && !owner.ends_with('-')
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && !owner.starts_with(['-', '_'])
+        && !owner.ends_with(['-', '_'])
+        && owner.matches('_').count() <= 1
 }
 
 /// 1–100 of `A-Za-z0-9._-`, not `.` or `..` (after the `.git` suffix is dropped).

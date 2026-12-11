@@ -286,6 +286,11 @@ fn status_parser_keeps_github_com_valid_unique_logins() {
             "fixture-sam"
         ]
     );
+    // An Enterprise Managed User's sign-in (`<name>_<shortcode>`) is listed too (BUG-08).
+    let emu = br#"{"hosts":{"github.com":[{"host":"github.com","login":"mona_acme","state":"success","active":true,"tokenSource":"keyring"}]}}"#;
+    let accounts = parse_status(emu).unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].login, "mona_acme");
     assert!(parse_status(b"not json").is_err());
     assert!(parse_status(b"\"text\"").is_err());
 }

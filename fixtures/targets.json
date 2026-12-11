@@ -98,10 +98,25 @@
       "owner": "Some-Org",
       "name": "my.repo_name-2"
     },
+    {
+      "input": "mona_acme/tool",
+      "kind": "repo",
+      "owner": "mona_acme",
+      "name": "tool"
+    },
+    {
+      "input": "https://github.com/mona_acme/tool",
+      "kind": "repo",
+      "owner": "mona_acme",
+      "name": "tool"
+    },
     { "input": "fo0", "kind": "search", "query": "fo0" },
     { "input": "tray agent", "kind": "search", "query": "tray agent" },
     { "input": "-bad/repo", "kind": "search", "query": "-bad/repo" },
     { "input": "bad-/repo", "kind": "search", "query": "bad-/repo" },
+    { "input": "_bad/repo", "kind": "search", "query": "_bad/repo" },
+    { "input": "bad_/repo", "kind": "search", "query": "bad_/repo" },
+    { "input": "a_b_c/repo", "kind": "search", "query": "a_b_c/repo" },
     { "input": "fo0/..", "kind": "search", "query": "fo0/.." },
     { "input": "fo0/.", "kind": "search", "query": "fo0/." },
     { "input": "fo0/a/b", "kind": "search", "query": "fo0/a/b" },
