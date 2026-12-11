@@ -94,6 +94,26 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press(','))).toBeNull();
     expect(shortcutFor(press(',', { ctrlKey: true, altKey: true }))).toBeNull();
   });
+  it('maps Ctrl+Z (any layout) to undo, never with Shift or Alt', () => {
+    expect(shortcutFor(press('z', { ctrlKey: true }))).toEqual({
+      kind: 'undo',
+    });
+    expect(shortcutFor(press('z', { metaKey: true }))).toEqual({
+      kind: 'undo',
+    });
+    // German layout: the key labelled Z counts, not its US position (KeyY).
+    expect(shortcutFor(press('z', { ctrlKey: true, code: 'KeyY' }))).toEqual({
+      kind: 'undo',
+    });
+    expect(shortcutFor(press('я', { ctrlKey: true, code: 'KeyZ' }))).toEqual({
+      kind: 'undo',
+    });
+    expect(
+      shortcutFor(press('Z', { ctrlKey: true, shiftKey: true })),
+    ).toBeNull();
+    expect(shortcutFor(press('z'))).toBeNull();
+    expect(shortcutFor(press('z', { ctrlKey: true, altKey: true }))).toBeNull();
+  });
   it('maps Ctrl+1 … Ctrl+9 (any layout) to a workspace row, never with Shift', () => {
     expect(shortcutFor(press('1', { ctrlKey: true }))).toEqual({
       kind: 'workspace',
@@ -145,6 +165,7 @@ function actions(overrides: Partial<ShortcutActions> = {}) {
     refresh: vi.fn(),
     folder: vi.fn(() => true),
     settings: vi.fn(() => true),
+    undo: vi.fn(() => true),
     workspace: vi.fn(() => true),
     escape: vi.fn(() => true),
     ...overrides,
@@ -201,6 +222,48 @@ describe('createShortcuts', () => {
     const inDialog = actions({ blocked: () => true });
     createShortcuts(inDialog)(keydown(',', { ctrlKey: true }));
     expect(inDialog.settings).not.toHaveBeenCalled();
+  });
+
+  it('undoes once per press, never inside a text field, and prevents only a real undo', () => {
+    const handlers = actions();
+    const handle = createShortcuts(handlers);
+    const onRow = keydown('z', {
+      ctrlKey: true,
+      target: { tagName: 'BUTTON', isContentEditable: false } as never,
+    });
+    handle(onRow);
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    expect(onRow.preventDefault).toHaveBeenCalled();
+    handle(keydown('z', { ctrlKey: true, repeat: true }));
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    for (const target of [
+      { tagName: 'INPUT', type: 'text', isContentEditable: false },
+      { tagName: 'INPUT', type: 'search', isContentEditable: false },
+      { tagName: 'TEXTAREA', isContentEditable: false },
+      { tagName: 'DIV', isContentEditable: true },
+    ]) {
+      const inField = keydown('z', { ctrlKey: true, target: target as never });
+      handle(inField);
+      expect(inField.preventDefault).not.toHaveBeenCalled();
+    }
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    handle(
+      keydown('z', {
+        ctrlKey: true,
+        target: {
+          tagName: 'INPUT',
+          type: 'checkbox',
+          isContentEditable: false,
+        } as never,
+      }),
+    );
+    expect(handlers.undo).toHaveBeenCalledTimes(2);
+    const nothing = keydown('z', { ctrlKey: true });
+    createShortcuts(actions({ undo: vi.fn(() => false) }))(nothing);
+    expect(nothing.preventDefault).not.toHaveBeenCalled();
+    const inDialog = actions({ blocked: () => true });
+    createShortcuts(inDialog)(keydown('z', { ctrlKey: true }));
+    expect(inDialog.undo).not.toHaveBeenCalled();
   });
 
   it('starts a workspace row once per press and only when it exists', () => {

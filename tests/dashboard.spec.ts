@@ -203,6 +203,50 @@ test('Entf on a row’s start removes it once; „Rückgängig“ puts it back',
   await expect(start(last!)).toBeFocused();
 });
 
+test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its own undo', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const start = (name: string) => row(page, name).locator('.recent-start');
+  const notices = page
+    .getByRole('status')
+    .filter({ hasText: 'Aus „Workspaces“ entfernt.' });
+  await start('kunden-portal').focus();
+  await page.keyboard.press('Delete');
+  await expect(start('agent-tools')).toBeFocused();
+  await page.keyboard.press('Delete');
+  await expect(rows(page)).toHaveCount(4);
+  await expect(notices).toHaveCount(2);
+  await expect(row(page, 'agent-tools')).toHaveCount(0);
+  // In the folder field Ctrl+Z belongs to the field.
+  const folder = composer(page).getByRole('combobox', {
+    name: 'Ordner oder Repo',
+  });
+  await folder.focus();
+  await page.keyboard.press('Control+z');
+  await expect(rows(page)).toHaveCount(4);
+  // Elsewhere a held Ctrl+Z restores one row, the newest removal.
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .focus();
+  await page.keyboard.down('Control');
+  await page.keyboard.down('z');
+  await page.keyboard.down('z');
+  await page.keyboard.up('z');
+  await expect(rows(page)).toHaveCount(5);
+  await expect(notices).toHaveCount(1);
+  await expect(row(page, 'agent-tools')).toHaveCount(1);
+  await expect(row(page, 'kunden-portal')).toHaveCount(0);
+  await page.keyboard.press('z');
+  await page.keyboard.up('Control');
+  await expect(rows(page)).toHaveCount(6);
+  await expect(row(page, 'kunden-portal')).toHaveCount(1);
+  await expect(notices).toHaveCount(0);
+  // Nothing left to undo: the press does nothing.
+  await page.keyboard.press('Control+z');
+  await expect(rows(page)).toHaveCount(6);
+});
+
 test('a quoted path pastes into the folder field without its quotes', async ({
   page,
 }) => {

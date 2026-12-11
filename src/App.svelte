@@ -70,6 +70,7 @@
       modals.openSettings();
       return true;
     },
+    undo: () => panel.undoRemoval(),
     // The same press as a click on the row's ▶, with its guards and its
     // „Installieren …“ for a missing CLI.
     workspace: (index) => {
