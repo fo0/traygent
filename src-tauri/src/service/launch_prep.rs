@@ -17,7 +17,7 @@ const NO_CLONE_ROOT: &str =
 const CLONE_ROOT_FAILED: &str = "Der Klon-Ordner konnte nicht angelegt werden.";
 pub const PROFILE_MISSING: &str = "Profil nicht gefunden.";
 const NO_PROFILE_HOME: &str = "Der Profilordner ist nicht verfügbar: kein Benutzerordner gefunden.";
-const PROFILE_DIR_FAILED: &str = "Der Profilordner konnte nicht angelegt werden.";
+pub(super) const PROFILE_DIR_FAILED: &str = "Der Profilordner konnte nicht angelegt werden.";
 const PROFILE_SIGNED_OUT: &str = "Dieses Profil ist noch nicht angemeldet.";
 const NO_APP_DIR: &str = "Das Kontingent wird nicht gelesen: kein App-Datenordner verfügbar.";
 

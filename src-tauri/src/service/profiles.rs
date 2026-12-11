@@ -1,5 +1,6 @@
 //! Agent profiles in the service (#33): the statuses the snapshot shows and the sync runs.
 //! The file system work is a [`SyncPlan`], so the shell can run it without the service lock.
+use super::launch_prep::PROFILE_DIR_FAILED;
 use super::Service;
 use crate::app_log::{self, FailureLog};
 use crate::detect::{Fs, Host};
@@ -14,7 +15,6 @@ use std::time::{Duration, Instant};
 /// `LaunchOutcome.warning`: one sentence, the session started all the same. What could not
 /// be done stays in each profile's `syncError`.
 pub const SYNC_WARNING: &str = "Profile konnten nicht vollständig synchronisiert werden.";
-const PROFILE_DIR_FAILED: &str = "Der Profilordner konnte nicht angelegt werden.";
 const MAX_ERROR_CHARS: usize = 400;
 /// How long after the last sync of any kind the background schedule syncs the profiles
 /// again (#37); before the first one the interval runs from the app's start.
