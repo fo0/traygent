@@ -64,6 +64,12 @@
       field?.select();
       return !!field;
     },
+    // Like the gear button, which stays disabled until a snapshot exists.
+    settings: () => {
+      if (!snapshot) return false;
+      modals.openSettings();
+      return true;
+    },
     // The same press as a click on the row's ▶, with its guards and its
     // „Installieren …“ for a missing CLI.
     workspace: (index) => {

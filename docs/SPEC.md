@@ -189,6 +189,9 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 
 ## Settings dialog (staged: „Speichern“ + „Abbrechen“; tabs)
 
+Ctrl+, opens it from anywhere in the panel, like the gear button (whose tooltip names the key),
+once a snapshot exists and while no dialog is open.
+
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 

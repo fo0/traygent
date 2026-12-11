@@ -95,6 +95,29 @@ test('Ctrl+L focuses the folder field and selects its text', async ({
   await expect(field).toHaveAttribute('aria-keyshortcuts', 'Control+L');
 });
 
+test('Ctrl+, opens the settings from the folder field and hands focus back', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const gear = page.getByRole('button', { name: 'Einstellungen', exact: true });
+  await expect(gear).toHaveAttribute('aria-keyshortcuts', 'Control+,');
+  await expect(gear).toHaveAttribute('title', 'Einstellungen (Strg+,)');
+  const field = page.getByRole('combobox', { name: 'Ordner oder Repo' });
+  await field.focus();
+  await page.keyboard.press('Control+Comma');
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('tab', { name: 'Agenten' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  // The press opened the settings; it typed no comma into the field.
+  await expect(field).toHaveValue('');
+});
+
 test('settings open on „Agenten“ and „Abbrechen“ closes without saving', async ({
   page,
 }) => {

@@ -64,7 +64,8 @@
     </button><button
       class="icon-button"
       aria-label="Einstellungen"
-      title="Einstellungen"
+      aria-keyshortcuts="Control+,"
+      title="Einstellungen (Strg+,)"
       onclick={() => onSettings()}
       disabled={!ready}
     >

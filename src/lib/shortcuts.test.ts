@@ -73,6 +73,27 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press('l'))).toBeNull();
     expect(shortcutFor(press('l', { ctrlKey: true, altKey: true }))).toBeNull();
   });
+  it('maps Ctrl+, (any layout) to the settings, never with Shift or Alt', () => {
+    expect(shortcutFor(press(',', { ctrlKey: true }))).toEqual({
+      kind: 'settings',
+    });
+    expect(shortcutFor(press(',', { metaKey: true }))).toEqual({
+      kind: 'settings',
+    });
+    // Cyrillic layout: the physical comma key types „б“.
+    expect(shortcutFor(press('б', { ctrlKey: true, code: 'Comma' }))).toEqual({
+      kind: 'settings',
+    });
+    // Dvorak: the key in the comma position types „w“, not a comma.
+    expect(
+      shortcutFor(press('w', { ctrlKey: true, code: 'Comma' })),
+    ).toBeNull();
+    expect(
+      shortcutFor(press(';', { ctrlKey: true, shiftKey: true, code: 'Comma' })),
+    ).toBeNull();
+    expect(shortcutFor(press(','))).toBeNull();
+    expect(shortcutFor(press(',', { ctrlKey: true, altKey: true }))).toBeNull();
+  });
   it('maps Ctrl+1 … Ctrl+9 (any layout) to a workspace row, never with Shift', () => {
     expect(shortcutFor(press('1', { ctrlKey: true }))).toEqual({
       kind: 'workspace',
@@ -123,6 +144,7 @@ function actions(overrides: Partial<ShortcutActions> = {}) {
     blocked: () => false,
     refresh: vi.fn(),
     folder: vi.fn(() => true),
+    settings: vi.fn(() => true),
     workspace: vi.fn(() => true),
     escape: vi.fn(() => true),
     ...overrides,
@@ -165,6 +187,20 @@ describe('createShortcuts', () => {
     const inDialog = actions({ blocked: () => true });
     createShortcuts(inDialog)(keydown('l', { ctrlKey: true }));
     expect(inDialog.folder).not.toHaveBeenCalled();
+  });
+
+  it('opens the settings and prevents Ctrl+, only when they could open', () => {
+    const handlers = actions();
+    const opened = keydown(',', { ctrlKey: true });
+    createShortcuts(handlers)(opened);
+    expect(handlers.settings).toHaveBeenCalledTimes(1);
+    expect(opened.preventDefault).toHaveBeenCalled();
+    const loading = keydown(',', { ctrlKey: true });
+    createShortcuts(actions({ settings: vi.fn(() => false) }))(loading);
+    expect(loading.preventDefault).not.toHaveBeenCalled();
+    const inDialog = actions({ blocked: () => true });
+    createShortcuts(inDialog)(keydown(',', { ctrlKey: true }));
+    expect(inDialog.settings).not.toHaveBeenCalled();
   });
 
   it('starts a workspace row once per press and only when it exists', () => {
