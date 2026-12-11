@@ -7,6 +7,7 @@
   import NoticeBanner from './NoticeBanner.svelte';
   import { focusAfterNotice, neighbourNotice } from './focus';
   import type { Notice } from './notices.svelte';
+  import { undoNotice } from './panel.svelte';
   import type { UpdateInfo } from './types';
 
   let {
@@ -34,6 +35,8 @@
     onShowUpdate: () => void;
     onDismissNotice: (id: number) => void;
   } = $props();
+  /** The „Rückgängig“ that Ctrl+Z runs names the shortcut. */
+  const undo = $derived(undoNotice(notices));
   /** The version whose banner was closed this session; a newer one shows again. */
   let dismissedUpdate = $state('');
   /** Like a notice: focus moves on first, so closing never drops it to <body>. */
@@ -76,6 +79,7 @@
     tone={notice.tone}
     actionLabel={notice.action?.label}
     onAction={notice.action?.run}
+    keyshortcuts={notice === undo ? 'Control+Z' : undefined}
     navigates={false}
     timeout={notice.timeout}
     {paused}

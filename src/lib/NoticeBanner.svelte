@@ -8,6 +8,7 @@
     tone,
     actionLabel,
     onAction,
+    keyshortcuts,
     navigates = true,
     timeout,
     paused = false,
@@ -18,6 +19,8 @@
     /** Optional follow-up action, e.g. „Rückgängig“. */
     actionLabel?: string | undefined;
     onAction?: (() => void) | undefined;
+    /** The action's shortcut as `aria-keyshortcuts`, e.g. `Control+Z`. */
+    keyshortcuts?: string | undefined;
     /** The action leads elsewhere (arrow icon) rather than acting in place. */
     navigates?: boolean;
     /**
@@ -116,7 +119,14 @@
 >
   <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
     {text}
-  </span>{#if actionLabel && onAction}<button class="text-button" onclick={act}>
+  </span>{#if actionLabel && onAction}<button
+      class="text-button"
+      aria-keyshortcuts={keyshortcuts}
+      title={keyshortcuts
+        ? `${actionLabel} (${keyshortcuts.replace('Control', 'Strg')})`
+        : undefined}
+      onclick={act}
+    >
       {actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}
     </button>{/if}<button
     class="icon-button small"

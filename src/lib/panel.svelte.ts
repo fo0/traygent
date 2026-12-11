@@ -6,6 +6,7 @@ import { GithubActions } from './githubActions.svelte';
 import {
   LAUNCH_NOTICE,
   Notices,
+  type Notice,
   PANEL_NOTICE,
   startedNotice,
 } from './notices.svelte';
@@ -34,6 +35,9 @@ export const installNote = (demo: boolean) =>
     : 'Installation gestartet – danach aktualisieren (F5).';
 const REMOVED_PREFIX = 'recent:';
 const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
+/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
+export const undoNotice = (items: readonly Notice[]) =>
+  [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
 
 /**
  * Panel data and every mutation. Dialogs keep only their form state, so
@@ -228,9 +232,7 @@ export class Panel {
    * returns whether one was offered.
    */
   undoRemoval() {
-    const notice = [...this.notices.items]
-      .reverse()
-      .find((item) => item.key.startsWith(REMOVED_PREFIX));
+    const notice = undoNotice(this.notices.items);
     notice?.action?.run();
     return !!notice?.action;
   }

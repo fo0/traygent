@@ -113,9 +113,10 @@ export function trapFocus(node: HTMLElement, options: TrapFocusOptions = {}) {
     },
     destroy() {
       node.removeEventListener('keydown', onKey);
-      const target = returnFocus?.() ?? previous;
-      // Runs after the current flush, when `inert` has been lifted.
-      queueMicrotask(() => restoreFocus(target));
+      const target = returnFocus;
+      // Runs after the current flush, when `inert` has been lifted and an
+      // opener rendered anew (a re-keyed „Workspaces“ row) is in place.
+      queueMicrotask(() => restoreFocus(target?.() ?? previous));
     },
   };
 }
