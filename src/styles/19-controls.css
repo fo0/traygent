@@ -121,7 +121,7 @@
   text-align: left;
   white-space: nowrap;
 }
-.menu-item:hover,
+.menu-item:hover:not([aria-disabled='true']),
 .menu-item:focus-visible {
   background: var(--hover);
 }

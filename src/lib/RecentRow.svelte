@@ -22,7 +22,12 @@
   import { rowAgents } from './rowAgent';
   import { rowProfiles } from './rowProfile';
   import { rowDetails, rowPorts } from './rowTitle';
-  import { repeatClick, repeatKey, startThrough } from './rowStart';
+  import {
+    START_RUNNING,
+    repeatClick,
+    repeatKey,
+    startThrough,
+  } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
   import { repoLabel } from './target';
   import { PROFILE_REMOVED_REASON } from './profiles';
@@ -62,7 +67,7 @@
      * sent with another profile (#61 in BACKLOG.md).
      */
     profileRemoved: boolean;
-    /** A start runs; the row's start waits for it. */
+    /** A start runs; the row's start, edit and removal wait for it. */
     launching: boolean;
     /** Starts exactly these options again, as a new session. */
     onRestart: (recent: RecentSession) => void;
@@ -181,6 +186,7 @@
   }
   /** Focus moves to the neighbouring row first; the removed row is gone. */
   async function remove() {
+    if (launching) return;
     // Focus leaves the menu first, so closing it never drops focus.
     trigger?.focus();
     open = false;
@@ -303,7 +309,9 @@
           type="button"
           role="menuitem"
           class="menu-item"
-          onclick={() => choose(() => onEdit(recent))}
+          aria-disabled={launching ? 'true' : undefined}
+          title={launching ? START_RUNNING : undefined}
+          onclick={() => !launching && choose(() => onEdit(recent))}
         >
           <Icon name="edit" size={14} />Bearbeiten …
         </button>
@@ -327,6 +335,8 @@
           type="button"
           role="menuitem"
           class="menu-item danger"
+          aria-disabled={launching ? 'true' : undefined}
+          title={launching ? START_RUNNING : undefined}
           onclick={() => void remove()}
         >
           <Icon name="trash" size={14} />Entfernen

@@ -10,6 +10,13 @@ import { focusLost, landing } from './focus';
 /** How long a row refuses another start after its last start succeeded. */
 export const RESTART_COOLDOWN = 1500;
 
+/**
+ * Why a row's „Bearbeiten …“ and „Entfernen“ are off while a start runs: the
+ * start records its row when it settles (`record_launch`), which would undo
+ * the edit or bring the removed row back.
+ */
+export const START_RUNNING = 'Nicht während eines Starts';
+
 /** The second and later click of a multi-click; a key press reports 0. */
 export const repeatClick = (event: { detail: number }) => event.detail > 1;
 
