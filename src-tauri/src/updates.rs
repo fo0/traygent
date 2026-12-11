@@ -3,6 +3,7 @@
 //! Builds with a compiled-in updater public key install Tauri-signed packages; the standard
 //! unsigned builds install the release's NSIS EXE after checking its exact name, URL, size
 //! and the SHA-256 digest GitHub publishes for the asset (`installer`).
+use crate::github::api::API_VERSION;
 use crate::github::http::read_within;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
@@ -21,8 +22,6 @@ pub const NO_SIGNED_FEED: &str =
     "Kein Update-Feed für signierte Updates erreichbar oder veröffentlicht.";
 /// Public release metadata, read without a token.
 pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/fo0/traygent/releases/latest";
-/// The GitHub REST API version the release read asks for.
-pub const API_VERSION: &str = "2026-03-10";
 const MAX_RELEASE_BYTES: usize = 1024 * 1024;
 const MAX_NOTES_CHARS: usize = 4000;
 const MAX_VERSION_CHARS: usize = 48;
