@@ -218,6 +218,11 @@ test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its o
   await expect(rows(page)).toHaveCount(4);
   await expect(notices).toHaveCount(2);
   await expect(row(page, 'agent-tools')).toHaveCount(0);
+  // Only the newest „Rückgängig“, the one Ctrl+Z runs, names the shortcut.
+  const undo = notices.getByRole('button', { name: 'Rückgängig' });
+  await expect(undo.first()).not.toHaveAttribute('aria-keyshortcuts');
+  await expect(undo.last()).toHaveAttribute('aria-keyshortcuts', 'Control+Z');
+  await expect(undo.last()).toHaveAttribute('title', 'Rückgängig (Strg+Z)');
   // In the folder field Ctrl+Z belongs to the field.
   const folder = composer(page).getByRole('combobox', {
     name: 'Ordner oder Repo',
