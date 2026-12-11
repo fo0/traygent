@@ -42,7 +42,10 @@
      * „Workspaces“ row, issue 119; it needs a `glyph`).
      */
     variant?: 'chip' | 'field' | 'icon';
-    /** Enter on the closed control, e.g. the composer's start. */
+    /**
+     * Enter on the closed control, e.g. the composer's start; once per press
+     * (a held key's repeats run nothing).
+     */
     onEnter?: (() => void) | undefined;
     /** The chip's leading mark. */
     lead?: Snippet;
@@ -94,7 +97,7 @@
     if (!open) {
       if (key === 'Enter' && onEnter) {
         event.preventDefault();
-        onEnter();
+        if (!event.repeat) onEnter();
       } else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
         event.preventDefault();
         show();

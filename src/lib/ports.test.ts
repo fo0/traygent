@@ -213,6 +213,20 @@ describe('port lists', () => {
     for (const text of ['  5173 ', '', '  ', '\uFEFF3000', 'abc'])
       expect(addPorts([], text)).toEqual(addPort([], text));
   });
+  it('takes one entry with a stray separator (BUG-07)', () => {
+    for (const text of ['3000,', '3000;', ',3000', ' ;3000, '])
+      expect(addPorts([], text)).toEqual({
+        list: [presetPort(3000)],
+        problem: '',
+      });
+    expect(addPorts([], 'abc,')).toEqual({
+      problem: 'Port „abc“ ist ungültig.',
+    });
+    // Separators alone hold no entry: the error names what was typed.
+    for (const text of [',', ' ; , '])
+      expect(addPorts([], text)).toEqual(addPort([], text));
+    expect(addPorts([], ';')).toEqual({ problem: 'Port „;“ ist ungültig.' });
+  });
 });
 
 type Expected<T> = { normalized: T; error?: undefined } | { error: string };

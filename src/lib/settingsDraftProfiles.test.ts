@@ -98,6 +98,27 @@ describe('SettingsDraft profiles', () => {
     expect(save).toHaveBeenCalledOnce();
   });
 
+  it('brings a removed profile back as saved, its mark too (BUG-06)', async () => {
+    const settings = demoSettingsTeam();
+    settings.profiles.claude = [{ id: 'team', label: 'Team', icon: 'TS' }];
+    const draft = new SettingsDraft(settings);
+    const save = vi.fn(async (value: AppSettings) => value);
+    draft.removeProfile('claude', 'team');
+    expect(await draft.addProfile('claude', 'Team', save)).toBe('');
+    expect(draft.value.profiles.claude).toEqual([
+      { id: 'team', label: 'Team', icon: 'TS' },
+    ]);
+    expect(draft.dirty).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+    // The typed name applies: another spelling of the id is a staged rename.
+    draft.removeProfile('claude', 'team');
+    expect(await draft.addProfile('claude', 'TEAM', save)).toBe('');
+    expect(draft.current().profiles.claude).toEqual([
+      { id: 'team', label: 'TEAM', icon: 'TS' },
+    ]);
+    expect(draft.dirty).toBe(true);
+  });
+
   it('waits for „Speichern“ when only a staged rename frees the name', async () => {
     const settings = demoSettingsTeam();
     settings.profiles.claude = [{ id: 'x1', label: 'Kunde' }];

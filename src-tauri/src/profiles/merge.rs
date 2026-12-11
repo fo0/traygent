@@ -73,6 +73,37 @@ pub fn split(doc: &[(String, Node)], rule: &SettingsRule) -> Split {
     parts
 }
 
+/// The shared parts of a pair for the merge against its own `base`, `env` made mergeable
+/// variable by variable: a side without `env` in its shared part — it holds no shared
+/// variable ([`split`]) or no `env` at all — gets an empty one where the base and the other
+/// side hold an object. Left out, the key would count as removed whole and the other
+/// side's changed object would stay whole, a removed variable with it. The merge may then
+/// end with an empty `env`; [`without_empty_env`] takes it out again.
+pub fn env_sides(
+    key: &str,
+    base: Option<&[(String, Node)]>,
+    [a, b]: [&[(String, Node)]; 2],
+) -> [Entries; 2] {
+    let object =
+        |part: &[(String, Node)]| get(part, key).is_some_and(|env| env.as_object().is_some());
+    let padded = |side: &[(String, Node)], other: &[(String, Node)]| {
+        let mut side = side.to_vec();
+        if get(&side, key).is_none() && object(other) && base.is_some_and(object) {
+            side.push((key.to_string(), Node::Object(Entries::new())));
+        }
+        side
+    };
+    [padded(a, b), padded(b, a)]
+}
+
+/// `shared` without an `env` that holds no variable: the shared part and the base carry
+/// `env` only while it holds a shared variable.
+pub fn without_empty_env(mut shared: Entries, key: &str) -> Entries {
+    let empty = |value: &Node| value.as_object().is_some_and(|env| env.is_empty());
+    shared.retain(|(name, value)| name != key || !empty(value));
+    shared
+}
+
 /// One side's document after the merge: the shared part plus that side's own keys and
 /// variables, in the key order of its `original` (at every depth), new keys appended. An
 /// `env` object the side had stays an object, even an empty one.

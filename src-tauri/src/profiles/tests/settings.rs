@@ -4,6 +4,7 @@ use super::*;
 use crate::profiles::settings::BASE_DIR;
 use serde_json::{json, Value};
 
+mod env;
 mod guards;
 mod safety;
 

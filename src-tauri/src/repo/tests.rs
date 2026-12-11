@@ -36,7 +36,23 @@ fn owners_follow_the_github_rules() {
     assert!(is_valid_owner("a"));
     assert!(is_valid_owner("Some-Org-2"));
     assert!(is_valid_owner(&"a".repeat(39)));
-    for bad in ["", "-a", "a-", "a_b", "a.b", "ä", "a b", &"a".repeat(40)] {
+    // An Enterprise Managed User: `<name>_<shortcode>`.
+    assert!(is_valid_owner("mona_acme"));
+    assert!(is_valid_owner(&format!("{}_b", "a".repeat(37))));
+    for bad in [
+        "",
+        "-a",
+        "a-",
+        "_a",
+        "a_",
+        "a__b",
+        "a_b_c",
+        "a.b",
+        "ä",
+        "a b",
+        &"a".repeat(40),
+        &format!("{}_b", "a".repeat(38)),
+    ] {
         assert!(!is_valid_owner(bad), "{bad:?}");
     }
 }
@@ -129,6 +145,10 @@ fn clone_folders_are_validated_like_any_folder() {
     assert_eq!(
         clone_folder(r"D:\src\", &repo),
         Ok(r"D:\src\fo0\traygent".to_string())
+    );
+    assert_eq!(
+        clone_folder(r"D:\src", &repo_ref("mona_acme", "tool")),
+        Ok(r"D:\src\mona_acme\tool".to_string())
     );
     assert!(clone_folder("", &repo).is_err());
     assert!(clone_folder(r"C:\src", &repo_ref("fo0", "CON")).is_err());

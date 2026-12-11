@@ -374,8 +374,12 @@ pub const INSTALL_FAILED: &str =
     "[traygent] Installation fehlgeschlagen. Bitte die Meldungen oben prüfen.";
 
 /// wt.exe splits its arguments at `;` and may expand `%VAR%`; the tab title gets neither.
+/// No native argv element holds `"` (ADR-0003): a profile label may, so it becomes `＂`.
 fn wt_title(title: &str) -> String {
-    title.replace(';', ",").replace('%', "\u{FF05}")
+    title
+        .replace(';', ",")
+        .replace('%', "\u{FF05}")
+        .replace('"', "\u{FF02}")
 }
 
 /// A Windows Terminal tab: wt.exe and whether it opens in the [`SHARED_WINDOW`].

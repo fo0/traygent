@@ -172,6 +172,22 @@
     }
     void onLaunch(composer.request()).then((ok) => ok && composer.launched());
   }
+  /**
+   * One start per press, like a „Workspaces“ row (`rowStart.ts → repeatKey`):
+   * a held Enter's repeats never submit, neither as a field's implicit submit
+   * nor as „Starten“ (the chips skip them in their `onEnter`). A button of its
+   * own (e.g. „Freigabe“) keeps them.
+   */
+  function heldEnter(node: HTMLFormElement) {
+    const onKey = (event: KeyboardEvent) => {
+      const { target } = event;
+      const own =
+        target instanceof HTMLButtonElement && target.type === 'button';
+      if (event.repeat && event.key === 'Enter' && !own) event.preventDefault();
+    };
+    node.addEventListener('keydown', onKey);
+    return { destroy: () => node.removeEventListener('keydown', onKey) };
+  }
   async function browse() {
     const field = composer.target;
     const picked = await onPickFolder(
@@ -185,6 +201,7 @@
   class="composer"
   bind:this={form}
   novalidate
+  use:heldEnter
   onsubmit={(event) => {
     event.preventDefault();
     start();

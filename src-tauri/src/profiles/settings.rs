@@ -1,7 +1,7 @@
 //! The settings file of a pair (#35): a three-way merge of the shared part against its
 //! state at the last sync ([`super::pair`]); the keys of the sign-in stay in their profile.
 use super::files::{load, problem, without_bom, Backups, Loaded, MAX_FILE_BYTES};
-use super::merge::{join, loses, merge_pair, split, Split};
+use super::merge::{env_sides, join, loses, merge_pair, split, without_empty_env, Split};
 use super::node::{get, index, same_object, to_file, Entries, Node};
 use super::pair::{commit, modified, sides_read, Out};
 pub use super::pair::{read_base, Synced, BASE_DIR};
@@ -155,9 +155,10 @@ fn run(
             let newer = first || modified(&ours.seen) >= modified(&theirs.seen);
             let how = (rule.set_paths, rule.containers());
             let how = (how.0, how.1.as_slice());
-            let merged = merge_pair(how, base, seed, [&a.shared, &b.shared], newer);
+            let [a, b] = env_sides(rule.env_key, base, [&a.shared, &b.shared]);
+            let merged = merge_pair(how, base, seed, [&a, &b], newer);
             (default_wins, conflict) = (merged.a_wins, merged.conflict);
-            merged.shared
+            without_empty_env(merged.shared, rule.env_key)
         }
     };
     // A shared `env` that is no object cannot hold a side's own variables: writing would

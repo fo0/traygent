@@ -89,6 +89,13 @@
     );
   }
   /**
+   * „Entfernen“ and Entf on a row. Never while a start runs: its record of
+   * the row would bring the row back with „Rückgängig“ still offered.
+   */
+  async function remove(recent: RecentSession) {
+    if (!panel.launching) await panel.removeRecent(recent);
+  }
+  /**
    * „Profil wechseln“ on a row (issue 119): stored at once through „Bearbeiten …“'s
    * save, the rest of the row unchanged; a refusal shows as a notice. Never
    * while a start runs: its record of the row would overwrite the pick.
@@ -177,7 +184,7 @@
         {onEdit}
         onOpenFolder={(path) => void panel.openFolder(path)}
         onCopyFolder={(path) => void panel.copyFolder(path)}
-        onRemove={(recent) => panel.removeRecent(recent)}
+        onRemove={remove}
         {onInstall}
         onAgent={switchAgent}
         onProfile={switchProfile}

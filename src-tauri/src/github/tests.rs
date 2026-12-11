@@ -65,6 +65,16 @@ fn connect_token_verifies_trims_and_vaults_the_token() {
     );
 }
 
+/// An Enterprise Managed User's login is `<name>_<shortcode>` (BUG-08).
+#[test]
+fn connect_token_accepts_an_enterprise_managed_user_login() {
+    let api = FakeApi::default().user(42, "mona_acme");
+    let vault = MemoryVault::default();
+    let account = connect_token("synthetic-pat".into(), &vault, &api).unwrap();
+    assert_eq!(account.login, "mona_acme");
+    assert_eq!(stored(&vault, 42).as_deref(), Some("synthetic-pat"));
+}
+
 #[test]
 fn connect_token_refuses_empty_malformed_invalid_tokens_and_a_closed_vault() {
     let api = FakeApi::default().user(42, "octo-cat");
@@ -179,10 +189,29 @@ fn local_accounts_marks_the_connected_login() {
 
 #[test]
 fn logins_follow_github_rules() {
-    for good in ["a", "octo-cat", "A1", &"x".repeat(39)] {
+    for good in [
+        "a",
+        "octo-cat",
+        "A1",
+        "mona_acme",
+        "mona-lisa_ACME1",
+        &"x".repeat(39),
+    ] {
         assert!(valid_login(good), "{good}");
     }
-    for bad in ["", "-a", "a-", "a_b", "a b", "ghp_x", &"x".repeat(40)] {
+    let bad = [
+        "",
+        "-a",
+        "a-",
+        "_a",
+        "a_",
+        "a__b",
+        "a_b_c",
+        "a b",
+        "ghp_x",
+        &"x".repeat(40),
+    ];
+    for bad in bad {
         assert!(!valid_login(bad), "{bad}");
     }
 }

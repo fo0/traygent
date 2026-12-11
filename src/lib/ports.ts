@@ -231,14 +231,14 @@ const SEPARATORS = /[\t\n\r ,;]+/;
  * Adds every entry of a typed or pasted text, separated by spaces, commas or
  * semicolons (`3000, 5173 8080:80`): all of them, normalized, or none and the
  * German reason of the first one that cannot be added. One entry behaves as
- * `addPort`.
+ * `addPort`, a stray separator (`3000,`) dropped; separators alone as typed.
  */
 export function addPorts(
   list: readonly string[],
   text: string,
 ): { list: string[]; problem: '' } | { list?: undefined; problem: string } {
   const entries = text.split(SEPARATORS).filter(Boolean);
-  if (entries.length < 2) return addPort(list, text);
+  if (entries.length < 2) return addPort(list, entries[0] ?? text);
   let next: string[] = [...list];
   for (const entry of entries) {
     const result = addPort(next, entry);

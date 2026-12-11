@@ -84,10 +84,11 @@
       else active = (current + step + items.length) % items.length;
     } else if (event.key === 'Enter') {
       // Typed text stays as typed (any model string is allowed): Enter picks
-      // only an option the arrow keys moved onto, else it starts.
+      // only an option the arrow keys moved onto, else it starts — once per
+      // press, never on a held key's repeats.
       event.preventDefault();
       if (expanded && current >= 0) pick(current);
-      else {
+      else if (!event.repeat) {
         open = false;
         onEnter?.();
       }

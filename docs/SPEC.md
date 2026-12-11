@@ -108,7 +108,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      in → warning colour and „Nicht angemeldet“ (tooltip and list). Starts at the agent's saved
      „Standard-Profil“, back to it after every start and agent change; a removed profile falls
      back to it. Sent only when it applies and is not `default`.
-   - Primary button „Starten“ bottom right; Enter starts. Missing CLI → button becomes
+   - Primary button „Starten“ bottom right; Enter starts — once per press: a held Enter's
+     repeats start nothing, in a field, on „Starten“ or on a closed chip. Missing CLI → button becomes
      „Installieren …“ (opens Settings → Agenten for that agent) — never a dead start. While
      blocked, the reason is the button's tooltip; a press shows it as an error line below the
      button until nothing blocks.
@@ -135,7 +136,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    warning colour) — each with its German label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
    starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“ —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
@@ -383,7 +384,8 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   Windows path → folder; `[http[s]://][www.]github.com/<owner>/<repo>[.git][/…|?…|#…]`
   (case-insensitive host, no whitespace), `git@github.com:<owner>/<repo>[.git]` or
   `<owner>/<repo>` (exactly one `/`) → repository; empty → nothing;
-  anything else → search. Owner: 1–39 of `A-Za-z0-9-`, no leading/trailing `-`; name: 1–100 of
+  anything else → search. Owner: 1–39 of `A-Za-z0-9-_`, no leading/trailing `-` or `_`, at most one
+  `_` (an Enterprise Managed User's `<name>_<shortcode>`; GitHub logins follow the same rule); name: 1–100 of
   `A-Za-z0-9._-`, not `.`/`..`, a `.git` suffix dropped. Test vectors: `fixtures/targets.json`.
 - A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
   kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed
@@ -563,7 +565,16 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
      removed and linked; a non-empty one first hands every entry „Standard“ lacks over
      (recursively, no file overwritten, links not followed, file times and the read-only flag
      kept), then moves to the backup and is linked. Each new link is checked; a link that failed
-     gives the profile its directory back (from the backup, or the removed empty one anew).
+     gives the profile its directory back (from the backup, or the removed empty one anew) and
+     then takes what this attempt handed over out of „Standard“ again, so the next sync starts
+     from the same state and a later link hands over what the session wrote since instead of
+     finding an early copy in its place: only a file this very attempt created, that still
+     holds the bytes it wrote (SHA-256) and whose source is back in the profile, and only a
+     directory it created that is empty — a file „Standard“ had before, a copy changed since
+     and a directory that got other content stay; a directory that could not be handed back
+     keeps its copies. An adoption that stops before the move does the same. A profile
+     prepared later in the same run whose link into that directory succeeded then hands over
+     from its backup what those copies stood in for (again no file overwritten).
      Errors: „<name>: Verknüpfung zeigt auf ein anderes Ziel“ (also a dangling link), „<name>:
      ist kein Ordner“, „<name>: ist im Standard-Profil kein Ordner“, „<name>: Verknüpfung konnte
      nicht angelegt werden“, „<name>: Inhalt konnte nicht übernommen werden“, „<name>: Zugriff
@@ -579,7 +590,9 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
      `HTTPS_PROXY` and `NO_PROXY` stay shared on purpose: they describe the machine's network,
      not an account. Own keys and variables never leave their file, never
      reach the base and never make two sides differ; `env` is shared only while it holds a shared
-     variable. Lists of strings below `permissions.` and `autoMode.` merge as sets: an item one
+     variable — and still merges variable by variable against the pair's base when one side
+     holds none any more or no `env` at all: a variable that side removed goes, one the other
+     side added or changed stays. Lists of strings below `permissions.` and `autoMode.` merge as sets: an item one
      side added stays, one a side removed since the base goes; „Standard“'s order, then the
      profile's new items. Each side becomes the merged shared part plus its own keys and
      variables, in its own key order at every depth (new keys appended); an `env` object it had

@@ -3,7 +3,8 @@
 //! needed), a symbolic link elsewhere.
 use super::files::{problem, Backup, ACCESS_FAILED};
 use crate::detect::{Host, Runner, SystemRunner};
-use std::io;
+use sha2::{Digest, Sha256};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -180,9 +181,85 @@ pub fn inspect(link: &Path, target: &Path) -> io::Result<Found> {
     })
 }
 
-/// Copies every entry of `from` that `into` lacks, recursively. An existing file is never
-/// overwritten, a link is never followed (it stays in the backup with the rest).
-pub(crate) fn copy_missing(from: &Path, into: &Path) -> io::Result<()> {
+/// What one adoption created in the default home, so that an attempt whose link fails can
+/// take exactly that out again ([`Copied::take_back`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copied {
+    /// Per copied file: its source in the profile, the copy, the SHA-256 of the bytes written.
+    files: Vec<(PathBuf, PathBuf, [u8; 32])>,
+    /// The directories created, a parent before its children.
+    dirs: Vec<PathBuf>,
+}
+
+impl Copied {
+    /// Removes this attempt's copies from the default home: a copy goes only while it still
+    /// holds the very bytes the attempt wrote and its source is a file in the profile, so
+    /// the content never has fewer homes than before the attempt. A file that was there
+    /// before is not in the list; one somebody changed since stays, as does one that cannot
+    /// be read or removed. Then the directories the attempt created, the empty ones only
+    /// (`remove_dir` removes nothing else). Left in place, a copy would win over the
+    /// profile's newer file once the link works: an existing file is never overwritten.
+    fn take_back(&self) {
+        let is_file =
+            |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file());
+        for (source, copy, written) in self.files.iter().rev() {
+            let untouched = || digest(copy).is_ok_and(|now| now == *written);
+            if is_file(source) && is_file(copy) && untouched() {
+                remove_copy(copy);
+            }
+        }
+        for dir in self.dirs.iter().rev() {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+}
+
+/// Removes a file this run copied. A read-only copy (git pack files) that Windows refuses
+/// to delete is made writable for the second try and gets its flag back should that fail.
+fn remove_copy(copy: &Path) {
+    let removed = std::fs::remove_file(copy);
+    #[cfg(windows)]
+    if let (Err(_), Ok(meta)) = (&removed, std::fs::metadata(copy)) {
+        if meta.permissions().readonly() {
+            let mut writable = meta.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            writable.set_readonly(false);
+            let _ = std::fs::set_permissions(copy, writable);
+            if std::fs::remove_file(copy).is_err() {
+                let _ = std::fs::set_permissions(copy, meta.permissions());
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = removed;
+}
+
+/// Reads `from` to its end into `into` (when given); the SHA-256 of what was read.
+fn pour(from: &mut std::fs::File, mut into: Option<&mut std::fs::File>) -> io::Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        let count = match from.read(&mut buffer) {
+            Ok(0) => return Ok(hash.finalize().into()),
+            Ok(count) => count,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        if let Some(into) = into.as_mut() {
+            into.write_all(&buffer[..count])?;
+        }
+        hash.update(&buffer[..count]);
+    }
+}
+
+fn digest(path: &Path) -> io::Result<[u8; 32]> {
+    pour(&mut std::fs::File::open(path)?, None)
+}
+
+/// Copies every entry of `from` that `into` lacks, recursively, and notes in `copied` what
+/// it created. An existing file is never overwritten, a link is never followed (it stays in
+/// the backup with the rest).
+pub(crate) fn copy_missing(from: &Path, into: &Path, copied: &mut Copied) -> io::Result<()> {
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let kind = entry.file_type()?;
@@ -199,13 +276,15 @@ pub(crate) fn copy_missing(from: &Path, into: &Path) -> io::Result<()> {
             match existing {
                 None => {
                     std::fs::create_dir(&dest)?;
-                    copy_missing(&source, &dest)?;
+                    copied.dirs.push(dest.clone());
+                    copy_missing(&source, &dest, copied)?;
                 }
-                Some(meta) if meta.is_dir() => copy_missing(&source, &dest)?,
+                Some(meta) if meta.is_dir() => copy_missing(&source, &dest, copied)?,
                 Some(_) => {}
             }
         } else if kind.is_file() && existing.is_none() {
-            copy_new(&source, &dest)?;
+            let written = copy_new(&source, &dest)?;
+            copied.files.push((source, dest, written));
         }
     }
     Ok(())
@@ -214,8 +293,9 @@ pub(crate) fn copy_missing(from: &Path, into: &Path) -> io::Result<()> {
 /// Copies to a temp name beside `dest`, keeps the file time (session lists sort by it) and
 /// the read-only flag (git pack files in `plugins`), then renames into place. The temp file
 /// is written through one handle and stays writable until it has its name, so neither the
-/// time step nor a cleanup trips over a read-only copy.
-pub(crate) fn copy_new(source: &Path, dest: &Path) -> io::Result<()> {
+/// time step nor a cleanup trips over a read-only copy. Returns the SHA-256 of the bytes
+/// written.
+pub(crate) fn copy_new(source: &Path, dest: &Path) -> io::Result<[u8; 32]> {
     let mut temp_name = std::ffi::OsString::from(".traygent-tmp-");
     temp_name.push(std::process::id().to_string());
     temp_name.push("-");
@@ -225,21 +305,22 @@ pub(crate) fn copy_new(source: &Path, dest: &Path) -> io::Result<()> {
     let copied = (|| {
         let mut from = std::fs::File::open(source)?;
         let mut into = std::fs::File::create(&temp)?;
-        io::copy(&mut from, &mut into)?;
+        let written = pour(&mut from, Some(&mut into))?;
         // Best effort: a file system without settable times still gets the content.
         if let Ok(modified) = meta.modified() {
             let _ = into.set_modified(modified);
         }
         into.sync_all()?;
         drop(into);
-        std::fs::rename(&temp, dest)
+        std::fs::rename(&temp, dest)?;
+        Ok(written)
     })();
     match copied {
-        Ok(()) => {
+        Ok(written) => {
             if meta.permissions().readonly() {
                 let _ = std::fs::set_permissions(dest, meta.permissions());
             }
-            Ok(())
+            Ok(written)
         }
         Err(error) => {
             let _ = std::fs::remove_file(&temp);
@@ -256,28 +337,56 @@ pub struct Pending {
     moved: Option<PathBuf>,
     /// An empty directory was removed.
     removed: bool,
+    /// What the moved directory handed over to the default home.
+    copied: Copied,
 }
 
 impl Pending {
     /// The link could not be created: the profile gets its own directory back, so the CLI
     /// finds its data and the next sync starts from the same state instead of adopting (and
-    /// backing up) a directory the CLI made anew.
+    /// backing up) a directory the CLI made anew. Once the directory is back, the copies
+    /// this attempt put into the default home go too ([`Copied::take_back`]): the session
+    /// writes on in the profile, and a later link must hand over those files, not find the
+    /// early copies in their place. A directory that could not be handed back keeps them:
+    /// they are then what the profile's link will show.
     pub fn undo(&self, backup: &mut Backup) {
         if std::fs::symlink_metadata(&self.link.link).is_ok() {
             return;
         }
         if let Some(slot) = &self.moved {
-            let _ = backup.give_back(slot, &self.link.link);
+            if backup.give_back(slot, &self.link.link).is_ok() {
+                self.copied.take_back();
+            }
         } else if self.removed {
             let _ = std::fs::create_dir(&self.link.link);
         }
+    }
+
+    /// After the attempt `failed` took its copies back: a profile prepared after it in the
+    /// same run, into the same directory and now linked, did not hand over the files those
+    /// copies stood in for. It does so now, from its backup, as if the failed attempt had
+    /// never been there (again: nothing is overwritten).
+    pub fn adopt_again(&self, name: &str, failed: &Pending) -> Result<(), String> {
+        let Some(slot) = self
+            .moved
+            .as_ref()
+            .filter(|_| !failed.copied.files.is_empty())
+        else {
+            return Ok(());
+        };
+        if self.link.target != failed.link.target || verify(name, &self.link).is_err() {
+            return Ok(());
+        }
+        copy_missing(slot, &self.link.target, &mut Copied::default())
+            .map_err(|_| problem(name, ADOPT_FAILED))
     }
 }
 
 /// Makes room for the link of the shared directory `name` and says whether one is to be
 /// created: the default home's directory is created when missing; an empty directory in the
 /// profile is removed; a non-empty one first hands every entry the default home lacks over,
-/// then moves into the backup. A link is never touched — one that points elsewhere is an error.
+/// then moves into the backup (the [`Pending`] knows what was handed over, should the link
+/// fail). A link is never touched — one that points elsewhere is an error.
 pub fn prepare(
     name: &str,
     target: &Path,
@@ -297,17 +406,18 @@ pub fn prepare(
         }
         Err(_) => return Err(fail(ACCESS_FAILED)),
     }
-    let wanted = |moved: Option<PathBuf>, removed: bool| Pending {
+    let wanted = |moved: Option<PathBuf>, removed: bool, copied: Copied| Pending {
         link: Link {
             link: link.to_path_buf(),
             target: target.to_path_buf(),
         },
         moved,
         removed,
+        copied,
     };
     match inspect(link, target).map_err(|_| fail(ACCESS_FAILED))? {
         Found::Linked => Ok(None),
-        Found::Missing => Ok(Some(wanted(None, false))),
+        Found::Missing => Ok(Some(wanted(None, false, Copied::default()))),
         Found::Elsewhere => Err(fail(ELSEWHERE)),
         Found::Other => Err(fail(NOT_A_DIR)),
         Found::Directory => {
@@ -322,12 +432,21 @@ pub fn prepare(
             if empty {
                 // `remove_dir` only ever removes an empty directory.
                 std::fs::remove_dir(link).map_err(|_| fail(ACCESS_FAILED))?;
-                return Ok(Some(wanted(None, true)));
+                return Ok(Some(wanted(None, true, Copied::default())));
             }
-            copy_missing(link, target).map_err(|_| fail(ADOPT_FAILED))?;
-            let slot = backup.slot(name).map_err(|_| fail(ADOPT_FAILED))?;
-            std::fs::rename(link, &slot).map_err(|_| fail(ADOPT_FAILED))?;
-            Ok(Some(wanted(Some(slot), false)))
+            // An adoption that stops here leaves the directory in the profile, so what it
+            // copied so far goes again: the next attempt starts from the same state.
+            let mut copied = Copied::default();
+            let moved = copy_missing(link, target, &mut copied)
+                .and_then(|()| backup.slot(name))
+                .and_then(|slot| std::fs::rename(link, &slot).map(|()| slot));
+            match moved {
+                Ok(slot) => Ok(Some(wanted(Some(slot), false, copied))),
+                Err(_) => {
+                    copied.take_back();
+                    Err(fail(ADOPT_FAILED))
+                }
+            }
         }
     }
 }

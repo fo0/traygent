@@ -217,6 +217,44 @@ fn the_debug_login_terminal_signs_a_profile_in_and_stays_open() {
     );
 }
 
+/// BUG-10: a saved profile label may hold `"`, no native argv element may (ADR-0003); the
+/// script keeps the label as it is.
+#[test]
+fn a_profile_label_with_a_double_quote_never_reaches_the_argv() {
+    let login = |settings: &AppSettings| {
+        login_plan(
+            AgentId::Claude,
+            r#"Team "A""#,
+            settings,
+            &in_profile(TEAM_DIR),
+            r"C:\Users\max",
+        )
+        .unwrap()
+    };
+    let tab = login(&AppSettings::default());
+    let console = login(&console());
+    assert_eq!(tab.terminal, TerminalId::WindowsTerminal);
+    assert_eq!(console.terminal, TerminalId::Console);
+    let title = tab.args.iter().position(|arg| arg == "--title").unwrap();
+    assert_eq!(
+        tab.args[title + 1],
+        "Claude Code · Team \u{FF02}A\u{FF02} anmelden"
+    );
+    for plan in [tab, console] {
+        assert!(
+            plan.args
+                .iter()
+                .all(|arg| !arg.is_empty() && !arg.contains('"')),
+            "{:?}",
+            plan.args
+        );
+        assert_eq!(
+            statements(&plan)[0],
+            r#"$Host.UI.RawUI.WindowTitle='Claude Code · Team "A" anmelden'"#
+        );
+    }
+}
+
 #[test]
 fn the_hidden_login_runs_the_same_call_and_exits_with_the_clis_code() {
     let hidden =

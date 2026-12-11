@@ -46,7 +46,7 @@ Versions seen: Claude Code npm `2.1.317`; OpenCode `@opencode/cli` `2.2.5` (`lat
    Windows Terminal process whose env is not Traygent's (UNVERIFIED for current WT). Set env _inside_ the PS script.
 5. **Working dir:** none of the four CLIs needs a cwd flag locally —
    `Set-Location -LiteralPath '<folder>' -ErrorAction Stop` in the script (and `wt new-tab -d '<folder>'`, left out
-   when the folder contains `;` or `%`, which wt would split at or expand; the tab title gets `,` and `％` instead,
+   when the folder contains `;` or `%`, which wt would split at or expand; the tab title gets `,` and `％` instead (and `＂` for a `"` of a profile name),
    and `--suppressApplicationTitle` keeps the CLI from replacing it). `-ErrorAction Stop` ends the script
    when the folder is gone, so with `-NoExit` the user lands at a prompt instead of an agent in the wrong folder
    (UNVERIFIED on Windows). Folders are absolute; device (`\\?\`, `\\.\`) and alternate-stream forms (a `:` after
