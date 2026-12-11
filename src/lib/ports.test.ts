@@ -25,14 +25,18 @@ describe('port grammar and normalization', () => {
     expect(normalizePort('  5173 ')).toBe('127.0.0.1:5173:5173');
     expect(presetPort(3000)).toBe('127.0.0.1:3000:3000');
   });
-  it('binds HOST:CONTAINER to 127.0.0.1', () => {
-    expect(normalizePort('8080:80')).toBe('127.0.0.1:8080:80');
-  });
-  it('keeps an explicit IPv4', () => {
-    expect(normalizePort('0.0.0.0:3000:3000')).toBe('0.0.0.0:3000:3000');
-    expect(normalizePort('192.168.1.20:8443:443')).toBe(
-      '192.168.1.20:8443:443',
-    );
+  it.each([
+    ['binds HOST:CONTAINER to 127.0.0.1', [['8080:80', '127.0.0.1:8080:80']]],
+    [
+      'keeps an explicit IPv4',
+      [
+        ['0.0.0.0:3000:3000', '0.0.0.0:3000:3000'],
+        ['192.168.1.20:8443:443', '192.168.1.20:8443:443'],
+      ],
+    ],
+  ] as const)('%s', (_name, cases) => {
+    for (const [raw, expected] of cases)
+      expect(normalizePort(raw)).toBe(expected);
   });
   it('takes ranges of equal length', () => {
     expect(normalizePort('8000-8002')).toBe('127.0.0.1:8000-8002:8000-8002');

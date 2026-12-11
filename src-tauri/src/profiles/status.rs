@@ -1,5 +1,6 @@
 //! What the panel shows about each profile: its directory, whether it is signed in, the
 //! account and plan the CLI recorded and the last sync.
+use super::state::MAX_STATE_BYTES;
 use super::sync::read_marker;
 use super::{recipe, Homes};
 use crate::models::{
@@ -9,8 +10,6 @@ use std::collections::HashMap;
 use std::path::Path;
 
 const MAX_TEXT_CHARS: usize = 128;
-/// A state file beyond this is not read for the account.
-const MAX_STATE_BYTES: u64 = 64 * 1024 * 1024;
 /// A credentials file beyond this is not parsed; the sign-in then rests on its size alone.
 const MAX_CREDENTIALS_BYTES: u64 = 1024 * 1024;
 

@@ -16,7 +16,6 @@ const QUOTA_REFRESH_MINUTES: std::ops::RangeInclusive<u32> = 1..=60;
 const MAX_MODEL_CHARS: usize = 128;
 const MAX_EXTRA_ARGS_CHARS: usize = 1000;
 const MAX_IMAGE_CHARS: usize = 255;
-const WSL_SOON: &str = "WSL ist noch nicht verfügbar.";
 const NO_ENVIRONMENT: &str = "Mindestens eine Umgebung muss aktiv sein.";
 const DEFAULT_ENV_OFF: &str = "Die Standard-Umgebung ist deaktiviert.";
 /// Characters cmd.exe re-parses when a `.cmd` shim forwards its arguments (BatBadBut class);
@@ -198,7 +197,7 @@ pub fn sanitize(settings: AppSettings) -> AppSettings {
 
 pub fn validate(settings: &AppSettings) -> Result<(), String> {
     if settings.default_env == EnvId::Wsl {
-        return Err(WSL_SOON.into());
+        return Err(launch::WSL_SOON.into());
     }
     validate_environments(&settings.environments, settings.default_env)?;
     shown_agents::validate(settings)?;
@@ -225,7 +224,7 @@ pub fn validate_environments(list: &[EnvId], default_env: EnvId) -> Result<(), S
         return Err(NO_ENVIRONMENT.into());
     }
     if !list.iter().copied().any(can_start) {
-        return Err(WSL_SOON.into());
+        return Err(launch::WSL_SOON.into());
     }
     if !list.contains(&default_env) {
         return Err(DEFAULT_ENV_OFF.into());

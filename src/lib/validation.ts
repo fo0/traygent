@@ -9,14 +9,11 @@ import { DOCKER_ONLY, portListProblem } from './ports';
 import { agentShare, shareProblems } from './profileShare';
 import { agentsProblem } from './shownAgents';
 import { validQuotaRefresh } from './quotaTypes';
-import { DEFAULT_PROFILE, profilesProblem } from './profiles';
+import { CONTROL, DEFAULT_PROFILE, profilesProblem } from './profiles';
 import type { AgentId, AppSettings, LaunchRequest } from './types';
 
 export { portListProblem } from './ports';
 
-/** Unicode control characters (Rust `char::is_control`: C0, DEL and C1). */
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 /** ASCII quotes, the backtick and the typographic quotes PowerShell also reads as quotes. */
 const QUOTES = /["'`‘’‚‛“”„]/;
 /**
