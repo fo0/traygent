@@ -113,8 +113,9 @@ export class SettingsDraft {
     if (problem) return problem;
     const profile = { id: profileId(label), label };
     const stored = this.saved.profiles?.[agent] ?? [];
-    if (stored.some((item) => item.id === profile.id)) {
-      this.#restore(agent, profile);
+    const kept = stored.find((item) => item.id === profile.id);
+    if (kept) {
+      this.#restore(agent, { ...kept, label });
       return '';
     }
     // Only a staged removal or rename hides a clash with the baseline.
@@ -149,8 +150,8 @@ export class SettingsDraft {
   }
 
   /**
-   * Undoes a staged removal: back at its saved place, with the typed name,
-   * and the saved default again when it was this one.
+   * Undoes a staged removal: the saved entry, mark included, at its saved
+   * place with the typed name; the saved default too when it was this one.
    */
   #restore(agent: AgentId, profile: AgentProfile) {
     const order = (this.saved.profiles?.[agent] ?? []).map((item) => item.id);
