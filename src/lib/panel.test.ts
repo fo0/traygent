@@ -298,6 +298,26 @@ describe('Panel', () => {
     expect(panel.notices.get(`recent:${removed.id}`)).toBeUndefined();
   });
 
+  it('undoes the newest removal still offered, one per call', async () => {
+    const restoreRecent = vi.fn(async () => snapshot());
+    const panel = panelWith({ restoreRecent });
+    expect(panel.undoRemoval()).toBe(false);
+    panel.accept(snapshot());
+    const [first, second] = panel.snapshot!.recents;
+    await panel.removeRecent(first!);
+    panel.accept(snapshot());
+    await panel.removeRecent(second!);
+    panel.showNotice('Gespeichert.', 'subtle');
+    expect(panel.undoRemoval()).toBe(true);
+    await vi.waitFor(() => expect(restoreRecent).toHaveBeenCalledWith(second));
+    expect(panel.notices.get(`recent:${second!.id}`)).toBeUndefined();
+    expect(panel.notices.get(`recent:${first!.id}`)).toBeDefined();
+    expect(panel.undoRemoval()).toBe(true);
+    await vi.waitFor(() => expect(restoreRecent).toHaveBeenCalledWith(first));
+    expect(panel.undoRemoval()).toBe(false);
+    expect(restoreRecent).toHaveBeenCalledTimes(2);
+  });
+
   it('copies a folder path and says so, or says the copy failed', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => {});
     vi.stubGlobal('navigator', { clipboard: { writeText } });

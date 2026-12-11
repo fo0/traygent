@@ -32,7 +32,8 @@ export const installNote = (demo: boolean) =>
   demo
     ? 'Demo: kein Terminal geöffnet.'
     : 'Installation gestartet – danach aktualisieren (F5).';
-const removedKey = (id: string) => `recent:${id}`;
+const REMOVED_PREFIX = 'recent:';
+const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
 
 /**
  * Panel data and every mutation. Dialogs keep only their form state, so
@@ -220,6 +221,18 @@ export class Panel {
     } catch (cause) {
       this.showNotice(errorMessage(cause), 'danger');
     }
+  }
+
+  /**
+   * Ctrl+Z: runs the newest „Rückgängig“ of a removal still on screen;
+   * returns whether one was offered.
+   */
+  undoRemoval() {
+    const notice = [...this.notices.items]
+      .reverse()
+      .find((item) => item.key.startsWith(REMOVED_PREFIX));
+    notice?.action?.run();
+    return !!notice?.action;
   }
 
   async restoreRecent(recent: RecentSession) {

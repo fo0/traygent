@@ -1,6 +1,8 @@
 export type Shortcut =
   | { kind: 'refresh' }
   | { kind: 'folder' }
+  | { kind: 'settings' }
+  | { kind: 'undo' }
   | { kind: 'workspace'; index: number }
   | { kind: 'escape' };
 
@@ -20,6 +22,16 @@ export interface ShortcutActions {
    */
   folder: () => boolean;
   /**
+   * Ctrl+, : opens „Einstellungen“ as its gear button would; returns whether
+   * the settings could open (they wait for the first snapshot).
+   */
+  settings: () => boolean;
+  /**
+   * Ctrl+Z outside a text field: runs the newest „Rückgängig“ still offered;
+   * returns whether there was one.
+   */
+  undo: () => boolean;
+  /**
    * Ctrl+1 … Ctrl+9: starts the „Workspaces“ row at `index` (0-based) as a
    * press on it would; returns whether that row exists.
    */
@@ -37,6 +49,13 @@ function isLetter(event: KeyPress, letter: string) {
   return /^[a-z]$/.test(key)
     ? key === letter
     : event.code === `Key${letter.toUpperCase()}`;
+}
+
+/** The comma by its key; non-Latin layouts fall back to the physical key. */
+function isComma(event: KeyPress) {
+  return /^[\x21-\x7e]$/.test(event.key)
+    ? event.key === ','
+    : event.code === 'Comma';
 }
 
 /** A digit 1–9 by its key; other layouts fall back to the physical key. */
@@ -69,10 +88,27 @@ export function shortcutFor(event: KeyPress): Shortcut | null {
     return { kind: 'refresh' };
   if (command && !event.shiftKey && isLetter(event, 'l'))
     return { kind: 'folder' };
+  if (command && !event.shiftKey && isComma(event)) return { kind: 'settings' };
+  if (command && !event.shiftKey && isLetter(event, 'z'))
+    return { kind: 'undo' };
   const number = command && !event.shiftKey ? digit(event) : null;
   if (number) return { kind: 'workspace', index: number - 1 };
   if (!command && event.key === 'Escape') return { kind: 'escape' };
   return null;
+}
+
+/** Input types without text, so without an undo of their own. */
+const NO_TEXT = ['button', 'checkbox', 'radio', 'range', 'color', 'file'];
+
+/** A field with its own Ctrl+Z: text inputs, text areas, editable content. */
+function editsText(target: EventTarget | null) {
+  if (!target || !('tagName' in target)) return false;
+  const node = target as HTMLElement;
+  if (node.isContentEditable || node.tagName === 'TEXTAREA') return true;
+  return (
+    node.tagName === 'INPUT' &&
+    !NO_TEXT.includes((node as HTMLInputElement).type)
+  );
 }
 
 /**
@@ -97,10 +133,17 @@ export function createShortcuts(actions: ShortcutActions) {
       event.preventDefault();
       return;
     }
+    // A text field keeps its own undo; a held Ctrl+Z restores one entry.
+    if (shortcut.kind === 'undo' && (editsText(event.target) || event.repeat))
+      return;
     if (handled || event.isComposing || actions.blocked()) return;
     if (shortcut.kind === 'refresh') actions.refresh();
     else if (shortcut.kind === 'folder') {
       if (actions.folder()) event.preventDefault();
+    } else if (shortcut.kind === 'settings') {
+      if (actions.settings()) event.preventDefault();
+    } else if (shortcut.kind === 'undo') {
+      if (actions.undo()) event.preventDefault();
     } else if (shortcut.kind === 'workspace') {
       if (actions.workspace(shortcut.index)) event.preventDefault();
     } else if (actions.escape(event.target)) event.preventDefault();
