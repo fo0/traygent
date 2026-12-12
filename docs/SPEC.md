@@ -41,9 +41,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    - The agent row lists only the agents shown in Settings → Umgebung („Agenten“), in catalog
      order; it stays with a single one, as its tile carries the quota. The selected agent is
      always a shown one: a saved change that hides it switches to the default agent (its saved
-     options and default profile); „In Composer übernehmen“ of a recent whose agent is hidden
-     takes folder, environment and ports from it but the shown fallback agent with that agent's
-     saved defaults. Hidden agents get no quota read
+     options and default profile). Hidden agents get no quota read
      ([ADR-0016](adr/0016-persisted-agent-visibility.md)).
    - The selected agent shows its name and environment status on the left. „Stand hh:mm“ on the
      right is the oldest successful quota read among its shown profiles. Hovering over it shows
@@ -87,9 +85,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      (`C:\Projekte\app oder owner/repo`), never a pre-filled folder.
    - Env segmented control with icons: Lokal (monitor) · Docker (container/whale) · WSL (disabled,
      „bald“) — only the environments shown in Settings → Umgebung („Umgebungen“). With a single
-     one the row is hidden and that one is used. A hidden environment (the saved default, a
-     recent taken over with „In Composer übernehmen“) falls back to the first shown one that
-     starts sessions.
+     one the row is hidden and that one is used. A hidden saved default environment falls back to
+     the first shown one that starts sessions.
    - Compact option chips for the selected agent: Modell (dropdown, or for agents with free
      model strings an editable combobox whose list opens unfiltered and filters only while
      typing), Denken (thinking/effort dropdown led by signal bars of the chosen level, hidden
@@ -135,28 +132,32 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    agent sends one, „Profil wechseln“ (#119, below), the permission icon (bypass a bolt in the
    warning colour) — each with its German label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
-   starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (Bearbeiten …, Ordner öffnen,
+   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
    „Ports“ popover, the folder suggestions). Hiding an environment is a display preference, not
    a ban: its recents keep their environment and ▶ restarts them unchanged. „Bearbeiten …“
-   (#3) opens a staged dialog with the row's agent (when more than one shown agent supports this
-   row's environment; switching loads the target agent's saved defaults and default profile),
+   (#3) opens a staged dialog with the workspace's host folder path (with a 1-click „Ordner
+   öffnen“ icon button), environment switcher (`Lokal` / `Docker` when more than one shown
+   non-WSL environment is supported by the selected agent; switching `Lokal → Docker` pre-fills
+   saved Docker default ports and socket, switching `Docker → Lokal` hides and clears them on
+   save), agent (when more than one shown agent supports the chosen environment; switching loads
+   the target agent's saved defaults and default profile),
    model, thinking level, permission, extra
-   arguments, (Docker) ports and (an agent with at least one extra profile or an entry
-   that still stores one, #37) „Profil“ — „Standard“ and the agent's profiles; a stored profile
-   removed since shows as „Standard“, and saving stores that. „Speichern“ (or Ctrl+S) stores them on the entry without a start
-   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and deduplicating any colliding `(folder, agent, env)` entry when the agent changed), the next ▶
+   arguments, (Docker) ports, Docker socket toggle and (an agent with at least one extra profile
+   or an entry that still stores one, #37) „Profil“ — „Standard“ and the agent's profiles; a
+   stored profile removed since shows as „Standard“, and saving stores that. „Speichern“ (or
+   Ctrl+S) stores them on the entry without a start
+   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and deduplicating any colliding `(folder, agent, env)` entry when the agent or environment changed), the next ▶
    sends them. The profile follows the start rule (_Profiles_): absent, blank or `default`
    store none; local and Docker entries retain a chosen profile. An id the agent does not list is refused („Profil nicht
-   gefunden.“). The environment and folder define the entry and are not editable.
+   gefunden.“). Only the folder defines the workspace's location and is not editable.
    A row's profile: ▶ restarts with it. One removed since never falls back to another (#61):
    the tile's mark turns into a warning „?“ named „Profil entfernt“, ▶ and its Ctrl+digit are
    blocked („Profil entfernt · in „Bearbeiten …“ ein anderes wählen“), and a start that slips
-   through is refused natively („Profil nicht gefunden.“); „In Composer übernehmen“ takes it
-   over, or the saved „Standard-Profil“ when it is gone. A start of the same folder with another profile updates the row's profile.
+   through is refused natively („Profil nicht gefunden.“). A start of the same folder with another profile updates the row's profile.
    „Profil wechseln“ (#119): an icon button (people icon, 24 px target in the 14 px column right
    before the permission; an empty slot elsewhere) exactly where „Bearbeiten …“ offers „Profil“
    (`rowProfile.ts → rowProfiles`, reusing `recentProfileItems`). Accessible name and tooltip
@@ -363,7 +364,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
 | `launch_session`                   | `{ request }`                                                                                    | `LaunchOutcome` (validates, opens terminal, records recent)                                 |
 | `remove_recent`                    | `{ id }`                                                                                         | `Snapshot`                                                                                  |
 | `restore_recent`                   | `{ recent }`                                                                                     | `Snapshot` (undo of remove)                                                                 |
-| `update_recent`                    | `{ id, options, ports, profile: string \| null, keepAgentModel, dockerSocket }`                  | `Snapshot` (edit, no start)                                                                 |
+| `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket }`      | `Snapshot` (edit, no start)                                                                 |
 | `pick_folder`                      | `{ initial?: string }`                                                                           | `string \| null` (native folder dialog)                                                     |
 | `install_agent`                    | `{ agent }`                                                                                      | `void` (opens a terminal running the catalog install command)                               |
 | `open_folder`                      | `{ path }`                                                                                       | `void` (Explorer)                                                                           |
@@ -409,8 +410,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual.
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
-  otherwise from the repository (clone into the current Klon-Ordner, ADR-0006), „In Composer
-  übernehmen“ puts `owner/name` into the field.
+  otherwise from the repository (clone into the current Klon-Ordner, ADR-0006).
 - Listing: `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100`,
   at most 10 pages, read at startup, after connecting, on `github_refresh_repos` and when the
   panel focuses the field with a listing older than 15 minutes (at most once per 15 minutes).

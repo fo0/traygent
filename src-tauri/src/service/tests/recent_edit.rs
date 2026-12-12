@@ -26,6 +26,7 @@ fn an_edited_recent_keeps_its_place_time_and_count_and_is_saved() {
         .update_recent(
             &older.id,
             AgentId::Claude,
+            EnvId::Docker,
             bypass(" opus "),
             vec![" 3000 ".into()],
             None,
@@ -54,6 +55,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
         service.update_recent(
             &local.id,
             AgentId::Claude,
+            EnvId::Local,
             LaunchOptions::default(),
             vec!["3000".into()],
             None,
@@ -66,6 +68,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
         .update_recent(
             &local.id,
             AgentId::Claude,
+            EnvId::Local,
             bypass("-p"),
             Vec::new(),
             None,
@@ -81,6 +84,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
         .update_recent(
             &local.id,
             AgentId::Claude,
+            EnvId::Local,
             quoted,
             Vec::new(),
             None,
@@ -92,6 +96,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
         service.update_recent(
             "unknown",
             AgentId::Claude,
+            EnvId::Local,
             LaunchOptions::default(),
             Vec::new(),
             None,
@@ -127,6 +132,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
             .update_recent(
                 &local.id,
                 AgentId::Claude,
+                EnvId::Local,
                 LaunchOptions::default(),
                 Vec::new(),
                 profile.map(Into::into),
@@ -156,6 +162,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
         .update_recent(
             &docker.id,
             AgentId::Claude,
+            EnvId::Docker,
             LaunchOptions::default(),
             Vec::new(),
             Some("team".into()),
@@ -184,6 +191,7 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
             service.update_recent(
                 id,
                 agent,
+                EnvId::Local,
                 bypass("opus"),
                 Vec::new(),
                 Some(profile.into()),
@@ -200,6 +208,7 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
         .update_recent(
             &codex.id,
             AgentId::Codex,
+            EnvId::Local,
             LaunchOptions::default(),
             Vec::new(),
             None,
@@ -220,6 +229,7 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
         .update_recent(
             &local.id,
             AgentId::Claude,
+            EnvId::Local,
             bypass("opus"),
             Vec::new(),
             None,
@@ -243,6 +253,7 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
         .update_recent(
             &local.id,
             AgentId::Claude,
+            EnvId::Local,
             bypass("opus"),
             Vec::new(),
             None,
@@ -269,6 +280,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
         .update_recent(
             &claude.id,
             AgentId::Antigravity,
+            EnvId::Local,
             bypass("google/gemini"),
             Vec::new(),
             None,
@@ -281,6 +293,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
         .update_recent(
             &claude.id,
             AgentId::Antigravity,
+            EnvId::Local,
             bypass("gemini-4-neon"),
             Vec::new(),
             None,
@@ -304,6 +317,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
         .update_recent(
             &second.id,
             AgentId::Antigravity,
+            EnvId::Local,
             LaunchOptions::default(),
             Vec::new(),
             None,
@@ -314,4 +328,103 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
     assert_eq!(snapshot.recents.len(), 1);
     assert_eq!(snapshot.recents[0].id, expected_id);
     assert_eq!(snapshot.recents[0].starts, second.starts);
+}
+
+#[test]
+fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects_wsl() {
+    let dir = TempDir::new("service-recents-switch-env");
+    let mut service = Service::open(&dir.0);
+    let local = service.record_launch(
+        &request(AgentId::Claude, EnvId::Local, r"C:\a"),
+        "2026-11-03T08:00:00Z".parse().unwrap(),
+    );
+    // WSL is refused and changes nothing.
+    assert_eq!(
+        service.update_recent(
+            &local.id,
+            AgentId::Claude,
+            EnvId::Wsl,
+            LaunchOptions::default(),
+            Vec::new(),
+            None,
+            false,
+            false,
+        ),
+        Err(crate::launch::WSL_SOON.into())
+    );
+    // Local -> Docker: updates id, env, ports and docker_socket.
+    let snapshot = service
+        .update_recent(
+            &local.id,
+            AgentId::Claude,
+            EnvId::Docker,
+            LaunchOptions::default(),
+            vec!["3000".into()],
+            None,
+            false,
+            true,
+        )
+        .unwrap();
+    let docker_id = crate::recents::recent_id(r"C:\a", AgentId::Claude, EnvId::Docker);
+    assert_eq!(snapshot.recents.len(), 1);
+    assert_eq!(snapshot.recents[0].id, docker_id);
+    assert_eq!(snapshot.recents[0].env, EnvId::Docker);
+    assert_eq!(snapshot.recents[0].ports, ["127.0.0.1:3000:3000"]);
+    assert!(snapshot.recents[0].docker_socket);
+
+    // Docker -> Local with non-empty ports is refused.
+    assert_eq!(
+        service.update_recent(
+            &docker_id,
+            AgentId::Claude,
+            EnvId::Local,
+            LaunchOptions::default(),
+            vec!["3000".into()],
+            None,
+            false,
+            false,
+        ),
+        Err(crate::ports::DOCKER_ONLY.into())
+    );
+
+    // Docker -> Local clears ports and docker_socket (even if socket=true was passed).
+    let snapshot = service
+        .update_recent(
+            &docker_id,
+            AgentId::Claude,
+            EnvId::Local,
+            LaunchOptions::default(),
+            Vec::new(),
+            None,
+            false,
+            true,
+        )
+        .unwrap();
+    let local_id = crate::recents::recent_id(r"C:\a", AgentId::Claude, EnvId::Local);
+    assert_eq!(snapshot.recents.len(), 1);
+    assert_eq!(snapshot.recents[0].id, local_id);
+    assert_eq!(snapshot.recents[0].env, EnvId::Local);
+    assert!(snapshot.recents[0].ports.is_empty());
+    assert!(!snapshot.recents[0].docker_socket);
+
+    // Collision: a Docker entry for the same folder switches to Local and deduplicates.
+    let docker = service.record_launch(
+        &request(AgentId::Claude, EnvId::Docker, r"C:\a"),
+        "2026-11-03T09:00:00Z".parse().unwrap(),
+    );
+    let snapshot = service
+        .update_recent(
+            &docker.id,
+            AgentId::Claude,
+            EnvId::Local,
+            LaunchOptions::default(),
+            Vec::new(),
+            None,
+            false,
+            false,
+        )
+        .unwrap();
+    assert_eq!(snapshot.recents.len(), 1);
+    assert_eq!(snapshot.recents[0].id, local_id);
+    assert_eq!(snapshot.recents[0].last_started_at, docker.last_started_at);
 }

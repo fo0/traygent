@@ -6,7 +6,7 @@
   import OptionFields from './OptionFields.svelte';
   import PortPicker from './PortPicker.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
-  import Segmented, { type Segment } from './Segmented.svelte';
+  import Segmented from './Segmented.svelte';
   import {
     AGENT_ICONS,
     catalogEntry,
@@ -18,16 +18,18 @@
   } from './agents';
   import { errorMessage } from './format';
   import { normalizePorts } from './ports';
+  import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
   import {
-    DEFAULT_PROFILE,
-    defaultProfile,
-    profilesApply,
-    recentProfileItems,
-  } from './profiles';
-  import { listedAgents, shownAgents } from './shownAgents';
+    MODEL_MODES,
+    editAgentChoices,
+    editEnvChoices,
+    resolvedEditProfile,
+    type ModelMode,
+  } from './recentEdit';
   import { isSaveShortcut } from './shortcuts';
   import type {
     AgentId,
+    EnvId,
     LaunchOptions,
     RecentSession,
     Snapshot,
@@ -39,23 +41,26 @@
     shimArgsProblem,
   } from './validation';
 
-  // „Bearbeiten …“ of a „Workspaces“ row: the options, ports and Docker
-  // socket (Docker), profile (when supported) and
-  // „Modell & Denken“ mode its ▶ sends. Staged like the settings;
-  // „Speichern“ stores them without a start.
+  // „Bearbeiten …“ of a „Workspaces“ row: agent, environment, options, ports
+  // and Docker socket (Docker), profile (when supported) and „Modell & Denken“
+  // mode its ▶ sends. Staged like the settings; „Speichern“ stores them without
+  // a start.
   let {
     snapshot,
     recent,
     returnFocus,
+    onOpenFolder,
     onSave,
     onClose,
   }: {
     snapshot: Snapshot;
     recent: RecentSession;
     returnFocus?: () => HTMLElement | null | undefined;
+    onOpenFolder: (path: string) => void;
     /** Rejects with the German message; the dialog then stays open. */
     onSave: (
       agent: AgentId,
+      env: EnvId,
       options: LaunchOptions,
       ports: string[],
       profile: string | undefined,
@@ -66,28 +71,22 @@
   } = $props();
 
   let agent = $state<AgentId>(untrack(() => recent.agent));
-  const agentChoices = $derived(
-    listedAgents(shownAgents(snapshot.settings.shownAgents), recent.agent)
-      .filter((id) =>
-        catalogEntry(snapshot, id)?.environments.includes(recent.env),
-      )
-      .map((id) => ({
-        id,
-        label: catalogEntry(snapshot, id)?.label ?? id,
-      })),
-  );
+  let env = $state<EnvId>(untrack(() => recent.env));
+  const agentChoices = $derived(editAgentChoices(snapshot, recent.agent, env));
+  const envChoices = $derived(editEnvChoices(snapshot, agent, recent.env));
   const entry = $derived(catalogEntry(snapshot, agent));
   const originalEntry = $derived(catalogEntry(snapshot, recent.agent));
-  const docker = $derived(recent.env === 'docker');
+  const docker = $derived(env === 'docker');
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
   let socket = $state(untrack(() => !!recent.dockerSocket));
+  let dockerInit = untrack(() => recent.env === 'docker');
   /** „Standard“ first; `[]` when the entry has no profile to choose. */
   const profiles = $derived(
     recentProfileItems(
       snapshot,
       agent,
-      recent.env,
+      env,
       agent === recent.agent ? recent.profile : undefined,
     ),
   );
@@ -100,41 +99,35 @@
         : DEFAULT_PROFILE;
     }),
   );
+
   function selectAgent(nextAgent: AgentId) {
     if (nextAgent === agent) return;
     agent = nextAgent;
-    if (nextAgent === recent.agent) {
-      options = { ...recent.options };
-      const items = recentProfileItems(
-        snapshot,
-        nextAgent,
-        recent.env,
-        recent.profile,
-      );
-      profile =
-        items.some((item) => item.id === recent.profile) && recent.profile
-          ? recent.profile
-          : DEFAULT_PROFILE;
-    } else {
-      options = { ...snapshot.settings.agents[nextAgent] };
-      profile = profilesApply(snapshot, nextAgent, recent.env)
-        ? defaultProfile(snapshot.settings, nextAgent)
-        : DEFAULT_PROFILE;
-    }
+    options =
+      nextAgent === recent.agent
+        ? { ...recent.options }
+        : { ...snapshot.settings.agents[nextAgent] };
+    profile = resolvedEditProfile(snapshot, recent, nextAgent, env);
   }
-  type ModelMode = 'traygent' | 'agent';
-  const MODES: Segment<ModelMode>[] = [
-    {
-      id: 'traygent',
-      label: 'Traygent',
-      hint: 'Jeder Start setzt Modell und Denkstufe von hier',
-    },
-    {
-      id: 'agent',
-      label: 'Agent',
-      hint: 'Ohne Modell und Denkstufe: der Agent nimmt, was er zuletzt nutzte',
-    },
-  ];
+
+  function selectEnv(nextEnv: EnvId) {
+    if (nextEnv === env) return;
+    env = nextEnv;
+    if (nextEnv === 'docker' && !dockerInit) {
+      dockerInit = true;
+      if (!ports.length) ports = [...snapshot.settings.docker.ports];
+      socket = snapshot.settings.docker.socket;
+    }
+    const items = recentProfileItems(
+      snapshot,
+      agent,
+      nextEnv,
+      agent === recent.agent ? recent.profile : undefined,
+    );
+    if (!items.some((item) => item.id === profile))
+      profile = resolvedEditProfile(snapshot, recent, agent, nextEnv);
+  }
+
   let mode = $state<ModelMode>(
     untrack(() => (recent.keepAgentModel ? 'agent' : 'traygent')),
   );
@@ -148,16 +141,19 @@
   /** As the row's ▶ checks them: an npm `.cmd` shim re-parses the arguments. */
   const args = $derived(
     argsProblem(options.extraArgs) ||
-      (shimStart(snapshot, agent, recent.env)
+      (shimStart(snapshot, agent, env)
         ? shimArgsProblem(options.extraArgs)
         : ''),
   );
   const effort = $derived(effortProblem(entry, options));
-  const portsProblem = $derived(launchPortsProblem({ env: recent.env, ports }));
+  const portsProblem = $derived(
+    launchPortsProblem({ env, ports: docker ? ports : [] }),
+  );
   const invalid = $derived(!!(model || args || effort || portsProblem));
   /** What „Speichern“ would store, compared with what the row has. */
   const next = $derived({
     agent,
+    env,
     options: sentOptions(entry, options),
     ports: docker ? normalizePorts(ports) : [],
     profile:
@@ -169,6 +165,7 @@
     JSON.stringify(next) !==
       JSON.stringify({
         agent: recent.agent,
+        env: recent.env,
         options: sentOptions(originalEntry, recent.options),
         ports: recent.ports,
         profile: recent.profile,
@@ -185,6 +182,7 @@
     try {
       await onSave(
         next.agent,
+        next.env,
         $state.snapshot(next.options),
         [...next.ports],
         next.profile,
@@ -210,7 +208,7 @@
 
 <Modal
   title={folderName(recent.folder)}
-  eyebrow={`${(entry?.label ?? agent).toUpperCase()} · ${envInfo(recent.env).label.toUpperCase()}`}
+  eyebrow={`${(entry?.label ?? agent).toUpperCase()} · ${envInfo(env).label.toUpperCase()}`}
   {returnFocus}
   closeDisabled={saving}
   onClose={() => !saving && onClose()}
@@ -234,6 +232,31 @@
           modelOff={keepAgentModel ? 'Modell & Denken vom Agent' : ''}
         >
           {#snippet lead()}
+            <span class="field-label" aria-hidden="true">Ordner</span>
+            <div class="field-cell recent-folder-row">
+              <span class="recent-folder-path mono" title={recent.folder}>
+                <bdi>{recent.folder}</bdi>
+              </span>
+              <button
+                type="button"
+                class="icon-button small"
+                aria-label="Ordner öffnen"
+                title={`Ordner öffnen: ${recent.folder}`}
+                onclick={() => onOpenFolder(recent.folder)}
+              >
+                <Icon name="external" size={14} />
+              </button>
+            </div>
+            {#if envChoices.length > 1}
+              <span class="field-label" aria-hidden="true">Umgebung</span>
+              <Segmented
+                name="recent-env"
+                label="Umgebung"
+                items={envChoices}
+                value={env}
+                onChange={selectEnv}
+              />
+            {/if}
             {#if agentChoices.length > 1}
               <label for="recent-agent">Agent</label>
               <div class="field-cell">
@@ -259,7 +282,7 @@
             <Segmented
               name="recent-model-mode"
               label="Modell & Denken"
-              items={MODES}
+              items={MODEL_MODES}
               value={mode}
               onChange={(value) => (mode = value)}
             />

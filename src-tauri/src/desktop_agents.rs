@@ -7,7 +7,7 @@ use traygent_core::detect::{self, Host, RealFs, SystemRunner};
 use traygent_core::launch::{self, LaunchPlan};
 use traygent_core::service::{self, DetectionEnd, Service};
 use traygent_core::{
-    spawn, AgentId, AppSettings, LaunchOptions, LaunchOutcome, LaunchRequest, PerAgent,
+    spawn, AgentId, AppSettings, EnvId, LaunchOptions, LaunchOutcome, LaunchRequest, PerAgent,
     RecentSession,
 };
 
@@ -187,6 +187,7 @@ pub async fn update_recent(
     app: AppHandle,
     id: String,
     agent: AgentId,
+    env: EnvId,
     options: LaunchOptions,
     ports: Vec<String>,
     profile: Option<String>,
@@ -197,6 +198,7 @@ pub async fn update_recent(
         service.update_recent(
             &id,
             agent,
+            env,
             options,
             ports,
             profile,

@@ -27,15 +27,17 @@ async function serve(page: Page) {
         if (index >= 0) {
           const current = snapshot.recents[index]!;
           const agent = args?.agent as AgentId;
-          const nextId = `${current.env}:${agent}:${current.folder.toLowerCase()}`;
+          const env = (args?.env as RecentSession['env']) ?? current.env;
+          const nextId = `${env}:${agent}:${current.folder.toLowerCase()}`;
           const updated: RecentSession = {
             ...current,
             id: nextId,
             agent,
+            env,
             options: args?.options as RecentSession['options'],
             ports: args?.ports as string[],
             keepAgentModel: !!args?.keepAgentModel,
-            dockerSocket: !!args?.dockerSocket && current.env === 'docker',
+            dockerSocket: !!args?.dockerSocket && env === 'docker',
           };
           if (args?.profile) updated.profile = args.profile as string;
           else delete (updated as Partial<RecentSession>).profile;

@@ -20,6 +20,7 @@ const nativeBridge: Bridge = {
   updateRecent: (
     id,
     agent,
+    env,
     options,
     ports,
     profile,
@@ -29,6 +30,7 @@ const nativeBridge: Bridge = {
     call('update_recent', {
       id,
       agent,
+      env,
       options,
       ports,
       profile: profile ?? null,

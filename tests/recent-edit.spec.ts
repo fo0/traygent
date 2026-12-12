@@ -206,6 +206,7 @@ for (const [name, stale] of STALE)
     expect(call?.args).toEqual({
       id: notes.id,
       agent: 'claude',
+      env: 'local',
       options: notes.options,
       ports: [],
       profile: null,
@@ -349,4 +350,34 @@ test('switches the workspace agent inside „Bearbeiten …“, loads its defaul
   await expect(
     page.getByRole('status').filter({ hasText: 'gestartet' }),
   ).toHaveCount(0);
+});
+
+test('switches a workspace between Lokal and Docker in „Bearbeiten …“ and shows its host folder', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const target = row(page, 'Notizen');
+  const dialog = await openEdit(page, 'Notizen');
+  await expect(dialog.locator('.recent-folder-path')).toHaveText(/Notizen$/);
+  await expect(
+    dialog.getByRole('button', { name: 'Ordner öffnen' }),
+  ).toBeVisible();
+  await expect(dialog.locator('.eyebrow')).toHaveText('CLAUDE CODE · LOKAL');
+  await dialog.getByRole('radio', { name: 'Docker' }).check();
+  await expect(dialog.locator('.eyebrow')).toHaveText('CLAUDE CODE · DOCKER');
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Docker-Socket durchreichen' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(target.getByRole('img', { name: 'Docker' })).toBeVisible();
+  // Switching back to Lokal hides Docker fields and saves cleanly.
+  const backDialog = await openEdit(page, 'Notizen');
+  await backDialog.getByRole('radio', { name: 'Lokal' }).check();
+  await expect(
+    backDialog.getByRole('checkbox', { name: 'Docker-Socket durchreichen' }),
+  ).toHaveCount(0);
+  await backDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(backDialog).toBeHidden();
+  await expect(target.getByRole('img', { name: 'Lokal' })).toBeVisible();
 });

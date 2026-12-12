@@ -50,11 +50,12 @@ fn an_edit_stores_the_socket_for_docker_rows_only() {
     let docker =
         service.record_launch(&request(AgentId::Codex, EnvId::Docker, r"C:\a"), Utc::now());
     let local = service.record_launch(&request(AgentId::Codex, EnvId::Local, r"C:\b"), Utc::now());
-    let edit = |service: &mut Service, id: &str, socket: bool| {
+    let edit = |service: &mut Service, id: &str, env: EnvId, socket: bool| {
         let snapshot = service
             .update_recent(
                 id,
                 AgentId::Codex,
+                env,
                 LaunchOptions::default(),
                 Vec::new(),
                 None,
@@ -65,7 +66,7 @@ fn an_edit_stores_the_socket_for_docker_rows_only() {
         let recent = snapshot.recents.iter().find(|r| r.id == id).unwrap();
         recent.docker_socket
     };
-    assert!(edit(&mut service, &docker.id, true));
+    assert!(edit(&mut service, &docker.id, EnvId::Docker, true));
     let saved = Service::open(&dir.0).snapshot().recents;
     assert!(
         saved
@@ -74,9 +75,9 @@ fn an_edit_stores_the_socket_for_docker_rows_only() {
             .unwrap()
             .docker_socket
     );
-    assert!(!edit(&mut service, &docker.id, false));
+    assert!(!edit(&mut service, &docker.id, EnvId::Docker, false));
     assert!(
-        !edit(&mut service, &local.id, true),
+        !edit(&mut service, &local.id, EnvId::Local, true),
         "ignored outside Docker"
     );
 }

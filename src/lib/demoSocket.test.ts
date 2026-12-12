@@ -52,12 +52,13 @@ describe('demo Docker socket', () => {
     const docker = before.find((r) => r.env === 'docker' && !r.dockerSocket)!;
     const local = before.find((r) => r.env === 'local')!;
     const edit = async (id: string, socket: boolean) => {
-      const { agent, options, ports, profile } = before.find(
+      const { agent, env, options, ports, profile } = before.find(
         (r) => r.id === id,
       )!;
       const { recents } = await bridge.updateRecent(
         id,
         agent,
+        env,
         options,
         ports,
         profile,

@@ -206,6 +206,7 @@ describe('demo bridge', () => {
           bridge.updateRecent(
             recent.id,
             recent.agent,
+            recent.env,
             recent.options,
             [],
             recent.profile,
@@ -264,6 +265,7 @@ describe('demo bridge', () => {
     const after = await bridge.updateRecent(
       docker.id,
       docker.agent,
+      docker.env,
       options,
       [' 3000 '],
       undefined,
@@ -280,6 +282,7 @@ describe('demo bridge', () => {
       bridge.updateRecent(
         local.id,
         local.agent,
+        local.env,
         local.options,
         ['3000'],
         local.profile,
@@ -291,6 +294,7 @@ describe('demo bridge', () => {
       bridge.updateRecent(
         local.id,
         local.agent,
+        local.env,
         { ...local.options, extraArgs: '"x"' },
         [],
         local.profile,
@@ -302,6 +306,7 @@ describe('demo bridge', () => {
       bridge.updateRecent(
         local.id,
         local.agent,
+        local.env,
         { ...local.options, effort: 'turbo' },
         [],
         local.profile,
@@ -311,8 +316,21 @@ describe('demo bridge', () => {
     ).rejects.toThrow('Unbekannte Denkstufe für Claude Code.');
     await expect(
       bridge.updateRecent(
+        local.id,
+        local.agent,
+        'wsl',
+        local.options,
+        [],
+        local.profile,
+        false,
+        false,
+      ),
+    ).rejects.toThrow('WSL ist noch nicht verfügbar.');
+    await expect(
+      bridge.updateRecent(
         'weg',
         local.agent,
+        local.env,
         local.options,
         [],
         undefined,
@@ -320,6 +338,43 @@ describe('demo bridge', () => {
         false,
       ),
     ).rejects.toThrow('Dieser Workspace steht nicht mehr in „Workspaces“.');
+  });
+
+  it('switches a recent between Lokal and Docker', async () => {
+    const bridge = createDemoBridge(0);
+    const local = (await bridge.snapshot()).recents.find(
+      (r) => r.env === 'local',
+    )!;
+    const dockerized = await bridge.updateRecent(
+      local.id,
+      local.agent,
+      'docker',
+      local.options,
+      ['3000'],
+      local.profile,
+      false,
+      true,
+    );
+    const inDocker = dockerized.recents.find(
+      (r) => r.folder === local.folder && r.env === 'docker',
+    )!;
+    expect(inDocker.ports).toEqual(['127.0.0.1:3000:3000']);
+    expect(inDocker.dockerSocket).toBe(true);
+    const localized = await bridge.updateRecent(
+      inDocker.id,
+      inDocker.agent,
+      'local',
+      inDocker.options,
+      [],
+      inDocker.profile,
+      false,
+      true,
+    );
+    const back = localized.recents.find(
+      (r) => r.folder === local.folder && r.env === 'local',
+    )!;
+    expect(back.ports).toEqual([]);
+    expect(back).not.toHaveProperty('dockerSocket');
   });
 
   it('stores the „Modell & Denken“ mode; a row start keeps the stored model', async () => {
@@ -330,6 +385,7 @@ describe('demo bridge', () => {
     const after = await bridge.updateRecent(
       local.id,
       local.agent,
+      local.env,
       options,
       [],
       local.profile,

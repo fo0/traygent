@@ -76,8 +76,8 @@ test('a start turns „Bearbeiten …“ and „Entfernen“ off on every row un
   ).not.toHaveAttribute('aria-disabled', 'true');
   // The arrow keys still reach both, with their reason, and Enter on one
   // does nothing (#175).
-  await menu.getByRole('menuitem', { name: 'In Composer übernehmen' }).focus();
-  await page.keyboard.press('ArrowDown');
+  await menu.getByRole('menuitem', { name: 'Ordner öffnen' }).focus();
+  await page.keyboard.press('ArrowUp');
   await expect(
     menu.getByRole('menuitem', { name: 'Bearbeiten …' }),
   ).toBeFocused();

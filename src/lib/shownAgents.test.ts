@@ -122,25 +122,4 @@ describe('Composer with hidden agents', () => {
     expect(composer.session).toBe('new');
     expect(composer.profile).toBe('default');
   });
-
-  it('adopts a recent of a hidden agent with the shown fallback’s defaults', () => {
-    const snapshot = demoSnapshot();
-    const recent = snapshot.recents.find(
-      (item) => item.agent === 'claude' && item.env === 'docker',
-    )!;
-    snapshot.settings.shownAgents = ['opencode', 'codex'];
-    snapshot.settings.defaultAgent = 'codex';
-    const composer = new Composer();
-    composer.sync(snapshot);
-    composer.adopt(recent);
-    expect(recent.agent).toBe('claude');
-    expect(composer.request()).toEqual({
-      agent: 'codex',
-      env: 'docker',
-      folder: recent.folder,
-      options: snapshot.settings.agents.codex,
-      session: 'new',
-      ports: recent.ports,
-    });
-  });
 });

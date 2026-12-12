@@ -68,6 +68,7 @@ export function agentSwitchEdit(
     : DEFAULT_PROFILE;
   return [
     nextAgent,
+    recent.env,
     options,
     [...recent.ports],
     profile === DEFAULT_PROFILE ? undefined : profile,

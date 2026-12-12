@@ -212,6 +212,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async updateRecent(
       id,
       agent,
+      env,
       options,
       ports,
       profile,
@@ -222,23 +223,24 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       const recent = data.recents.find((item) => item.id === id);
       if (!recent)
         throw new Error('Dieser Workspace steht nicht mehr in „Workspaces“.');
+      if (env === 'wsl') throw new Error('WSL ist noch nicht verfügbar.');
       const entry = data.catalog.find((item) => item.id === agent);
-      if (entry && !entry.environments.includes(recent.env))
+      if (entry && !entry.environments.includes(env))
         throw new Error(
           `${entry.label} kann in dieser Umgebung nicht starten.`,
         );
       const problem =
         optionsProblem({ agent, options }) ||
         effortProblem(entry, options) ||
-        launchPortsProblem({ env: recent.env, ports });
+        launchPortsProblem({ env, ports });
       if (problem) throw new Error(problem);
-      const { env } = recent;
       const stored = editedProfile(data.settings, agent, env, profile);
       if (stored === null) throw new Error(PROFILE_MISSING);
       const edited = editRecent(
         data.recents,
         id,
         agent,
+        env,
         structuredClone(options),
         normalizePorts(ports),
         stored,

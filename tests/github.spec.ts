@@ -145,13 +145,6 @@ test('a pasted URL is a repository; a recent from one adopts as owner/name', asy
   await expect(start(page)).not.toHaveAttribute('aria-disabled');
   await input.fill('C:\\Users\\demo\\x');
   await expect(composer(page).locator('.folder-kind')).toHaveCount(0);
-
-  const row = page.locator('.recent-row').filter({
-    has: page.locator('.recent-name', { hasText: /^repo-watch$/ }),
-  });
-  await row.getByRole('button', { name: 'Aktionen für repo-watch' }).click();
-  await page.getByRole('menuitem', { name: 'In Composer übernehmen' }).click();
-  await expect(input).toHaveValue('demo-user/repo-watch');
 });
 
 test('search text also suggests matching recent folders after the repositories', async ({

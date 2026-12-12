@@ -62,6 +62,7 @@ export function profileSwitchEdit(
   const entry = snapshot.catalog.find((item) => item.id === recent.agent);
   return [
     recent.agent,
+    recent.env,
     sentOptions(entry, recent.options),
     [...recent.ports],
     id === DEFAULT_PROFILE ? undefined : id,
