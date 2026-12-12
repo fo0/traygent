@@ -17,7 +17,7 @@ pub async fn get_agent_quota(
         let state = app.state::<NativeState>();
         let settings = state.lock().settings().clone();
         // Off (`quotaReads`, ADR-0014): returns before anything is resolved or started.
-        quota::read(agent, profile.as_deref(), &settings, || {
+        let mut quota = quota::read(agent, profile.as_deref(), &settings, || {
             let host = Host::current();
             match quota_paths::quota_source(agent, profile.as_deref(), env, &settings, &host)? {
                 QuotaSource::File(path) => Ok(Source::File(path)),
@@ -25,20 +25,35 @@ pub async fn get_agent_quota(
                 // the same lock that checked no update replaces the CLI (`agent_updates`).
                 QuotaSource::ClaudeCli { profile_dir } => {
                     let service = state.lock();
-                    let plan = service.prepare_quota_read(agent, profile_dir, &host, &RealFs)?;
+                    let plan = service.prepare_quota_read_in_env(
+                        agent,
+                        env,
+                        profile_dir,
+                        &host,
+                        &RealFs,
+                    )?;
                     let read = CliRead::new(plan);
                     drop(service);
                     Ok(Source::Cli(read))
                 }
                 QuotaSource::AntigravityCli => {
                     let service = state.lock();
-                    let plan = service.prepare_quota_read(agent, None, &host, &RealFs)?;
+                    let plan =
+                        service.prepare_quota_read_in_env(agent, env, None, &host, &RealFs)?;
                     let read = CliRead::new(plan);
                     drop(service);
                     Ok(Source::Cli(read))
                 }
             }
-        })
+        });
+        if agent == AgentId::Antigravity
+            && env == EnvId::Docker
+            && !quota.windows.is_empty()
+            && quota.detail.is_none()
+        {
+            quota.detail = Some(quota_paths::DOCKER_ANTIGRAVITY_LOCAL_NOTE.into());
+        }
+        quota
     })
     .await
     .map_err(|_| FAILED.to_string())

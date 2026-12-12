@@ -148,7 +148,7 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
     );
     assert_eq!(
         quota_source(AgentId::Antigravity, None, EnvId::Docker, &settings, &host),
-        Err(DOCKER_ANTIGRAVITY)
+        Ok(QuotaSource::AntigravityCli)
     );
     for invalid in [
         "relative",

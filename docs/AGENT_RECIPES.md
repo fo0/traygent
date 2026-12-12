@@ -350,7 +350,7 @@ works on his Windows machine; no flag below was checked there.
   is what selects the copy/paste flow _[docs]_.
 - **Profiles:** not implemented (no recipe, `catalog.profiles: false`). Whether one directory per account is
   enough is unknown while the Windows sign-in lives in the Credential Manager — BACKLOG #108.
-- **Quota:** `agy usage --json` (verified on `agy.exe` 1.5.25). Returns `command.name == "usage"` with `groups` (`Gemini Models`: `gemini-weekly` → `week`, `gemini-5h` → `session`; `Claude and GPT models`: `3p-weekly` → `partnerWeek`, `3p-5h` → `partner`). Used share is `1.0 - remaining_fraction`; epoch-0 reset times (`1970-01-01T00:00:00Z`) are treated as unset (`null`). Opt-in (`quotaReads.antigravity` default `false`), local host CLI only (Docker uses its own container sign-in).
+- **Quota:** `agy usage --json` (verified on `agy.exe` 1.5.25). Returns `command.name == "usage"` with `groups` (`Gemini Models`: `gemini-weekly` → `week`, `gemini-5h` → `session`; `Claude and GPT models`: `3p-weekly` → `partnerWeek`, `3p-5h` → `partner`). Used share is `1.0 - remaining_fraction`; epoch-0 reset times (`1970-01-01T00:00:00Z`) are treated as unset (`null`). Opt-in (`quotaReads.antigravity` default `false`), uses the local host CLI in both Local and Docker when installed (Docker shows a tooltip noting the local sign-in is displayed because Docker uses its own volume, and falls back to that explanation if `agy.exe` is not installed locally).
 
 ### Antigravity in Docker
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoBridge, demoSnapshot } from './demo';
 import { DEMO_PICKED_FOLDER } from './demoData';
+import { demoQuota } from './demoQuota';
 import type { LaunchRequest, Snapshot } from './types';
 
 const request = (value: Partial<LaunchRequest> = {}): LaunchRequest => ({
@@ -419,5 +420,46 @@ describe('demo bridge', () => {
     expect(await bridge.pickFolder(null)).toBe(DEMO_PICKED_FOLDER);
     await expect(bridge.installAgent('opencode')).resolves.toBeUndefined();
     await expect(bridge.openFolder('C:\\x')).resolves.toBeUndefined();
+  });
+
+  it('shows local Antigravity demo quota in Docker with a tooltip note while keeping OpenCode Docker and WSL unavailable', () => {
+    const snapshot = demoSnapshot(0);
+    snapshot.settings.quotaReads = {
+      ...snapshot.settings.quotaReads,
+      antigravity: true,
+      opencode: true,
+    };
+    const dockerAgy = demoQuota(
+      'antigravity',
+      'default',
+      'docker',
+      snapshot,
+      0,
+    );
+    expect(Object.keys(dockerAgy.windows)).toEqual([
+      'week',
+      'session',
+      'partner',
+      'partnerWeek',
+    ]);
+    expect(dockerAgy.detail).toBe(
+      'Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).',
+    );
+    const localAgy = demoQuota('antigravity', 'default', 'local', snapshot, 0);
+    expect(Object.keys(localAgy.windows)).toEqual([
+      'week',
+      'session',
+      'partner',
+      'partnerWeek',
+    ]);
+    expect(localAgy.detail).toBeNull();
+    expect(demoQuota('opencode', 'default', 'docker', snapshot, 0)).toEqual({
+      windows: {},
+      detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
+    });
+    expect(demoQuota('antigravity', 'default', 'wsl', snapshot, 0)).toEqual({
+      windows: {},
+      detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
+    });
   });
 });

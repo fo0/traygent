@@ -3,19 +3,26 @@ import type { AgentQuota } from './quotaTypes';
 import type { AgentId } from './types';
 
 /*
- * Pacing of provider reads (#100). One provider sees at most one read of
- * Traygent's at a time, and reads of its accounts start a few seconds apart;
- * an account the provider limited (HTTP 429) waits out a growing backoff.
+ * Pacing of provider reads (#100, #183). HTTP providers see at most one read
+ * of Traygent's at a time with a short pause between reads; local CLI
+ * providers stagger concurrent profile reads; an account the provider limited
+ * (HTTP 429) waits out a growing backoff.
  */
 
-/** The least pause between the end of one read of a provider and the next. */
-export const READ_GAP = 5_000;
+/** The least pause between the end of one HTTP provider read and the next. */
+export const READ_GAP = 1_500;
 /** The most random extra pause, so several accounts never line up again. */
-export const READ_JITTER = 2_000;
+export const READ_JITTER = 500;
+/** Stagger between concurrent local CLI quota reads of the same agent (#183). */
+export const CLI_STAGGER = 300;
 /** The pause after the 1st, 2nd, … 429 in a row; the last one repeats. */
 const BACKOFF = [5, 10, 20, 40, 60].map((minutes) => minutes * MINUTE);
 /** The longest `Retry-After` honoured; Rust caps it the same. */
 const MAX_RETRY_AFTER = 24 * 60 * MINUTE;
+
+/** Agents whose quota reads run via isolated local CLI processes rather than shared HTTP endpoints. */
+export const isCliQuotaAgent = (agent: AgentId): boolean =>
+  agent === 'claude' || agent === 'antigravity';
 
 /** A read the provider refused as too frequent. */
 export const rateLimited = (
@@ -69,7 +76,10 @@ export class Backoff {
   }
 }
 
-/** Per provider: at most one read in flight, the next a gap plus jitter later. */
+/**
+ * Per provider: HTTP providers run at most one read in flight, the next a gap
+ * plus jitter later; local CLI providers stagger concurrent starts (#183).
+ */
 export class ProviderQueue {
   #busy = new Set<AgentId>();
   #freeAt = new Map<AgentId, number>();
@@ -79,16 +89,21 @@ export class ProviderQueue {
     this.#random = random;
   }
 
-  /** When `agent`'s next read may start; `Infinity` while one is in flight. */
+  /** When `agent`'s next read may start; `Infinity` while an HTTP read is in flight. */
   freeAt(agent: AgentId) {
     return this.#busy.has(agent) ? Infinity : (this.#freeAt.get(agent) ?? 0);
   }
 
-  start(agent: AgentId) {
+  start(agent: AgentId, now: number) {
+    if (isCliQuotaAgent(agent)) {
+      this.#freeAt.set(agent, now + CLI_STAGGER);
+      return;
+    }
     this.#busy.add(agent);
   }
 
   finish(agent: AgentId, now: number) {
+    if (isCliQuotaAgent(agent)) return;
     this.#busy.delete(agent);
     const jitter = Math.min(Math.max(this.#random(), 0), 1) * READ_JITTER;
     this.#freeAt.set(agent, now + READ_GAP + jitter);

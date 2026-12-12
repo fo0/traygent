@@ -232,8 +232,8 @@ describe('agent quotas', () => {
     expect(quotas.read('claude')).toBeUndefined();
     quotas.follow([standard]);
     expect(quotas.read('claude')).toBeUndefined();
-    // Reads afresh, a provider gap after the last read (#100).
-    await vi.advanceTimersByTimeAsync(5_000);
+    // Reads afresh, a CLI stagger after the last read (#183).
+    await vi.advanceTimersByTimeAsync(300);
     expect(get).toHaveBeenCalledTimes(2);
   });
 
@@ -282,10 +282,10 @@ describe('agent quotas', () => {
     await Promise.resolve();
     quotas.follow([{ ...standard, identity: 'new sign-in' }]);
     expect(quotas.read('claude')).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     quotas.follow([{ ...standard, env: 'docker' }]);
     expect(quotas.read('claude')).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(get).toHaveBeenCalledTimes(3);
   });
 });

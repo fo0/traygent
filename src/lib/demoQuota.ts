@@ -53,10 +53,7 @@ export function demoQuota(
   epoch: number,
 ): AgentQuota {
   if (!quotaReadOn(settings, agent)) return { windows: {}, detail: null };
-  if (
-    env === 'wsl' ||
-    ((agent === 'opencode' || agent === 'antigravity') && env === 'docker')
-  )
+  if (env === 'wsl' || (agent === 'opencode' && env === 'docker'))
     return {
       windows: {},
       detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
@@ -78,5 +75,9 @@ export function demoQuota(
       ];
     }),
   );
-  return { windows, detail: null };
+  const detail =
+    agent === 'antigravity' && env === 'docker'
+      ? 'Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).'
+      : null;
+  return { windows, detail };
 }
