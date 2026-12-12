@@ -308,6 +308,26 @@ test('the clone root is staged and starts land in it', async ({ page }) => {
   );
 });
 
+test('the clone root can be picked in the folder dialog, staged like a typed one', async ({
+  page,
+}) => {
+  await page.goto('/');
+  let dialog = await openGithubTab(page);
+  const root = dialog.getByRole('textbox', { name: 'Klon-Ordner' });
+  await dialog.getByRole('button', { name: 'Klon-Ordner durchsuchen' }).click();
+  // The demo's folder dialog answers with a fixed folder.
+  await expect(root).toHaveValue('C:\\Users\\demo\\Projekte\\demo-app');
+  await expect(
+    dialog.getByRole('tab', { name: /GitHub.*Nicht gespeichert/ }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toHaveCount(0);
+  dialog = await openGithubTab(page);
+  await expect(
+    dialog.getByRole('textbox', { name: 'Klon-Ordner' }),
+  ).toHaveValue('');
+});
+
 test('▶ on a recent from a repository sends its folder with the repository', async ({
   page,
 }) => {

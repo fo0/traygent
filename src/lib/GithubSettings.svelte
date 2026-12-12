@@ -14,8 +14,14 @@
     snapshot,
     draft,
     actions,
-  }: { snapshot: Snapshot; draft: SettingsDraft; actions: GithubActions } =
-    $props();
+    onPickFolder,
+  }: {
+    snapshot: Snapshot;
+    draft: SettingsDraft;
+    actions: GithubActions;
+    /** The native folder dialog; null when cancelled, rejects in German. */
+    onPickFolder: (initial: string | null) => Promise<string | null>;
+  } = $props();
   const SOURCES: Record<GithubSource, string> = {
     token: 'Token',
     gh: 'gh CLI',
@@ -27,6 +33,8 @@
   let confirming = $state(false);
   let disconnecting = $state(false);
   let error = $state('');
+  let picking = $state(false);
+  let pickError = $state('');
   let section = $state<HTMLElement>();
   let trigger = $state<HTMLButtonElement>();
   let alive = true;
@@ -64,6 +72,24 @@
   function cancelDisconnect() {
     confirming = false;
     void tick().then(() => trigger?.focus());
+  }
+  /** „Ordner durchsuchen“: a picked folder is staged like a typed one. */
+  async function pickCloneRoot() {
+    if (picking) return;
+    picking = true;
+    pickError = '';
+    const typed = draft.value.github.cloneRoot.trim();
+    try {
+      const picked = await onPickFolder(
+        typed || github.defaultCloneRoot || null,
+      );
+      // The draft belongs to the dialog: a pick lands even if this tab went.
+      if (picked) draft.value.github.cloneRoot = picked;
+    } catch (cause) {
+      if (alive) pickError = errorMessage(cause);
+    } finally {
+      if (alive) picking = false;
+    }
   }
   async function refresh() {
     if (listing) return;
@@ -136,20 +162,44 @@
 <div class="settings-group field-grid">
   <label for="github-clone-root">Klon-Ordner</label>
   <div class="field-cell">
-    <input
-      id="github-clone-root"
-      class="text-field mono"
-      type="text"
-      spellcheck="false"
-      autocomplete="off"
-      placeholder={github.defaultCloneRoot || 'Standard'}
-      title="Repositories landen in <Klon-Ordner>\<owner>\<name>"
-      aria-invalid={problem ? 'true' : undefined}
-      aria-describedby={problem ? 'github-clone-root-error' : undefined}
-      bind:value={draft.value.github.cloneRoot}
-    />
+    <div class="port-add">
+      <input
+        id="github-clone-root"
+        class="text-field mono"
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder={github.defaultCloneRoot || 'Standard'}
+        title="Repositories landen in <Klon-Ordner>\<owner>\<name>"
+        aria-invalid={problem ? 'true' : undefined}
+        aria-describedby={[
+          problem && 'github-clone-root-error',
+          pickError && 'github-clone-root-pick-error',
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined}
+        oninput={() => (pickError = '')}
+        bind:value={draft.value.github.cloneRoot}
+      /><button
+        type="button"
+        class="icon-button small"
+        aria-label="Klon-Ordner durchsuchen"
+        title="Ordner durchsuchen"
+        aria-disabled={picking ? 'true' : undefined}
+        onclick={() => void pickCloneRoot()}
+      >
+        <Icon name="folder" size={15} />
+      </button>
+    </div>
     {#if problem}<p id="github-clone-root-error" class="field-error">
         {problem}
+      </p>{/if}
+    {#if pickError}<p
+        id="github-clone-root-pick-error"
+        class="field-error"
+        role="alert"
+      >
+        {pickError}
       </p>{/if}
   </div>
 </div>

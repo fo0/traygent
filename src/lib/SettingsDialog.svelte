@@ -47,6 +47,7 @@
     onInstallAgent,
     onUpdateAgents,
     onOpenLogFolder,
+    onPickFolder,
     onInstalled,
     onClose,
   }: {
@@ -78,6 +79,8 @@
     onUpdateAgents: () => Promise<void>;
     /** An immediate action, not staged: shows the log folder. */
     onOpenLogFolder: () => Promise<void>;
+    /** The native folder dialog for the Klon-Ordner; null when cancelled. */
+    onPickFolder: (initial: string | null) => Promise<string | null>;
     /** The install flow closed the dialog: the panel says what comes next. */
     onInstalled?: () => void;
     returnFocus?: (() => HTMLElement | null | undefined) | undefined;
@@ -296,7 +299,7 @@
     {:else if tab === 'environment'}
       <EnvSettings {snapshot} {draft} />
     {:else if tab === 'github'}
-      <GithubSettings {snapshot} {draft} actions={github} />
+      <GithubSettings {snapshot} {draft} actions={github} {onPickFolder} />
     {:else if tab === 'app'}
       <ThemeSetting bind:value={theme} />
       <StartupSettings {native} {autostart} />
