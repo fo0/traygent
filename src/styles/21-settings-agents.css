@@ -170,6 +170,19 @@
 .field-cell {
   min-width: 0;
 }
+.recent-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.recent-folder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
 .quota-settings .switch-row {
   margin: 0 0 6px;
 }

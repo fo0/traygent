@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Composer } from './composerState.svelte';
 import { demoSnapshot } from './demoData';
-import type { RecentSession, Snapshot } from './types';
+import type { Snapshot } from './types';
 
 const loaded = (change: (snapshot: Snapshot) => void = () => {}) => {
   const composer = new Composer();
@@ -73,23 +73,5 @@ describe('Composer profile', () => {
     chosen.settings.agentProfile.claude = 'team';
     composer.sync(chosen);
     expect(composer.profile).toBe('team');
-  });
-
-  it('takes a recent’s profile over, else the default when it is gone', () => {
-    const { composer, snapshot } = loaded((value) => {
-      value.settings.agentProfile.claude = 'team';
-    });
-    const recent = snapshot.recents.find((r) => r.profile === 'team');
-    expect(recent).toBeDefined();
-    const standard: RecentSession = { ...recent! };
-    delete standard.profile;
-    composer.adopt(standard);
-    expect(composer.profile).toBe('default');
-    composer.adopt(recent!);
-    expect(composer.profile).toBe('team');
-    expect(composer.request().profile).toBe('team');
-    composer.adopt({ ...recent!, profile: 'weg' });
-    expect(composer.profile).toBe('team');
-    expect(composer.folder).toBe(recent!.folder);
   });
 });

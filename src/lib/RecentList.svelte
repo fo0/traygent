@@ -15,7 +15,6 @@
     snapshot,
     launching,
     onRestart,
-    onAdopt,
     onEdit,
     onOpenFolder,
     onCopyFolder,
@@ -28,7 +27,6 @@
     /** A start runs; no row starts meanwhile. */
     launching: boolean;
     onRestart: (recent: RecentSession) => void;
-    onAdopt: (recent: RecentSession) => void;
     onEdit: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     onCopyFolder: (path: string) => void;
@@ -70,7 +68,6 @@
         {profileRemoved}
         {launching}
         {onRestart}
-        {onAdopt}
         {onEdit}
         {onOpenFolder}
         {onCopyFolder}

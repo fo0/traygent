@@ -97,16 +97,17 @@ export function restoreRecent(
 
 /**
  * „Bearbeiten …“, as natively (src-tauri/src/service.rs → update_recent): new
- * agent (recomputes `id` and drops any duplicate entry colliding on that id),
- * options (trimmed, a blank model or effort `default`), ports, profile
- * (already normalized, `undefined` for „Standard“), „Modell & Denken“ mode
- * and Docker socket (Docker entries only) on the entry; its place, start time
- * and count stay. Null when the id is no longer listed.
+ * agent and environment (recomputes `id` and drops any duplicate entry
+ * colliding on that id), options (trimmed, a blank model or effort `default`),
+ * ports, profile (already normalized, `undefined` for „Standard“), „Modell &
+ * Denken“ mode and Docker socket (Docker entries only) on the entry; its place,
+ * start time and count stay. Null when the id is no longer listed.
  */
 export function editRecent(
   list: readonly RecentSession[],
   id: string,
   agent: AgentId,
+  env: EnvId,
   options: LaunchOptions,
   ports: readonly string[],
   profile?: string,
@@ -116,7 +117,7 @@ export function editRecent(
   const index = list.findIndex((item) => item.id === id);
   if (index < 0) return null;
   const current = list[index]!;
-  const newId = recentId(current.folder, agent, current.env);
+  const newId = recentId(current.folder, agent, env);
   const trimmed = {
     ...options,
     model: options.model.trim() || 'default',
@@ -127,6 +128,7 @@ export function editRecent(
     ...current,
     id: newId,
     agent,
+    env,
     options: trimmed,
     ports: [...ports],
   };
@@ -134,7 +136,7 @@ export function editRecent(
   else delete edited.profile;
   if (keepAgentModel) edited.keepAgentModel = true;
   else delete edited.keepAgentModel;
-  if (dockerSocket && current.env === 'docker') edited.dockerSocket = true;
+  if (dockerSocket && env === 'docker') edited.dockerSocket = true;
   else delete edited.dockerSocket;
   const result: RecentSession[] = [];
   for (let i = 0; i < list.length; i++) {

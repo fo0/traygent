@@ -6,6 +6,7 @@ import { COMMAND_NAMES, type Command, type Commands } from './ipc';
 import type {
   AgentId,
   AppSettings,
+  EnvId,
   LaunchOptions,
   LaunchRequest,
   RecentSession,
@@ -80,6 +81,7 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
   update_recent: {
     id: 'local:claude:c:\\x',
     agent: 'claude' as AgentId,
+    env: 'local' as EnvId,
     options: {} as LaunchOptions,
     ports: [],
     profile: null,

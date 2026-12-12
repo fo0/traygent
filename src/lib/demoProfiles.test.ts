@@ -188,10 +188,11 @@ describe('demo profiles', () => {
     )!;
     const codex = before.find((r) => r.agent === 'codex')!;
     const stored = async (id: string, profile?: string) => {
-      const { agent, options } = before.find((r) => r.id === id)!;
+      const { agent, env, options } = before.find((r) => r.id === id)!;
       const { recents } = await bridge.updateRecent(
         id,
         agent,
+        env,
         options,
         [],
         profile,
@@ -215,6 +216,7 @@ describe('demo profiles', () => {
         bridge.updateRecent(
           recent.id,
           recent.agent,
+          recent.env,
           recent.options,
           [],
           profile,

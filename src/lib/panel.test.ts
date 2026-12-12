@@ -354,6 +354,7 @@ describe('Panel', () => {
     await panel.updateRecent(
       recent,
       recent.agent,
+      recent.env,
       options,
       [],
       'team',
@@ -363,6 +364,7 @@ describe('Panel', () => {
     expect(updateRecent).toHaveBeenCalledWith(
       recent.id,
       recent.agent,
+      recent.env,
       options,
       [],
       'team',
@@ -375,6 +377,7 @@ describe('Panel', () => {
       panel.updateRecent(
         recent,
         recent.agent,
+        recent.env,
         options,
         [],
         undefined,

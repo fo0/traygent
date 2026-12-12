@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Composer, recentTarget } from './composerState.svelte';
+import { Composer } from './composerState.svelte';
 import { demoSnapshot } from './demoData';
 import type { Snapshot } from './types';
 
@@ -104,7 +104,7 @@ describe('Composer', () => {
     expect(composer.env).toBe('docker');
   });
 
-  it('falls back from an environment a saved dialog hid, also for a recent', () => {
+  it('falls back from an environment a saved dialog hid', () => {
     const { composer, snapshot } = loaded();
     composer.selectEnv('docker');
     const settings = structuredClone(snapshot.settings);
@@ -112,53 +112,6 @@ describe('Composer', () => {
     composer.sync({ ...snapshot, settings });
     expect(composer.environments).toEqual(['local']);
     expect(composer.env).toBe('local');
-    // The recent keeps its env; adopting it into the form uses a shown one.
-    const recent = snapshot.recents.find((item) => item.env === 'docker')!;
-    composer.adopt(recent);
-    expect(recent.env).toBe('docker');
-    expect(composer.request()).toMatchObject({
-      agent: recent.agent,
-      env: 'local',
-      options: recent.options,
-      ports: [],
-    });
-  });
-
-  it('adopts a recent session as a new one', () => {
-    const { composer, snapshot } = loaded();
-    const recent = snapshot.recents[2]!;
-    composer.session = 'continue';
-    composer.adopt(recent);
-    expect(composer.request()).toEqual({
-      agent: recent.agent,
-      env: recent.env,
-      folder: recent.folder,
-      options: recent.options,
-      session: 'new',
-      ports: ['127.0.0.1:3000:3000', '127.0.0.1:5173:5173'],
-      profile: 'test',
-    });
-    expect(recent.ports).toEqual(composer.request().ports);
-  });
-
-  it('adopts a Lokal recent with the default ports for a later Docker start', () => {
-    const { composer, snapshot } = loaded();
-    const settings = structuredClone(snapshot.settings);
-    settings.docker.ports = ['127.0.0.1:8080:8080'];
-    composer.sync({ ...snapshot, settings });
-    const recent = {
-      ...snapshot.recents[0]!,
-      env: 'local' as const,
-      ports: [],
-    };
-    composer.ports = ['127.0.0.1:1:1'];
-    composer.adopt(recent);
-    expect(composer.request().ports).toEqual([]);
-    composer.selectEnv('docker');
-    expect(composer.request().ports).toEqual(['127.0.0.1:8080:8080']);
-    // A copy: the form never edits the saved defaults.
-    composer.ports.push('127.0.0.1:1:1');
-    expect(settings.docker.ports).toEqual(['127.0.0.1:8080:8080']);
   });
 
   it('trims the folder it sends', () => {
@@ -236,19 +189,9 @@ describe('Composer', () => {
     expect(composer.request()).not.toHaveProperty('repo');
   });
 
-  it('puts owner/name of a repository recent into the field', () => {
-    const { composer, snapshot } = loaded();
+  it('opens with an empty folder even when recents exist', () => {
+    const { snapshot } = loaded();
     const recent = snapshot.recents.find((item) => item.repo)!;
-    expect(recentTarget(recent)).toBe('demo-user/repo-watch');
-    composer.adopt(recent);
-    expect(composer.folder).toBe('demo-user/repo-watch');
-    expect(composer.request()).toMatchObject({
-      folder: '',
-      repo: recent.repo,
-      agent: recent.agent,
-    });
-    expect(recentTarget(snapshot.recents[0])).toBe(snapshot.recents[0]!.folder);
-    expect(recentTarget(undefined)).toBe('');
     // No recent seeds the field (owner request, #20): it opens empty.
     const fresh = new Composer();
     fresh.sync({ ...snapshot, recents: [recent] });

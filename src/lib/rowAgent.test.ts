@@ -49,6 +49,7 @@ describe('the row agent switch', () => {
     const edit = agentSwitchEdit(before, portal, 'antigravity');
     expect(edit).toEqual([
       'antigravity',
+      portal.env,
       {
         model: 'gemini-4-neon',
         effort: 'high',
@@ -76,7 +77,8 @@ describe('the row agent switch', () => {
     const agyRow = find(snapshot.recents, 'terraform-module');
     const edit = agentSwitchEdit(snapshot, agyRow, 'claude');
     expect(edit[0]).toBe('claude');
-    expect(edit[3]).toBe('team');
-    expect(edit[5]).toBe(true);
+    expect(edit[1]).toBe(agyRow.env);
+    expect(edit[4]).toBe('team');
+    expect(edit[6]).toBe(true);
   });
 });

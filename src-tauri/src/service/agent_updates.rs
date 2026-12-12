@@ -4,9 +4,9 @@
 //! service; these methods only commit their results, so the shell never holds the service
 //! lock on a process. `updating` dedupes a run, every change bumps `revision`.
 use super::Service;
-use crate::agent_updates;
-use crate::detect::Candidate;
-use crate::models::{AgentId, AgentUpdateState, AgentUpdateStatus};
+use crate::agent_updates::{self, AgentUpdateTarget, DockerTarget};
+use crate::models::{AgentId, AgentUpdateState, AgentUpdateStatus, EnvId};
+use crate::settings;
 use std::time::Instant;
 
 /// `update_agents` while a run is in progress.
@@ -14,17 +14,36 @@ pub const UPDATE_RUNNING: &str = "Agenten werden bereits aktualisiert.";
 /// `update_agents` before the local CLIs are known.
 pub const UPDATE_DETECTING: &str =
     "Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.";
-/// `update_agents` when the last detection found no local CLI.
-pub const NO_LOCAL_AGENT: &str = "Kein lokaler Agent installiert.";
+/// `update_agents` when the last detection found neither a local CLI nor a Docker volume.
+pub const NO_LOCAL_AGENT: &str = "Kein Agent installiert.";
 
 impl Service {
-    /// The ready local CLIs a run updates, in catalog order; `None` while a detection runs
-    /// or before the first one finished (the caller retries later).
-    pub fn agent_update_targets(&self) -> Option<Vec<(AgentId, Candidate)>> {
+    /// The ready local CLIs and/or installed Docker tools volumes a run updates, in catalog
+    /// order; `None` while a detection runs or before the first one finished (the caller
+    /// retries later).
+    pub fn agent_update_targets(&self) -> Option<Vec<AgentUpdateTarget>> {
         let detection = self.detection.as_ref().filter(|_| !self.detecting)?;
         let ready = AgentId::ALL
             .into_iter()
-            .filter_map(|agent| Some((agent, detection.clis.get(agent).clone()?)))
+            .filter_map(|agent| {
+                let local = detection.clis.get(agent).clone();
+                let docker = detection
+                    .docker
+                    .as_ref()
+                    .filter(|_| detection.docker_tools_installed(agent))
+                    .and_then(|docker| {
+                        let image = self.state.settings.docker.images.get(agent);
+                        settings::is_valid_image(image).then(|| DockerTarget {
+                            docker: docker.clone(),
+                            image: image.clone(),
+                        })
+                    });
+                (local.is_some() || docker.is_some()).then_some(AgentUpdateTarget {
+                    agent,
+                    local,
+                    docker,
+                })
+            })
             .collect();
         Some(ready)
     }
@@ -38,9 +57,10 @@ impl Service {
         true
     }
 
-    /// Begins a run over the ready local CLIs for the `update_agents` command; refused,
-    /// beginning nothing, while one runs, while the CLIs are not known and without one.
-    pub fn start_agent_updates(&mut self) -> Result<Vec<(AgentId, Candidate)>, String> {
+    /// Begins a run over the ready local CLIs and/or Docker tools volumes for the
+    /// `update_agents` command; refused, beginning nothing, while one runs, while the CLIs
+    /// are not known and without one.
+    pub fn start_agent_updates(&mut self) -> Result<Vec<AgentUpdateTarget>, String> {
         if self.updating {
             return Err(UPDATE_RUNNING.into());
         }
@@ -53,13 +73,13 @@ impl Service {
     }
 
     /// The schedule's start, once [`Self::agent_updates_due`] agreed: `None` while the CLIs
-    /// are not known (the next tick retries). Without a ready local CLI nothing begins, but
+    /// are not known (the next tick retries). Without a ready target nothing begins, but
     /// the attempt counts as a run ended at `now`, so the schedule waits the full interval
     /// instead of trying every tick.
     pub fn start_scheduled_agent_updates(
         &mut self,
         now: Instant,
-    ) -> Option<Vec<(AgentId, Candidate)>> {
+    ) -> Option<Vec<AgentUpdateTarget>> {
         let targets = self.agent_update_targets()?;
         if targets.is_empty() {
             self.last_update_run = Some(now);
@@ -78,7 +98,26 @@ impl Service {
     /// True while a run works on this agent's local CLI.
     pub fn agent_updating(&self, agent: AgentId) -> bool {
         let status = self.agent_updates.get(agent).as_ref();
-        status.is_some_and(|status| status.state == AgentUpdateState::Running)
+        status
+            .is_some_and(|status| !status.docker_only && status.state == AgentUpdateState::Running)
+    }
+
+    /// True while a run works on this agent's Docker tools volume.
+    pub fn agent_docker_updating(&self, agent: AgentId) -> bool {
+        self.agent_updates
+            .get(agent)
+            .as_ref()
+            .and_then(|status| status.docker.as_ref())
+            .is_some_and(|docker| docker.state == AgentUpdateState::Running)
+    }
+
+    /// True while a run works on this agent's CLI in `env`.
+    pub fn agent_updating_in(&self, agent: AgentId, env: EnvId) -> bool {
+        match env {
+            EnvId::Local => self.agent_updating(agent),
+            EnvId::Docker => self.agent_docker_updating(agent),
+            EnvId::Wsl => false,
+        }
     }
 
     /// Ends the run. A status still `running` belongs to a run that died (a panic): it ends
@@ -88,8 +127,18 @@ impl Service {
         self.last_update_run = Some(now);
         for agent in AgentId::ALL {
             if let Some(status) = self.agent_updates.get_mut(agent) {
+                let mut crashed = false;
                 if status.state == AgentUpdateState::Running {
                     status.state = AgentUpdateState::Failed;
+                    crashed = true;
+                }
+                if let Some(docker) = status.docker.as_mut() {
+                    if docker.state == AgentUpdateState::Running {
+                        docker.state = AgentUpdateState::Failed;
+                        crashed = true;
+                    }
+                }
+                if crashed {
                     status.at = crate::recents::timestamp(chrono::Utc::now());
                 }
             }

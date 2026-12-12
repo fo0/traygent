@@ -44,6 +44,28 @@ pub struct Detection {
     pub checked_at: String,
 }
 
+impl Detection {
+    /// Whether the Docker engine is ready and the agent's Docker tools volume exists.
+    pub fn docker_tools_installed(&self, agent: AgentId) -> bool {
+        if self.docker.is_none() {
+            return false;
+        }
+        let engine_ready = self
+            .environments
+            .iter()
+            .any(|env| env.env == EnvId::Docker && env.state == ProbeState::Ready);
+        if !engine_ready {
+            return false;
+        }
+        self.agents.iter().any(|status| {
+            status.agent == agent
+                && status.env == EnvId::Docker
+                && status.state == ProbeState::Ready
+                && !matches!(status.detail.as_deref(), Some(FIRST_INSTALL | FIRST_BOTH))
+        })
+    }
+}
+
 /// `\d+\.\d+\.\d+`, first match.
 pub fn parse_version(text: &str) -> Option<String> {
     let bytes = text.as_bytes();

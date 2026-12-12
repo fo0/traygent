@@ -48,8 +48,9 @@
     if (native && recovering && next) updater.checkAtStartup();
   }
   /**
-   * A „Bearbeiten …“ save that changes the agent re-keys its row, so the
-   * opener „⋯“ is gone: focus returns to the same row's new „⋯“ instead.
+   * A „Bearbeiten …“ save that changes the agent or environment re-keys its
+   * row, so the opener „⋯“ is gone: focus returns to the same row's new „⋯“
+   * instead.
    */
   let edited: Pick<RecentSession, 'agent' | 'env' | 'folder'> | null = null;
   function editReturnFocus() {
@@ -199,11 +200,13 @@
       {snapshot}
       {recent}
       returnFocus={editReturnFocus}
-      onSave={(agent, options, ports, profile, keep, socket) => {
-        edited = { agent, env: recent.env, folder: recent.folder };
+      onOpenFolder={(path) => void panel.openFolder(path)}
+      onSave={(agent, env, options, ports, profile, keep, socket) => {
+        edited = { agent, env, folder: recent.folder };
         const saving = panel.updateRecent(
           recent,
           agent,
+          env,
           options,
           ports,
           profile,

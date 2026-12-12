@@ -55,4 +55,123 @@ describe('agentUpdateText', () => {
     });
     expect(agentUpdateText(status({}))).toEqual({ text: 'aktuell' });
   });
+
+  it('formats combined local and Docker update statuses compactly', () => {
+    expect(
+      agentUpdateText(
+        status({
+          state: 'running',
+          docker: { state: 'running' },
+        }),
+      ),
+    ).toEqual({ text: 'wird aktualisiert …' });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'current',
+          version: '0.166.0',
+          docker: { state: 'updated', from: '0.165.0', version: '0.166.0' },
+        }),
+      ),
+    ).toEqual({
+      text: 'aktuell · 0.166.0 · Docker auf 0.166.0',
+      title: 'Docker: 0.165.0 → 0.166.0',
+      detail: 'Docker vorher 0.165.0',
+    });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'current',
+          version: '0.166.0',
+          docker: { state: 'current', version: '0.166.0' },
+        }),
+      ),
+    ).toEqual({
+      text: 'aktuell · 0.166.0 · Docker aktuell',
+      title: 'Docker: 0.166.0',
+    });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'current',
+          version: '0.166.0',
+          docker: { state: 'failed' },
+        }),
+      ),
+    ).toEqual({
+      text: 'aktuell · 0.166.0 · Docker fehlgeschlagen',
+      tone: 'fail',
+    });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'updated',
+          from: '2.1.0',
+          version: '2.1.1',
+          docker: { state: 'inUse', by: 'Docker-Container läuft' },
+        }),
+      ),
+    ).toEqual({
+      text: 'aktualisiert auf 2.1.1 · Docker in Benutzung',
+      title: 'Lokal: 2.1.0 → 2.1.1 · Docker: Docker-Container läuft',
+      detail: 'Lokal vorher 2.1.0, Docker Docker-Container läuft',
+    });
+  });
+
+  it('formats Docker-only statuses without duplicating local text', () => {
+    expect(
+      agentUpdateText(
+        status({
+          state: 'running',
+          dockerOnly: true,
+          docker: { state: 'running' },
+        }),
+      ),
+    ).toEqual({ text: 'Docker wird aktualisiert …' });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'updated',
+          dockerOnly: true,
+          docker: { state: 'updated', from: '0.165.0', version: '0.166.0' },
+        }),
+      ),
+    ).toEqual({
+      text: 'Docker aktualisiert auf 0.166.0',
+      title: 'Docker: 0.165.0 → 0.166.0',
+      detail: 'Docker vorher 0.165.0',
+    });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'inUse',
+          dockerOnly: true,
+          docker: { state: 'inUse', by: 'Docker-Container läuft' },
+        }),
+      ),
+    ).toEqual({
+      text: 'Docker in Benutzung – übersprungen',
+      title: 'Docker-Container läuft',
+      detail: 'Docker-Container läuft',
+    });
+
+    expect(
+      agentUpdateText(
+        status({
+          state: 'failed',
+          dockerOnly: true,
+          docker: { state: 'failed' },
+        }),
+      ),
+    ).toEqual({
+      text: 'Docker fehlgeschlagen',
+      tone: 'fail',
+    });
+  });
 });

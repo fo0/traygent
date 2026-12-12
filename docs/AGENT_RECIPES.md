@@ -354,40 +354,52 @@ works on his Windows machine; no flag below was checked there.
 
 ### Antigravity in Docker
 
-Own sign-in in a named volume, not the host `~/.gemini` ([ADR-0017](adr/0017-add-the-antigravity-cli.md)): the
-host sign-in sits in the Windows Credential Manager, host MCP servers and settings carry Windows commands, and two
-processes refreshing one copied token file desynchronize — headless container sign-in is an open feature request
-(verified: [issue #1194](https://github.com/google-antigravity/antigravity-cli/issues/1194), open). Plain
-`node:22-trixie`, first-run install of the Linux binary into the tools volume, workspace at `/workspace/<pdn>`
-(conversations are per folder). The generated argv is in [the launch builder](../src-tauri/src/launch/docker.rs);
-the outline:
+Own sign-in in a named volume, not the whole host `~/.gemini` ([ADR-0017](adr/0017-add-the-antigravity-cli.md)): the
+host sign-in sits in the Windows Credential Manager, host MCP servers (`mcp_config.json`) and settings carry Windows
+commands, SQLite databases cannot be safely shared across kernels, and two processes refreshing one copied token file
+desynchronize — headless container sign-in is an open feature request (verified:
+[issue #1194](https://github.com/google-antigravity/antigravity-cli/issues/1194), open). On top of the RW named volume
+`traygent-antigravity-config:/home/node/.gemini`, the PowerShell launcher selectively overlays existing, non-reparse-point
+host `%USERPROFILE%\.gemini\GEMINI.md` (file) and `%USERPROFILE%\.gemini\config\skills` (directory) read-only via
+`@tgAgyMounts` (omitted gracefully when `%USERPROFILE%` is missing or a network path). Plain `node:22-trixie`, first-run
+install of the Linux binary into the tools volume, workspace at `/workspace/<pdn>` (conversations are per folder). The
+generated argv is in [the launch builder](../src-tauri/src/launch/docker.rs); the outline:
 
 ```text
-docker run --rm -it --init …            (same skeleton, git env, .gitconfig, GH_TOKEN and socket as the others)
+docker run @tgAgyMounts --rm -it --init … (same skeleton, git env, .gitconfig, GH_TOKEN and socket as the others)
   -v <HOSTDIR>:/workspace/<pdn>  -w /workspace/<pdn>
   -v traygent-antigravity-tools:/home/node/.local
   -v traygent-antigravity-config:/home/node/.gemini
+  [-v <USERPROFILE>\.gemini\GEMINI.md:/home/node/.gemini/GEMINI.md:ro]
+  [-v <USERPROFILE>\.gemini\config\skills:/home/node/.gemini/config/skills:ro]
   -e HOME=/home/node -e TRAYGENT_INIT -e 'SSH_CONNECTION=traygent 0 localhost 0' -e TERM=xterm-256color -e COLORTERM=truecolor
   node:22-trixie
   bash -c 'printenv TRAYGENT_INIT >/tmp/traygent-init.sh && . /tmp/traygent-init.sh' traygent <agy args...>
 ```
 
 ```bash
-mkdir -p /home/node/.local /home/node/.gemini
-chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null
-if ! runuser -u node -- /home/node/.local/bin/agy --version >/dev/null 2>&1; then
+mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.gemini/config
+chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true
+as_agy() { runuser -u node -- /home/node/.local/bin/agy "$@"; }
+if ! as_agy --version >/dev/null 2>&1; then
   echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'
-  runuser -u node -- bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1
-  runuser -u node -- /home/node/.local/bin/agy --version >/dev/null 2>&1 || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }
+  runuser -u node -- env PATH="$agent_path" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1
+  as_agy --version >/dev/null 2>&1 || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }
 fi
-exec runuser -u node -- /home/node/.local/bin/agy "$@"
+if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi
+# Upsert process.cwd() into /home/node/.gemini/antigravity-cli/settings.json (trustedWorkspaces) as node
+runuser -u node -- node -e '<trustedWorkspaces upsert>' || true
+exec runuser -u node -- env PATH="$agent_path" /home/node/.local/bin/agy "$@"
 ```
 
-**Sign-in (copy/paste):** the fixed `SSH_CONNECTION` makes `agy` print the authorization URL and wait for a pasted
-code or callback URL instead of opening a browser or a localhost callback the host cannot reach _[docs]_; the dceoy
-kit describes the same headless flow inside its container (verified README). Without a keyring the token lands in
-`traygent-antigravity-config` (`antigravity-cli/antigravity-oauth-token`) _[docs]_, so one sign-in serves every
-folder. UNVERIFIED end to end: the installer target under `runuser`, the token file, and that the sign-in survives
+**Sign-in (copy/paste) & workspace trust:** the fixed `SSH_CONNECTION` and explicit `agy login --status` /
+`agy login --no-browser` check make `agy` print the authorization URL and wait for a pasted code or callback URL
+instead of opening a browser or a localhost callback the host cannot reach _[docs]_; the dceoy kit describes the same
+headless flow inside its container (verified README). Without a keyring the token lands in `traygent-antigravity-config`
+(`antigravity-cli/antigravity-oauth-token`) _[docs]_, so one sign-in serves every folder. Before launching `agy`, the
+init script registers `process.cwd()` in `/home/node/.gemini/antigravity-cli/settings.json` (`trustedWorkspaces`,
+deduplicated, warning on corrupt JSON without aborting). `chown -R ... || true` tolerates `EROFS` on the read-only host
+overlays. UNVERIFIED end to end: the installer target under `runuser`, the token file, and that the sign-in survives
 `--rm` (`docs/VALIDATION.md` item 24, BACKLOG #106). Docker readiness: `docker volume inspect traygent-antigravity-tools` as for the others.
 
 ## 5. Catalog summary (`AgentCatalogEntry`)

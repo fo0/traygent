@@ -35,7 +35,6 @@
   const composer = new ComposerState();
   /** Shared by the rows, so a re-rendered row keeps its cooldown. */
   const gate = new RestartGate();
-  let section = $state<HTMLElement>();
 
   // Only the snapshot drives the sync; the composer's own state never does.
   $effect(() => {
@@ -56,12 +55,6 @@
     untrack(() => panel.quotas.follow(contexts, minutes));
   });
 
-  /** „In Composer übernehmen“: the form at the top, ready for Enter. */
-  function adopt(recent: RecentSession) {
-    composer.adopt(recent);
-    section?.closest('.content')?.scrollTo({ top: 0 });
-    section?.querySelector<HTMLElement>('.composer-start')?.focus();
-  }
   /**
    * A row's start: exactly the options and ports it shows and its stored
    * Docker socket, as a new session, once per press (`rowStart.ts`). A session started from a repository
@@ -144,11 +137,7 @@
 <div class="dashboard" aria-busy={loading ? 'true' : undefined}>
   <!-- The composer sits right under the app bar, like RepoWatch's search
        field; its section is named for assistive tech only. -->
-  <section
-    class="dashboard-section"
-    aria-label="Neue Session"
-    bind:this={section}
-  >
+  <section class="dashboard-section" aria-label="Neue Session">
     {#if snapshot && composer.ready}
       <Composer
         {snapshot}
@@ -180,7 +169,6 @@
         {snapshot}
         launching={panel.launching}
         onRestart={restart}
-        onAdopt={adopt}
         {onEdit}
         onOpenFolder={(path) => void panel.openFolder(path)}
         onCopyFolder={(path) => void panel.copyFolder(path)}

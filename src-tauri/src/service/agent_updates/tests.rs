@@ -1,6 +1,9 @@
 use super::*;
-use crate::detect::Detection;
-use crate::models::{AppSettings, EnvId, LaunchOptions, LaunchRequest, PerAgent, SessionMode};
+use crate::detect::{Candidate, Detection};
+use crate::models::{
+    AgentDockerUpdate, AppSettings, EnvId, LaunchOptions, LaunchRequest, PerAgent, ProbeState,
+    SessionMode,
+};
 use crate::service::{initial_statuses, DetectionEnd};
 use crate::testing::{windows_host, FakeFs, TempDir};
 use std::time::Duration;
@@ -91,13 +94,21 @@ fn a_run_targets_the_ready_local_clis_of_a_finished_detection() {
     let targets = service.start_agent_updates().unwrap();
     let found: Vec<_> = targets
         .iter()
-        .map(|(agent, cli)| (*agent, cli.path.as_str(), cli.shim))
+        .map(|target| {
+            let cli = target.local.as_ref().unwrap();
+            (
+                target.agent,
+                cli.path.as_str(),
+                cli.shim,
+                target.docker.is_some(),
+            )
+        })
         .collect();
     assert_eq!(
         found,
         [
-            (AgentId::Claude, CLAUDE_EXE, false),
-            (AgentId::Codex, CODEX_CMD, true)
+            (AgentId::Claude, CLAUDE_EXE, false, false),
+            (AgentId::Codex, CODEX_CMD, true, false)
         ]
     );
     service.finish_agent_updates(Instant::now());
@@ -235,7 +246,7 @@ fn a_run_without_a_local_cli_is_refused_and_begins_nothing() {
     let mut service = without_local_clis(&dir);
     let revision = service.snapshot().revision;
     assert_eq!(service.start_agent_updates(), Err(NO_LOCAL_AGENT.into()));
-    assert_eq!(NO_LOCAL_AGENT, "Kein lokaler Agent installiert.");
+    assert_eq!(NO_LOCAL_AGENT, "Kein Agent installiert.");
     assert!(!service.snapshot().agent_updates_running);
     assert_eq!(service.snapshot().revision, revision);
     assert!(
@@ -332,4 +343,163 @@ fn a_detection_follows_every_run() {
         DetectionEnd::Finished(_)
     ));
     assert!(!service.snapshot().detecting);
+}
+
+#[test]
+fn docker_tools_volumes_join_targets_with_or_without_local_clis() {
+    let mut service = Service::read_only("nur lesen");
+    let (mut agents, mut environments) = initial_statuses();
+    for env in &mut environments {
+        if env.env == EnvId::Docker {
+            env.state = ProbeState::Ready;
+        }
+    }
+    for agent in &mut agents {
+        if agent.env != EnvId::Docker {
+            continue;
+        }
+        agent.state = ProbeState::Ready;
+        agent.detail = match agent.agent {
+            // Volume exists (already pulled).
+            AgentId::Claude => None,
+            // Volume exists, image not pulled yet — still a valid tools volume!
+            AgentId::Codex => Some("Image wird beim ersten Start geladen".into()),
+            // No volume yet: must not be targeted.
+            AgentId::Opencode => Some("CLI wird beim ersten Start installiert".into()),
+            AgentId::Antigravity => Some("Image und CLI werden beim ersten Start geladen".into()),
+        };
+    }
+    assert!(service.begin_detection());
+    service.finish_detection(Some(Detection {
+        agents,
+        environments,
+        // Only Claude has a local CLI; Codex is Docker-only.
+        clis: PerAgent {
+            claude: Some(crate::detect::Candidate {
+                path: CLAUDE_EXE.into(),
+                shim: false,
+            }),
+            opencode: None,
+            codex: None,
+            antigravity: None,
+        },
+        docker: Some(DOCKER.into()),
+        antigravity_models: None,
+        checked_at: "2026-11-10T07:59:00Z".into(),
+    }));
+
+    let targets = service.start_agent_updates().unwrap();
+    assert_eq!(targets.len(), 2);
+    assert_eq!(targets[0].agent, AgentId::Claude);
+    assert!(targets[0].local.is_some());
+    assert!(targets[0].docker.is_some());
+    assert_eq!(targets[1].agent, AgentId::Codex);
+    assert!(targets[1].local.is_none());
+    assert_eq!(
+        targets[1].docker.as_ref().map(|d| d.docker.as_str()),
+        Some(DOCKER)
+    );
+    // Docker-only running status does not block local launches and fails cleanly on crash.
+    service.set_agent_update(agent_updates::running_status(
+        &targets[1],
+        "2026-11-10T08:00:00Z".parse().unwrap(),
+    ));
+    assert!(!service.agent_updating(AgentId::Codex));
+    service.finish_agent_updates(Instant::now());
+    let codex = service
+        .snapshot()
+        .agent_updates
+        .into_iter()
+        .find(|s| s.agent == AgentId::Codex)
+        .unwrap();
+    assert_eq!(codex.state, AgentUpdateState::Failed);
+    assert_eq!(
+        codex.docker,
+        Some(AgentDockerUpdate {
+            state: AgentUpdateState::Failed,
+            version: None,
+            from: None,
+            by: None,
+        })
+    );
+}
+
+#[test]
+fn a_docker_start_is_refused_while_its_docker_volume_updates() {
+    let mut service = Service::read_only("nur lesen");
+    detected(&mut service);
+    let host = windows_host();
+    let fs = FakeFs::with(&[CLAUDE_EXE, CODEX_CMD, DOCKER]).dir(FOLDER);
+    let prepare = |service: &Service, agent, env| {
+        service
+            .prepare_launch(&request(agent, env), &host, &fs, "abc")
+            .map(|_| ())
+    };
+    let confirm = |service: &Service, agent, env| service.confirm_launch(&request(agent, env));
+
+    assert!(service.begin_agent_updates());
+
+    // Docker-only update running: Docker start refused in both prepare and confirm,
+    // local start still allowed, other agents untouched.
+    let docker_running = AgentUpdateStatus {
+        docker_only: true,
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::Running,
+            version: None,
+            from: None,
+            by: None,
+        }),
+        ..status(AgentId::Claude, AgentUpdateState::Running)
+    };
+    service.set_agent_update(docker_running);
+    assert!(service.agent_docker_updating(AgentId::Claude));
+    assert!(!service.agent_updating(AgentId::Claude));
+    assert_eq!(
+        prepare(&service, AgentId::Claude, EnvId::Docker),
+        Err("Claude Code wird gerade aktualisiert.".into())
+    );
+    assert_eq!(
+        confirm(&service, AgentId::Claude, EnvId::Docker),
+        Err("Claude Code wird gerade aktualisiert.".into())
+    );
+    assert_eq!(prepare(&service, AgentId::Claude, EnvId::Local), Ok(()));
+    assert_eq!(confirm(&service, AgentId::Claude, EnvId::Local), Ok(()));
+    assert_eq!(prepare(&service, AgentId::Codex, EnvId::Docker), Ok(()));
+
+    // Combined local + Docker running: both local and Docker starts refused.
+    let both_running = AgentUpdateStatus {
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::Running,
+            version: None,
+            from: None,
+            by: None,
+        }),
+        ..status(AgentId::Claude, AgentUpdateState::Running)
+    };
+    service.set_agent_update(both_running);
+    assert!(service.agent_updating(AgentId::Claude));
+    assert!(service.agent_docker_updating(AgentId::Claude));
+    assert_eq!(
+        prepare(&service, AgentId::Claude, EnvId::Local),
+        Err("Claude Code wird gerade aktualisiert.".into())
+    );
+    assert_eq!(
+        prepare(&service, AgentId::Claude, EnvId::Docker),
+        Err("Claude Code wird gerade aktualisiert.".into())
+    );
+
+    // Once finished, Docker start is allowed again.
+    let done = AgentUpdateStatus {
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("2.1.2".into()),
+            from: Some("2.1.1".into()),
+            by: None,
+        }),
+        ..status(AgentId::Claude, AgentUpdateState::Current)
+    };
+    service.set_agent_update(done);
+    assert!(!service.agent_docker_updating(AgentId::Claude));
+    assert_eq!(prepare(&service, AgentId::Claude, EnvId::Docker), Ok(()));
+    assert_eq!(confirm(&service, AgentId::Claude, EnvId::Docker), Ok(()));
 }

@@ -14,6 +14,9 @@ pub struct AgentHome {
     pub claude_state: Option<String>,
     /// Standard home containing the targets of a named profile's shared junctions.
     pub shared_from: Option<String>,
+    /// True when the host directory is only inspected for optional read-only overlays
+    /// (Antigravity): `prepare` never creates it on the host.
+    pub optional_ro: bool,
 }
 
 impl AgentHome {
@@ -23,6 +26,9 @@ impl AgentHome {
         settings: &AppSettings,
         profile: Option<&str>,
     ) -> Result<Option<Self>, String> {
+        if agent == AgentId::Antigravity {
+            return Ok(Self::antigravity_host(host));
+        }
         let Some(mut home) = Self::from_host(agent, host, settings, profile)? else {
             return Ok(None);
         };
@@ -35,6 +41,22 @@ impl AgentHome {
             ));
         }
         Ok(Some(home))
+    }
+
+    /// Host `%USERPROFILE%\.gemini` for selective read-only overlays in Antigravity Docker.
+    /// Never fails: missing, invalid, or network paths omit the optional host mounts.
+    fn antigravity_host(host: &Host) -> Option<Self> {
+        let user_dir = host.user_profile.as_deref()?;
+        let directory = normalize_folder(&host.join(user_dir, &[".gemini"])).ok()?;
+        if is_network_path(&directory) {
+            return None;
+        }
+        Some(Self {
+            directory,
+            claude_state: None,
+            shared_from: None,
+            optional_ro: true,
+        })
     }
 
     /// The host configuration used by local sessions and mounted by Docker. Consumers
@@ -80,6 +102,7 @@ impl AgentHome {
             directory,
             claude_state,
             shared_from,
+            optional_ro: false,
         }))
     }
 
@@ -111,6 +134,9 @@ impl AgentHome {
     }
 
     pub fn prepare(&self, fs: &dyn Fs, share: &ProfileShare) -> Result<(), String> {
+        if self.optional_ro {
+            return Ok(());
+        }
         if let Some(standard) = &self.shared_from {
             if fs.is_link(&self.directory) {
                 return Err("Der Profilordner darf keine Verknüpfung sein.".into());
@@ -168,6 +194,7 @@ mod tests {
                 directory: r"D:\Claude's Home".into(),
                 claude_state: None,
                 shared_from: None,
+                optional_ro: false,
             }
         );
         assert_eq!(
@@ -195,6 +222,7 @@ mod tests {
             directory: directory.to_str().unwrap().into(),
             claude_state: Some(state.to_str().unwrap().into()),
             shared_from: None,
+            optional_ro: false,
         };
         home.prepare(&RealFs, &ProfileShare::default()).unwrap();
         assert!(directory.is_dir());
@@ -205,5 +233,46 @@ mod tests {
         std::fs::remove_file(&state).unwrap();
         std::fs::create_dir(&state).unwrap();
         assert!(home.prepare(&RealFs, &ProfileShare::default()).is_err());
+    }
+
+    #[test]
+    fn antigravity_resolves_optional_host_gemini_safely_and_never_creates_it() {
+        let mut host = windows_host();
+        let settings = AppSettings::default();
+        let resolved = AgentHome::resolve(AgentId::Antigravity, &host, &settings, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            resolved,
+            AgentHome {
+                directory: r"C:\Users\max\.gemini".into(),
+                claude_state: None,
+                shared_from: None,
+                optional_ro: true,
+            }
+        );
+        host.user_profile = None;
+        assert_eq!(
+            AgentHome::resolve(AgentId::Antigravity, &host, &settings, None).unwrap(),
+            None
+        );
+        for bad in ["relative", r"\\server\share", r"C:\x:ro"] {
+            host.user_profile = Some(bad.into());
+            assert_eq!(
+                AgentHome::resolve(AgentId::Antigravity, &host, &settings, None).unwrap(),
+                None,
+                "{bad}"
+            );
+        }
+        let temp = TempDir::new("agy-ro-home");
+        let missing = temp.0.join(".gemini");
+        let ro_home = AgentHome {
+            directory: missing.to_str().unwrap().into(),
+            claude_state: None,
+            shared_from: None,
+            optional_ro: true,
+        };
+        ro_home.prepare(&RealFs, &ProfileShare::default()).unwrap();
+        assert!(!missing.exists());
     }
 }

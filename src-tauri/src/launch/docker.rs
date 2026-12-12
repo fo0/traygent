@@ -383,7 +383,12 @@ pub fn run(
             // Name-only: forwarded only when the user's own environment sets it.
             push(&mut args, &["-e", "OPENAI_API_KEY"]);
         }
-        AgentId::Antigravity => args.extend(antigravity::args(CONTAINER_PATH)),
+        AgentId::Antigravity => {
+            if let Some(home) = &resolved.docker_home {
+                fetch.push(antigravity::host_mounts(&home.directory));
+            }
+            args.extend(antigravity::args(CONTAINER_PATH));
+        }
     }
     // Without these `git commit` has no identity and git refuses the bind mount ("dubious
     // ownership", uid mismatch).

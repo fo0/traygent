@@ -9,14 +9,13 @@ import {
   profilesApply,
 } from './profiles';
 import { shownAgent, shownAgents } from './shownAgents';
-import { classifyTarget, repoLabel, type Target } from './target';
+import { classifyTarget, type Target } from './target';
 import type {
   AgentId,
   AppSettings,
   EnvId,
   LaunchOptions,
   LaunchRequest,
-  RecentSession,
   SessionMode,
   Snapshot,
 } from './types';
@@ -28,10 +27,6 @@ const FALLBACK: LaunchOptions = {
   permission: 'auto',
   extraArgs: '',
 };
-
-/** The field text that starts a recent again: its repository, else its folder. */
-export const recentTarget = (recent: RecentSession | undefined) =>
-  recent ? (recent.repo ? repoLabel(recent.repo) : recent.folder) : '';
 
 /**
  * The „Neue Session“ form. It starts from the saved defaults (agent,
@@ -156,33 +151,6 @@ export class Composer {
       this.options.permission,
       entry?.permissions ?? [],
     );
-  }
-
-  /**
-   * „In Composer übernehmen“: that session's target, options and ports; a
-   * hidden environment becomes the first shown one. A hidden agent becomes
-   * the shown fallback with its own saved defaults and default profile, as
-   * the recent's options belong to another agent.
-   */
-  adopt(recent: RecentSession) {
-    const settings = this.#snapshot?.settings;
-    this.agent = shownAgent(recent.agent, settings);
-    this.env = shownEnv(recent.env, settings?.environments);
-    this.folder = recentTarget(recent);
-    if (this.agent !== recent.agent) this.resetOptions();
-    else {
-      this.options = { ...recent.options };
-      const profile = recent.profile ?? DEFAULT_PROFILE;
-      this.profile =
-        !settings || knownProfile(settings, recent.agent, profile)
-          ? profile
-          : defaultProfile(settings, recent.agent);
-      this.session = 'new';
-    }
-    // A Lokal or WSL session published none; Docker then starts from the defaults.
-    if (recent.env === 'docker' && this.env === 'docker')
-      this.ports = [...recent.ports];
-    else this.resetPorts();
   }
 
   /** Whether this agent and environment support the selected profile. */

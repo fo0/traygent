@@ -117,6 +117,7 @@ test('a port the network reaches shows its IP as a warning', async ({
   page,
 }) => {
   const snapshot = nativeSnapshot();
+  snapshot.settings.docker.ports = ['127.0.0.1:5173:5173', '0.0.0.0:3000:3000'];
   snapshot.recents = snapshot.recents.map((recent) =>
     recent.folder.endsWith('kunden-portal')
       ? { ...recent, ports: ['127.0.0.1:5173:5173', '0.0.0.0:3000:3000'] }
@@ -137,8 +138,7 @@ test('a port the network reaches shows its IP as a warning', async ({
   await expect(recentChip.locator('span')).toBeVisible();
   await expect(recentChip).toHaveAttribute('data-warn', 'true');
 
-  await row.getByRole('button', { name: 'Aktionen für kunden-portal' }).click();
-  await page.getByRole('menuitem', { name: 'In Composer übernehmen' }).click();
+  await page.getByRole('radio', { name: 'Docker' }).check();
   const chip = portsChip(page);
   await expect(chip).toHaveText('2 · 0.0.0.0');
   await expect(chip).toHaveAccessibleName(

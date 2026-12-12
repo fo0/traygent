@@ -43,7 +43,6 @@
     profileRemoved,
     launching,
     onRestart,
-    onAdopt,
     onEdit,
     onOpenFolder,
     onCopyFolder,
@@ -71,7 +70,6 @@
     launching: boolean;
     /** Starts exactly these options again, as a new session. */
     onRestart: (recent: RecentSession) => void;
-    onAdopt: (recent: RecentSession) => void;
     /** „Bearbeiten …“: the options and ports the start sends. */
     onEdit: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
@@ -159,8 +157,8 @@
     () => starter,
   );
 
-  /** Height of the row menu's five items, for the direction it opens. */
-  const MENU_HEIGHT = 197;
+  /** Height of the row menu's four items, for the direction it opens. */
+  const MENU_HEIGHT = 163;
   /** Opens upwards when the menu would run past the bottom of the list. */
   function openMenu(focus: MenuFocus) {
     const bottom = trigger?.closest('.content')?.getBoundingClientRect().bottom;
@@ -297,14 +295,6 @@
         aria-label={`Aktionen für ${name}`}
         use:menu={{ trigger, initial, onClose: () => (open = false) }}
       >
-        <button
-          type="button"
-          role="menuitem"
-          class="menu-item"
-          onclick={() => choose(() => onAdopt(recent))}
-        >
-          <Icon name="arrow" size={14} />In Composer übernehmen
-        </button>
         <button
           type="button"
           role="menuitem"

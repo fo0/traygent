@@ -289,16 +289,18 @@ impl Service {
     }
 
     /// „Bearbeiten …“ of a „Workspaces“ row (and the row's agent/profile shortcuts): replaces the
-    /// agent, options, ports, profile, „Modell & Denken“ mode (`keep_agent_model`, #43) and Docker
-    /// socket (#46) the next restart sends, validated and normalized like a start (the profile
-    /// none for „Standard“ and for unsupported agents, the socket false outside Docker); the
-    /// entry keeps its place, start time and count. When switching agent changes `id`, any other
-    /// existing entry with that target id is dropped so `(folder, agent, env)` stays unique.
+    /// agent, environment, options, ports, profile, „Modell & Denken“ mode (`keep_agent_model`,
+    /// #43) and Docker socket (#46) the next restart sends, validated and normalized like a start
+    /// (the profile none for „Standard“ and for unsupported agents, the socket false outside
+    /// Docker); the entry keeps its place, start time and count. When switching agent or
+    /// environment changes `id`, any other existing entry with that target id is dropped so
+    /// `(folder, agent, env)` stays unique.
     #[allow(clippy::too_many_arguments)]
     pub fn update_recent(
         &mut self,
         id: &str,
         agent: AgentId,
+        env: EnvId,
         options: LaunchOptions,
         ports: Vec<String>,
         profile: Option<String>,
@@ -310,7 +312,9 @@ impl Service {
             .iter()
             .position(|recent| recent.id == id)
             .ok_or(RECENT_GONE)?;
-        let env = list[index].env;
+        if env == EnvId::Wsl {
+            return Err(launch::WSL_SOON.into());
+        }
         if !catalog::entry(agent).environments.contains(&env) {
             return Err(format!(
                 "{} kann in dieser Umgebung nicht starten.",
@@ -329,6 +333,7 @@ impl Service {
             let recent = &mut list[index];
             recent.id = new_id.clone();
             recent.agent = agent;
+            recent.env = env;
             recent.options = options;
             recent.ports = ports;
             recent.profile = profile;

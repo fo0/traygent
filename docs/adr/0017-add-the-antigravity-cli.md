@@ -1,6 +1,6 @@
 # ADR-0017: Add the Antigravity CLI
 
-- **Status:** Accepted (partially superseded: Antigravity's CLI quota read via `agy usage --json` and live `agy models` / per-model effort discovery supersede the "no quota read" statement below per owner request)
+- **Status:** Accepted (partially superseded: Antigravity's CLI quota read via `agy usage --json` and live `agy models` / per-model effort discovery supersede the "no quota read" statement below per owner request; amended for selective read-only host overlays of `GEMINI.md` and `config/skills`, explicit `agy login --status` / `agy login --no-browser`, and automatic container `trustedWorkspaces` registration)
 - **Date:** 2026-12-06
 - **Decider(s):** both (owner request #143, design by agent)
 - **Tags:** agents, docker, authentication, settings
@@ -35,7 +35,7 @@ We will add `antigravity` („Antigravity“) as the fourth agent, last in catal
 
 ### Neutral
 
-- Host MCP servers and settings stay out of Docker sessions; the container keeps its own.
+- Host MCP servers and settings stay out of Docker sessions; the container keeps its own. Selective read-only host overlays (`%USERPROFILE%\.gemini\GEMINI.md` and `%USERPROFILE%\.gemini\config\skills`, skipping missing paths and reparse points) are layered on top of `traygent-antigravity-config` so global instructions and skills work in Docker without sharing credentials, `mcp_config.json`, or SQLite databases. The container init also checks `agy login --status` (falling back to `agy login --no-browser`) and registers the container workspace in `/home/node/.gemini/antigravity-cli/settings.json` (`trustedWorkspaces`).
 - The resume picker is the TUI command `/resume`; Traygent offers no „Auswahl“ for this agent.
 
 ## Alternatives Considered

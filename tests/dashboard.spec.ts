@@ -134,7 +134,6 @@ test('„Entfernen“ offers „Rückgängig“, which puts the row back', async
     .click();
   const menu = page.getByRole('menu', { name: 'Aktionen für kunden-portal' });
   await expect(menu.getByRole('menuitem')).toHaveText([
-    'In Composer übernehmen',
     'Bearbeiten …',
     'Ordner öffnen',
     'Pfad kopieren',
@@ -305,26 +304,6 @@ test('„Pfad kopieren“ puts the folder on the clipboard', async ({ page }) =>
       name: 'Aktionen für agent-tools',
     }),
   ).toBeFocused();
-});
-
-test('„In Composer übernehmen“ loads the row and focuses „Starten“', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await row(page, 'agent-tools')
-    .getByRole('button', { name: 'Aktionen für agent-tools' })
-    .click();
-  await page.getByRole('menuitem', { name: 'In Composer übernehmen' }).click();
-  const form = composer(page);
-  await expect(form.getByRole('radio', { name: 'OpenCode' })).toBeChecked();
-  await expect(form.getByRole('radio', { name: 'Docker' })).toBeChecked();
-  await expect(
-    form.getByRole('combobox', { name: 'Ordner oder Repo' }),
-  ).toHaveValue('C:\\Users\\demo\\Projekte\\agent-tools');
-  await expect(form.getByRole('combobox', { name: 'Modell' })).toHaveValue(
-    'opencode/big-pickle',
-  );
-  await expect(start(page)).toBeFocused();
 });
 
 test('a missing CLI turns „Starten“ into „Installieren …“ for Settings → Agenten', async ({

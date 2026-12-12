@@ -129,7 +129,7 @@ test('natively the button stays off while a run is in progress', async ({
 const REFUSALS = [
   'Agenten werden bereits aktualisiert.',
   'Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.',
-  'Kein lokaler Agent installiert.',
+  'Kein Agent installiert.',
 ];
 
 test('natively the setting saves with the settings and a refused run shows its error', async ({
