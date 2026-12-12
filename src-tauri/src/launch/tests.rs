@@ -65,6 +65,7 @@ pub(crate) fn resolved(cli: Option<(&str, bool)>) -> Resolved {
             directory: r"C:\Agent Home".into(),
             claude_state: Some(r"C:\Users\Max\.claude.json".into()),
             shared_from: None,
+            optional_ro: false,
         }),
         git: None,
         powershell: PS.into(),

@@ -230,20 +230,28 @@ fn build(
             {
                 return Err(PROFILE_UNRESOLVED.into());
             }
-            if agent == AgentId::Claude {
-                let linked = if let Some(mounts) = profile_mounts {
-                    script.push(mounts);
-                    " @tgProfileMounts"
-                } else {
-                    ""
-                };
-                call.push(format!(
-                    "& {} 'run'{linked} @tgHookMount{}",
-                    ps_literal(docker),
-                    quote::literal_args(&run.args[1..])
-                ));
-            } else {
-                call.push(invoke(docker, &run.args));
+            match agent {
+                AgentId::Claude => {
+                    let linked = if let Some(mounts) = profile_mounts {
+                        script.push(mounts);
+                        " @tgProfileMounts"
+                    } else {
+                        ""
+                    };
+                    call.push(format!(
+                        "& {} 'run'{linked} @tgHookMount{}",
+                        ps_literal(docker),
+                        quote::literal_args(&run.args[1..])
+                    ));
+                }
+                AgentId::Antigravity if resolved.docker_home.is_some() => {
+                    call.push(format!(
+                        "& {} 'run' @tgAgyMounts{}",
+                        ps_literal(docker),
+                        quote::literal_args(&run.args[1..])
+                    ));
+                }
+                _ => call.push(invoke(docker, &run.args)),
             }
             // The token leaves the session however docker ends, also on Ctrl+C or an error.
             script.push(run_agent(label, &call, &run.cleanup));
