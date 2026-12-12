@@ -245,6 +245,17 @@ impl Service {
         host: &Host,
         fs: &dyn Fs,
     ) -> Result<HiddenLogin, String> {
+        self.prepare_quota_read_in_env(agent, EnvId::Local, profile_dir, host, fs)
+    }
+
+    pub fn prepare_quota_read_in_env(
+        &self,
+        agent: AgentId,
+        env: EnvId,
+        profile_dir: Option<String>,
+        host: &Host,
+        fs: &dyn Fs,
+    ) -> Result<HiddenLogin, String> {
         let name = agent.label();
         if !matches!(agent, AgentId::Claude | AgentId::Antigravity) {
             return Err(format!("{name} liest sein Kontingent nicht über die CLI."));
@@ -254,6 +265,9 @@ impl Service {
         }
         let mut resolved = self.resolve(agent, EnvId::Local, false, host, fs, "");
         if resolved.cli.is_none() {
+            if agent == AgentId::Antigravity && env == EnvId::Docker {
+                return Err(crate::quota_paths::DOCKER_ANTIGRAVITY.into());
+            }
             return Err(format!("{name} ist nicht installiert."));
         }
         let cwd = self
@@ -438,4 +452,42 @@ fn local_status(detection: &Detection, agent: AgentId) -> Option<&AgentStatus> {
         .agents
         .iter()
         .find(|status| status.agent == agent && status.env == EnvId::Local)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{windows_host, FakeFs, TempDir};
+
+    #[test]
+    fn antigravity_docker_quota_read_explains_docker_volume_when_local_cli_missing() {
+        let dir = TempDir::new("launch-prep-agy-docker-quota");
+        let service = Service::open(&dir.0);
+        let app_dir = dir.0.to_str().unwrap().to_string();
+        let host = windows_host();
+        let no_agy = FakeFs::default().dir(&app_dir);
+        assert_eq!(
+            service
+                .prepare_quota_read_in_env(
+                    AgentId::Antigravity,
+                    EnvId::Docker,
+                    None,
+                    &host,
+                    &no_agy
+                )
+                .unwrap_err(),
+            crate::quota_paths::DOCKER_ANTIGRAVITY
+        );
+        assert_eq!(
+            service
+                .prepare_quota_read_in_env(AgentId::Antigravity, EnvId::Local, None, &host, &no_agy)
+                .unwrap_err(),
+            "Antigravity ist nicht installiert."
+        );
+        let agy_exe = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
+        let with_agy = FakeFs::with(&[agy_exe]).dir(&app_dir);
+        assert!(service
+            .prepare_quota_read_in_env(AgentId::Antigravity, EnvId::Docker, None, &host, &with_agy)
+            .is_ok());
+    }
 }

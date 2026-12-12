@@ -71,10 +71,10 @@ export function configuredQuotaBars(
 }
 
 /**
- * Claude and Codex are read with the CLI's subscription sign-in from an
- * undocumented endpoint, so only on request; OpenCode Go uses the user's own
- * API key (ADR-0014); Antigravity has none. Mirrors
- * `settings::default_quota_read` in Rust.
+ * Claude, Codex and Antigravity are opt-in (Claude and Antigravity run their
+ * own CLI; Codex reads with the CLI's subscription sign-in from an
+ * undocumented endpoint); OpenCode Go uses the user's own API key
+ * (ADR-0014, ADR-0015). Mirrors `settings::default_quota_read` in Rust.
  */
 export const QUOTA_READ_DEFAULTS: Record<AgentId, boolean> = {
   claude: false,
