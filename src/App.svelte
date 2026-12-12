@@ -183,6 +183,7 @@
     onInstallAgent={(agent) => panel.installAgent(agent)}
     onUpdateAgents={() => panel.updateAgents()}
     onOpenLogFolder={() => bridge.openLogFolder()}
+    onPickFolder={(initial) => bridge.pickFolder(initial)}
     onInstalled={() => panel.announceInstall()}
     onClose={modals.close}
   />

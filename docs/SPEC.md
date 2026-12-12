@@ -136,7 +136,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    warning colour) — each with its German label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
    starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (In Composer übernehmen, Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“ —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
@@ -308,7 +308,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
   (an eye button, „Token anzeigen“ with `aria-pressed`, shows it in plain text; masked again
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
-  („Klon-Ordner“, placeholder the default) is staged like every setting.
+  („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner
+  durchsuchen“, in the native folder dialog) is staged like every setting.
 - **App**: theme (System/Hell/Dunkel), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,
   default `info`; tooltip on „Debug“ „Ausführliches Protokoll; Profil-Anmeldung im sichtbaren
