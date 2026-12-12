@@ -90,12 +90,12 @@ describe('agent quotas per profile', () => {
     quotas.follow([standard]);
     quotas.follow([team]);
     quotas.refresh(true);
-    // One Claude read at a time (#100): the team read waits for the other one.
+    // Claude reads stagger 300 ms apart (#183): the team read waits for the stagger.
     expect(get.mock.calls).toEqual([['claude', 'default', 'local']]);
     first.resolve(usage(15));
     await first.promise;
     expect(quotas.read('claude')).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(get.mock.calls).toEqual([
       ['claude', 'default', 'local'],
       ['claude', 'team', 'local'],
@@ -128,7 +128,7 @@ describe('agent quotas per profile', () => {
     await Promise.resolve();
     first.resolve(usage(32));
     await first.promise;
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(quotas.read('claude')).toEqual(usage(51));
   });
 
@@ -142,9 +142,9 @@ describe('agent quotas per profile', () => {
     const quotas = new AgentQuotas(get, () => 0);
     quotas.follow([standard, { ...team, lead: true }]);
     await Promise.resolve();
-    // One Claude read at a time, a gap apart (#100).
+    // Claude reads stagger 300 ms apart (#183).
     expect(get).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(get.mock.calls).toEqual([
       ['claude', 'default', 'local'],
       ['claude', 'team', 'local'],
@@ -171,7 +171,7 @@ describe('agent quotas per profile', () => {
     quotas.follow([standard, team]);
     first.resolve(usage(12));
     await first.promise;
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(get).toHaveBeenCalledTimes(2);
     quotas.follow([standard]);
     second.resolve(usage(55));
@@ -185,7 +185,7 @@ describe('agent quotas per profile', () => {
     const get = vi.fn().mockResolvedValue(usage(40));
     const quotas = new AgentQuotas(get, () => 0);
     quotas.follow([standard, team]);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(get).toHaveBeenCalledTimes(2);
     quotas.follow([standard]);
     quotas.refresh();
@@ -201,13 +201,13 @@ describe('agent quotas per profile', () => {
     const get = vi.fn().mockResolvedValue(usage(15));
     const quotas = new AgentQuotas(get, () => 0);
     quotas.follow([standard, team]);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(300);
     expect(quotas.read('claude', 'team')).toEqual(usage(15));
     quotas.follow([]);
     quotas.follow([standard, team]);
     expect(quotas.read('claude', 'default')).toBeUndefined();
     expect(quotas.read('claude', 'team')).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(600);
     expect(get).toHaveBeenCalledTimes(4);
   });
 });

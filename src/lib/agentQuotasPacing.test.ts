@@ -4,10 +4,12 @@ import { atTime } from './format';
 import { quotaView } from './quotaDisplay';
 import type { AgentQuota } from './quotaTypes';
 
-/* Paced provider reads and 429 backoff (#100). */
+/* Paced provider reads and 429 backoff (#100, #183). */
 const MINUTE = 60_000;
 const account = (profile: string) =>
   ({ agent: 'claude', profile, env: 'local', identity: profile }) as const;
+const codexAccount = (profile: string) =>
+  ({ agent: 'codex', profile, env: 'local', identity: profile }) as const;
 const standard = account('default');
 
 const usage = (used: number, resetAt: string | null = null): AgentQuota => ({
@@ -30,7 +32,7 @@ afterEach(() => {
 });
 
 describe('paced quota reads', () => {
-  it('reads three Claude profiles one at a time, at least five seconds apart', async () => {
+  it('reads three Claude profiles concurrently, staggered 300 ms apart (#183)', async () => {
     vi.useFakeTimers();
     const starts: number[] = [];
     let inFlight = 0;
@@ -45,21 +47,53 @@ describe('paced quota reads', () => {
     const quotas = new AgentQuotas(get, () => 0.5);
     quotas.follow(['default', 'team', 'work'].map(account));
     await vi.advanceTimersByTimeAsync(500);
+    // A manual refresh mid-way does not duplicate in-flight reads; the third still follows at +300 ms.
+    quotas.refresh(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(most).toBe(3);
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]!);
+    expect(gaps).toEqual([300, 300]);
+    // Forced again: all three run concurrently, still staggered 300 ms apart.
+    starts.length = 0;
+    most = 0;
+    quotas.refresh(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(get).toHaveBeenCalledTimes(6);
+    expect(most).toBe(3);
+    expect(starts.slice(1).map((at, i) => at - starts[i]!)).toEqual([300, 300]);
+  });
+
+  it('reads HTTP provider profiles one at a time, 1.5 s plus jitter apart (#183)', async () => {
+    vi.useFakeTimers();
+    const starts: number[] = [];
+    let inFlight = 0;
+    let most = 0;
+    const get = vi.fn(async () => {
+      starts.push(Date.now());
+      most = Math.max(most, ++inFlight);
+      await new Promise((done) => setTimeout(done, 1_000));
+      inFlight--;
+      return usage(10);
+    });
+    const quotas = new AgentQuotas(get, () => 0.5);
+    quotas.follow(['default', 'team', 'work'].map(codexAccount));
+    await vi.advanceTimersByTimeAsync(500);
     // A manual refresh mid-way queues behind the read in flight.
     quotas.refresh(true);
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(get).toHaveBeenCalledTimes(3);
     expect(most).toBe(1);
     const gaps = starts.slice(1).map((at, i) => at - starts[i]!);
-    // 1 s read, then 5 s gap plus 1 s jitter.
-    expect(gaps).toEqual([7_000, 7_000]);
-    // Forced again: all three, still paced.
+    // 1 s read, then 1.5 s gap plus 0.25 s jitter.
+    expect(gaps).toEqual([2_750, 2_750]);
+    // Forced again: all three, still paced serially.
     starts.length = 0;
     quotas.refresh(true);
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(get).toHaveBeenCalledTimes(6);
     expect(most).toBe(1);
-    expect(starts[1]! - starts[0]!).toBeGreaterThanOrEqual(5_000);
+    expect(starts[1]! - starts[0]!).toBeGreaterThanOrEqual(1_500);
   });
 
   it('holds queued reads while the panel is hidden', async () => {

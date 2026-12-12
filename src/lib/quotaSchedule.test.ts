@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   Backoff,
+  CLI_STAGGER,
   ProviderQueue,
   READ_GAP,
   READ_JITTER,
   backoffDelay,
+  isCliQuotaAgent,
   rateLimited,
 } from './quotaSchedule';
 
@@ -47,19 +49,42 @@ describe('quota schedule (#100)', () => {
     expect(backoff.until('b')).toBe(0);
   });
 
-  it('frees a provider a gap plus jitter after its read ends', () => {
+  it('distinguishes local CLI quota agents from HTTP quota providers (#183)', () => {
+    expect(isCliQuotaAgent('claude')).toBe(true);
+    expect(isCliQuotaAgent('antigravity')).toBe(true);
+    expect(isCliQuotaAgent('codex')).toBe(false);
+    expect(isCliQuotaAgent('opencode')).toBe(false);
+  });
+
+  it('frees an HTTP provider a gap plus jitter after its read ends', () => {
     let draw = 0.5;
     const queue = new ProviderQueue(() => draw);
-    expect(queue.freeAt('claude')).toBe(0);
-    queue.start('claude');
-    expect(queue.freeAt('claude')).toBe(Infinity);
+    expect(READ_GAP).toBe(1_500);
+    expect(READ_JITTER).toBe(500);
     expect(queue.freeAt('codex')).toBe(0);
-    queue.finish('claude', 1_000);
-    expect(queue.freeAt('claude')).toBe(1_000 + READ_GAP + READ_JITTER / 2);
+    queue.start('codex', 0);
+    expect(queue.freeAt('codex')).toBe(Infinity);
+    expect(queue.freeAt('opencode')).toBe(0);
+    queue.finish('codex', 1_000);
+    expect(queue.freeAt('codex')).toBe(1_000 + READ_GAP + READ_JITTER / 2);
     draw = 7;
-    queue.start('claude');
-    queue.finish('claude', 0);
-    expect(queue.freeAt('claude')).toBe(READ_GAP + READ_JITTER);
+    queue.start('codex', 0);
+    queue.finish('codex', 0);
+    expect(queue.freeAt('codex')).toBe(READ_GAP + READ_JITTER);
+  });
+
+  it('staggers local CLI quota agents concurrently without a post-finish pause (#183)', () => {
+    const queue = new ProviderQueue(() => 0.5);
+    expect(CLI_STAGGER).toBe(300);
+    for (const agent of ['claude', 'antigravity'] as const) {
+      expect(queue.freeAt(agent)).toBe(0);
+      queue.start(agent, 1_000);
+      expect(queue.freeAt(agent)).toBe(1_000 + CLI_STAGGER);
+      queue.start(agent, 1_300);
+      expect(queue.freeAt(agent)).toBe(1_300 + CLI_STAGGER);
+      queue.finish(agent, 2_000);
+      expect(queue.freeAt(agent)).toBe(1_300 + CLI_STAGGER);
+    }
   });
 
   it('recognizes a limited read only by its Retry-After field', () => {

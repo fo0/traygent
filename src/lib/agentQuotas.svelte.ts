@@ -61,8 +61,8 @@ interface Shown {
 
 /**
  * Cache by launch account, one entry per shown profile (#94). A late reply
- * can only update its own entry. Reads of one provider run one at a time,
- * paced and backed off by `quotaSchedule.ts` (#100).
+ * can only update its own entry. Provider reads are paced and backed off by
+ * `quotaSchedule.ts` (#100, #183).
  */
 export class AgentQuotas {
   now = $state(Date.now());
@@ -186,7 +186,7 @@ export class AgentQuotas {
       if (free > now) wake = Math.min(wake, free);
       else {
         entry.queued = false;
-        void this.#load(entry);
+        void this.#load(entry, now);
       }
     }
     // In flight (`Infinity`): its end pumps. A hidden panel starts nothing more
@@ -212,10 +212,10 @@ export class AgentQuotas {
       this.#expiry = setTimeout(() => this.refresh(), next - now);
   }
 
-  async #load(entry: Entry) {
+  async #load(entry: Entry, startedAt: number) {
     const { agent, env, profile } = entry.context;
     entry.busy = true;
-    this.#queue.start(agent);
+    this.#queue.start(agent, startedAt);
     let result: AgentQuota;
     try {
       result = (await this.#read(agent, profile, env)) ?? unavailable;
