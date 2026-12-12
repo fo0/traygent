@@ -90,17 +90,19 @@ export interface MenuOptions {
   onClose: () => void;
 }
 
-/** Enabled items in document order. */
+/**
+ * Focusable items in document order. An item off through `aria-disabled`
+ * stays in the arrow order (WAI-ARIA menu pattern): keyboard and screen-reader
+ * users reach it and its reason, and focus resting on one when it turns off
+ * keeps its place instead of the next arrow key jumping to the top. Its own
+ * click refuses the action; a natively `disabled` button cannot take focus.
+ */
 function items(node: HTMLElement) {
   return [
     ...node.querySelectorAll<HTMLElement>(
       '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
     ),
-  ].filter(
-    (item) =>
-      item.getAttribute('aria-disabled') !== 'true' &&
-      !(item instanceof HTMLButtonElement && item.disabled),
-  );
+  ].filter((item) => !(item instanceof HTMLButtonElement && item.disabled));
 }
 
 /**
