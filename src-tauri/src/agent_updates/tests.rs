@@ -454,4 +454,279 @@ fn each_step_of_a_run_is_one_log_line_without_the_user_path() {
         log_line(&at(AgentUpdateState::Failed)),
         "agent update: claude failed"
     );
+    let combined = AgentUpdateStatus {
+        version: Some("0.166.0".into()),
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("0.167.0".into()),
+            from: Some("0.166.0".into()),
+            by: None,
+        }),
+        ..status(AgentId::Codex, AgentUpdateState::Current, clock())
+    };
+    assert_eq!(
+        log_line(&combined),
+        "agent update: codex current 0.166.0; docker: updated 0.166.0 -> 0.167.0"
+    );
+    let docker_only = AgentUpdateStatus {
+        docker_only: true,
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::InUse,
+            version: None,
+            from: None,
+            by: Some(DOCKER_CONTAINER_RUNNING.into()),
+        }),
+        ..status(AgentId::Codex, AgentUpdateState::InUse, clock())
+    };
+    assert_eq!(
+        log_line(&docker_only),
+        "agent update: codex (docker) skipped, in use by Docker-Container läuft"
+    );
+}
+
+const DOCKER: &str = r"C:\Program Files\Docker\Docker\resources\bin\docker.exe";
+const IMAGE: &str = "node:22-bookworm";
+
+fn docker_target() -> DockerTarget {
+    DockerTarget {
+        docker: DOCKER.into(),
+        image: IMAGE.into(),
+    }
+}
+
+fn docker_ps_call(agent: AgentId) -> String {
+    format!("{DOCKER} {}", docker::docker_ps_args(agent).join(" "))
+}
+
+fn docker_run_call(agent: AgentId) -> String {
+    format!(
+        "{DOCKER} {}",
+        docker::update_run_args(agent, IMAGE).join(" ")
+    )
+}
+
+#[test]
+fn docker_update_commands_and_mounts_match_each_agent_without_disabling_agy_update() {
+    let expected = [
+        (
+            AgentId::Claude,
+            "claude-code-tools:/home/node/.local",
+            "/home/node/.local/bin/claude update",
+        ),
+        (
+            AgentId::Opencode,
+            "traygent-opencode-bin:/home/node/.opencode",
+            "/home/node/.opencode/bin/opencode upgrade",
+        ),
+        (
+            AgentId::Codex,
+            "traygent-codex-tools:/home/node/.local",
+            "NPM_CONFIG_PREFIX=/home/node/.local npm install -g --include=optional @openai/codex@latest",
+        ),
+        (
+            AgentId::Antigravity,
+            "traygent-antigravity-tools:/home/node/.local",
+            "/home/node/.local/bin/agy update",
+        ),
+    ];
+    for (agent, mount, cmd) in expected {
+        let args = docker::update_run_args(agent, IMAGE);
+        assert_eq!(args[0], "run");
+        assert!(args.contains(&"--rm".to_string()));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--security-opt", "no-new-privileges"]));
+        assert!(
+            args.windows(2).any(|w| w == ["-v", mount]),
+            "{agent:?}: {args:?}"
+        );
+        assert!(args.windows(2).any(|w| w == ["-e", "HOME=/home/node"]));
+        let script = args.last().unwrap();
+        assert!(script.contains(cmd), "{agent:?}: {script}");
+        assert!(script.contains("TRAYGENT_BEFORE="));
+        assert!(script.contains("TRAYGENT_AFTER="));
+        assert!(!script.contains("AGY_CLI_DISABLE_AUTO_UPDATE"));
+        assert!(!args
+            .iter()
+            .any(|arg| arg.contains("AGY_CLI_DISABLE_AUTO_UPDATE")));
+    }
+}
+
+#[test]
+fn docker_in_use_fails_closed_and_detects_running_containers() {
+    let empty = FakeRunner::default().reply(&docker_ps_call(AgentId::Codex), "\n");
+    assert_eq!(docker::docker_in_use(AgentId::Codex, DOCKER, &empty), None);
+
+    let running = FakeRunner::default().reply(
+        &docker_ps_call(AgentId::Codex),
+        "traygent-codex-demo-12345678-abc\n",
+    );
+    assert_eq!(
+        docker::docker_in_use(AgentId::Codex, DOCKER, &running).as_deref(),
+        Some(DOCKER_CONTAINER_RUNNING)
+    );
+
+    // Fail closed on error, timeout, or non-zero exit.
+    for runner in [
+        FakeRunner::default().exit_failure(&docker_ps_call(AgentId::Codex)),
+        FakeRunner::default().result(&docker_ps_call(AgentId::Codex), Err(RunError::Timeout)),
+        FakeRunner::default().result(&docker_ps_call(AgentId::Codex), Err(RunError::Missing)),
+    ] {
+        assert_eq!(
+            docker::docker_in_use(AgentId::Codex, DOCKER, &runner).as_deref(),
+            Some(DOCKER_LIST_UNREADABLE)
+        );
+    }
+}
+
+#[test]
+fn docker_agent_update_reports_updated_current_in_use_and_failed() {
+    let target = docker_target();
+    let run_with = |runner: &FakeRunner| {
+        let runners = Runners {
+            list: runner,
+            probe: runner,
+            update: runner,
+        };
+        docker::run_docker_agent(AgentId::Codex, &target, &runners)
+    };
+
+    // Updated when before and after differ.
+    let updated = FakeRunner::default()
+        .reply(&docker_ps_call(AgentId::Codex), "")
+        .reply(
+            &docker_run_call(AgentId::Codex),
+            "TRAYGENT_BEFORE=codex-cli 0.165.0\nadded 1 package\nTRAYGENT_AFTER=codex-cli 0.166.0\n",
+        );
+    assert_eq!(
+        run_with(&updated),
+        AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("0.166.0".into()),
+            from: Some("0.165.0".into()),
+            by: None,
+        }
+    );
+
+    // Current when version is unchanged.
+    let current = FakeRunner::default()
+        .reply(&docker_ps_call(AgentId::Codex), "")
+        .reply(
+            &docker_run_call(AgentId::Codex),
+            "TRAYGENT_BEFORE=codex-cli 0.166.0\nTRAYGENT_AFTER=codex-cli 0.166.0\n",
+        );
+    assert_eq!(
+        run_with(&current),
+        AgentDockerUpdate {
+            state: AgentUpdateState::Current,
+            version: Some("0.166.0".into()),
+            from: None,
+            by: None,
+        }
+    );
+
+    // InUse skips `docker run` completely.
+    let in_use_runner = FakeRunner::default()
+        .reply(&docker_ps_call(AgentId::Codex), "traygent-codex-demo-1\n")
+        .reply(&docker_run_call(AgentId::Codex), "");
+    assert_eq!(
+        run_with(&in_use_runner),
+        AgentDockerUpdate {
+            state: AgentUpdateState::InUse,
+            version: None,
+            from: None,
+            by: Some(DOCKER_CONTAINER_RUNNING.into()),
+        }
+    );
+    assert_eq!(in_use_runner.calls(), [docker_ps_call(AgentId::Codex)]);
+
+    // Failed on non-zero exit or invalid image.
+    let failed = FakeRunner::default()
+        .reply(&docker_ps_call(AgentId::Codex), "")
+        .exit_failure(&docker_run_call(AgentId::Codex));
+    assert_eq!(run_with(&failed).state, AgentUpdateState::Failed);
+
+    let bad_image = DockerTarget {
+        docker: DOCKER.into(),
+        image: "--privileged".into(),
+    };
+    let empty_runner = FakeRunner::default().reply(&docker_ps_call(AgentId::Codex), "");
+    let runners = Runners {
+        list: &empty_runner,
+        probe: &empty_runner,
+        update: &empty_runner,
+    };
+    assert_eq!(
+        docker::run_docker_agent(AgentId::Codex, &bad_image, &runners).state,
+        AgentUpdateState::Failed
+    );
+    assert_eq!(empty_runner.calls(), [docker_ps_call(AgentId::Codex)]);
+}
+
+#[test]
+fn run_target_handles_combined_local_and_docker_and_docker_only() {
+    let runner = FakeRunner::default()
+        .processes("traygent-end\n")
+        .reply(&format!("{CODEX} --version"), "codex-cli 0.166.0")
+        .reply(&format!("{CODEX} update"), "up to date")
+        .reply(&docker_ps_call(AgentId::Codex), "")
+        .reply(
+            &docker_run_call(AgentId::Codex),
+            "TRAYGENT_BEFORE=0.165.0\nTRAYGENT_AFTER=0.166.0\n",
+        );
+    let runners = Runners {
+        list: &runner,
+        probe: &runner,
+        update: &runner,
+    };
+    let fs = FakeFs::with(&[CODEX]);
+    let host = windows_host();
+
+    let combined = run_target(
+        &AgentUpdateTarget {
+            agent: AgentId::Codex,
+            local: Some(cli(CODEX)),
+            docker: Some(docker_target()),
+        },
+        &host,
+        &fs,
+        &runners,
+        &clock,
+    );
+    assert_eq!(combined.state, AgentUpdateState::Current);
+    assert_eq!(combined.version.as_deref(), Some("0.166.0"));
+    assert!(!combined.docker_only);
+    assert_eq!(
+        combined.docker,
+        Some(AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("0.166.0".into()),
+            from: Some("0.165.0".into()),
+            by: None,
+        })
+    );
+
+    let docker_only = run_target(
+        &AgentUpdateTarget {
+            agent: AgentId::Codex,
+            local: None,
+            docker: Some(docker_target()),
+        },
+        &host,
+        &fs,
+        &runners,
+        &clock,
+    );
+    assert!(docker_only.docker_only);
+    assert_eq!(docker_only.state, AgentUpdateState::Updated);
+    assert_eq!(docker_only.version, None);
+    assert_eq!(
+        docker_only.docker,
+        Some(AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("0.166.0".into()),
+            from: Some("0.165.0".into()),
+            by: None,
+        })
+    );
 }

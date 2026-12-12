@@ -9,9 +9,9 @@ use crate::desktop_agents::SNAPSHOT_EVENT;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
-use traygent_core::agent_updates::{self, Runners};
-use traygent_core::detect::{Candidate, Host, RealFs, SystemRunner};
-use traygent_core::{AgentId, AgentUpdateState, AgentUpdateStatus, Snapshot};
+use traygent_core::agent_updates::{self, AgentUpdateTarget, Runners};
+use traygent_core::detect::{Host, RealFs, SystemRunner};
+use traygent_core::{AgentId, AgentUpdateStatus, Snapshot};
 
 fn emit(app: &AppHandle, snapshot: &Snapshot) {
     if let Err(error) = app.emit(SNAPSHOT_EVENT, snapshot) {
@@ -67,7 +67,7 @@ fn schedule(app: &AppHandle) {
 /// panic leaves neither the run flag nor a `running` status behind. A detection follows every
 /// run, so versions and paths refresh; one that ran meanwhile may have probed a CLI while it
 /// was being replaced, so it reruns.
-fn run(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
+fn run(app: &AppHandle, targets: &[AgentUpdateTarget]) {
     let finished = catch_unwind(AssertUnwindSafe(|| update_all(app, targets)));
     if finished.is_err() {
         eprintln!("Traygent: agent update run panicked");
@@ -87,7 +87,7 @@ fn run(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
 /// One agent after the other: `running`, then the process list and the update command.
 /// The process list is read again right before each agent, since the previous agent's
 /// update may have taken minutes.
-fn update_all(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
+fn update_all(app: &AppHandle, targets: &[AgentUpdateTarget]) {
     let host = Host::current();
     let list = SystemRunner {
         timeout: agent_updates::LIST_TIMEOUT,
@@ -105,23 +105,22 @@ fn update_all(app: &AppHandle, targets: &[(AgentId, Candidate)]) {
         probe: &probe,
         update: &update,
     };
-    for (agent, cli) in targets {
-        let running = AgentUpdateState::Running;
+    for target in targets {
         report(
             app,
-            agent_updates::status(*agent, running, chrono::Utc::now()),
+            agent_updates::running_status(target, chrono::Utc::now()),
         );
         // `running` refuses new quota reads of CLI-read agents; one already counted ends within
         // its limit, so its short-lived CLI process does not make the in-use check skip the
         // update (ADR-0015).
-        if matches!(*agent, AgentId::Claude | AgentId::Antigravity) {
+        if target.local.is_some() && matches!(target.agent, AgentId::Claude | AgentId::Antigravity)
+        {
             traygent_core::quota::wait_for_cli_reads(
                 traygent_core::quota::READ_LIMIT + std::time::Duration::from_secs(5),
             );
         }
-        let status = agent_updates::run_agent(*agent, cli, &host, &RealFs, &runners, &|| {
-            chrono::Utc::now()
-        });
+        let status =
+            agent_updates::run_target(target, &host, &RealFs, &runners, &|| chrono::Utc::now());
         report(app, status);
     }
 }

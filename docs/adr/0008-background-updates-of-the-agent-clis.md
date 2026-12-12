@@ -33,7 +33,7 @@ A CLI counts as in use while a process of it runs — its own executable, or a `
 
 ### Neutral
 
-- Docker sessions are untouched: the CLI in a container volume keeps its own update path ([ADR-0004](0004-docker-volumes-shared-with-the-batch-starter.md)).
+- **Amended (2026-12-12, #26):** Previously Docker sessions were untouched; update runs now also update any agent's existing Docker tools volume (`claude-code-tools`, `traygent-opencode-bin`, `traygent-codex-tools`, `traygent-antigravity-tools`) via a one-shot `--rm --security-opt no-new-privileges` container whenever Docker is ready and no `traygent-<agent>-*` container is running (fail closed on `docker ps` errors), reporting the result in `AgentUpdateStatus.docker`.
 - The last-run time is not persisted; every app start is a run.
 
 ## Alternatives Considered
@@ -45,5 +45,5 @@ A CLI counts as in use while a process of it runs — its own executable, or a `
 
 ## References
 
-- `src-tauri/src/agent_updates.rs`, `src-tauri/src/desktop_agent_updates.rs`, `src-tauri/src/service/agent_updates.rs`, `src/lib/AgentUpdates.svelte`
+- `src-tauri/src/agent_updates.rs`, `src-tauri/src/agent_updates/docker.rs`, `src-tauri/src/desktop_agent_updates.rs`, `src-tauri/src/service/agent_updates.rs`, `src/lib/AgentUpdates.svelte`
 - `docs/SPEC.md → Agent updates`, `docs/AGENT_RECIPES.md` (update commands)

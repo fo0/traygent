@@ -49,8 +49,9 @@ impl Service {
         fs: &dyn Fs,
         nonce: &str,
     ) -> Result<Prepared, String> {
-        // The update replaces the local CLI; a session started now could find it half written.
-        if request.env == EnvId::Local && self.agent_updating(request.agent) {
+        // The update replaces the CLI (local or Docker tools volume); a session started now
+        // could find it half written.
+        if self.agent_updating_in(request.agent, request.env) {
             return Err(format!(
                 "{} wird gerade aktualisiert.",
                 request.agent.label()
@@ -175,7 +176,7 @@ impl Service {
     /// service lock, and meanwhile an update of the agent may have begun or the profile may
     /// have been removed.
     pub fn confirm_launch(&self, request: &LaunchRequest) -> Result<(), String> {
-        if request.env == EnvId::Local && self.agent_updating(request.agent) {
+        if self.agent_updating_in(request.agent, request.env) {
             return Err(format!(
                 "{} wird gerade aktualisiert.",
                 request.agent.label()

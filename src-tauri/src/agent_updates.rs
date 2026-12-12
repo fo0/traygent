@@ -5,9 +5,20 @@
 //! every status to the service. The in-use check fails closed: a process list that cannot
 //! be read counts every agent as in use, so an update never replaces a running CLI.
 use crate::detect::{self, Candidate, Fs, Host, RunError, Runner};
-use crate::models::{AgentId, AgentUpdateState, AgentUpdateStatus, PerAgent};
+use crate::models::{AgentDockerUpdate, AgentId, AgentUpdateState, AgentUpdateStatus, PerAgent};
 use chrono::{DateTime, Utc};
 use std::time::Duration;
+
+pub mod docker;
+pub use docker::{DockerTarget, DOCKER_CONTAINER_RUNNING, DOCKER_LIST_UNREADABLE};
+
+/// What an update run updates for one agent: local CLI, Docker tools volume, or both.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentUpdateTarget {
+    pub agent: AgentId,
+    pub local: Option<Candidate>,
+    pub docker: Option<DockerTarget>,
+}
 
 /// A background run starts this long after the previous one ended.
 pub const INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
@@ -210,7 +221,44 @@ pub fn status(agent: AgentId, state: AgentUpdateState, now: DateTime<Utc>) -> Ag
         version: None,
         from: None,
         by: None,
+        docker: None,
+        docker_only: false,
         at: crate::recents::timestamp(now),
+    }
+}
+
+/// Initial `running` status for a target (local, Docker, or both).
+pub fn running_status(target: &AgentUpdateTarget, now: DateTime<Utc>) -> AgentUpdateStatus {
+    let docker = target.docker.as_ref().map(|_| AgentDockerUpdate {
+        state: AgentUpdateState::Running,
+        version: None,
+        from: None,
+        by: None,
+    });
+    AgentUpdateStatus {
+        docker,
+        docker_only: target.local.is_none() && target.docker.is_some(),
+        ..status(target.agent, AgentUpdateState::Running, now)
+    }
+}
+
+fn format_state(
+    state: AgentUpdateState,
+    version: &Option<String>,
+    from: &Option<String>,
+    by: &Option<String>,
+) -> String {
+    let ver = |value: &Option<String>| value.clone().unwrap_or_else(|| "?".into());
+    match state {
+        AgentUpdateState::Running => "started".into(),
+        AgentUpdateState::Updated => format!("updated {} -> {}", ver(from), ver(version)),
+        AgentUpdateState::Current => format!("current {}", ver(version)),
+        AgentUpdateState::InUse => {
+            let by = by.as_deref().unwrap_or("?");
+            let name = by.rsplit(['\\', '/']).next().unwrap_or(by);
+            format!("skipped, in use by {name}")
+        }
+        AgentUpdateState::Failed => "failed".into(),
     }
 }
 
@@ -218,23 +266,20 @@ pub fn status(agent: AgentId, state: AgentUpdateState, now: DateTime<Utc>) -> Ag
 /// name only: a full path would carry the Windows user name.
 pub fn log_line(status: &AgentUpdateStatus) -> String {
     let agent = status.agent.id();
-    let version = |value: &Option<String>| value.clone().unwrap_or_else(|| "?".into());
-    match status.state {
-        AgentUpdateState::Running => format!("agent update: {agent} started"),
-        AgentUpdateState::Updated => format!(
-            "agent update: {agent} updated {} -> {}",
-            version(&status.from),
-            version(&status.version)
-        ),
-        AgentUpdateState::Current => {
-            format!("agent update: {agent} current {}", version(&status.version))
+    if status.docker_only {
+        let detail = match &status.docker {
+            Some(docker) => format_state(docker.state, &docker.version, &docker.from, &docker.by),
+            None => format_state(status.state, &status.version, &status.from, &status.by),
+        };
+        return format!("agent update: {agent} (docker) {detail}");
+    }
+    let local = format_state(status.state, &status.version, &status.from, &status.by);
+    match &status.docker {
+        Some(docker) => {
+            let docker = format_state(docker.state, &docker.version, &docker.from, &docker.by);
+            format!("agent update: {agent} {local}; docker: {docker}")
         }
-        AgentUpdateState::InUse => {
-            let by = status.by.as_deref().unwrap_or("?");
-            let name = by.rsplit(['\\', '/']).next().unwrap_or(by);
-            format!("agent update: {agent} skipped, in use by {name}")
-        }
-        AgentUpdateState::Failed => format!("agent update: {agent} failed"),
+        None => format!("agent update: {agent} {local}"),
     }
 }
 
@@ -312,6 +357,36 @@ pub fn run_agent(
         };
     }
     update_agent(agent, cli, host, fs, runners, clock)
+}
+
+/// Runs one target's local CLI update, Docker tools-volume update, or both.
+pub fn run_target(
+    target: &AgentUpdateTarget,
+    host: &Host,
+    fs: &dyn Fs,
+    runners: &Runners,
+    clock: &dyn Fn() -> DateTime<Utc>,
+) -> AgentUpdateStatus {
+    match (&target.local, &target.docker) {
+        (Some(cli), None) => run_agent(target.agent, cli, host, fs, runners, clock),
+        (Some(cli), Some(docker_target)) => {
+            let mut local = run_agent(target.agent, cli, host, fs, runners, clock);
+            let docker = docker::run_docker_agent(target.agent, docker_target, runners);
+            local.docker = Some(docker);
+            local.at = crate::recents::timestamp(clock());
+            local
+        }
+        (None, Some(docker_target)) => {
+            let docker = docker::run_docker_agent(target.agent, docker_target, runners);
+            AgentUpdateStatus {
+                state: docker.state,
+                docker: Some(docker),
+                docker_only: true,
+                ..status(target.agent, AgentUpdateState::Failed, clock())
+            }
+        }
+        (None, None) => status(target.agent, AgentUpdateState::Failed, clock()),
+    }
 }
 
 #[cfg(test)]

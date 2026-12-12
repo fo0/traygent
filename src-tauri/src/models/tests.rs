@@ -328,11 +328,34 @@ fn agent_update_statuses_are_camel_case_and_skip_unknown_versions() {
         version: None,
         from: None,
         by: None,
+        docker: None,
+        docker_only: false,
         at: "2026-11-10T08:00:00Z".into(),
     };
     assert_eq!(
         serde_json::to_value(&skipped).unwrap(),
         json!({ "agent": "codex", "state": "inUse", "at": "2026-11-10T08:00:00Z" })
+    );
+    let with_docker = AgentUpdateStatus {
+        state: AgentUpdateState::Current,
+        version: Some("0.166.0".into()),
+        docker: Some(AgentDockerUpdate {
+            state: AgentUpdateState::Updated,
+            version: Some("0.167.0".into()),
+            from: Some("0.166.0".into()),
+            by: None,
+        }),
+        ..skipped.clone()
+    };
+    let docker_json = serde_json::to_value(&with_docker).unwrap();
+    assert_eq!(
+        docker_json["docker"],
+        json!({ "state": "updated", "version": "0.167.0", "from": "0.166.0" })
+    );
+    assert!(docker_json.get("dockerOnly").is_none());
+    assert_eq!(
+        serde_json::from_value::<AgentUpdateStatus>(docker_json).unwrap(),
+        with_docker
     );
     let held = AgentUpdateStatus {
         by: Some("codex.exe".into()),

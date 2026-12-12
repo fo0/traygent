@@ -70,7 +70,7 @@
           {@const id = `agent-update-${status.agent}`}
           <!-- Named by its parts, so the tooltip's detail is in the name. -->
           <li aria-labelledby="{id}-name {id}-state {id}-time">
-            {#key `${status.state} ${status.at}`}
+            {#key `${status.state} ${status.docker?.state ?? ''} ${status.at}`}
               <span id="{id}-name" class="agent-update-name">
                 {agentLabel(snapshot, status.agent)}
               </span>
