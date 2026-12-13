@@ -5,9 +5,10 @@ import {
   skippedNotice,
 } from './cloudMerge';
 import { MAX_CLOUD_ENVIRONMENTS } from './codexCloud';
+import { setLang } from './i18n';
 import {
-  FETCH_HINT,
-  FETCH_LOCKED,
+  fetchHint,
+  fetchLocked,
   newCloudEntryProblem,
   withoutCloudEntry,
 } from './cloudSettings';
@@ -123,9 +124,24 @@ describe('the staged list’s manual add and remove', () => {
   });
 
   it('spells the two tooltips of „Environments abrufen“ as the ADR does', () => {
-    expect(FETCH_LOCKED).toBe('Erst Cloud aktivieren und speichern');
-    expect(FETCH_HINT).toBe(
+    expect(fetchLocked()).toBe('Erst Cloud aktivieren und speichern');
+    expect(fetchHint()).toBe(
       'Sendet das Zugriffstoken der Codex-CLI-Anmeldung an codex-cloud-backend.chatgpt.com (nicht offiziell dokumentierte Schnittstelle)',
+    );
+  });
+});
+
+describe('cloud environment notices in English (ADR-0019)', () => {
+  it('follow the app language', () => {
+    setLang('en');
+    expect(skippedNotice(1)).toBe('1 environment left out (at most 50).');
+    expect(skippedNotice(3)).toBe('3 environments left out (at most 50).');
+    expect(fetchedNotice(0)).toBe('No environments found.');
+    expect(fetchedNotice(2, true)).toBe('Environments fetched (demo).');
+    expect(fetchLocked()).toBe('Enable and save Cloud first');
+    expect(fetchHint()).toContain('codex-cloud-backend.chatgpt.com');
+    expect(newCloudEntryProblem([env('a')], env('a'))).toBe(
+      'Cloud environment ID “a” is used twice.',
     );
   });
 });

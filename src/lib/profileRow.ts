@@ -6,11 +6,12 @@
  * tooltip always carries both, and the plan (#43) when the credentials name
  * one.
  */
+import { t } from './i18n';
 import { MAX_QUOTA_PROFILES } from './quotaTypes';
 import type { ProfileStatus } from './types';
 
-export const SIGNED_OUT = 'Nicht angemeldet';
-const SIGNED_IN = 'Angemeldet';
+/** A signed-out row's text and tooltip. */
+export const signedOut = () => t().agentSettings.profileRow.signedOut;
 
 export interface RowAccount {
   /** The row's text. */
@@ -37,9 +38,10 @@ export const tileFixed = (tile: TileChoice) =>
 
 /** The switch's tooltip. */
 export function tileHint(tile: TileChoice) {
-  if (tile.start) return 'Startprofil · immer im Tile';
-  if (!tile.on && tile.full) return `Höchstens ${MAX_QUOTA_PROFILES} Profile`;
-  return 'Im Tile zeigen · jedes gezeigte Profil ist eine weitere Kontingentabfrage';
+  const text = t().agentSettings.profileRow;
+  if (tile.start) return text.tileStart;
+  if (!tile.on && tile.full) return text.tileFull(MAX_QUOTA_PROFILES);
+  return text.tileShow;
 }
 
 /** A plan as shown: `max` → „Max“; `''` without one. */
@@ -55,9 +57,10 @@ export function rowAccount(
   status: ProfileStatus | undefined,
   statuses: readonly ProfileStatus[],
 ): RowAccount {
+  const text = t().agentSettings.profileRow;
   if (!status?.signedIn)
-    return { text: SIGNED_OUT, title: SIGNED_OUT, out: true };
-  const account = status.account ?? SIGNED_IN;
+    return { text: text.signedOut, title: text.signedOut, out: true };
+  const account = status.account ?? text.signedIn;
   const { organization } = status;
   const title = [account, organization, planLabel(status.plan)]
     .filter((part) => !!part)

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
+import { setLang } from './i18n';
 import {
   BUILT_IN_SHARE,
   HANDLED_NAMES,
@@ -215,6 +216,22 @@ describe('shared names: the rules', () => {
     // Without a label the id stands in.
     expect(settingsProblems(settings)['agents.claude.share.dirs']).toBe(
       'Name „skills“ für claude wird bereits abgeglichen.',
+    );
+  });
+});
+
+describe('share problems in English (ADR-0019)', () => {
+  it('follow the app language', () => {
+    setLang('en');
+    expect(
+      shareProblems({ dirs: ['skills'], files: ['a b'] }, 'Claude Code'),
+    ).toEqual({
+      dirs: 'Name “skills” for Claude Code is already synced.',
+      files: 'Name “a b” for Claude Code is invalid.',
+    });
+    const many = Array.from({ length: MAX_SHARED + 1 }, (_, i) => `f${i}`);
+    expect(shareProblems({ dirs: [], files: many }, 'Codex').files).toBe(
+      `At most ${MAX_SHARED} more files for Codex allowed.`,
     );
   });
 });
