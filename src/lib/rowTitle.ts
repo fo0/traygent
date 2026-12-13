@@ -5,6 +5,7 @@
  * their own.
  */
 import { dateTime } from './format';
+import { t } from './i18n';
 import { EXPOSED, exposedIp, portLabel } from './ports';
 import type { LaunchOptions, RecentSession } from './types';
 
@@ -41,24 +42,25 @@ export interface RowParts {
  */
 export function rowDetails(parts: RowParts) {
   const { recent, options, cloud } = parts;
+  const text = t().dashboard.row;
   if (cloud)
     return [
       recent.folder,
       parts.repo,
       parts.envLabel,
       ...cloud,
-      parts.profile && `Profil: ${parts.profile}`,
-      options.model !== 'default' && `Modell: ${parts.modelLabel}`,
-      options.effort !== 'default' && `Denken: ${parts.effortLabel}`,
+      parts.profile && text.profile(parts.profile),
+      options.model !== 'default' && text.model(parts.modelLabel),
+      options.effort !== 'default' && text.thinking(parts.effortLabel),
       dateTime(recent.lastStartedAt),
     ]
       .filter((part) => !!part)
       .join(' · ');
   const optionTitle = recent.keepAgentModel
-    ? 'Modell & Denken vom Agent'
+    ? text.agentModel
     : [
-        options.model !== 'default' && `Modell: ${parts.modelLabel}`,
-        options.effort !== 'default' && `Denken: ${parts.effortLabel}`,
+        options.model !== 'default' && text.model(parts.modelLabel),
+        options.effort !== 'default' && text.thinking(parts.effortLabel),
       ]
         .filter((part) => !!part)
         .join(' · ');
@@ -66,12 +68,12 @@ export function rowDetails(parts: RowParts) {
     recent.folder,
     parts.repo,
     parts.envLabel,
-    parts.profile && `Profil: ${parts.profile}`,
+    parts.profile && text.profile(parts.profile),
     optionTitle,
-    `Freigabe: ${parts.permissionLabel}`,
+    text.permission(parts.permissionLabel),
     recent.ports.length && parts.portsTitle,
-    recent.dockerSocket && 'Docker-Socket durchgereicht',
-    parts.args && `Extra-Argumente: ${parts.args}`,
+    recent.dockerSocket && text.socket,
+    parts.args && text.args(parts.args),
     dateTime(recent.lastStartedAt),
   ]
     .filter((part) => !!part)
@@ -87,7 +89,7 @@ export function rowPorts(ports: readonly string[]) {
   const more = ports.length > 1 ? ` +${ports.length - 1}` : '';
   return {
     exposed: !!exposed,
-    title: `Ports: ${ports.join(', ')}${exposed ? ` · ${EXPOSED}` : ''}`,
+    title: `${t().dashboard.row.ports(ports.join(', '))}${exposed ? ` · ${EXPOSED}` : ''}`,
     text: ports.length ? `${portLabel(exposed ?? ports[0] ?? '')}${more}` : '',
   };
 }

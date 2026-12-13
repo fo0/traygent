@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoSnapshot } from './demoData';
 import { AgentQuotas } from './agentQuotas.svelte';
+import { setLang } from './i18n';
 import { quotaContexts } from './quotaContexts';
 import { quotaView } from './quotaDisplay';
 import type { AgentQuota } from './quotaTypes';
@@ -287,5 +288,17 @@ describe('agent quotas', () => {
     expect(quotas.read('claude')).toBeUndefined();
     await vi.advanceTimersByTimeAsync(300);
     expect(get).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('agent quotas in English', () => {
+  it('says a failed read is unavailable in English', async () => {
+    setLang('en');
+    const get = vi.fn().mockRejectedValue(new Error());
+    const quotas = new AgentQuotas(get);
+    quotas.follow([standard]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(quotas.read('claude')?.detail).toBe('Quota could not be loaded.');
   });
 });

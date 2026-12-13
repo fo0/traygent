@@ -1,15 +1,26 @@
 import { MINUTE } from './clock';
 import { clockTime, dateTime, plural } from './format';
+import { t } from './i18n';
 import {
-  QUOTA_LABELS,
-  QUOTA_OFF_HINT,
+  quotaLabels,
+  quotaOffHint,
   type AgentQuota,
   type QuotaMetric,
 } from './quotaTypes';
 
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const percent = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+const formats = new Map<string, Intl.NumberFormat>();
+/** A share in the shown language's digits, at most one decimal. */
+function percent(share: number) {
+  const { locale } = t().dashboard;
+  let format = formats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+    formats.set(locale, format);
+  }
+  return format.format(share);
+}
 
 /** From this share used on, a figure and its bar end show the warning state. */
 const QUOTA_WARNING = 70;
@@ -17,10 +28,11 @@ const QUOTA_WARNING = 70;
 const QUOTA_CRITICAL = 90;
 
 function resetCountdown(milliseconds: number) {
+  const text = t().dashboard.quota;
   if (milliseconds >= DAY)
-    return plural(Math.round(milliseconds / DAY), 'Tag', 'Tage');
-  if (milliseconds >= HOUR) return `${Math.round(milliseconds / HOUR)} Std.`;
-  return `${Math.ceil(milliseconds / MINUTE)} Min.`;
+    return plural(Math.round(milliseconds / DAY), text.day, text.days);
+  if (milliseconds >= HOUR) return text.hours(Math.round(milliseconds / HOUR));
+  return text.minutes(Math.ceil(milliseconds / MINUTE));
 }
 
 /** The design token of a metric's colour (`00-tokens.css`): `--quota-spark-week`. */
@@ -45,8 +57,9 @@ function quotaRow(
   metric: QuotaMetric,
   now: number,
 ) {
+  const text = t().dashboard.quota;
   const window = quota?.windows[metric];
-  const label = QUOTA_LABELS[metric];
+  const label = quotaLabels[metric];
   const reset = window?.resetAt == null ? null : Date.parse(window.resetAt);
   if (
     !window ||
@@ -55,8 +68,7 @@ function quotaRow(
     window.used > 100 ||
     (reset !== null && (!Number.isFinite(reset) || reset <= now))
   ) {
-    const reason =
-      reset !== null && reset <= now ? 'Zeitfenster abgelaufen' : 'Keine Daten';
+    const reason = reset !== null && reset <= now ? text.expired : text.noData;
     return {
       metric,
       label,
@@ -69,17 +81,17 @@ function quotaRow(
     };
   }
   const used = window.used;
-  const free = `${percent.format(100 - used)} % frei`;
+  const free = text.free(percent(100 - used));
   const resetHint =
-    reset === null ? 'Reset unbekannt' : `Reset am ${dateTime(reset)}`;
+    reset === null ? text.resetUnknown : text.resetAt(dateTime(reset));
   return {
     metric,
     label,
     used,
-    value: `${percent.format(used)} %`,
+    value: text.percent(percent(used)),
     level: level(used),
     countdown: reset === null ? '' : resetCountdown(reset - now),
-    hint: `${label} · ${percent.format(used)} % verbraucht · ${free} · ${resetHint}`,
+    hint: `${label} · ${text.used(percent(used))} · ${free} · ${resetHint}`,
   };
 }
 
@@ -140,7 +152,8 @@ export function quotaView(
 ) {
   const week = quotaRow(readings[0]?.quota, 'week', now);
   if (!read)
-    return { week, profiles: [], hint: QUOTA_OFF_HINT, off: true as const };
+    return { week, profiles: [], hint: quotaOffHint(), off: true as const };
+  const text = t().dashboard;
   const profiles = readings.map((reading) =>
     profileView(reading, metrics, now),
   );
@@ -148,15 +161,14 @@ export function quotaView(
     .map((reading) => reading.updatedAt)
     .filter((at): at is number => at !== undefined);
   const updatedAt = good.length ? Math.min(...good) : undefined;
-  const updated =
-    updatedAt === undefined ? 'Stand –' : `Stand ${clockTime(updatedAt)}`;
+  const updated = text.detection.stamp(
+    updatedAt === undefined ? '–' : clockTime(updatedAt),
+  );
   const refreshHint = [
     updatedAt === undefined
-      ? 'Noch keine Kontingentdaten geladen'
-      : `Zuletzt aktualisiert am ${dateTime(updatedAt)}`,
-    refreshMinutes === undefined
-      ? ''
-      : `Bei geöffnetem Panel alle ${refreshMinutes} Min.`,
+      ? text.quota.neverLoaded
+      : text.quota.updatedAt(dateTime(updatedAt)),
+    refreshMinutes === undefined ? '' : text.quota.every(refreshMinutes),
   ]
     .filter(Boolean)
     .join(' · ');

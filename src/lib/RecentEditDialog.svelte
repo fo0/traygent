@@ -26,12 +26,13 @@
     cloudStartProblem,
   } from './cloudStart';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import { normalizePorts } from './ports';
   import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
   import {
-    MODEL_MODES,
     editAgentChoices,
     editEnvChoices,
+    modelModes,
     resolvedEditProfile,
     type ModelMode,
   } from './recentEdit';
@@ -68,11 +69,12 @@
     recent: RecentSession;
     returnFocus?: () => HTMLElement | null | undefined;
     onOpenFolder: (path: string) => void;
-    /** Rejects with the German message; the dialog then stays open. */
+    /** Rejects with the app-language message; the dialog then stays open. */
     onSave: (...edit: RecentEdit) => Promise<void>;
     onClose: () => void;
   } = $props();
 
+  const text = $derived(t().dashboard);
   let agent = $state<AgentId>(untrack(() => recent.agent));
   let env = $state<EnvId>(untrack(() => recent.env));
   const agentChoices = $derived(editAgentChoices(snapshot, recent.agent, env));
@@ -262,7 +264,7 @@
           prefix="recent"
           modelProblem={model}
           argsProblem={args}
-          modelOff={keepAgentModel && !cloud ? 'Modell & Denken vom Agent' : ''}
+          modelOff={keepAgentModel && !cloud ? text.row.agentModel : ''}
           parts={cloud ? cloudParts : 'all'}
         >
           {#snippet lead()}
@@ -276,7 +278,9 @@
                 <bdi>{repoLabel(recent.repo)}</bdi>
               </span>
             {/if}
-            <span class="field-label" aria-hidden="true">Ordner</span>
+            <span class="field-label" aria-hidden="true">
+              {text.edit.folder}
+            </span>
             <div class="field-cell recent-folder-row">
               <span class="recent-folder-path mono" title={recent.folder}>
                 <bdi>{recent.folder}</bdi>
@@ -284,18 +288,20 @@
               <button
                 type="button"
                 class="icon-button small"
-                aria-label="Ordner öffnen"
-                title={`Ordner öffnen: ${recent.folder}`}
+                aria-label={text.row.openFolder}
+                title={text.edit.openFolder(recent.folder)}
                 onclick={() => onOpenFolder(recent.folder)}
               >
                 <Icon name="external" size={14} />
               </button>
             </div>
             {#if envChoices.length > 1}
-              <span class="field-label" aria-hidden="true">Umgebung</span>
+              <span class="field-label" aria-hidden="true">
+                {text.edit.environment}
+              </span>
               <Segmented
                 name="recent-env"
-                label="Umgebung"
+                label={text.edit.environment}
                 items={envChoices}
                 value={env}
                 onChange={selectEnv}
@@ -333,23 +339,23 @@
               />
             {:else}
               <span class="field-label" aria-hidden="true">
-                Modell & Denken
+                {text.edit.modelMode}
               </span>
               <Segmented
                 name="recent-model-mode"
-                label="Modell & Denken"
-                items={MODEL_MODES}
+                label={text.edit.modelMode}
+                items={modelModes()}
                 value={mode}
                 onChange={(value) => (mode = value)}
               />
             {/if}
           {/snippet}
           {#if profiles.length}
-            <label for="recent-profile">Profil</label>
+            <label for="recent-profile">{text.row.profileLabel}</label>
             <div class="field-cell">
               <Dropdown
                 id="recent-profile"
-                label="Profil"
+                label={text.row.profileLabel}
                 items={profiles}
                 value={profile}
                 onChange={(id) => (profile = id)}
@@ -375,13 +381,10 @@
         </OptionFields>
       {/if}
       {#if docker}
-        <label
-          class="switch-row"
-          title="Mountet den Docker-Socket des Hosts in den Container – der Agent steuert damit den Host-Docker und kann jeden Host-Ordner einbinden"
-        >
+        <label class="switch-row" title={text.edit.socketTitle}>
           <input type="checkbox" class="switch-input" bind:checked={socket} />
           <span class="switch" aria-hidden="true"></span>
-          <span>Docker-Socket durchreichen</span>
+          <span>{text.edit.socket}</span>
         </label>
       {/if}
     </div>
@@ -398,19 +401,19 @@
         disabled={saving}
         onclick={() => onClose()}
       >
-        Abbrechen
+        {t().common.cancel}
       </button><!-- Off via aria-disabled: it keeps focus while saving. --><button
         type="submit"
         class="primary-button"
         aria-disabled={blocked ? 'true' : undefined}
         aria-keyshortcuts="Control+S"
         title={invalid
-          ? 'Ungültige Eingabe'
+          ? text.edit.invalid
           : dirty || saving
-            ? 'Speichern (Strg+S)'
-            : 'Keine Änderungen'}
+            ? `${t().common.save} (${text.ctrl}+S)`
+            : text.edit.unchanged}
       >
-        {saving ? 'Wird gespeichert …' : 'Speichern'}
+        {saving ? text.edit.saving : t().common.save}
       </button>
     </div>
   </form>

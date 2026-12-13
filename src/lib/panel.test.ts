@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Bridge } from './bridgeTypes';
 import { demoSnapshot } from './demoData';
+import { setLang } from './i18n';
 import {
   LAUNCH_NOTICE,
   Panel,
@@ -416,6 +417,12 @@ describe('Panel', () => {
     expect(installNote(false)).toBe(
       'Installation gestartet – danach aktualisieren (F5).',
     );
+    setLang('en');
+    expect(installNote(false)).toBe(
+      'Install started – refresh afterwards (F5).',
+    );
+    expect(installNote(true)).toBe('Demo: no terminal opened.');
+    setLang('de');
     await expect(
       panelWith({
         installAgent: () => Promise.reject('Terminal fehlt.'),
