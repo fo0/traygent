@@ -2,7 +2,11 @@
   import { onDestroy } from 'svelte';
   import Dropdown from './Dropdown.svelte';
   import Icon from './Icon.svelte';
-  import { mergeCloudEnvironments, skippedNotice } from './cloudMerge';
+  import {
+    fetchedNotice,
+    mergeCloudEnvironments,
+    skippedNotice,
+  } from './cloudMerge';
   import { cloudEnvItems } from './cloudStart';
   import {
     FETCH_HINT,
@@ -80,9 +84,7 @@
       // An entry renamed twice keeps the name it had when the dialog opened.
       draft.cloudRenamed = { ...merged.renamed, ...draft.cloudRenamed };
       warning = skippedNotice(merged.skipped);
-      note = demo
-        ? 'Environments abgerufen (Demo).'
-        : 'Environments abgerufen.';
+      note = fetchedNotice(fetched.length, demo);
       timer = setTimeout(() => (note = ''), 3000);
     } catch (cause) {
       if (alive) failure = errorMessage(cause);

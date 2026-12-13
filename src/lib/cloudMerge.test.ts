@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mergeCloudEnvironments, skippedNotice } from './cloudMerge';
+import {
+  fetchedNotice,
+  mergeCloudEnvironments,
+  skippedNotice,
+} from './cloudMerge';
 import { MAX_CLOUD_ENVIRONMENTS } from './codexCloud';
 import {
   FETCH_HINT,
@@ -73,6 +77,13 @@ describe('mergeCloudEnvironments', () => {
     expect(skippedNotice(0)).toBe('');
     expect(skippedNotice(1)).toBe('1 Environment ausgelassen (höchstens 50).');
     expect(skippedNotice(3)).toBe('3 Environments ausgelassen (höchstens 50).');
+  });
+
+  it('says so when a good read found nothing (#191)', () => {
+    expect(fetchedNotice(0)).toBe('Keine Environments gefunden.');
+    expect(fetchedNotice(0, true)).toBe('Keine Environments gefunden.');
+    expect(fetchedNotice(2)).toBe('Environments abgerufen.');
+    expect(fetchedNotice(2, true)).toBe('Environments abgerufen (Demo).');
   });
 });
 

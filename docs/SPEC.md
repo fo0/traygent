@@ -836,7 +836,11 @@ permissions.
   decision #189); Codex `--cloud` `[--env <id>]` `[-m <slug>]` `[<prompt>]`; Antigravity
   `--remote-agent` `[-c]`. Not sent: permission, sandbox, extra arguments, `--` before the
   prompt, an effort for Codex or Antigravity, a model for Antigravity; no ports, no Docker
-  socket. A CLI that returns after creating the session (Claude Code) keeps its terminal open.
+  socket. A CLI that returns after creating the session (Claude Code) keeps its terminal open; after
+  an exit code 0 the script reads the session address the CLI printed back from the console
+  buffer and opens it in the browser (`launch::cloud::open_created`, #191) — only an
+  `https://claude.ai/code/session_<id>` address, without its query, the last one within 200 rows above the cursor;
+  the CLI's output is never piped. Nothing found opens nothing.
 - **Profile:** a Claude Code cloud start runs in the chosen profile as a local start does — the
   profile must be listed („Profil nicht gefunden.“ otherwise), is synced before the start and
   sets `CLAUDE_CONFIG_DIR`; „Standard“ gets a local „Standard“ start's line. Codex and
@@ -929,7 +933,8 @@ controls`): Claude Code Modell, Denken and the profile chip, with the defaults a
   only for a row with a prompt. `update_recent` never moves a row into or out of Cloud („Ein
   Workspace kann nicht nachträglich auf Cloud umgestellt werden.“, „Ein Cloud-Workspace kann die
   Umgebung nicht wechseln.“), and „Rückgängig“ (`restore_recent`) checks a cloud row's prompt and
-  environment id like a start. No link to the provider's web UI is stored or built.
+  environment id like a start. No link to the provider's web UI is stored or built; a Claude Code start opens the one its
+  CLI printed (_Launch_).
 
 ## Launch rules (Rust, pure builder + thin Windows spawn adapter)
 

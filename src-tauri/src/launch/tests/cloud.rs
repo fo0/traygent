@@ -39,17 +39,27 @@ fn built(req: &LaunchRequest) -> Result<String, String> {
     plan(req, &console(), &resolved).map(|plan| script(&plan))
 }
 
+/// The browser step behind a Claude Code cloud call, with its separator.
+fn opened() -> String {
+    format!("; {}", crate::launch::cloud::open_created())
+}
+
 /// The CLI call of the script, from the call operator to the end of its literals.
 fn call(script: &str, cli: &str) -> String {
     let start = script.find(&format!("& '{cli}'")).expect(script);
     let rest = &script[start..];
-    let end = rest.find("; $tgCode=$LASTEXITCODE").unwrap_or(rest.len());
+    let end = rest
+        .find("; $tgCode=$LASTEXITCODE")
+        .or_else(|| rest.find(&opened()))
+        .unwrap_or(rest.len());
     rest[..end].to_string()
 }
 
 #[test]
 fn claude_code_sends_cloud_and_the_prompt_and_keeps_its_terminal_open() {
     let script = built(&cloud(AgentId::Claude, "  Fix the failing test  ", None)).unwrap();
+    // The created session then opens in the browser (#191).
+    let script = script.strip_suffix(&opened()).expect(&script);
     let statements: Vec<_> = script.split("; ").collect();
     assert_eq!(
         statements,
@@ -317,6 +327,7 @@ fn a_cloud_repository_start_clones_first_like_a_local_one() {
     let plan = clone_plan(&req, &AppSettings::default(), &resolved, root).unwrap();
     assert_eq!((plan.program.as_str(), plan.cwd.as_str()), (WT, root));
     let script = script(&plan);
+    let script = script.strip_suffix(&opened()).expect(&script);
     let statements: Vec<_> = script.split("; ").collect();
     assert_eq!(
         statements[1..4],
@@ -355,3 +366,24 @@ fn a_cloud_start_publishes_no_ports() {
 }
 
 mod options;
+
+/// #191: Claude Code's cloud start returns after creating the session, so the script
+/// opens the session's own address — and only that one — once the CLI ended with 0. Codex
+/// and Antigravity stay in their session and get no such step.
+#[test]
+fn only_a_created_claude_code_session_opens_in_the_browser() {
+    let step = crate::launch::cloud::open_created();
+    assert!(step.starts_with("if ($? -and $LASTEXITCODE -eq 0) { try {"));
+    assert!(step.ends_with("} catch { } }"));
+    assert!(step.contains(r"'https://claude\.ai/code/session_[A-Za-z0-9]+'"));
+    assert!(step.contains("Start-Process $tgUrl.Value"));
+    // ADR-0003: no double quote in the script either.
+    assert!(!step.contains('"'));
+    assert!(built(&cloud(AgentId::Claude, "Fix it", None))
+        .unwrap()
+        .ends_with(&step));
+    for agent in [AgentId::Codex, AgentId::Antigravity] {
+        let script = built(&cloud(agent, "", None)).unwrap();
+        assert!(!script.contains("Start-Process"), "{script}");
+    }
+}

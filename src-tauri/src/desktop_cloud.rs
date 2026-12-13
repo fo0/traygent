@@ -9,10 +9,10 @@ use traygent_core::{cloud_envs, CodexCloudEnvironment};
 pub async fn codex_cloud_environments(
     app: AppHandle,
 ) -> Result<Vec<CodexCloudEnvironment>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let read = tauri::async_runtime::spawn_blocking(move || {
         let settings = app.state::<NativeState>().lock().settings().clone();
         cloud_envs::read(&settings)
-    })
-    .await
-    .map_err(|_| FAILED.to_string())?
+    });
+    let read = async move { read.await.map_err(|_| FAILED.to_string())? };
+    crate::desktop_ipc::logged("codex_cloud_environments", read).await
 }

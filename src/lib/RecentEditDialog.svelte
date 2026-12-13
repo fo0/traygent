@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { repoLabel } from './target';
   import { onDestroy, untrack } from 'svelte';
   import Dropdown from './Dropdown.svelte';
   import Icon from './Icon.svelte';
@@ -265,6 +266,16 @@
           parts={cloud ? cloudParts : 'all'}
         >
           {#snippet lead()}
+            {#if cloud && recent.repo}
+              <!-- The session runs for the repository; the folder is only its clone. -->
+              <span class="field-label">Repository</span>
+              <span
+                class="field-cell recent-folder-path mono"
+                title={repoLabel(recent.repo)}
+              >
+                <bdi>{repoLabel(recent.repo)}</bdi>
+              </span>
+            {/if}
             <span class="field-label" aria-hidden="true">Ordner</span>
             <div class="field-cell recent-folder-row">
               <span class="recent-folder-path mono" title={recent.folder}>

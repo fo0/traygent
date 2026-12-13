@@ -1,7 +1,8 @@
 //! The log lines of one „Environments abrufen“ read, in the shape of `quota/read_log.rs`: a
 //! debug line for every read, an info line when a request was sent and the read failed. Only
-//! the status code, the duration, the entry count and the German reason are written — never
-//! the token, the account id, a cursor, a `Location` header or the response body.
+//! the status code, the duration, the entry counts (kept and listed) and the German reason are
+//! written — never the token, the account id, a cursor, a `Location` header or the response
+//! body.
 use super::pages::Trace;
 use crate::models::CodexCloudEnvironment;
 use std::fmt::Write as _;
@@ -19,7 +20,7 @@ pub(super) fn lines(
         .map_or_else(|| "no-response".to_string(), |status| status.to_string());
     let mut debug = format!("{WHO} -> {status} {}ms", took.as_millis());
     let _ = match result {
-        Ok(found) => write!(debug, " count={}", found.len()),
+        Ok(found) => write!(debug, " count={} listed={}", found.len(), trace.listed),
         Err(reason) => write!(debug, " reason={reason}"),
     };
     let info = match (trace.status, result) {
@@ -45,7 +46,11 @@ mod tests {
     const MS: Duration = Duration::from_millis(42);
 
     fn trace(requested: bool, status: Option<u16>) -> Trace {
-        Trace { requested, status }
+        Trace {
+            requested,
+            status,
+            listed: 3,
+        }
     }
 
     #[test]
@@ -55,7 +60,7 @@ mod tests {
             name: "Secret name".into(),
         }];
         let (debug, info) = lines(&trace(true, Some(200)), &Ok(found), MS);
-        assert_eq!(debug, "cloud-envs codex -> 200 42ms count=1");
+        assert_eq!(debug, "cloud-envs codex -> 200 42ms count=1 listed=3");
         assert_eq!(info, None);
     }
 

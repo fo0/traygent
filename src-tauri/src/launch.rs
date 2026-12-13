@@ -56,6 +56,8 @@ pub struct LaunchPlan {
     pub title: String,
     /// The window it opens: `console` needs `CREATE_NEW_CONSOLE` when spawned.
     pub terminal: TerminalId,
+    /// An agent start's shape for the log (#193); empty for every other plan.
+    pub start: crate::app_log::lines::StartFacts,
 }
 
 /// What the host provides for a launch, resolved by the caller (file system, detection).
@@ -169,10 +171,15 @@ fn build(
     let config = (agent == AgentId::Opencode)
         .then(|| agents::opencode_config(&options))
         .flatten();
-    let argv = match &cloud {
-        Some(cloud) => cloud.args.clone(),
-        None => agents::args(agent, request.env, &options, request.session, extra),
+    // The user's extra arguments end a local or Docker argv; a cloud argv has none.
+    let (user, argv) = match &cloud {
+        Some(cloud) => (0, cloud.args.clone()),
+        None => (
+            extra.len(),
+            agents::args(agent, request.env, &options, request.session, extra),
+        ),
     };
+    let mut start = crate::app_log::lines::StartFacts::new(clone_root.is_some(), &argv, user);
     let wanted = request
         .profile
         .as_deref()
@@ -191,6 +198,7 @@ fn build(
                     "Der Pfad zu {label} ist kein absoluter Windows-Pfad."
                 ));
             }
+            start.shim = cli.shim;
             if cli.shim {
                 match &cloud {
                     Some(cloud) => cloud.check_shim(agent)?,
@@ -208,10 +216,11 @@ fn build(
             }
             let call = invoke(&cli.path, &argv);
             // A cloud start that only creates the session and returns stays open (`-NoExit`).
-            script.push(match cloud.is_some() && cloud::returns(agent) {
-                true => call,
-                false => run_agent(label, &[call], &[]),
-            });
+            if cloud.is_some() && cloud::returns(agent) {
+                script.extend([call, cloud::open_created()]);
+            } else {
+                script.push(run_agent(label, &[call], &[]));
+            }
         }
         EnvId::Docker | EnvId::Wsl => {
             if is_network_path(&folder) {
@@ -273,14 +282,15 @@ fn build(
             script.push(run_agent(label, &call, &run.cleanup));
         }
     }
-    wrap(
+    let plan = wrap(
         &title,
         &cwd,
         &script.join("; "),
         &resolved.powershell,
         tab(settings, resolved),
         false,
-    )
+    )?;
+    Ok(LaunchPlan { start, ..plan })
 }
 
 /// One `try` around `call` (the agent's command last; statements before it, like the gh
@@ -448,6 +458,7 @@ fn wrap(
             cwd: folder.into(),
             title: title.into(),
             terminal: TerminalId::Console,
+            start: Default::default(),
         });
     };
     let mut args = Vec::new();
@@ -473,6 +484,7 @@ fn wrap(
         cwd: folder.into(),
         title: title.into(),
         terminal: TerminalId::WindowsTerminal,
+        start: Default::default(),
     })
 }
 
