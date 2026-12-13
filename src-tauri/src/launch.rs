@@ -56,6 +56,8 @@ pub struct LaunchPlan {
     pub title: String,
     /// The window it opens: `console` needs `CREATE_NEW_CONSOLE` when spawned.
     pub terminal: TerminalId,
+    /// An agent start's shape for the log (#193); empty for every other plan.
+    pub start: crate::app_log::lines::StartFacts,
 }
 
 /// What the host provides for a launch, resolved by the caller (file system, detection).
@@ -173,6 +175,11 @@ fn build(
         Some(cloud) => cloud.args.clone(),
         None => agents::args(agent, request.env, &options, request.session, extra),
     };
+    let mut start = crate::app_log::lines::StartFacts {
+        clone: clone_root.is_some(),
+        shim: false,
+        flags: crate::app_log::lines::argv_shape(&argv),
+    };
     let wanted = request
         .profile
         .as_deref()
@@ -191,6 +198,7 @@ fn build(
                     "Der Pfad zu {label} ist kein absoluter Windows-Pfad."
                 ));
             }
+            start.shim = cli.shim;
             if cli.shim {
                 match &cloud {
                     Some(cloud) => cloud.check_shim(agent)?,
@@ -274,14 +282,15 @@ fn build(
             script.push(run_agent(label, &call, &run.cleanup));
         }
     }
-    wrap(
+    let plan = wrap(
         &title,
         &cwd,
         &script.join("; "),
         &resolved.powershell,
         tab(settings, resolved),
         false,
-    )
+    )?;
+    Ok(LaunchPlan { start, ..plan })
 }
 
 /// One `try` around `call` (the agent's command last; statements before it, like the gh
@@ -449,6 +458,7 @@ fn wrap(
             cwd: folder.into(),
             title: title.into(),
             terminal: TerminalId::Console,
+            start: Default::default(),
         });
     };
     let mut args = Vec::new();
@@ -474,6 +484,7 @@ fn wrap(
         cwd: folder.into(),
         title: title.into(),
         terminal: TerminalId::WindowsTerminal,
+        start: Default::default(),
     })
 }
 

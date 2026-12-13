@@ -456,5 +456,6 @@ fn no_plan_ever_contains_powershell_51_pitfalls() {
 mod agent_model;
 mod clone;
 mod cloud;
+mod log_shape;
 mod profiles;
 mod terminal;

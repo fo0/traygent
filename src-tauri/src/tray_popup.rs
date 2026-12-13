@@ -131,13 +131,15 @@ fn show_at(app: &tauri::AppHandle, icon: Option<Rect>) -> Result<(), String> {
 }
 
 pub fn toggle(app: &tauri::AppHandle) {
-    toggle_at(app, anchor(app));
+    toggle_at(app, anchor(app), "menu");
 }
 
-fn toggle_at(app: &tauri::AppHandle, icon: Option<Rect>) {
+/// `cause` names the gesture in the debug log (#193).
+fn toggle_at(app: &tauri::AppHandle, icon: Option<Rect>, cause: &str) {
     let visible = app.get_webview_window("main").is_some_and(|window| {
         window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
     });
+    crate::desktop_log::popup(!visible, cause);
     let result = if visible {
         hide(app)
     } else {
@@ -178,7 +180,7 @@ pub fn tray_event(app: &tauri::AppHandle, event: TrayIconEvent) {
     let clicked_anchor = popup.anchor;
     drop(popup);
     if toggle_now {
-        toggle_at(app, clicked_anchor);
+        toggle_at(app, clicked_anchor, "tray");
     } else if double_up
         && app
             .get_webview_window("main")
@@ -235,6 +237,7 @@ fn check_later(app: tauri::AppHandle, token: u64) {
                 // main may not emit another blur when focus leaves that dialog.
                 DismissAction::Defer => check_later(handle, token),
                 DismissAction::Hide => {
+                    crate::desktop_log::popup(false, "blur");
                     if let Err(error) = hide(&handle) {
                         crate::desktop_log::popup_failed(&error);
                     }
@@ -278,6 +281,7 @@ pub fn window_event(window: &tauri::Window, event: &WindowEvent) {
         WindowEvent::Focused(false) => schedule_dismiss(window.app_handle()),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
+            crate::desktop_log::popup(false, "close");
             if let Err(error) = hide(window.app_handle()) {
                 crate::desktop_log::popup_failed(&error);
             }

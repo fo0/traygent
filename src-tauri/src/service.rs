@@ -219,6 +219,8 @@ impl Service {
             ..self.state.clone()
         };
         self.persist(&next)?;
+        let changed = crate::app_log::lines::settings_saved(&self.state.settings, &next.settings);
+        crate::app_log::info(&changed);
         let level = next.settings.log_level;
         if level != self.state.settings.log_level {
             crate::app_log::set_level(level);

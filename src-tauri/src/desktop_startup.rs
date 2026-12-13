@@ -11,11 +11,13 @@ pub struct StartupState(Mutex<()>);
 
 #[tauri::command]
 pub fn autostart_status(state: tauri::State<'_, StartupState>) -> Result<StartupStatus, String> {
-    let _guard = state
-        .0
-        .lock()
-        .map_err(|_| "Autostartdienst nicht verfügbar.")?;
-    status()
+    crate::desktop_ipc::logged_sync("autostart_status", || {
+        let _guard = state
+            .0
+            .lock()
+            .map_err(|_| "Autostartdienst nicht verfügbar.")?;
+        status()
+    })
 }
 
 #[tauri::command]
@@ -23,6 +25,10 @@ pub fn set_autostart(
     state: tauri::State<'_, StartupState>,
     enabled: bool,
 ) -> Result<StartupStatus, String> {
+    crate::desktop_ipc::logged_sync("set_autostart", || set(&state, enabled))
+}
+
+fn set(state: &StartupState, enabled: bool) -> Result<StartupStatus, String> {
     let _guard = state
         .0
         .lock()
@@ -57,6 +63,10 @@ fn status() -> Result<StartupStatus, String> {
 
 #[tauri::command]
 pub fn open_startup_settings(app: tauri::AppHandle) -> Result<(), String> {
+    crate::desktop_ipc::logged_sync("open_startup_settings", || open_settings(app))
+}
+
+fn open_settings(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         use tauri_plugin_opener::OpenerExt;

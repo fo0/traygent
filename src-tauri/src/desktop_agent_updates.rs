@@ -130,7 +130,7 @@ fn update_all(app: &AppHandle, targets: &[AgentUpdateTarget]) {
 #[tauri::command]
 pub async fn update_agents(app: AppHandle) -> Result<Snapshot, String> {
     let handle = app.clone();
-    work(app, move |service| {
+    let started = work(app, move |service| {
         let targets = service.start_agent_updates()?;
         let spawned = std::thread::Builder::new()
             .name("traygent-agent-update-run".into())
@@ -140,6 +140,6 @@ pub async fn update_agents(app: AppHandle) -> Result<Snapshot, String> {
             return Err(FAILED.to_string());
         }
         Ok(service.snapshot())
-    })
-    .await
+    });
+    crate::desktop_ipc::logged("update_agents", started).await
 }

@@ -21,6 +21,8 @@ use std::{
     },
 };
 
+pub mod lines;
+
 /// The directory below the app data directory.
 pub const DIR_NAME: &str = "logs";
 pub const FILE_NAME: &str = "traygent.log";

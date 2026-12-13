@@ -1,6 +1,7 @@
 //! The agent-domain IPC commands: settings, detection, launching, recent sessions, folders.
 //! Names and arguments are the contract with `src/lib/ipc.ts` (docs/SPEC.md → IPC contract).
 use crate::desktop::{work, NativeState};
+use crate::desktop_ipc::{logged, logged_own};
 use tauri::{AppHandle, Emitter, Manager};
 use traygent_core::app_log;
 use traygent_core::detect::{self, Host, RealFs, SystemRunner};
@@ -48,12 +49,14 @@ fn detection_thread(app: &AppHandle, mut images: PerAgent<String>) {
             )
         })
         .ok();
+        let line = app_log::lines::detection(detection.as_ref());
         let state = app.state::<NativeState>();
         crate::desktop_profiles::read_or_sync(&state);
         let mut service = state.lock();
         match service.finish_detection(detection) {
             DetectionEnd::Finished(snapshot) => {
                 drop(service);
+                app_log::info(&line);
                 if let Err(error) = app.emit(SNAPSHOT_EVENT, &snapshot) {
                     eprintln!("Traygent: {error}");
                 }
@@ -80,51 +83,46 @@ pub async fn save_settings(
     settings: AppSettings,
 ) -> Result<traygent_core::Snapshot, String> {
     let handle = app.clone();
-    let (plan, changed) = work(app.clone(), move |service| {
-        let saved = service.save_settings(settings)?;
-        if saved.start_detection {
-            run_detection(&handle, service);
-        }
-        Ok((service.profile_plan(), saved.profiles_changed))
-    })
-    .await?;
-    // A changed profile list is synced at once; the statuses are read anew either way.
-    // Without the service lock: the settings are saved, whatever the sync does.
-    let outcome = crate::desktop_profiles::run_plan(plan, changed).await;
-    work(app, move |service| {
-        if let Ok(outcome) = outcome {
-            service.apply_profiles(outcome);
-        }
-        Ok(service.snapshot())
-    })
-    .await
+    let saved = async move {
+        let (plan, changed) = work(app.clone(), move |service| {
+            let saved = service.save_settings(settings)?;
+            if saved.start_detection {
+                run_detection(&handle, service);
+            }
+            Ok((service.profile_plan(), saved.profiles_changed))
+        })
+        .await?;
+        // A changed profile list is synced at once; the statuses are read anew either way.
+        // Without the service lock: the settings are saved, whatever the sync does.
+        let outcome = crate::desktop_profiles::run_plan(plan, changed).await;
+        work(app, move |service| {
+            if let Ok(outcome) = outcome {
+                service.apply_profiles(outcome);
+            }
+            Ok(service.snapshot())
+        })
+        .await
+    };
+    logged("save_settings", saved).await
 }
 
-/// Starts a session; its outcome is one log line (#109): agent, environment, profile and
-/// `ok` or the German error — never the folder or the command.
+/// Starts a session; its outcome is one log line (#109, #193): its shape as ids, booleans and
+/// counts (`app_log::lines::session_start`), then `ok` or the German error — never the
+/// folder, the prompt, the repository or an argument's value.
 #[tauri::command]
 pub async fn launch_session(
     app: AppHandle,
     request: LaunchRequest,
 ) -> Result<LaunchOutcome, String> {
-    let who = format!(
-        "agent={} env={} profile={}",
-        request.agent.id(),
-        request.env.id(),
-        traygent_core::profiles::log_id(
-            request
-                .profile
-                .as_deref()
-                .map(str::trim)
-                .filter(|id| !id.is_empty())
-                .unwrap_or(traygent_core::DEFAULT_PROFILE)
-        )
-    );
-    let outcome = launch(app, request).await;
-    match &outcome {
-        Ok(_) => app_log::info(&format!("session start: {who} -> ok")),
-        Err(error) => app_log::info(&format!("session start: {who} -> failed reason={error}")),
-    }
+    let shape = request.clone();
+    let mut plan = None;
+    let outcome = logged_own("launch_session", launch(app, request, &mut plan)).await;
+    let result = outcome.as_ref().map(drop).map_err(String::as_str);
+    app_log::info(&app_log::lines::session_start(
+        &shape,
+        plan.as_ref(),
+        result,
+    ));
     outcome
 }
 
@@ -156,7 +154,12 @@ async fn with_cloud_origin(
     })
 }
 
-async fn launch(app: AppHandle, request: LaunchRequest) -> Result<LaunchOutcome, String> {
+/// The start itself; `built` receives the plan once it is built, for the log line.
+async fn launch(
+    app: AppHandle,
+    request: LaunchRequest,
+    built: &mut Option<LaunchPlan>,
+) -> Result<LaunchOutcome, String> {
     let request = with_cloud_origin(&app, request).await?;
     let (prepared, plan) = work(app.clone(), move |service| {
         let host = Host::current();
@@ -165,6 +168,9 @@ async fn launch(app: AppHandle, request: LaunchRequest) -> Result<LaunchOutcome,
         Ok((prepared, plan))
     })
     .await?;
+    let (agent, env) = (prepared.request.agent, prepared.request.env);
+    app_log::debug(|| app_log::lines::session_argv(agent, env, &prepared.plan));
+    *built = Some(prepared.plan.clone());
     // Every profile of the agent is brought in line before its session starts — without
     // the service lock, so the panel stays responsive during a long first adoption.
     // A sync that broke down (its worker panicked) is a warning like any other sync
@@ -191,6 +197,7 @@ async fn launch(app: AppHandle, request: LaunchRequest) -> Result<LaunchOutcome,
     })
     .await?;
     // The new terminal should get the focus, not the popup.
+    crate::desktop_log::popup(false, "session-start");
     if let Err(error) = crate::tray_popup::hide(&app) {
         crate::desktop_log::popup_failed(&error);
     }
@@ -199,7 +206,15 @@ async fn launch(app: AppHandle, request: LaunchRequest) -> Result<LaunchOutcome,
 
 #[tauri::command]
 pub async fn remove_recent(app: AppHandle, id: String) -> Result<traygent_core::Snapshot, String> {
-    work(app, move |service| service.remove_recent(&id)).await
+    let removed = work(app, move |service| service.remove_recent(&id));
+    row_edit("remove", logged_own("remove_recent", removed).await)
+}
+
+/// A row edit's outcome in the log (#193): action and `ok` or the German reason.
+fn row_edit<T>(action: &str, result: Result<T, String>) -> Result<T, String> {
+    let outcome = result.as_ref().map(drop).map_err(String::as_str);
+    app_log::info(&app_log::lines::recent_edit(action, outcome));
+    result
 }
 
 #[tauri::command]
@@ -207,7 +222,8 @@ pub async fn restore_recent(
     app: AppHandle,
     recent: RecentSession,
 ) -> Result<traygent_core::Snapshot, String> {
-    work(app, move |service| service.restore_recent(recent)).await
+    let restored = work(app, move |service| service.restore_recent(recent));
+    row_edit("restore", logged_own("restore_recent", restored).await)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -224,7 +240,7 @@ pub async fn update_recent(
     docker_socket: bool,
     cloud: Option<CloudStart>,
 ) -> Result<traygent_core::Snapshot, String> {
-    work(app, move |service| {
+    let updated = work(app, move |service| {
         service.update_recent(
             &id,
             agent,
@@ -236,8 +252,8 @@ pub async fn update_recent(
             docker_socket,
             cloud,
         )
-    })
-    .await
+    });
+    row_edit("update", logged_own("update_recent", updated).await)
 }
 
 /// The native folder dialog, owned by the panel so the popup stays open while it shows.
@@ -247,7 +263,7 @@ pub async fn pick_folder(
     initial: Option<String>,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    tauri::async_runtime::spawn_blocking(move || {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
         let mut dialog = app.dialog().file().set_title("Ordner wählen");
         // Only a folder `normalize_folder` accepts (no device, stream or reserved names).
         let initial = initial.and_then(|dir| launch::normalize_folder(&dir).ok());
@@ -267,19 +283,23 @@ pub async fn pick_folder(
                     .map_err(|_| "Der gewählte Ordner kann nicht verwendet werden.".to_string())
             })
             .transpose()
-    })
-    .await
-    .map_err(|_| "Ordnerauswahl fehlgeschlagen.".to_string())?
+    });
+    let picked = async move {
+        picked
+            .await
+            .map_err(|_| "Ordnerauswahl fehlgeschlagen.".to_string())?
+    };
+    logged("pick_folder", picked).await
 }
 
 /// Opens a terminal running the catalog install command; only ever on an explicit click.
 #[tauri::command]
 pub async fn install_agent(app: AppHandle, agent: AgentId) -> Result<(), String> {
-    work(app, move |service| {
+    let installing = work(app, move |service| {
         let (plan, fallback) = service.prepare_install(agent, &Host::current(), &RealFs)?;
         start(&plan, fallback.as_ref())
-    })
-    .await
+    });
+    logged("install_agent", installing).await
 }
 
 /// Shows an existing folder in Explorer; `normalize_folder` refuses device, stream and
@@ -287,7 +307,7 @@ pub async fn install_agent(app: AppHandle, agent: AgentId) -> Result<(), String>
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    tauri::async_runtime::spawn_blocking(move || {
+    let opened = tauri::async_runtime::spawn_blocking(move || {
         let folder = launch::normalize_folder(&path)?;
         if !std::path::Path::new(&folder).is_dir() {
             return Err(FOLDER_MISSING.to_string());
@@ -295,7 +315,11 @@ pub async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
         app.opener()
             .open_path(folder, None::<&str>)
             .map_err(|_| "Ordner konnte nicht geöffnet werden.".to_string())
-    })
-    .await
-    .map_err(|_| "Ordner konnte nicht geöffnet werden.".to_string())?
+    });
+    let opened = async move {
+        opened
+            .await
+            .map_err(|_| "Ordner konnte nicht geöffnet werden.".to_string())?
+    };
+    logged("open_folder", opened).await
 }

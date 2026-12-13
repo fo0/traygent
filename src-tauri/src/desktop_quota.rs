@@ -13,7 +13,7 @@ pub async fn get_agent_quota(
     profile: Option<String>,
     env: EnvId,
 ) -> Result<AgentQuota, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let read = tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<NativeState>();
         let settings = state.lock().settings().clone();
         // Off (`quotaReads`, ADR-0014): returns before anything is resolved or started.
@@ -54,7 +54,7 @@ pub async fn get_agent_quota(
             quota.detail = Some(quota_paths::DOCKER_ANTIGRAVITY_LOCAL_NOTE.into());
         }
         quota
-    })
-    .await
-    .map_err(|_| FAILED.to_string())
+    });
+    let read = async move { read.await.map_err(|_| FAILED.to_string()) };
+    crate::desktop_ipc::logged("get_agent_quota", read).await
 }

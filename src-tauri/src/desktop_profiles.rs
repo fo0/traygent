@@ -93,13 +93,16 @@ pub(crate) async fn run_plan(plan: SyncPlan, sync: bool) -> Result<SyncOutcome, 
 /// Syncs every profile of every agent now and returns the snapshot with their statuses.
 #[tauri::command]
 pub async fn sync_profiles(app: AppHandle) -> Result<Snapshot, String> {
-    let plan = work(app.clone(), |service| Ok(service.profile_plan())).await?;
-    let outcome = run_plan(plan, true).await?;
-    work(app, move |service| {
-        service.apply_profiles(outcome);
-        Ok(service.snapshot())
-    })
-    .await
+    let synced = async move {
+        let plan = work(app.clone(), |service| Ok(service.profile_plan())).await?;
+        let outcome = run_plan(plan, true).await?;
+        work(app, move |service| {
+            service.apply_profiles(outcome);
+            Ok(service.snapshot())
+        })
+        .await
+    };
+    crate::desktop_ipc::logged("sync_profiles", synced).await
 }
 
 /// Signs the agent's profile in; only ever on an explicit click (#41). Hidden (log level
@@ -124,7 +127,8 @@ pub async fn profile_login(
     let mode = if visible { "visible" } else { "hidden" };
     app_log::info(&format!("sign-in start: {who} {mode}"));
     let started = Instant::now();
-    let result = sign_in(app, agent, profile, visible).await;
+    let signing = sign_in(app, agent, profile, visible);
+    let result = crate::desktop_ipc::logged_own("profile_login", signing).await;
     let took = started.elapsed().as_secs();
     let end = match &result {
         Ok((_, true)) => format!("signed in after {took}s"),

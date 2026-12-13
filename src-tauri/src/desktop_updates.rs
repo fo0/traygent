@@ -82,7 +82,7 @@ fn supported() -> Result<(), String> {
 /// The check, with its result in the log (#109): current, the newer version or the reason.
 #[tauri::command]
 pub async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
-    let checked = check(app).await;
+    let checked = crate::desktop_ipc::logged_own("check_update", check(app)).await;
     app_log::info(&match &checked {
         Ok(None) => format!("update check: current {}", env!("CARGO_PKG_VERSION")),
         Ok(Some(info)) => format!("update check: newer version {}", info.version),
@@ -173,7 +173,8 @@ pub async fn install_update(
     app: tauri::AppHandle,
     on_progress: Channel<DownloadProgress>,
 ) -> Result<(), String> {
-    let installed = install(app, on_progress).await;
+    let installing = install(app, on_progress);
+    let installed = crate::desktop_ipc::logged_own("install_update", installing).await;
     if let Err(error) = &installed {
         app_log::info(&format!("update install failed: reason={error}"));
     }
