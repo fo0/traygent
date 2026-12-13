@@ -53,3 +53,9 @@ export function skippedNotice(skipped: number, max = MAX_CLOUD_ENVIRONMENTS) {
     ? `1 Environment ausgelassen (höchstens ${max}).`
     : `${skipped} Environments ausgelassen (höchstens ${max}).`;
 }
+
+/** The line after a good read: what it found, or that the provider listed nothing usable. */
+export function fetchedNotice(found: number, demo = false) {
+  if (found <= 0) return 'Keine Environments gefunden.';
+  return demo ? 'Environments abgerufen (Demo).' : 'Environments abgerufen.';
+}

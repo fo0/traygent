@@ -208,10 +208,11 @@ fn build(
             }
             let call = invoke(&cli.path, &argv);
             // A cloud start that only creates the session and returns stays open (`-NoExit`).
-            script.push(match cloud.is_some() && cloud::returns(agent) {
-                true => call,
-                false => run_agent(label, &[call], &[]),
-            });
+            if cloud.is_some() && cloud::returns(agent) {
+                script.extend([call, cloud::open_created()]);
+            } else {
+                script.push(run_agent(label, &[call], &[]));
+            }
         }
         EnvId::Docker | EnvId::Wsl => {
             if is_network_path(&folder) {

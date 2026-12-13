@@ -100,6 +100,9 @@ pub(super) trait Backend {
 pub(super) struct Trace {
     pub requested: bool,
     pub status: Option<u16>,
+    /// Entries the provider listed over all pages, before the filter: it tells an empty
+    /// account from a list the filter emptied (#191).
+    pub listed: usize,
 }
 
 /// Reads both scopes. `elapsed` is the time since the click's read started.
@@ -141,7 +144,7 @@ pub(super) fn collect(
             if elapsed() > DEADLINE {
                 return Err(Failure::Timeout);
             }
-            let Some(next) = parse_page(&answer.body, &mut found)? else {
+            let Some(next) = parse_page(&answer.body, &mut found, &mut trace.listed)? else {
                 break;
             };
             // A cursor the server already handed out for this scope would loop.
@@ -160,12 +163,14 @@ pub(super) fn collect(
 fn parse_page(
     body: &[u8],
     found: &mut Vec<CodexCloudEnvironment>,
+    listed: &mut usize,
 ) -> Result<Option<String>, Failure> {
     let page: Value = serde_json::from_slice(without_bom(body)).map_err(|_| Failure::Unreadable)?;
     let entries = page
         .get("data")
         .and_then(Value::as_array)
         .ok_or(Failure::Unreadable)?;
+    *listed += entries.len();
     for entry in entries.iter().filter_map(usable) {
         if found.iter().all(|known| known.id != entry.id) {
             found.push(entry);

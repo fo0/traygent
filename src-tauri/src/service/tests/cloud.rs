@@ -44,7 +44,9 @@ fn a_cloud_start_is_prepared_with_the_host_cli_and_normalized_inputs() {
     assert_eq!(prepared.request.profile, None);
     assert_eq!(prepared.request.folder, r"C:\Code\demo");
     assert!(script(&prepared.plan).ends_with(&format!(
-        "& '{CLAUDE_EXE}' '--cloud' 'Fix the failing test'"
+        "{}; {}",
+        format_args!("& '{CLAUDE_EXE}' '--cloud' 'Fix the failing test'"),
+        crate::launch::cloud::open_created()
     )));
     // Without a validated repository no cloud plan is built.
     assert_eq!(

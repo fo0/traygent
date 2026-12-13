@@ -111,7 +111,8 @@ fn both_scopes_are_read_user_first_following_the_cursor() {
         read.trace,
         Trace {
             requested: true,
-            status: Some(200)
+            status: Some(200),
+            listed: 3,
         }
     );
     assert_eq!(Scope::ALL.map(Scope::id), ["user", "workspace"]);
@@ -264,7 +265,8 @@ fn a_status_outside_2xx_ends_the_read_with_its_line_and_no_second_request() {
         unreachable.trace,
         Trace {
             requested: true,
-            status: None
+            status: None,
+            listed: 0,
         }
     );
     assert_eq!(
@@ -450,4 +452,13 @@ fn no_error_line_carries_anything_of_the_exchange() {
         let reason = run(answers).result.unwrap_err().reason();
         assert!(!reason.contains("SECRET"), "{reason}");
     }
+}
+
+/// #191: a list the filter emptied still counts what the provider listed.
+#[test]
+fn filtered_entries_are_counted_as_listed() {
+    let draft = json!({"id": "d", "name": "D", "status": "ready", "latestReadyVersionId": "v1", "versionRevision": 1});
+    let read = run(vec![page(&[draft], None), page(&[], None)]);
+    assert_eq!(read.result, Ok(vec![]));
+    assert_eq!(read.trace.listed, 1);
 }

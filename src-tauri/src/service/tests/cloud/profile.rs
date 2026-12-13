@@ -38,7 +38,11 @@ fn a_claude_code_cloud_start_is_prepared_with_model_effort_and_profile() {
     let text = script(&prepared.plan);
     assert!(text.contains(&format!("$env:CLAUDE_CONFIG_DIR='{TEAM_DIR}'")));
     assert!(text.ends_with(&format!(
-        "& '{CLAUDE_EXE}' '--model' 'opus' '--effort' 'high' '--cloud' 'Fix the failing test'"
+        "{}; {}",
+        format_args!(
+            "& '{CLAUDE_EXE}' '--model' 'opus' '--effort' 'high' '--cloud' 'Fix the failing test'"
+        ),
+        crate::launch::cloud::open_created()
     )));
     // The same line as the local start with that profile.
     let mut local = claude_request(Some("team"));
@@ -217,6 +221,8 @@ fn a_stored_cloud_row_without_the_new_fields_loads_as_standard() {
     };
     let prepared = service.prepare_launch(&restart, &host, &fs, "abc").unwrap();
     assert!(script(&prepared.plan).ends_with(&format!(
-        "& '{CLAUDE_EXE}' '--cloud' 'Fix the failing test'"
+        "{}; {}",
+        format_args!("& '{CLAUDE_EXE}' '--cloud' 'Fix the failing test'"),
+        crate::launch::cloud::open_created()
     )));
 }

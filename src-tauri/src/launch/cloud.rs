@@ -77,6 +77,29 @@ pub fn returns(agent: AgentId) -> bool {
     agent == AgentId::Claude
 }
 
+/// What follows a CLI that [`returns`]: the session it just created opens in the browser,
+/// so the start ends in the session and not at a prompt (owner feedback, #191). The CLI
+/// keeps its console — nothing is piped —; the address is read back from the screen
+/// buffer (wrapped rows join without a gap), the last one printed wins, and only an
+/// `https://claude.ai/code/session_<id>` address without its query is ever opened. A failed
+/// start, a missing address or a host without a readable buffer opens nothing; only the
+/// last 200 rows above the cursor are read, so a long console buffer costs no time.
+pub fn open_created() -> String {
+    [
+        "if ($? -and $LASTEXITCODE -eq 0) { try {",
+        "$tgRaw=$Host.UI.RawUI;",
+        "$tgRect=New-Object System.Management.Automation.Host.Rectangle",
+        "0,([Math]::Max(0,$tgRaw.CursorPosition.Y-200)),($tgRaw.BufferSize.Width-1),$tgRaw.CursorPosition.Y;",
+        "$tgText=-join ($tgRaw.GetBufferContents($tgRect) | ForEach-Object { $_.Character });",
+        "$tgUrl=[regex]::Matches($tgText,'https://claude\\.ai/code/session_[A-Za-z0-9]+')",
+        "| Select-Object -Last 1;",
+        "if ($tgUrl) { Start-Process $tgUrl.Value; Write-Host '';",
+        "Write-Host '[traygent] Cloud-Session im Browser geöffnet.' }",
+        "} catch { } }",
+    ]
+    .join(" ")
+}
+
 /// The inputs as a start sends and a row keeps them: the prompt trimmed and only for an
 /// agent that takes one, the environment trimmed, `None` when empty and only for Codex.
 pub fn normalized(agent: AgentId, cloud: Option<&CloudStart>) -> CloudStart {
