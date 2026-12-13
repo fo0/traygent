@@ -1,29 +1,335 @@
-//! Cloud starts (ADR-0018). The plan itself is not built yet: the pair check and the
-//! placeholder refusal.
+//! Cloud starts (ADR-0018): a local start's plan around the agent's cloud argv, and the
+//! rules the builder enforces on every start.
 use super::*;
+use crate::models::{CloudStart, RepoRef};
+
+const CODEX: &str = r"C:\Users\max\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe";
+const CODEX_SHIM: &str = r"C:\Users\max\AppData\Roaming\npm\codex.cmd";
+const AGY: &str = r"C:\Users\max\AppData\Local\agy\bin\agy.exe";
+const GIT: &str = r"C:\Program Files\Git\cmd\git.exe";
+
+fn inputs(prompt: &str, environment: Option<&str>) -> CloudStart {
+    CloudStart {
+        prompt: prompt.into(),
+        environment: environment.map(str::to_string),
+    }
+}
+
+fn cloud(agent: AgentId, prompt: &str, environment: Option<&str>) -> LaunchRequest {
+    LaunchRequest {
+        repo: Some(RepoRef {
+            owner: "fo0".into(),
+            name: "traygent".into(),
+        }),
+        cloud: Some(inputs(prompt, environment)),
+        ..request(agent, EnvId::Cloud, r"C:\Code\traygent")
+    }
+}
+
+fn cli(agent: AgentId) -> &'static str {
+    match agent {
+        AgentId::Codex => CODEX,
+        AgentId::Antigravity => AGY,
+        _ => CLAUDE,
+    }
+}
+
+fn built(req: &LaunchRequest) -> Result<String, String> {
+    let resolved = resolved(Some((cli(req.agent), false)));
+    plan(req, &console(), &resolved).map(|plan| script(&plan))
+}
+
+/// The CLI call of the script, from the call operator to the end of its literals.
+fn call(script: &str, cli: &str) -> String {
+    let start = script.find(&format!("& '{cli}'")).expect(script);
+    let rest = &script[start..];
+    let end = rest.find("; $tgCode=$LASTEXITCODE").unwrap_or(rest.len());
+    rest[..end].to_string()
+}
 
 #[test]
-fn a_cloud_start_is_refused_until_its_plan_exists() {
-    let settings = AppSettings::default();
-    let ok = resolved(Some((CLAUDE, false)));
-    for agent in [AgentId::Claude, AgentId::Codex, AgentId::Antigravity] {
+fn claude_code_sends_cloud_and_the_prompt_and_keeps_its_terminal_open() {
+    let script = built(&cloud(AgentId::Claude, "  Fix the failing test  ", None)).unwrap();
+    let statements: Vec<_> = script.split("; ").collect();
+    assert_eq!(
+        statements,
+        [
+            "$Host.UI.RawUI.WindowTitle='\u{2733} traygent'",
+            r"Set-Location -LiteralPath 'C:\Code\traygent' -ErrorAction Stop",
+            "$env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE='1'",
+            &format!("& '{CLAUDE}' '--cloud' 'Fix the failing test'"),
+        ]
+    );
+    // The closing rule's `try … finally … Exit` is not there: the start returns.
+    assert!(!script.contains("[Environment]::Exit"));
+    // Any other session mode has no cloud form.
+    for session in [SessionMode::Continue, SessionMode::Resume] {
+        let mut req = cloud(AgentId::Claude, "x", None);
+        req.session = session;
         assert_eq!(
-            plan(&request(agent, EnvId::Cloud, r"C:\x"), &settings, &ok),
-            Err("Cloud ist noch nicht verfügbar.".into()),
-            "{agent:?}"
+            built(&req),
+            Err("Claude Code unterstützt diesen Session-Modus nicht.".into())
         );
     }
 }
 
 #[test]
-fn opencode_has_no_cloud_start() {
-    let cloud = plan(
-        &request(AgentId::Opencode, EnvId::Cloud, r"C:\x"),
-        &AppSettings::default(),
-        &resolved(Some((CLAUDE, false))),
+fn codex_argv_per_session_mode() {
+    let mut req = cloud(AgentId::Codex, "Fix it", Some("env-demo-1"));
+    req.options.model = "gpt-5.5".into();
+    let argv = |req: &LaunchRequest| call(&built(req).unwrap(), CODEX);
+    assert_eq!(
+        argv(&req),
+        format!("& '{CODEX}' '--cloud' '--env' 'env-demo-1' '-m' 'gpt-5.5' 'Fix it'")
+    );
+    // Every part is optional: „Standard“, the agent's model, no prompt.
+    assert_eq!(
+        argv(&cloud(AgentId::Codex, "", None)),
+        format!("& '{CODEX}' '--cloud'")
     );
     assert_eq!(
-        cloud,
+        argv(&cloud(AgentId::Codex, "Fix it", Some(" "))),
+        format!("& '{CODEX}' '--cloud' 'Fix it'")
+    );
+    let mut kept = req.clone();
+    kept.keep_agent_model = true;
+    assert_eq!(
+        argv(&kept),
+        format!("& '{CODEX}' '--cloud' '--env' 'env-demo-1' 'Fix it'")
+    );
+    // A resume sends neither environment, model nor prompt.
+    req.session = SessionMode::Continue;
+    assert_eq!(
+        argv(&req),
+        format!("& '{CODEX}' 'resume' '--last' '--cloud'")
+    );
+    req.session = SessionMode::Resume;
+    assert_eq!(argv(&req), format!("& '{CODEX}' 'resume' '--cloud'"));
+    // An interactive session follows the closing rule.
+    assert!(built(&req).unwrap().contains("[Environment]::Exit(0)"));
+}
+
+#[test]
+fn antigravity_starts_its_remote_agent_without_a_prompt() {
+    let mut req = cloud(AgentId::Antigravity, "ignored", Some("env-demo-1"));
+    let script = built(&req).unwrap();
+    assert_eq!(call(&script, AGY), format!("& '{AGY}' '--remote-agent'"));
+    assert!(script.contains("[Environment]::Exit(0)"));
+    req.session = SessionMode::Continue;
+    assert_eq!(
+        call(&built(&req).unwrap(), AGY),
+        format!("& '{AGY}' '--remote-agent' '-c'")
+    );
+    req.session = SessionMode::Resume;
+    assert_eq!(
+        built(&req),
+        Err("Antigravity unterstützt diesen Session-Modus nicht.".into())
+    );
+}
+
+/// Permission, sandbox, effort and extra arguments of the options never reach a cloud argv.
+#[test]
+fn a_cloud_argv_carries_no_local_options() {
+    for (agent, effort) in [
+        (AgentId::Claude, "high"),
+        (AgentId::Codex, "high"),
+        (AgentId::Antigravity, "high"),
+    ] {
+        let mut req = cloud(agent, "Fix it", None);
+        req.options.permission = PermissionId::Bypass;
+        req.options.effort = effort.into();
+        req.options.extra_args = "--verbose --add-dir x".into();
+        let script = built(&req).unwrap();
+        for sent in [
+            "permission",
+            "dangerously",
+            "sandbox",
+            "approv",
+            "effort",
+            "--mode",
+            "--verbose",
+            "--add-dir",
+            "'--'",
+        ] {
+            assert!(!script.contains(sent), "{agent:?}: {sent} in {script}");
+        }
+    }
+    // The prompt is the last element, also when it looks like text with quotes of its own.
+    let script = built(&cloud(AgentId::Codex, "don't stop", Some("e1"))).unwrap();
+    assert!(call(&script, CODEX).ends_with("'--env' 'e1' 'don''t stop'"));
+}
+
+#[test]
+fn a_cloud_start_sends_no_profile() {
+    let mut settings = console();
+    settings.profiles.claude = vec![crate::models::AgentProfile {
+        id: "team".into(),
+        label: "Team".into(),
+        icon: None,
+    }];
+    let req = cloud(AgentId::Claude, "Fix it", None);
+    let script = script(&plan(&req, &settings, &resolved(Some((CLAUDE, false)))).unwrap());
+    // The line a „Standard“ start gets: a stray value of the terminal is removed.
+    assert!(script.contains("Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue"));
+    assert!(!script.contains("$env:CLAUDE_CONFIG_DIR="));
+}
+
+#[test]
+fn every_prompt_rule_is_refused_by_the_builder() {
+    let refused = |prompt: &str| built(&cloud(AgentId::Codex, prompt, None)).unwrap_err();
+    assert_eq!(
+        built(&cloud(AgentId::Claude, "  ", None)),
+        Err("Prompt fehlt".into())
+    );
+    let mut absent = cloud(AgentId::Claude, "", None);
+    absent.cloud = None;
+    assert_eq!(built(&absent), Err("Prompt fehlt".into()));
+    assert_eq!(
+        refused(&"x".repeat(2001)),
+        "Der Prompt ist zu lang (höchstens 2000 Zeichen)."
+    );
+    assert!(built(&cloud(AgentId::Codex, &"ä".repeat(2000), None)).is_ok());
+    for control in [
+        "a\nb",
+        "a\r\nb",
+        "a\tb",
+        "a\u{0}b",
+        "a\u{1b}[0m",
+        "a\u{85}b",
+    ] {
+        assert_eq!(
+            refused(control),
+            "Der Prompt darf keine Zeilenumbrüche oder Steuerzeichen enthalten.",
+            "{control:?}"
+        );
+    }
+    for format in ["a\u{200B}b", "a\u{202E}b", "\u{FEFF}a", "a\u{AD}b"] {
+        assert_eq!(
+            refused(format),
+            "Der Prompt darf keine unsichtbaren Formatzeichen enthalten.",
+            "{format:?}"
+        );
+    }
+    for quote in ["say \"hi\"", "a\u{201C}b", "a\u{201D}b", "a\u{201E}b"] {
+        assert_eq!(
+            refused(quote),
+            "Der Prompt darf keine doppelten Anführungszeichen enthalten.",
+            "{quote:?}"
+        );
+    }
+    assert_eq!(refused("--help"), "Der Prompt darf nicht mit „-“ beginnen.");
+    assert_eq!(refused("  -x"), "Der Prompt darf nicht mit „-“ beginnen.");
+    assert_eq!(
+        refused(r"path C:\"),
+        "Der Prompt darf nicht mit „\\“ enden."
+    );
+    // A resume does not send the prompt, yet a row with a broken one does not start.
+    let mut resume = cloud(AgentId::Codex, "a\"b", None);
+    resume.session = SessionMode::Continue;
+    assert!(built(&resume).is_err());
+    // Single quotes and a dash or backslash inside are fine.
+    assert!(built(&cloud(AgentId::Codex, r"it's a\b - done", None)).is_ok());
+    // Every refused double quote is one of the quotes extra arguments refuse.
+    assert!(settings::DOUBLE_QUOTES
+        .iter()
+        .all(|quote| settings::extra_args(AgentId::Codex, &quote.to_string()).is_err()));
+}
+
+#[test]
+fn an_environment_id_must_keep_its_format() {
+    for id in ["-x", "a b", "a'b", "a;b", "ä", &"a".repeat(65)] {
+        assert_eq!(
+            built(&cloud(AgentId::Codex, "", Some(id))),
+            Err("Die ID des Cloud-Environments ist ungültig.".into()),
+            "{id}"
+        );
+    }
+    assert!(built(&cloud(AgentId::Codex, "", Some("env_1-a"))).is_ok());
+    // Only Codex has environments: any other agent neither sends nor checks one.
+    assert!(built(&cloud(AgentId::Claude, "x", Some("-x"))).is_ok());
+}
+
+#[test]
+fn an_npm_shim_refuses_cmd_metacharacters_and_names_the_prompt() {
+    let shim = resolved(Some((CODEX_SHIM, true)));
+    for prompt in ["a & b", "50%", "(x)", "a|b", "a<b", "a>b", "a^b", "wow!"] {
+        let error = plan(&cloud(AgentId::Codex, prompt, None), &console(), &shim).unwrap_err();
+        assert_eq!(
+            error,
+            "Der Prompt für Codex darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
+            "{prompt}"
+        );
+    }
+    assert!(plan(&cloud(AgentId::Codex, "a, b", None), &console(), &shim).is_ok());
+    // A resume sends no prompt, so the shim rule has nothing to refuse.
+    let mut resume = cloud(AgentId::Codex, "a & b", None);
+    resume.session = SessionMode::Resume;
+    assert!(plan(&resume, &console(), &shim).is_ok());
+    // A native executable takes the characters as they are; extra arguments keep their line.
+    assert!(built(&cloud(AgentId::Codex, "a & b", None)).is_ok());
+    let mut local = request(AgentId::Codex, EnvId::Local, r"C:\x");
+    local.options.extra_args = "a&b".into();
+    let error = plan(&local, &console(), &shim).unwrap_err();
+    assert!(error.starts_with("Zusatzargumente für Codex"), "{error}");
+}
+
+#[test]
+fn a_cloud_start_needs_a_local_folder_and_a_repository() {
+    let mut unc = cloud(AgentId::Claude, "x", None);
+    unc.folder = r"\\nas\share\traygent".into();
+    assert_eq!(
+        built(&unc),
+        Err("Cloud braucht einen lokalen Ordner.".into())
+    );
+    let mut plain = cloud(AgentId::Claude, "x", None);
+    plain.repo = None;
+    assert_eq!(
+        built(&plain),
+        Err("Cloud braucht ein GitHub-Repository.".into())
+    );
+    let missing = plan(
+        &cloud(AgentId::Claude, "x", None),
+        &console(),
+        &resolved(None),
+    );
+    assert_eq!(missing, Err("Claude Code ist nicht installiert.".into()));
+}
+
+#[test]
+fn a_cloud_repository_start_clones_first_like_a_local_one() {
+    let root = r"C:\Users\max\Traygent";
+    let folder = r"C:\Users\max\Traygent\fo0\traygent";
+    let mut req = cloud(AgentId::Claude, "Fix it", None);
+    req.folder = folder.into();
+    let resolved = Resolved {
+        git: Some(GIT.into()),
+        ..resolved(Some((CLAUDE, false)))
+    };
+    let plan = clone_plan(&req, &AppSettings::default(), &resolved, root).unwrap();
+    assert_eq!((plan.program.as_str(), plan.cwd.as_str()), (WT, root));
+    let script = script(&plan);
+    let statements: Vec<_> = script.split("; ").collect();
+    assert_eq!(
+        statements[1..4],
+        [
+            format!("& '{GIT}' 'clone' '--' 'https://github.com/fo0/traygent.git' '{folder}'"),
+            format!("if ($LASTEXITCODE -ne 0) {{ throw '{CLONE_FAILED}' }}"),
+            format!("Set-Location -LiteralPath '{folder}' -ErrorAction Stop"),
+        ]
+    );
+    assert_eq!(
+        statements.last().unwrap(),
+        &format!("& '{CLAUDE}' '--cloud' 'Fix it'")
+    );
+    for arg in plan.args.iter().chain([&plan.program, &plan.cwd]) {
+        assert!(!arg.is_empty() && !arg.contains('"'), "{arg}");
+    }
+}
+
+#[test]
+fn opencode_has_no_cloud_start() {
+    assert_eq!(
+        built(&cloud(AgentId::Opencode, "x", None)),
         Err("OpenCode kann in dieser Umgebung nicht starten.".into())
     );
 }
@@ -31,9 +337,10 @@ fn opencode_has_no_cloud_start() {
 /// Ports are Docker's: a cloud start refuses them exactly as a local one does.
 #[test]
 fn a_cloud_start_publishes_no_ports() {
-    let mut cloud = request(AgentId::Claude, EnvId::Cloud, r"C:\x");
+    let mut cloud = cloud(AgentId::Claude, "x", None);
     cloud.ports = vec!["3000".into()];
     assert_eq!(request_ports(&cloud), Err(ports::DOCKER_ONLY.into()));
+    assert_eq!(built(&cloud), Err(ports::DOCKER_ONLY.into()));
     cloud.ports.clear();
     assert_eq!(request_ports(&cloud), Ok(Vec::new()));
 }

@@ -31,6 +31,10 @@ const QUOTES: [char; 10] = [
     '"', '\'', '`', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}', '\u{201C}', '\u{201D}',
     '\u{201E}',
 ];
+/// The double quotes among [`QUOTES`]: the one character no native argv element may hold
+/// (ADR-0003) and the typographic ones a non-1252 ANSI code page may map to it. A cloud
+/// prompt refuses exactly these; single quotes are doubled inside its literal.
+pub(crate) const DOUBLE_QUOTES: [char; 4] = ['"', '\u{201C}', '\u{201D}', '\u{201E}'];
 
 impl Default for DockerSettings {
     fn default() -> Self {
@@ -339,9 +343,14 @@ pub fn extra_args(agent: AgentId, raw: &str) -> Result<Vec<String>, String> {
     Ok(raw.split_whitespace().map(str::to_string).collect())
 }
 
+/// Whether an argv element holds a character cmd.exe re-parses behind a `.cmd` shim.
+pub(crate) fn is_shim_unsafe(arg: &str) -> bool {
+    arg.contains(SHIM_UNSAFE)
+}
+
 /// A `.cmd` shim hands its arguments to cmd.exe, which would execute these characters.
 pub fn check_shim_args(agent: AgentId, args: &[String]) -> Result<(), String> {
-    if args.iter().any(|arg| arg.contains(SHIM_UNSAFE)) {
+    if args.iter().any(|arg| is_shim_unsafe(arg)) {
         return Err(format!(
             "Zusatzargumente für {} dürfen bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
             agent.label()

@@ -9,9 +9,9 @@ use crate::models::{
     AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, TerminalId, DEFAULT_PROFILE,
 };
 use crate::profiles::Homes;
-use crate::{recents, repo, settings};
+use crate::{repo, settings};
 
-const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
+pub(super) const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
 const NO_CLONE_ROOT: &str =
     "Kein Klon-Ordner verfügbar. Bitte in den Einstellungen unter GitHub einen Klon-Ordner wählen.";
 const CLONE_ROOT_FAILED: &str = "Der Klon-Ordner konnte nicht angelegt werden.";
@@ -79,7 +79,7 @@ impl Service {
             options: settings::normalize_options(request.options.clone()),
             ports: launch::request_ports(request)?,
             docker_socket: request.docker_socket && request.env == EnvId::Docker,
-            cloud: recents::stored_cloud(request.env, request.cloud.as_ref()),
+            cloud: launch::cloud::request_inputs(request),
             profile,
             ..request.clone()
         };

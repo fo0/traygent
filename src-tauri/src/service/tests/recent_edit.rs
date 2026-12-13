@@ -32,6 +32,7 @@ fn an_edited_recent_keeps_its_place_time_and_count_and_is_saved() {
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     assert!(snapshot.revision > before);
@@ -61,6 +62,7 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
             None,
             false,
             false,
+            None
         ),
         Err(crate::ports::DOCKER_ONLY.into())
     );
@@ -73,7 +75,8 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
             Vec::new(),
             None,
             false,
-            false
+            false,
+            None
         )
         .is_err());
     let quoted = LaunchOptions {
@@ -89,7 +92,8 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
             Vec::new(),
             None,
             false,
-            false
+            false,
+            None
         )
         .is_err());
     assert_eq!(
@@ -101,7 +105,8 @@ fn an_invalid_edit_or_a_gone_entry_changes_nothing() {
             Vec::new(),
             None,
             false,
-            false
+            false,
+            None
         ),
         Err(RECENT_GONE.into())
     );
@@ -138,6 +143,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
                 profile.map(Into::into),
                 false,
                 false,
+                None,
             )
             .unwrap();
         snapshot.recents[0].profile.clone()
@@ -168,6 +174,7 @@ fn an_edit_stores_the_profile_normalized_like_a_start() {
             Some("team".into()),
             false,
             false,
+            None,
         )
         .unwrap();
     let edited = snapshot.recents.iter().find(|r| r.id == docker.id).unwrap();
@@ -196,7 +203,8 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
                 Vec::new(),
                 Some(profile.into()),
                 false,
-                false
+                false,
+                None
             ),
             Err(PROFILE_MISSING.into()),
             "{profile}"
@@ -214,6 +222,7 @@ fn an_unlisted_profile_is_refused_and_changes_nothing() {
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     let edited = snapshot.recents.iter().find(|r| r.id == codex.id).unwrap();
@@ -235,6 +244,7 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
             None,
             true,
             false,
+            None,
         )
         .unwrap();
     assert!(snapshot.recents[0].keep_agent_model);
@@ -259,6 +269,7 @@ fn an_edit_sets_the_agent_model_mode_and_a_row_start_keeps_it_and_the_stored_mod
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     assert!(
@@ -286,6 +297,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
             None,
             false,
             false,
+            None
         )
         .is_err());
     // Valid switch from Claude to Antigravity updates id, agent, and drops profile.
@@ -299,6 +311,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     let expected_id = crate::recents::recent_id(r"C:\a", AgentId::Antigravity, EnvId::Local);
@@ -323,6 +336,7 @@ fn switching_agent_recomputes_id_validates_against_target_and_deduplicates() {
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     assert_eq!(snapshot.recents.len(), 1);
@@ -349,6 +363,7 @@ fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects
             None,
             false,
             false,
+            None
         ),
         Err(crate::launch::WSL_SOON.into())
     );
@@ -363,6 +378,7 @@ fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects
             None,
             false,
             true,
+            None,
         )
         .unwrap();
     let docker_id = crate::recents::recent_id(r"C:\a", AgentId::Claude, EnvId::Docker);
@@ -383,6 +399,7 @@ fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects
             None,
             false,
             false,
+            None
         ),
         Err(crate::ports::DOCKER_ONLY.into())
     );
@@ -398,6 +415,7 @@ fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects
             None,
             false,
             true,
+            None,
         )
         .unwrap();
     let local_id = crate::recents::recent_id(r"C:\a", AgentId::Claude, EnvId::Local);
@@ -422,6 +440,7 @@ fn switching_env_recomputes_id_normalizes_docker_fields_deduplicates_and_rejects
             None,
             false,
             false,
+            None,
         )
         .unwrap();
     assert_eq!(snapshot.recents.len(), 1);

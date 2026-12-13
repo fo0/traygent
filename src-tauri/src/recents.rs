@@ -73,7 +73,7 @@ pub fn upsert(
         profile: stored_profile(request.agent, request.env, request.profile.as_deref()),
         keep_agent_model,
         docker_socket: stored_socket(request.env, request.docker_socket),
-        cloud: stored_cloud(request.env, request.cloud.as_ref()),
+        cloud: stored_cloud(request.agent, request.env, request.cloud.as_ref()),
         last_started_at: timestamp(now),
         starts: starts.saturating_add(1),
     };
@@ -119,10 +119,14 @@ pub fn stored_socket(env: EnvId, socket: bool) -> bool {
     socket && env == EnvId::Docker
 }
 
-/// The cloud inputs as a recent keeps them: Cloud only, none for any other environment. The
-/// launch plan validates prompt and environment id on every start.
-pub fn stored_cloud(env: EnvId, cloud: Option<&CloudStart>) -> Option<CloudStart> {
-    cloud.filter(|_| env == EnvId::Cloud).cloned()
+/// The cloud inputs as a recent keeps them: Cloud only, none for any other environment, and
+/// only what the agent takes ([`crate::launch::cloud::normalized`]) — no environment unless
+/// the agent is Codex, no prompt for Antigravity. The launch plan validates prompt and
+/// environment id on every start.
+pub fn stored_cloud(agent: AgentId, env: EnvId, cloud: Option<&CloudStart>) -> Option<CloudStart> {
+    cloud
+        .filter(|_| env == EnvId::Cloud)
+        .map(|cloud| crate::launch::cloud::normalized(agent, Some(cloud)))
 }
 
 /// The profile as a recent keeps it: an id of an extra profile of a supported agent; the
@@ -148,7 +152,7 @@ pub fn tidy(mut list: Vec<RecentSession>) -> Vec<RecentSession> {
         recent.ports = stored_ports(recent.env, &recent.ports);
         recent.docker_socket = stored_socket(recent.env, recent.docker_socket);
         recent.repo = stored_repo(recent.repo.as_ref());
-        recent.cloud = stored_cloud(recent.env, recent.cloud.as_ref());
+        recent.cloud = stored_cloud(recent.agent, recent.env, recent.cloud.as_ref());
         recent.profile = stored_profile(recent.agent, recent.env, recent.profile.as_deref());
     }
     sort(&mut list);

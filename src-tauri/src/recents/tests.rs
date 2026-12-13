@@ -345,21 +345,59 @@ fn cloud_inputs_are_kept_for_cloud_rows_only() {
         environment: Some("env-demo-1".into()),
     };
     assert_eq!(
-        stored_cloud(EnvId::Cloud, Some(&inputs)),
+        stored_cloud(AgentId::Codex, EnvId::Cloud, Some(&inputs)),
         Some(inputs.clone())
     );
-    assert_eq!(stored_cloud(EnvId::Cloud, None), None);
+    assert_eq!(stored_cloud(AgentId::Codex, EnvId::Cloud, None), None);
     for env in [EnvId::Local, EnvId::Docker, EnvId::Wsl] {
-        assert_eq!(stored_cloud(env, Some(&inputs)), None);
+        assert_eq!(stored_cloud(AgentId::Codex, env, Some(&inputs)), None);
     }
     // One row per (folder, agent, env): the cloud row sits beside the local one.
     let mut list = Vec::new();
-    let mut cloud = request("C:\\a", AgentId::Claude, EnvId::Cloud);
+    let mut cloud = request("C:\\a", AgentId::Codex, EnvId::Cloud);
     cloud.cloud = Some(inputs.clone());
-    let plain = request("C:\\a", AgentId::Claude, EnvId::Local);
+    let plain = request("C:\\a", AgentId::Codex, EnvId::Local);
     let local = upsert(&mut list, &plain, at(1));
     let row = upsert(&mut list, &cloud, at(2));
     assert_ne!(row.id, local.id);
     assert_eq!((row.cloud, local.cloud), (Some(inputs), None));
     assert_eq!(list.len(), 2);
+}
+
+/// A row keeps only what its agent takes: the environment is Codex's, Antigravity has no
+/// prompt; what is kept is trimmed.
+#[test]
+fn stored_cloud_inputs_follow_the_agent() {
+    let inputs = crate::models::CloudStart {
+        prompt: "  Fix the failing test ".into(),
+        environment: Some(" env-demo-1 ".into()),
+    };
+    let stored = |agent| stored_cloud(agent, EnvId::Cloud, Some(&inputs)).unwrap();
+    let kept = |prompt: &str, environment: Option<&str>| crate::models::CloudStart {
+        prompt: prompt.into(),
+        environment: environment.map(str::to_string),
+    };
+    assert_eq!(
+        stored(AgentId::Codex),
+        kept("Fix the failing test", Some("env-demo-1"))
+    );
+    assert_eq!(stored(AgentId::Claude), kept("Fix the failing test", None));
+    assert_eq!(stored(AgentId::Antigravity), kept("", None));
+    // A recorded start and a loaded list go through the same rule.
+    let mut list = Vec::new();
+    let mut request = request("C:\\a", AgentId::Claude, EnvId::Cloud);
+    request.cloud = Some(inputs.clone());
+    let row = upsert(&mut list, &request, at(1));
+    assert_eq!(row.cloud, Some(kept("Fix the failing test", None)));
+    let mut tampered = row.clone();
+    tampered.agent = AgentId::Antigravity;
+    tampered.id = recent_id(&tampered.folder, tampered.agent, tampered.env);
+    tampered.cloud = Some(inputs.clone());
+    assert_eq!(tidy(vec![tampered])[0].cloud, Some(kept("", None)));
+    // A restart of the row with its stored inputs stores the same again.
+    let mut again = request.clone();
+    again.cloud = row.cloud.clone();
+    let second = upsert(&mut list, &again, at(2));
+    assert_eq!((second.cloud, second.starts), (row.cloud, 2));
+    assert_eq!(list.len(), 1);
 }
