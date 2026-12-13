@@ -20,6 +20,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
 - **Environments** (`EnvId`): `local` (CLI on the Windows host), `docker` (CLI in a container,
   workspace bind-mounted), `wsl` (reserved, shown disabled as „bald“ — not implemented).
   `settings.environments` lists the ones the composer offers (default: all three).
+  Planned, not implemented: a fourth, `cloud` (#186, _Cloud sessions_ below).
 - **Permission mode** (`PermissionId`, unified): `ask` (Nachfragen), `auto` (Auto), `bypass`
   (skip all prompts, `danger: true`; labelled the way the CLI names it: „Bypass“ for Claude Code and
   Antigravity, „YOLO“ for OpenCode and Codex). Each agent maps it to its own flags.
@@ -803,6 +804,46 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
   keeps it). `/home/node/.local` is a named volume for every agent, so the CLI persists.
 - No probe before the start (the starter runs a throwaway container): an engine without the
   socket shows the in-container notice instead (`docs/VALIDATION.md`).
+
+## Cloud sessions (planned — not implemented; [ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186)
+
+A design awaiting the Windows spike (`docs/VALIDATION.md`, items 26–34). Nothing in this section
+is in the shipped app, and every other section describes the app without it. Every CLI flag and
+the endpoint here are UNVERIFIED on Windows.
+
+- **Environment:** `EnvId` `cloud` („Cloud“), last after `wsl`, supported by `claude`, `codex` and
+  `antigravity`; OpenCode is blocked like any unsupported pair. `settings.environments` may list
+  it; it is off by default, does not count toward the last enabled environment (Lokal or Docker
+  must stay) and can never be the default („Cloud kann nicht die Standard-Umgebung sein.“).
+- **Start:** a local start's plan — terminal, title, clone step, `Set-Location`, the host CLI by
+  absolute path — with the cloud argv: Claude Code `--cloud <prompt>`; Codex `--cloud`
+  `[--env <id>]` `[-m <slug>]` `[<prompt>]`; Antigravity `--remote-agent` `[-c]`. Not sent:
+  permission, sandbox, effort, extra arguments, profile; no ports, no Docker socket, no quota read
+  („Für Cloud ist keine Kontingentabfrage verfügbar.“). A CLI that returns after creating the
+  session (Claude Code) keeps its terminal open.
+- **Repository:** the folder field's repository form (_Repositories_), or a folder whose `origin`
+  is a `github.com` repository (read through Git at the start, stored as the row's `repo`);
+  anything else → „Cloud braucht ein GitHub-Repository.“.
+- **Prompt:** a single-line field „Prompt“ under Cloud — required for Claude Code („Prompt
+  fehlt“), optional for Codex, hidden for Antigravity. At most 2000 characters, no control
+  characters, no `"`, no leading `-`; one argv literal.
+- **Chips under Cloud:** Modell for Codex only; Denken, Freigabe, Profil and „Ports“ hidden;
+  Session „Neu“ for Claude Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last]
+--cloud`, without `--env`, `-m` and prompt), „Neu“ / „Fortsetzen“ for Antigravity. For Codex an
+  „Environment“ dropdown: „Standard“ (no `--env`) and the saved environments by name.
+- **Settings:** `settings.codexCloud: { environments: { id, name }[], defaultEnvironment }`
+  (`''` = „Standard“; id 1–64 of `A-Za-z0-9_-`, name 1–60 characters, at most 50 entries) under
+  Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove.
+  „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
+  `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
+  Codex CLI's ChatGPT sign-in from `auth.json`, as the Codex quota read does (ADR-0014): pinned
+  host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s, 1 MiB per page, nothing logged but
+  status and count; never scheduled. The panel merges into the staged list — new ids added, known
+  ids renamed, nothing removed, the default kept. Failure → a German error line, list unchanged.
+- **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
+  `RecentSession.cloud` = `{ prompt, environment? }`. ▶ starts a new cloud session with the
+  stored inputs; prompt and environment name sit in ▶'s tooltip. „Bearbeiten …“ edits the prompt
+  and, for Codex, environment and model. No link to the provider's web UI is stored or built.
 
 ## Launch rules (Rust, pure builder + thin Windows spawn adapter)
 
