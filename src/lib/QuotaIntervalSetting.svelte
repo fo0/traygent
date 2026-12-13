@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from './i18n';
   import { DEFAULT_QUOTA_REFRESH_MINUTES } from './quotaTypes';
   import type { SettingsDraft } from './settingsDraft.svelte';
 
@@ -10,9 +11,11 @@
 </script>
 
 <section class="settings-group" aria-labelledby="app-quota-heading">
-  <h3 id="app-quota-heading">Kontingente</h3>
+  <h3 id="app-quota-heading">{t().appSettings.quota.heading}</h3>
   <div class="field-grid">
-    <label for="quota-refresh-minutes">Abfrageintervall (Minuten)</label>
+    <label for="quota-refresh-minutes">
+      {t().appSettings.quota.interval}
+    </label>
     <div class="field-cell">
       <input
         id="quota-refresh-minutes"

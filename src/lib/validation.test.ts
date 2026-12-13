@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
+import { setLang } from './i18n';
 import {
   argsProblem,
   folderProblem,
@@ -211,5 +212,33 @@ describe('launch ports', () => {
       'Port „x“ ist ungültig.',
     );
     expect(launchPortsProblem({ env: 'local', ports: [' '] })).toBe('');
+  });
+});
+
+describe('validation in English', () => {
+  it('names each problem in the app language', () => {
+    setLang('en');
+    expect(argsProblem('"x"')).toBe('No quotation marks.');
+    expect(shimArgsProblem('a&b')).toBe(
+      'With an npm install, none of the characters & | < > ^ % ! ( )',
+    );
+    expect(modelProblem('gpt', 'opencode')).toBe(
+      'Give the model as provider/model.',
+    );
+    expect(imageProblem('')).toBe('Image missing.');
+    expect(folderProblem('relative')).toBe(
+      'Folder must be an absolute Windows path.',
+    );
+    expect(
+      optionsProblem({
+        agent: 'claude',
+        options: { ...demoSettings().agents.claude, extraArgs: "'x'" },
+      }),
+    ).toBe('Extra arguments: No quotation marks.');
+    expect(
+      settingsProblems({ ...demoSettings(), quotaRefreshMinutes: 0 })[
+        'app.quotaRefreshMinutes'
+      ],
+    ).toBe('Enter a whole number from 1 to 60.');
   });
 });

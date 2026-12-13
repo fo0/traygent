@@ -3,6 +3,7 @@ import type {
   AgentUpdateState,
   AgentUpdateStatus,
 } from './types';
+import { t } from './i18n';
 
 /** The native and demo rejection while a run is in progress. */
 export const AGENT_UPDATES_BUSY = 'Agenten werden bereits aktualisiert.';
@@ -11,6 +12,14 @@ export const AGENT_UPDATES_DETECTING =
   'Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.';
 /** The rejection without a ready agent CLI or Docker tools volume. */
 export const AGENT_UPDATES_NONE = 'Kein Agent installiert.';
+// The three constants above stay German until the demo moves to these.
+/** `AGENT_UPDATES_BUSY` in the app language. */
+export const agentUpdatesBusy = () => t().appSettings.agentUpdates.busy;
+/** `AGENT_UPDATES_DETECTING` in the app language. */
+export const agentUpdatesDetecting = () =>
+  t().appSettings.agentUpdates.detecting;
+/** `AGENT_UPDATES_NONE` in the app language. */
+export const agentUpdatesNone = () => t().appSettings.agentUpdates.none;
 
 /**
  * How a status row reads: its text, an optional tooltip with the same detail
@@ -31,57 +40,59 @@ function singleStateText(
   from?: string,
   by?: string,
 ): AgentUpdateText {
+  const text = t().appSettings.agentUpdates;
   switch (state) {
     case 'running':
-      return { text: 'wird aktualisiert …' };
+      return { text: text.running };
     case 'updated':
       return version
         ? {
-            text: `aktualisiert auf ${version}`,
+            text: text.updatedTo(version),
             ...(from && {
               title: `${from} → ${version}`,
-              detail: `vorher ${from}`,
+              detail: text.before(from),
             }),
           }
-        : { text: 'aktualisiert' };
+        : { text: text.updated };
     case 'current':
-      return { text: version ? `aktuell · ${version}` : 'aktuell' };
+      return { text: version ? text.currentAt(version) : text.current };
     case 'inUse':
       return {
-        text: 'in Benutzung – übersprungen',
+        text: text.inUse,
         ...(by && { title: by, detail: by }),
       };
     case 'failed':
-      return { text: 'fehlgeschlagen', tone: 'fail' };
+      return { text: text.failed, tone: 'fail' };
   }
 }
 
 function dockerOnlyText(docker: AgentDockerUpdate): AgentUpdateText {
   const { version, from, by } = docker;
+  const text = t().appSettings.agentUpdates;
   switch (docker.state) {
     case 'running':
-      return { text: 'Docker wird aktualisiert …' };
+      return { text: text.dockerRunning };
     case 'updated':
       return version
         ? {
-            text: `Docker aktualisiert auf ${version}`,
+            text: text.dockerUpdatedTo(version),
             ...(from && {
               title: `Docker: ${from} → ${version}`,
-              detail: `Docker vorher ${from}`,
+              detail: text.dockerBefore(from),
             }),
           }
-        : { text: 'Docker aktualisiert' };
+        : { text: text.dockerUpdated };
     case 'current':
       return {
-        text: version ? `Docker aktuell · ${version}` : 'Docker aktuell',
+        text: version ? text.dockerCurrentAt(version) : text.dockerCurrent,
       };
     case 'inUse':
       return {
-        text: 'Docker in Benutzung – übersprungen',
+        text: text.dockerInUseSkipped,
         ...(by && { title: by, detail: by }),
       };
     case 'failed':
-      return { text: 'Docker fehlgeschlagen', tone: 'fail' };
+      return { text: text.dockerFailed, tone: 'fail' };
   }
 }
 
@@ -89,25 +100,26 @@ function dockerSuffix(
   docker: AgentDockerUpdate,
   localVersion?: string,
 ): string {
+  const text = t().appSettings.agentUpdates;
   switch (docker.state) {
     case 'running':
-      return 'Docker wird aktualisiert …';
+      return text.dockerRunning;
     case 'updated':
       return docker.version
-        ? `Docker auf ${docker.version}`
-        : 'Docker aktualisiert';
+        ? text.dockerTo(docker.version)
+        : text.dockerUpdated;
     case 'current':
       return docker.version && docker.version !== localVersion
         ? `Docker ${docker.version}`
-        : 'Docker aktuell';
+        : text.dockerCurrent;
     case 'inUse':
-      return 'Docker in Benutzung';
+      return text.dockerInUse;
     case 'failed':
-      return 'Docker fehlgeschlagen';
+      return text.dockerFailed;
   }
 }
 
-/** The German state text of one agent's update row. */
+/** The state text of one agent's update row, in the app language. */
 export function agentUpdateText(status: AgentUpdateStatus): AgentUpdateText {
   if (!status.docker) {
     return singleStateText(
@@ -121,8 +133,9 @@ export function agentUpdateText(status: AgentUpdateStatus): AgentUpdateText {
     return dockerOnlyText(status.docker);
   }
   const docker = status.docker;
+  const text = t().appSettings.agentUpdates;
   if (status.state === 'running' && docker.state === 'running') {
-    return { text: 'wird aktualisiert …' };
+    return { text: text.running };
   }
   const local = singleStateText(
     status.state,
@@ -132,11 +145,11 @@ export function agentUpdateText(status: AgentUpdateStatus): AgentUpdateText {
   );
   const titleParts: string[] = [];
   const detailParts: string[] = [];
-  if (local.title) titleParts.push(`Lokal: ${local.title}`);
-  if (local.detail) detailParts.push(`Lokal ${local.detail}`);
+  if (local.title) titleParts.push(text.localTitle(local.title));
+  if (local.detail) detailParts.push(text.localDetail(local.detail));
   if (docker.state === 'updated' && docker.from && docker.version) {
     titleParts.push(`Docker: ${docker.from} → ${docker.version}`);
-    detailParts.push(`Docker vorher ${docker.from}`);
+    detailParts.push(text.dockerBefore(docker.from));
   } else if (docker.state === 'inUse' && docker.by) {
     titleParts.push(`Docker: ${docker.by}`);
     detailParts.push(`Docker ${docker.by}`);

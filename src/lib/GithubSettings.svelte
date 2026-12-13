@@ -5,6 +5,7 @@
   import InlineConfirm from './InlineConfirm.svelte';
   import { dateTime, errorMessage, plural } from './format';
   import type { GithubActions } from './githubActions.svelte';
+  import { t } from './i18n';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { GithubSource, Snapshot } from './types';
 
@@ -19,13 +20,14 @@
     snapshot: Snapshot;
     draft: SettingsDraft;
     actions: GithubActions;
-    /** The native folder dialog; null when cancelled, rejects in German. */
+    /** The native folder dialog; null when cancelled, rejects in the app language. */
     onPickFolder: (initial: string | null) => Promise<string | null>;
   } = $props();
   const SOURCES: Record<GithubSource, string> = {
     token: 'Token',
     gh: 'gh CLI',
   };
+  const text = $derived(t().appSettings.github);
   const github = $derived(snapshot.github);
   const account = $derived(github.account);
   const listing = $derived(github.loading || actions.refreshing);
@@ -107,7 +109,7 @@
   aria-labelledby="github-account-heading"
   bind:this={section}
 >
-  <h3 id="github-account-heading">Konto</h3>
+  <h3 id="github-account-heading">{text.account}</h3>
   {#if account}
     <div class="github-account">
       <span class="github-login">
@@ -118,10 +120,12 @@
       <span
         class="github-count"
         title={github.listedAt
-          ? `Stand ${dateTime(github.listedAt)}`
+          ? text.listedAt(dateTime(github.listedAt))
           : undefined}
       >
-        {listing ? 'Lädt …' : plural(github.repos.length, 'Repo', 'Repos')}
+        {listing
+          ? text.loading
+          : plural(github.repos.length, text.repo, text.repos)}
       </span>
       <button
         type="button"
@@ -129,7 +133,7 @@
         aria-disabled={listing ? 'true' : undefined}
         onclick={() => void refresh()}
       >
-        <Icon name="refresh" size={13} />Aktualisieren
+        <Icon name="refresh" size={13} />{text.refresh}
       </button>
       <button
         type="button"
@@ -138,15 +142,15 @@
         aria-expanded={confirming}
         onclick={() => (confirming = true)}
       >
-        Trennen
+        {text.disconnect}
       </button>
     </div>
     {#if confirming}<InlineConfirm
         id="github-disconnect"
-        title={`${account.login} trennen?`}
-        text="Das Token wird aus dem Windows-Tresor entfernt."
-        confirmLabel="Trennen"
-        busyLabel="Wird getrennt …"
+        title={text.disconnectTitle(account.login)}
+        text={text.disconnectText}
+        confirmLabel={text.disconnect}
+        busyLabel={text.disconnecting}
         busy={disconnecting}
         onConfirm={() => void disconnect()}
         onCancel={cancelDisconnect}
@@ -160,7 +164,7 @@
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}
 </section>
 <div class="settings-group field-grid">
-  <label for="github-clone-root">Klon-Ordner</label>
+  <label for="github-clone-root">{text.cloneRoot}</label>
   <div class="field-cell">
     <div class="port-add">
       <input
@@ -169,8 +173,8 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        placeholder={github.defaultCloneRoot || 'Standard'}
-        title="Repositories landen in <Klon-Ordner>\<owner>\<name>"
+        placeholder={github.defaultCloneRoot || t().common.standard}
+        title={text.cloneRootHint}
         aria-invalid={problem ? 'true' : undefined}
         aria-describedby={[
           problem && 'github-clone-root-error',
@@ -183,8 +187,8 @@
       /><button
         type="button"
         class="icon-button small"
-        aria-label="Klon-Ordner durchsuchen"
-        title="Ordner durchsuchen"
+        aria-label={text.browseCloneRoot}
+        title={text.browse}
         aria-disabled={picking ? 'true' : undefined}
         onclick={() => void pickCloneRoot()}
       >

@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import type { GithubActions } from './githubActions.svelte';
   import type { LocalAccounts } from './types';
 
@@ -20,6 +21,7 @@
   let alive = true;
   onDestroy(() => (alive = false));
   const busy = $derived(phase !== 'idle');
+  const text = $derived(t().appSettings.connect);
 
   async function run(next: typeof phase, task: () => Promise<void>) {
     if (busy) return;
@@ -72,19 +74,15 @@
     type="button"
     class="secondary-button compact"
     aria-disabled={busy ? 'true' : undefined}
-    title="Anmeldungen der GitHub CLI (gh) auf diesem PC"
+    title={text.checkHint}
     onclick={() => void check()}
   >
-    {phase === 'checking' ? 'Wird geprüft …' : 'Lokale Anmeldung prüfen'}
+    {phase === 'checking' ? text.checking : text.check}
   </button>
   {#if local}
     {#if local.message}<p class="github-note">{local.message}</p>{/if}
     {#if local.accounts.length}
-      <div
-        class="local-accounts"
-        role="radiogroup"
-        aria-label="Anmeldungen der GitHub CLI"
-      >
+      <div class="local-accounts" role="radiogroup" aria-label={text.accounts}>
         {#each local.accounts as account (account.login)}
           <label class="local-account" class:off={!account.importable}>
             <input
@@ -96,7 +94,7 @@
             /><span>{account.login}</span>{#if !account.importable}<span
                 class="local-account-meta"
               >
-                nicht übernehmbar
+                {text.notImportable}
               </span>{/if}
           </label>
         {/each}
@@ -105,8 +103,7 @@
     {#if selected}
       <div class="github-import">
         <p class="github-note" id="github-consent">
-          Das Token von {selected} wird aus der GitHub CLI übernommen und im Windows-Tresor
-          gespeichert.
+          {text.consent(selected)}
         </p>
         <button
           type="button"
@@ -115,7 +112,7 @@
           aria-disabled={busy ? 'true' : undefined}
           onclick={() => void importLocal()}
         >
-          {phase === 'importing' ? 'Wird übernommen …' : 'Übernehmen'}
+          {phase === 'importing' ? text.importing : text.import}
         </button>
       </div>
     {/if}
@@ -123,7 +120,7 @@
   {#if localError}<p class="field-error" role="alert">{localError}</p>{/if}
 </div>
 <div class="field-grid github-token">
-  <label for="github-token">Token</label>
+  <label for="github-token">{text.token}</label>
   <div class="field-cell">
     <div class="install-row">
       <div class="secret-field">
@@ -132,7 +129,7 @@
           class="text-field mono"
           type={reveal ? 'text' : 'password'}
           placeholder="ghp_…"
-          title="Personal Access Token mit Lesezugriff auf die Repositories"
+          title={text.tokenHint}
           spellcheck="false"
           autocomplete="off"
           aria-invalid={tokenError ? 'true' : undefined}
@@ -148,10 +145,10 @@
         <button
           type="button"
           class="icon-button small"
-          aria-label="Token anzeigen"
+          aria-label={text.reveal}
           aria-pressed={reveal}
           aria-controls="github-token"
-          title="Token anzeigen"
+          title={text.reveal}
           onclick={() => (reveal = !reveal)}
         >
           <Icon name={reveal ? 'eye' : 'eyeOff'} size={14} />
@@ -164,7 +161,7 @@
         aria-disabled={busy ? 'true' : undefined}
         onclick={() => void connectToken()}
       >
-        {phase === 'connecting' ? 'Wird verbunden …' : 'Verbinden'}
+        {phase === 'connecting' ? text.connecting : text.connect}
       </button>
     </div>
     {#if tokenError}<p class="field-error" id="github-token-error" role="alert">

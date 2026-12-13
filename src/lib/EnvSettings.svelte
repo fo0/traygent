@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import { AGENT_ICONS, ENVIRONMENTS, SOON } from './agents';
   import { CLOUD_DEFAULT, NO_ENVIRONMENT, lastEnv } from './environments';
+  import { t } from './i18n';
   import { NO_AGENT, lastAgent } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, EnvId, Snapshot, TerminalId } from './types';
@@ -15,6 +16,7 @@
   let { snapshot, draft }: { snapshot: Snapshot; draft: SettingsDraft } =
     $props();
   const settings = $derived(draft.value);
+  const text = $derived(t().appSettings.env);
   /** The default is one of the shown environments; one alone needs no row. */
   const environments = $derived<Segment<EnvId>[]>(
     ENVIRONMENTS.filter((env) => settings.environments.includes(env.id)).map(
@@ -54,31 +56,31 @@
       icon: AGENT_ICONS[entry.id],
     })),
   );
-  const terminals: Segment<TerminalId>[] = [
+  const terminals = $derived<Segment<TerminalId>[]>([
     {
       id: 'windowsTerminal',
       label: 'Windows Terminal',
       icon: 'terminal',
-      hint: 'Neuer Tab in Windows Terminal (wt.exe)',
+      hint: text.windowsTerminalHint,
     },
     {
       id: 'console',
-      label: 'Konsole',
+      label: text.console,
       icon: 'monitor',
-      hint: 'Neues PowerShell-Fenster',
+      hint: text.consoleHint,
     },
-  ];
+  ]);
 </script>
 
 <section class="settings-group" aria-labelledby="env-defaults-heading">
-  <h3 id="env-defaults-heading">Standard</h3>
+  <h3 id="env-defaults-heading">{text.heading}</h3>
   <div class="field-grid">
-    <span class="field-label" aria-hidden="true">Umgebungen</span>
+    <span class="field-label" aria-hidden="true">{text.environments}</span>
     <div class="field-cell">
       <div
         class="env-toggles"
         role="group"
-        aria-label="Umgebungen"
+        aria-label={text.environments}
         aria-describedby={envsProblem ? 'settings-envs-error' : undefined}
       >
         {#each ENVIRONMENTS as env (env.id)}
@@ -107,12 +109,12 @@
           {envsProblem}
         </p>{/if}
     </div>
-    <span class="field-label" aria-hidden="true">Agenten</span>
+    <span class="field-label" aria-hidden="true">{text.agents}</span>
     <div class="field-cell">
       <div
         class="env-toggles"
         role="group"
-        aria-label="Agenten"
+        aria-label={text.agents}
         aria-describedby={agentsProblem ? 'settings-agents-error' : undefined}
       >
         {#each snapshot.catalog as entry (entry.id)}
@@ -141,46 +143,43 @@
         </p>{/if}
     </div>
     {#if environments.length > 1}
-      <span class="field-label" aria-hidden="true">Umgebung</span>
+      <span class="field-label" aria-hidden="true">{text.environment}</span>
       <Segmented
         name="settings-default-env"
-        label="Standard-Umgebung"
+        label={text.defaultEnvironment}
         items={environments}
         value={settings.defaultEnv}
         onChange={(value) => (draft.value.defaultEnv = value)}
       />
     {/if}
     {#if agents.length > 1}
-      <span class="field-label" aria-hidden="true">Agent</span>
+      <span class="field-label" aria-hidden="true">{text.agent}</span>
       <Segmented
         name="settings-default-agent"
-        label="Standard-Agent"
+        label={text.defaultAgent}
         items={agents}
         value={settings.defaultAgent}
         onChange={(value) => (draft.value.defaultAgent = value)}
       />
     {/if}
-    <span class="field-label" aria-hidden="true">Terminal</span>
+    <span class="field-label" aria-hidden="true">{text.terminal}</span>
     <Segmented
       name="settings-terminal"
-      label="Terminal"
+      label={text.terminal}
       items={terminals}
       value={settings.terminal}
       onChange={(value) => (draft.value.terminal = value)}
     />
   </div>
   {#if settings.terminal === 'windowsTerminal'}
-    <label
-      class="switch-row"
-      title="Jede Session öffnet als neuer Tab im selben Windows-Terminal-Fenster"
-    >
+    <label class="switch-row" title={text.sharedWindowHint}>
       <input
         type="checkbox"
         class="switch-input"
         bind:checked={draft.value.sharedWindow}
       />
       <span class="switch" aria-hidden="true"></span>
-      <span>Ein Fenster für alle Sessions</span>
+      <span>{text.sharedWindow}</span>
     </label>
   {/if}
 </section>
@@ -202,7 +201,7 @@
             type="text"
             spellcheck="false"
             autocomplete="off"
-            title={`Image für ${entry.label}`}
+            title={text.image(entry.label)}
             aria-invalid={problem ? 'true' : undefined}
             aria-describedby={problem
               ? `docker-image-${entry.id}-error`
@@ -218,51 +217,42 @@
         </div>
       {/each}
       <span class="field-label port-defaults-label" aria-hidden="true">
-        Standard-Ports
+        {text.ports}
       </span>
       <PortPicker
         id="settings-ports"
-        label="Standard-Ports"
+        label={text.ports}
         presets={snapshot.portPresets}
         value={settings.docker.ports}
         onChange={(next) => (draft.value.docker.ports = next)}
       />
     </div>
-    <label
-      class="switch-row"
-      title="mise installiert die Node-Versionen für das Projekt und seine Claude-Hooks unter Linux. Ausgeschaltet gilt die Version aus dem Docker-Image."
-    >
+    <label class="switch-row" title={text.manageNodeHint}>
       <input
         type="checkbox"
         class="switch-input"
         bind:checked={draft.value.docker.manageNode}
       />
       <span class="switch" aria-hidden="true"></span>
-      <span>Node-Version mit mise</span>
+      <span>{text.manageNode}</span>
     </label>
-    <label
-      class="switch-row"
-      title="Verwendet das in Traygent verbundene GitHub-Konto für git und gh im Container"
-    >
+    <label class="switch-row" title={text.ghTokenHint}>
       <input
         type="checkbox"
         class="switch-input"
         bind:checked={draft.value.docker.ghToken}
       />
       <span class="switch" aria-hidden="true"></span>
-      <span>GitHub-Token weitergeben</span>
+      <span>{text.ghToken}</span>
     </label>
-    <label
-      class="switch-row"
-      title="Mountet den Docker-Socket des Hosts in den Container – der Agent steuert damit den Host-Docker und kann jeden Host-Ordner einbinden"
-    >
+    <label class="switch-row" title={text.socketHint}>
       <input
         type="checkbox"
         class="switch-input"
         bind:checked={draft.value.docker.socket}
       />
       <span class="switch" aria-hidden="true"></span>
-      <span>Docker-Socket durchreichen</span>
+      <span>{text.socket}</span>
     </label>
   </section>
 {/if}

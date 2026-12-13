@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
+  import { t } from './i18n';
   import type { DownloadProgress, UpdateInfo } from './types';
   import { changelogSummary, releaseDate, type UpdatePhase } from './updates';
 
@@ -36,6 +37,7 @@
   );
   const published = $derived(info ? releaseDate(info.date) : '');
   const bullets = $derived(info ? changelogSummary(info.notes) : []);
+  const text = $derived(t().appSettings.update);
 
   // „Installieren“ gives way to the progress bar: the focus moves to the
   // phase box around it instead of dropping to <body>, and back to the
@@ -72,11 +74,11 @@
   });
 </script>
 
-<section class="update-panel" aria-label="App-Update">
+<section class="update-panel" aria-label={text.label}>
   <div class="update-row">
     <div class="update-version">
-      <strong>Version {currentVersion}</strong>
-      {#if native && checkedAt}<span>Zuletzt geprüft {checkedAt}</span>{/if}
+      <strong>{text.version(currentVersion)}</strong>
+      {#if native && checkedAt}<span>{text.checkedAt(checkedAt)}</span>{/if}
     </div>
     {#if native}<!-- Off via aria-disabled: it keeps focus while checking. --><button
         type="button"
@@ -84,30 +86,30 @@
         aria-disabled={busy ? 'true' : undefined}
         onclick={() => !busy && onCheck()}
       >
-        <Icon name="refresh" size={14} />Nach Updates suchen
+        <Icon name="refresh" size={14} />{text.check}
       </button>{/if}
   </div>
   {#if !native}
-    <p class="update-line">In der Demo nicht verfügbar.</p>
+    <p class="update-line">{text.demo}</p>
   {:else if phase === 'current'}
     <p class="update-line update-ok" role="status">
-      <Icon name="check" size={14} />Aktuell.
+      <Icon name="check" size={14} />{text.current}
     </p>
   {:else if info}
     <div class="update-release">
       <p class="update-title">
-        <strong>Version {info.version} verfügbar</strong>{#if published}<span>
+        <strong>{text.available(info.version)}</strong>{#if published}<span>
             {published}
           </span>{/if}
       </p>
-      {#if bullets.length}<ul class="update-notes" aria-label="Änderungen">
+      {#if bullets.length}<ul class="update-notes" aria-label={text.changes}>
           {#each bullets as bullet, index (index)}<li>{bullet}</li>{/each}
         </ul>{/if}
       <div class="update-phase" tabindex="-1" bind:this={phaseBox}>
         {#if phase === 'downloading'}
           <div class="update-progress" role="status">
             <label for="update-download">
-              Lädt …{percent === undefined ? '' : ` ${percent} %`}
+              {text.downloading}{percent === undefined ? '' : ` ${percent} %`}
             </label>
             {#if percent === undefined}<progress id="update-download"
               ></progress>{:else}<progress
@@ -117,10 +119,10 @@
               ></progress>{/if}
           </div>
         {:else if phase === 'verifying'}
-          <p class="update-line" role="status">Wird geprüft …</p>
+          <p class="update-line" role="status">{text.verifying}</p>
         {:else if phase === 'installing'}
           <p class="update-line" role="status">
-            Wird installiert – Traygent startet neu …
+            {text.installing}
           </p>
         {:else}
           {#if error}<div class="alert danger" role="alert">
@@ -132,7 +134,7 @@
             onclick={onInstall}
             bind:this={installButton}
           >
-            {error ? 'Erneut versuchen' : 'Installieren'}
+            {error ? text.retry : text.install}
           </button>
         {/if}
       </div>
