@@ -6,5 +6,6 @@ import type { Snapshot } from '../../src/lib/types';
  * invented data, sent with `demo: false` as the native shell would.
  */
 export function nativeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
-  return { ...demoSnapshot(), demo: false, ...overrides };
+  // The specs run German: Node's own locale must not decide the mocked shell's language.
+  return { ...demoSnapshot(), language: 'de', demo: false, ...overrides };
 }
