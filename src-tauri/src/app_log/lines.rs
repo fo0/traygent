@@ -1,9 +1,9 @@
 //! The line builders of the troubleshooting log (#193): small pure functions from a command's
 //! outcome, a start's shape, a detection, a settings change or the startup facts to one line.
 //! They take only what may be written — ids, counts, booleans, durations, versions and the
-//! German error — and mask the rest, so a prompt, a path, an extra argument's value, a
-//! repository, a login, a cloud environment or a profile name cannot reach the log through
-//! them. [`super::sanitise`] still runs on every line when it is written.
+//! error in the app language — and mask the rest, so a prompt, a path, an extra argument's
+//! value, a repository, a login, a cloud environment or a profile name cannot reach the log
+//! through them. [`super::sanitise`] still runs on every line when it is written.
 use super::Level;
 use crate::catalog;
 use crate::detect::Detection;
@@ -170,8 +170,8 @@ pub fn argv_shape(argv: &[String], user: usize) -> String {
     shape.join(" ")
 }
 
-/// The debug line of every IPC command and, at `info`, its failure with the German reason.
-/// A command that writes its own failure line (`own_line`) fails at `debug` only.
+/// The debug line of every IPC command and, at `info`, its failure with the reason in the app
+/// language. A command that writes its own failure line (`own_line`) fails at `debug` only.
 pub fn ipc(
     command: &str,
     outcome: Result<(), &str>,
@@ -189,8 +189,8 @@ pub fn ipc(
     }
 }
 
-/// One session start: its shape as ids, booleans and counts, then `ok` or the German error.
-/// `plan` is the built plan once the start got that far; before it, its facts read `?`.
+/// One session start: its shape as ids, booleans and counts, then `ok` or the error in the
+/// app language. `plan` is the built plan once the start got that far; before it, its facts read `?`.
 pub fn session_start(
     request: &LaunchRequest,
     plan: Option<&LaunchPlan>,

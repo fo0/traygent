@@ -45,7 +45,7 @@ pub struct GithubState {
     pub repos: Vec<RepoSummary>,
     /// True while the listing loads; a `traygent:snapshot` event follows.
     pub loading: bool,
-    /// German error of the last listing, e.g. the token expired.
+    /// The error of the last listing, in the app language, e.g. the token expired.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// RFC 3339 time of the last successful listing.
@@ -71,7 +71,7 @@ pub struct LocalAccount {
 #[serde(rename_all = "camelCase")]
 pub struct LocalAccounts {
     pub accounts: Vec<LocalAccount>,
-    /// One German line when gh is missing or holds no sign-in.
+    /// One line in the app language when gh is missing or holds no sign-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }

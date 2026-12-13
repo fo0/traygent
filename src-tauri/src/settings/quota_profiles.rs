@@ -1,6 +1,6 @@
 //! The profiles the dashboard's quota tile shows per agent (#94). Each one is one more quota
 //! read, so the list is short; the start profile is always shown (`quotaTypes.ts →
-//! shownQuotaProfiles`). German errors reach the panel.
+//! shownQuotaProfiles`). Errors reach the panel in the app language.
 use crate::models::{AgentId, AppSettings, DEFAULT_PROFILE};
 use crate::profiles;
 
@@ -28,8 +28,9 @@ pub fn normalize(settings: &mut AppSettings) {
 pub fn validate(settings: &AppSettings) -> Result<(), String> {
     for agent in AgentId::ALL {
         if settings.quota_profiles.get(agent).len() > MAX {
-            return Err(format!(
-                "Höchstens {MAX} Profile für {} im Kontingent.",
+            return Err(crate::tr!(
+                en: "At most {MAX} profiles for {} in the quota.",
+                de: "Höchstens {MAX} Profile für {} im Kontingent.",
                 agent.label()
             ));
         }

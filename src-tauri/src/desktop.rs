@@ -3,6 +3,7 @@ use crate::desktop_ipc::logged;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::{tray::TrayIconBuilder, Manager};
 use traygent_core::app_log;
+use traygent_core::i18n::Text;
 use traygent_core::service::Service;
 use traygent_core::Snapshot;
 
@@ -22,7 +23,10 @@ impl NativeState {
 }
 
 /// A worker thread that panicked or was cancelled.
-pub(crate) const FAILED: &str = "Aufgabe konnte nicht abgeschlossen werden.";
+pub(crate) const FAILED: Text = Text::new(
+    "The task could not be completed.",
+    "Aufgabe konnte nicht abgeschlossen werden.",
+);
 
 /// Runs `operation` on a blocking worker thread with exclusive access to the native state.
 pub(crate) async fn work<T: Send + 'static>(
@@ -65,7 +69,13 @@ fn hide_panel(app: tauri::AppHandle) -> Result<(), String> {
 /// A failed setup or build: under `windows_subsystem` a panic shows nothing, so the reason
 /// goes to the local log (#109) — when setup got that far — and stderr, then the app exits.
 fn startup_failed(error: &tauri::Error) -> ! {
-    eprintln!("Traygent konnte nicht gestartet werden: {error}");
+    eprintln!(
+        "{}",
+        traygent_core::tr!(
+            en: "Traygent could not be started: {error}",
+            de: "Traygent konnte nicht gestartet werden: {error}"
+        )
+    );
     app_log::info(&format!("startup failed: reason={error}"));
     std::process::exit(1);
 }

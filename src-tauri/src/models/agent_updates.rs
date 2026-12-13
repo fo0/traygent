@@ -50,7 +50,7 @@ pub struct AgentUpdateStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// What kept the update from running; only for `inUse`: the process's path, image name
-    /// or `pkg` line, or a German reason when the process list could not be read.
+    /// or `pkg` line, or a reason in the app language when the process list could not be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
     /// Result of updating the agent's Docker tools volume, when a volume existed.

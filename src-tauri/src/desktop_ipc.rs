@@ -1,6 +1,6 @@
 //! The IPC log choke point (#193): every command's body runs through [`logged`] (or its
 //! siblings), which writes `ipc <command> -> ok|failed <ms>ms` at `debug` and a failure with
-//! its German reason at `info`. The line itself is built by `app_log::lines::ipc`.
+//! its reason (app language) at `info`. The line itself is built by `app_log::lines::ipc`.
 use std::future::Future;
 use std::time::Instant;
 use traygent_core::app_log::{self, lines, Level};

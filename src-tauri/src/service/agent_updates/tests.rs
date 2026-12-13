@@ -68,7 +68,7 @@ fn request(agent: AgentId, env: EnvId) -> LaunchRequest {
 
 #[test]
 fn a_second_run_does_not_begin_while_one_is_in_progress() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     detected(&mut service);
     let revision = service.snapshot().revision;
     assert!(service.begin_agent_updates());
@@ -82,7 +82,7 @@ fn a_second_run_does_not_begin_while_one_is_in_progress() {
 
 #[test]
 fn a_run_targets_the_ready_local_clis_of_a_finished_detection() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     // Before the first detection and while one runs there is nothing to update yet.
     assert_eq!(service.agent_update_targets(), None);
     assert_eq!(service.start_agent_updates(), Err(UPDATE_DETECTING.into()));
@@ -119,7 +119,7 @@ fn a_run_targets_the_ready_local_clis_of_a_finished_detection() {
 
 #[test]
 fn statuses_reach_the_snapshot_in_catalog_order_and_bump_the_revision() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     assert!(service.snapshot().agent_updates.is_empty());
     assert!(service.begin_agent_updates());
     let revision = service.snapshot().revision;
@@ -147,7 +147,7 @@ fn statuses_reach_the_snapshot_in_catalog_order_and_bump_the_revision() {
 
 #[test]
 fn a_run_that_died_leaves_no_agent_running() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     assert!(service.begin_agent_updates());
     service.set_agent_update(status(AgentId::Claude, AgentUpdateState::Updated));
     service.set_agent_update(status(AgentId::Codex, AgentUpdateState::Running));
@@ -166,7 +166,7 @@ fn a_run_that_died_leaves_no_agent_running() {
 
 #[test]
 fn a_local_start_is_refused_only_while_its_agent_updates() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     detected(&mut service);
     let host = windows_host();
     let fs = FakeFs::with(&[CLAUDE_EXE, CODEX_CMD, DOCKER]).dir(FOLDER);
@@ -294,7 +294,7 @@ fn the_schedule_retries_on_the_next_tick_while_the_clis_are_not_known() {
 
 #[test]
 fn the_snapshot_shows_a_run_in_progress() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     detected(&mut service);
     assert!(!service.snapshot().agent_updates_running);
     service.start_agent_updates().unwrap();
@@ -330,7 +330,7 @@ fn a_run_whose_thread_never_started_does_not_reset_the_schedule() {
 
 #[test]
 fn a_detection_follows_every_run() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     detected(&mut service);
     // None running: one begins and the caller starts its thread.
     assert!(service.begin_or_rerun_detection());
@@ -348,7 +348,7 @@ fn a_detection_follows_every_run() {
 
 #[test]
 fn docker_tools_volumes_join_targets_with_or_without_local_clis() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     let (mut agents, mut environments) = initial_statuses();
     for env in &mut environments {
         if env.env == EnvId::Docker {
@@ -427,7 +427,7 @@ fn docker_tools_volumes_join_targets_with_or_without_local_clis() {
 
 #[test]
 fn a_docker_start_is_refused_while_its_docker_volume_updates() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     detected(&mut service);
     let host = windows_host();
     let fs = FakeFs::with(&[CLAUDE_EXE, CODEX_CMD, DOCKER]).dir(FOLDER);

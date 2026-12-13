@@ -5,17 +5,23 @@
 //! lock on a process. `updating` dedupes a run, every change bumps `revision`.
 use super::Service;
 use crate::agent_updates::{self, AgentUpdateTarget, DockerTarget};
+use crate::i18n::Text;
 use crate::models::{AgentId, AgentUpdateState, AgentUpdateStatus, EnvId};
 use crate::settings;
 use std::time::Instant;
 
 /// `update_agents` while a run is in progress.
-pub const UPDATE_RUNNING: &str = "Agenten werden bereits aktualisiert.";
+pub const UPDATE_RUNNING: Text = Text::new(
+    "Agents are already being updated.",
+    "Agenten werden bereits aktualisiert.",
+);
 /// `update_agents` before the local CLIs are known.
-pub const UPDATE_DETECTING: &str =
-    "Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.";
+pub const UPDATE_DETECTING: Text = Text::new(
+    "The agents are still being detected. Try again in a moment.",
+    "Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.",
+);
 /// `update_agents` when the last detection found neither a local CLI nor a Docker volume.
-pub const NO_LOCAL_AGENT: &str = "Kein Agent installiert.";
+pub const NO_LOCAL_AGENT: Text = Text::new("No agent installed.", "Kein Agent installiert.");
 
 impl Service {
     /// The ready local CLIs and/or installed Docker tools volumes a run updates, in catalog

@@ -15,7 +15,10 @@ use traygent_core::github::{self, GhCli, HttpTransport, KeyringVault, SecretToke
 use traygent_core::service::{Listing, Service};
 use traygent_core::{GithubAccount, LocalAccounts, Snapshot};
 
-const LISTING_FAILED: &str = "Repositories konnten nicht geladen werden.";
+const LISTING_FAILED: traygent_core::i18n::Text = traygent_core::i18n::Text::new(
+    "Repositories could not be loaded.",
+    "Repositories konnten nicht geladen werden.",
+);
 
 /// Runs `operation` on a blocking worker thread without the service lock.
 async fn blocking<T: Send + 'static>(

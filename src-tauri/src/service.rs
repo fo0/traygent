@@ -18,25 +18,22 @@ mod cloud;
 mod github;
 mod launch_prep;
 mod profiles;
+mod texts;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
 pub use cloud::OriginRead;
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};
-
-pub const RECENT_GONE: Text = Text::new(
-    "This workspace is no longer in “Workspaces”.",
-    "Dieser Workspace steht nicht mehr in „Workspaces“.",
-);
-pub const SAVE_FAILED: &str = "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht geschrieben werden.";
+pub use texts::{RECENT_GONE, SAVE_FAILED};
 
 pub struct Service {
     dir: PathBuf,
     state: Persisted,
-    /// German notice when `state.json` must not be written.
-    read_only: Option<String>,
-    /// German notice after a failed write behind a start; the next successful write clears it.
-    save_failed: Option<String>,
+    /// The notice when `state.json` must not be written; a `Text`, so it is shown in the
+    /// language of the moment (ADR-0019).
+    read_only: Option<Text>,
+    /// The notice after a failed write behind a start; the next successful write clears it.
+    save_failed: Option<Text>,
     detection: Option<Detection>,
     detecting: bool,
     /// The running detection probes Docker images that changed since; it runs again.
@@ -93,11 +90,11 @@ impl Service {
     }
 
     /// Defaults that are never written, e.g. when no app data dir exists.
-    pub fn read_only(notice: &str) -> Self {
-        Self::with(PathBuf::new(), Persisted::default(), Some(notice.into()))
+    pub fn read_only(notice: Text) -> Self {
+        Self::with(PathBuf::new(), Persisted::default(), Some(notice))
     }
 
-    fn with(dir: PathBuf, state: Persisted, read_only: Option<String>) -> Self {
+    fn with(dir: PathBuf, state: Persisted, read_only: Option<Text>) -> Self {
         // The stored level applies from the first line on (#109).
         crate::app_log::set_level(state.settings.log_level);
         // And the stored language from the first text on (ADR-0019).
@@ -139,8 +136,8 @@ impl Service {
     }
 
     /// The persistent warning the panel shows: read-only state, or the last write failed.
-    pub fn notice(&self) -> Option<&str> {
-        self.read_only.as_deref().or(self.save_failed.as_deref())
+    pub fn notice(&self) -> Option<Text> {
+        self.read_only.or(self.save_failed)
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -203,8 +200,8 @@ impl Service {
     }
 
     fn persist(&mut self, next: &Persisted) -> Result<(), String> {
-        if let Some(notice) = &self.read_only {
-            return Err(notice.clone());
+        if let Some(notice) = self.read_only {
+            return Err(notice.into());
         }
         store::save(&self.dir, next)?;
         self.save_failed = None;
@@ -217,7 +214,7 @@ impl Service {
         if let Err(error) = self.persist(next) {
             eprintln!("Traygent: {error}");
             if self.read_only.is_none() {
-                self.save_failed = Some(SAVE_FAILED.into());
+                self.save_failed = Some(SAVE_FAILED);
             }
         }
     }
@@ -348,11 +345,7 @@ impl Service {
             return Err(launch::WSL_SOON.into());
         }
         if !catalog::entry(agent).environments.contains(&env) {
-            return Err(crate::tr!(
-                en: "{} cannot start in this environment.",
-                de: "{} kann in dieser Umgebung nicht starten.",
-                agent.label()
-            ));
+            return Err(texts::wrong_environment(agent));
         }
         let cloud = cloud::edited(&list[index], agent, env, cloud)?;
         let options = settings::normalize_options(options);

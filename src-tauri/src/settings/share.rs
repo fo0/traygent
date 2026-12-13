@@ -1,4 +1,5 @@
-//! The extra shared directories and files per agent (#35). German errors reach the panel.
+//! The extra shared directories and files per agent (#35). Errors reach the panel in the app
+//! language.
 use crate::models::{AgentId, AppSettings, ProfileShare};
 use crate::profiles::share::{check_name, NameError, MAX_SHARED};
 use crate::profiles::{self, Recipe};
@@ -32,16 +33,21 @@ fn validate_share(agent: AgentId, share: &ProfileShare) -> Result<(), String> {
         return Ok(());
     }
     let Some(recipe) = profiles::recipe(agent) else {
-        return Err(format!("{label} unterstützt keine Profile."));
+        return Err(crate::tr!(
+            en: "{label} does not support profiles.",
+            de: "{label} unterstützt keine Profile."
+        ));
     };
     if share.dirs.len() > MAX_SHARED {
-        return Err(format!(
-            "Höchstens {MAX_SHARED} weitere Ordner für {label} möglich."
+        return Err(crate::tr!(
+            en: "At most {MAX_SHARED} more folders for {label} allowed.",
+            de: "Höchstens {MAX_SHARED} weitere Ordner für {label} möglich."
         ));
     }
     if share.files.len() > MAX_SHARED {
-        return Err(format!(
-            "Höchstens {MAX_SHARED} weitere Dateien für {label} möglich."
+        return Err(crate::tr!(
+            en: "At most {MAX_SHARED} more files for {label} allowed.",
+            de: "Höchstens {MAX_SHARED} weitere Dateien für {label} möglich."
         ));
     }
     let mut seen: Vec<String> = Vec::new();
@@ -50,7 +56,10 @@ fn validate_share(agent: AgentId, share: &ProfileShare) -> Result<(), String> {
         // One name, one thing: a folder and a file cannot share it, whatever the case.
         let lower = name.to_ascii_lowercase();
         if seen.contains(&lower) {
-            return Err(format!("Name „{name}“ für {label} ist doppelt vergeben."));
+            return Err(crate::tr!(
+                en: "Name “{name}” for {label} is used twice.",
+                de: "Name „{name}“ für {label} ist doppelt vergeben."
+            ));
         }
         seen.push(lower);
     }
@@ -61,9 +70,13 @@ fn validate_name(agent: AgentId, recipe: &Recipe, name: &str) -> Result<(), Stri
     let label = agent.label();
     match check_name(recipe, name) {
         Ok(()) => Ok(()),
-        Err(NameError::Invalid) => Err(format!("Name „{name}“ für {label} ist ungültig.")),
-        Err(NameError::Handled) => Err(format!(
-            "Name „{name}“ für {label} wird bereits abgeglichen."
+        Err(NameError::Invalid) => Err(crate::tr!(
+            en: "Name “{name}” for {label} is invalid.",
+            de: "Name „{name}“ für {label} ist ungültig."
+        )),
+        Err(NameError::Handled) => Err(crate::tr!(
+            en: "Name “{name}” for {label} is already synced.",
+            de: "Name „{name}“ für {label} wird bereits abgeglichen."
         )),
     }
 }
