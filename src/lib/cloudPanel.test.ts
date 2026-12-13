@@ -59,10 +59,10 @@ describe('the composer under Cloud', () => {
       effort: 'default',
       extraArgs: '',
     });
+    // „Standard“ sends no profile, as locally (`cloudClaude.test.ts`).
     expect(request).not.toHaveProperty('profile');
     expect(request).not.toHaveProperty('dockerSocket');
     expect(composer.sessions).toEqual(['new']);
-    expect(composer.profiles).toEqual([]);
   });
 
   it('starts Codex at the saved default environment and sends the choice', () => {

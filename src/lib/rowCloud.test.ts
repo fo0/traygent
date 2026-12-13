@@ -13,13 +13,13 @@ describe('a cloud row’s tooltip', () => {
     expect(cut.endsWith('…')).toBe(true);
   });
 
-  it('names prompt and sign-in for Claude Code', () => {
+  it('names the prompt for Claude Code', () => {
     expect(
       rowCloudParts(
         { agent: 'claude', env: 'cloud', cloud: { prompt: 'Fix it' } },
         saved,
       ),
-    ).toEqual(['Prompt: Fix it', 'Standard-Anmeldung']);
+    ).toEqual(['Prompt: Fix it']);
   });
 
   it('names the Codex environment, by id when the list lacks it', () => {
@@ -45,6 +45,30 @@ describe('a cloud row’s tooltip', () => {
         saved,
       ),
     ).toEqual([]);
+  });
+
+  it('names a Claude Code row’s profile, model and thinking level', () => {
+    const title = rowDetails({
+      recent: {
+        folder: 'C:\\Users\\demo\\Traygent\\demo-user\\repo-watch',
+        lastStartedAt: '2026-12-13T10:00:00.000Z',
+        ports: [],
+      },
+      options: { model: 'opus', effort: 'high' },
+      repo: '',
+      envLabel: 'Cloud',
+      profile: 'Team',
+      modelLabel: 'Opus',
+      effortLabel: 'Hoch',
+      permissionLabel: 'Auto',
+      portsTitle: '',
+      args: '',
+      cloud: ['Prompt: Fix it'],
+    });
+    expect(title).toContain(
+      ' · Cloud · Prompt: Fix it · Profil: Team · Modell: Opus · Denken: Hoch · ',
+    );
+    expect(title).not.toContain('Freigabe');
   });
 
   it('replaces the options in ▶’s tooltip: no Freigabe, Codex’s model only', () => {

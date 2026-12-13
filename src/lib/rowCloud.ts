@@ -9,8 +9,6 @@ import type { CodexCloudSettings, RecentSession } from './types';
 
 /** How much of the prompt the tooltip shows. */
 export const PROMPT_TOOLTIP_CHARS = 300;
-/** Claude Code's cloud start uses the „Standard“ sign-in (no profile). */
-export const DEFAULT_SIGN_IN = 'Standard-Anmeldung';
 
 /** The prompt cut to `PROMPT_TOOLTIP_CHARS` characters, with „…“ when cut. */
 export function shortPrompt(prompt: string) {
@@ -23,7 +21,7 @@ export function shortPrompt(prompt: string) {
 /**
  * The cloud parts of ▶'s tooltip, `[]` for any other row: the prompt, for
  * Codex the environment by name — the id itself when the saved list does not
- * have it — and for Claude Code the sign-in it uses.
+ * have it. Profile, model and thinking level follow in `rowTitle.ts`.
  */
 export function rowCloudParts(
   recent: Pick<RecentSession, 'agent' | 'env' | 'cloud'>,
@@ -35,6 +33,5 @@ export function rowCloudParts(
     prompt && `Prompt: ${shortPrompt(prompt)}`,
     recent.agent === 'codex' &&
       `${ENVIRONMENT_LABEL}: ${cloudEnvLabel(codexCloud, recent.cloud?.environment)}`,
-    recent.agent === 'claude' && DEFAULT_SIGN_IN,
   ].filter((part): part is string => !!part);
 }

@@ -199,12 +199,14 @@ pub fn recipe(agent: AgentId) -> Option<&'static Recipe> {
     }
 }
 
-/// Environments that can start or restore this agent with an account profile. A cloud start
-/// sends none (ADR-0018).
+/// Environments that can start or restore this agent with an account profile. Under Cloud
+/// that is Claude Code alone, whose host CLI the profile's `CLAUDE_CONFIG_DIR` signs in
+/// (ADR-0018, owner decision #189; [`crate::launch::cloud::controls`]).
 pub fn supported(agent: AgentId, env: EnvId) -> bool {
     let profiles = match env {
         EnvId::Local | EnvId::Docker => true,
-        EnvId::Wsl | EnvId::Cloud => false,
+        EnvId::Cloud => crate::launch::cloud::takes_profile(agent),
+        EnvId::Wsl => false,
     };
     profiles && recipe(agent).is_some()
 }

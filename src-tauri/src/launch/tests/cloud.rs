@@ -127,17 +127,14 @@ fn antigravity_starts_its_remote_agent_without_a_prompt() {
     );
 }
 
-/// Permission, sandbox, effort and extra arguments of the options never reach a cloud argv.
+/// Permission, sandbox and extra arguments of the options never reach a cloud argv; an
+/// effort only Claude Code's (#189).
 #[test]
 fn a_cloud_argv_carries_no_local_options() {
-    for (agent, effort) in [
-        (AgentId::Claude, "high"),
-        (AgentId::Codex, "high"),
-        (AgentId::Antigravity, "high"),
-    ] {
+    for agent in [AgentId::Claude, AgentId::Codex, AgentId::Antigravity] {
         let mut req = cloud(agent, "Fix it", None);
         req.options.permission = PermissionId::Bypass;
-        req.options.effort = effort.into();
+        req.options.effort = "high".into();
         req.options.extra_args = "--verbose --add-dir x".into();
         let script = built(&req).unwrap();
         for sent in [
@@ -145,7 +142,6 @@ fn a_cloud_argv_carries_no_local_options() {
             "dangerously",
             "sandbox",
             "approv",
-            "effort",
             "--mode",
             "--verbose",
             "--add-dir",
@@ -153,25 +149,15 @@ fn a_cloud_argv_carries_no_local_options() {
         ] {
             assert!(!script.contains(sent), "{agent:?}: {sent} in {script}");
         }
+        assert_eq!(
+            script.contains("effort"),
+            agent == AgentId::Claude,
+            "{agent:?}: {script}"
+        );
     }
     // The prompt is the last element, also when it looks like text with quotes of its own.
     let script = built(&cloud(AgentId::Codex, "don't stop", Some("e1"))).unwrap();
     assert!(call(&script, CODEX).ends_with("'--env' 'e1' 'don''t stop'"));
-}
-
-#[test]
-fn a_cloud_start_sends_no_profile() {
-    let mut settings = console();
-    settings.profiles.claude = vec![crate::models::AgentProfile {
-        id: "team".into(),
-        label: "Team".into(),
-        icon: None,
-    }];
-    let req = cloud(AgentId::Claude, "Fix it", None);
-    let script = script(&plan(&req, &settings, &resolved(Some((CLAUDE, false)))).unwrap());
-    // The line a „Standard“ start gets: a stray value of the terminal is removed.
-    assert!(script.contains("Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue"));
-    assert!(!script.contains("$env:CLAUDE_CONFIG_DIR="));
 }
 
 #[test]
@@ -367,3 +353,5 @@ fn a_cloud_start_publishes_no_ports() {
     cloud.ports.clear();
     assert_eq!(request_ports(&cloud), Ok(Vec::new()));
 }
+
+mod options;

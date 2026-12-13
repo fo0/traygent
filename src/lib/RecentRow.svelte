@@ -19,7 +19,7 @@
   import { landing } from './focus';
   import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
-  import { cloudOptions, cloudStartProblem } from './cloudStart';
+  import { cloudControls, cloudOptions, cloudStartProblem } from './cloudStart';
   import { rowAgents } from './rowAgent';
   import { rowCloudParts } from './rowCloud';
   import { rowProfiles } from './rowProfile';
@@ -97,11 +97,11 @@
   const cloud = $derived(recent.env === 'cloud');
   /**
    * What a restart sends: an effort the model cannot use never shows, and a
-   * cloud row (ADR-0018) sends nothing but Codex's model.
+   * cloud row (ADR-0018) sends what its agent takes there (`cloudOptions`).
    */
   const options = $derived(
     cloud
-      ? cloudOptions(recent.agent, 'new', recent.options)
+      ? cloudOptions(recent.agent, 'new', sentOptions(entry, recent.options))
       : sentOptions(entry, recent.options),
   );
   const permission = $derived(permissionChoice(entry, options.permission));
@@ -137,7 +137,8 @@
    */
   const modelLabel = $derived(choiceLabel(entry?.models ?? [], options.model));
   const thinks = $derived(
-    !cloud && effortChoices(entry, options.model).length > 0,
+    (!cloud || cloudControls(recent.agent, 'new').effort) &&
+      effortChoices(entry, options.model).length > 0,
   );
   const effortLabel = $derived(
     choiceLabel(entry?.efforts ?? [], options.effort),

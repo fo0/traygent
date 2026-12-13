@@ -55,27 +55,55 @@ export function cloudSessions(
 
 /** The chips and the field a cloud start of `agent` shows. */
 export interface CloudControls {
-  /** „Modell“: Codex on a new session. */
+  /** „Modell“: Claude Code and Codex on a new session. */
   model: boolean;
+  /** „Denken“: Claude Code on a new session. */
+  effort: boolean;
+  /** „Profil“: Claude Code, whose host sign-in the profile selects. */
+  profile: boolean;
   /** „Environment“: Codex on a new session. */
   environment: boolean;
   /** The „Prompt“ field; `none` hides it. */
   prompt: PromptMode;
 }
 
+type Offered = Pick<CloudControls, 'model' | 'effort' | 'profile'> & {
+  environment: boolean;
+};
+const NOTHING: Offered = {
+  model: false,
+  effort: false,
+  profile: false,
+  environment: false,
+};
 /**
- * Codex resumes without `--env`, `-m` and prompt, so a resumed session shows
- * none of them; „Denken“, „Profil“ and „Ports“ are never shown under Cloud.
+ * The one table of the per-agent rule (owner decision #189), as natively
+ * (src-tauri/src/launch/cloud.rs → controls). Claude Code: model, effort and
+ * profile as a local start. Codex: model and environment — its `--cloud`
+ * rejects every `-c` override but `model`, so no „Denken“, and it has no
+ * profile. Antigravity's remote agent takes none.
+ */
+const CLOUD_CONTROLS: Partial<Record<AgentId, Offered>> = {
+  claude: { model: true, effort: true, profile: true, environment: false },
+  codex: { model: true, effort: false, profile: false, environment: true },
+};
+
+/**
+ * A resumed session (Codex) sends no `--env`, `-m` and prompt, so it shows
+ * none of them; the profile is the account and holds for every session mode.
+ * „Ports“ is never shown under Cloud.
  */
 export function cloudControls(
   agent: AgentId,
   session: SessionMode,
 ): CloudControls {
   const fresh = session === 'new';
-  const codex = agent === 'codex' && fresh;
+  const offered = CLOUD_CONTROLS[agent] ?? NOTHING;
   return {
-    model: codex,
-    environment: codex,
+    model: offered.model && fresh,
+    effort: offered.effort && fresh,
+    profile: offered.profile,
+    environment: offered.environment && fresh,
     prompt: fresh ? promptMode(agent, 'cloud') : 'none',
   };
 }
@@ -163,18 +191,21 @@ export function cloudStart(
 }
 
 /**
- * The options a cloud start carries: the model for Codex on a new session
- * only; no thinking level and no extra arguments (ADR-0018 → Launch).
+ * The options a cloud start carries (`cloudControls`): model and thinking
+ * level where the agent takes them on this session, never extra arguments
+ * (ADR-0018 → Launch). `options` are the ones a start sends (`sentOptions`),
+ * so an effort the model cannot use is already `default`.
  */
 export function cloudOptions(
   agent: AgentId,
   session: SessionMode,
   options: LaunchOptions,
 ): LaunchOptions {
+  const shown = cloudControls(agent, session);
   return {
     ...options,
-    model: cloudControls(agent, session).model ? options.model : 'default',
-    effort: 'default',
+    model: shown.model ? options.model : 'default',
+    effort: shown.effort ? options.effort : 'default',
     extraArgs: '',
   };
 }
@@ -196,7 +227,7 @@ export function cloudStartProblem(
     (environment !== undefined && !cloudIdValid(environment)
       ? ENVIRONMENT_INVALID
       : '') ||
-    (agent === 'codex' ? modelProblem(model, agent) : '')
+    (cloudControls(agent, 'new').model ? modelProblem(model, agent) : '')
   );
 }
 
@@ -216,7 +247,7 @@ export function cloudInputs(
   return {
     prompt:
       promptMode(agent, env) === 'none' ? '' : trimSpace(cloud?.prompt ?? ''),
-    ...(agent === 'codex' && id && { environment: id }),
+    ...(cloudControls(agent, 'new').environment && id && { environment: id }),
   };
 }
 

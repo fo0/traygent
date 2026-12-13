@@ -67,8 +67,10 @@ export function rowAgents(
  * What `update_recent` gets when switching a row to `nextAgent`: the target
  * agent's saved default options and default profile (if supported in this
  * environment), keeping the row's ports, `keepAgentModel` mode and Docker socket.
- * A Cloud row keeps its prompt where the target takes one; a switch away from
- * Codex drops the environment, and one to Codex starts at „Standard“.
+ * A Cloud row keeps its prompt where the target takes one and takes the
+ * target's defaults as far as its cloud start sends them (`cloudOptions`); a
+ * switch away from Codex drops the environment, one to Codex starts at
+ * „Standard“.
  */
 export function agentSwitchEdit(
   snapshot: Pick<Snapshot, 'catalog' | 'settings'>,

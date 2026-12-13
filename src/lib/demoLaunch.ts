@@ -77,9 +77,8 @@ export function demoLaunch(
     folder ||
     (cloud
       ? demoCloudStartProblem(data, request)
-      : optionsProblem(request) ||
-        launchPortsProblem(request) ||
-        launchProfileProblem(data, request));
+      : optionsProblem(request) || launchPortsProblem(request)) ||
+    launchProfileProblem(data, request);
   if (problem) throw new Error(problem);
   if (
     request.env === 'docker' &&
@@ -94,12 +93,15 @@ export function demoLaunch(
   const root =
     data.settings.github.cloneRoot.trim() || data.github.defaultCloneRoot;
   const target = repo && !given ? cloneFolder(root, repo) : request.folder;
-  if (cloud)
-    return recordStart(data.recents, demoCloudRequest(request, target));
   // Normalized like natively: the recent stores what the start published
   // and the selected profile („Standard“ is omitted).
   const { profile: wanted, ...rest } = request;
   const profile = editedProfile(data.settings, rest.agent, rest.env, wanted);
+  if (cloud)
+    return recordStart(
+      data.recents,
+      demoCloudRequest(request, target, profile ?? undefined),
+    );
   return recordStart(data.recents, {
     ...rest,
     folder: target,
@@ -134,7 +136,7 @@ export function demoEdit(
     throw new Error(env === 'cloud' ? TO_CLOUD : FROM_CLOUD);
   const problem =
     env === 'cloud'
-      ? demoCloudEditProblem(agent, options, cloud ?? recent.cloud)
+      ? demoCloudEditProblem(data, agent, options, cloud ?? recent.cloud)
       : optionsProblem({ agent, options }) ||
         effortProblem(entry, options) ||
         launchPortsProblem({ env, ports });

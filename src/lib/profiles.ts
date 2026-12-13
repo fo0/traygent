@@ -4,6 +4,7 @@
  * which have the last word), and what the composer, „Workspaces“ and the
  * settings read from a snapshot.
  */
+import { cloudControls } from './cloudStart';
 import { iconProblem, profileMarkText } from './profileMarks';
 import type {
   AgentId,
@@ -138,8 +139,13 @@ export function profilesProblem(list: readonly AgentProfile[], chosen: string) {
   return '';
 }
 
-/** Mirrors launch_profile in the native launch service. */
+/**
+ * Mirrors launch_profile in the native launch service
+ * (`profiles::supported`): Claude Code alone takes a profile in Docker and,
+ * since #189, under Cloud (`cloudControls`).
+ */
 function profileEnvironment(agent: AgentId, env: EnvId) {
+  if (env === 'cloud') return cloudControls(agent, 'new').profile;
   return env === 'local' || (agent === 'claude' && env === 'docker');
 }
 

@@ -141,13 +141,6 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
             quota_source(agent, None, EnvId::Wsl, &settings, &host),
             Err(WSL)
         );
-        // A cloud session's quota is the provider's: nothing is read, with or without a profile.
-        for profile in [None, Some("team")] {
-            assert_eq!(
-                quota_source(agent, profile, EnvId::Cloud, &settings, &host),
-                Err("Für Cloud ist keine Kontingentabfrage verfügbar.")
-            );
-        }
     }
     assert_eq!(
         quota_source(AgentId::Antigravity, None, EnvId::Local, &settings, &host),
@@ -168,6 +161,75 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
             credentials_path(AgentId::Codex, None, EnvId::Local, &settings, &host),
             Err(NO_HOME)
         );
+    }
+}
+
+/// #189: a cloud session runs on the account of the host CLI's sign-in, so Cloud reads the
+/// local source of the same agent and profile — and refuses what Lokal refuses.
+#[test]
+fn cloud_reads_the_local_source_of_the_same_agent_and_profile() {
+    let host = windows_host();
+    let mut settings = AppSettings::default();
+    settings.profiles.claude.push(profile("team"));
+    for agent in AgentId::ALL {
+        let local = quota_source(agent, None, EnvId::Local, &settings, &host);
+        assert!(local.is_ok(), "{agent:?}");
+        assert_eq!(
+            quota_source(agent, None, EnvId::Cloud, &settings, &host),
+            local,
+            "{agent:?}"
+        );
+    }
+    let team = claude_dir(Some("team"), EnvId::Cloud, &settings, &host);
+    assert_eq!(team, Ok(Some(r"C:\Users\max\.claude-team".into())));
+    assert_eq!(
+        team,
+        claude_dir(Some("team"), EnvId::Local, &settings, &host)
+    );
+    for missing in ["missing", "../other"] {
+        assert_eq!(
+            quota_source(
+                AgentId::Claude,
+                Some(missing),
+                EnvId::Cloud,
+                &settings,
+                &host
+            ),
+            Err(PROFILE_MISSING)
+        );
+    }
+    // Only Claude Code has profiles, under Cloud too.
+    assert_eq!(
+        quota_source(AgentId::Codex, Some("team"), EnvId::Cloud, &settings, &host),
+        Err(PROFILE_MISSING)
+    );
+    // The sign-in variables that count are Lokal's, not Docker's.
+    for (agent, var) in [
+        (AgentId::Claude, "ANTHROPIC_API_KEY"),
+        (AgentId::Codex, "CODEX_ACCESS_TOKEN"),
+    ] {
+        assert_eq!(
+            choose_source(agent, None, EnvId::Cloud, &settings, &host, |name| name
+                == var),
+            Err(ENV_LOGIN),
+            "{agent:?}"
+        );
+    }
+}
+
+/// The rule the panel's quota cache is keyed by (`src/lib/quotaSource.test.ts` holds the
+/// same table): Cloud shares Lokal's source, every other environment has its own.
+#[test]
+fn the_source_environment_table_matches_the_panels() {
+    for agent in AgentId::ALL {
+        for (env, source) in [
+            (EnvId::Local, EnvId::Local),
+            (EnvId::Docker, EnvId::Docker),
+            (EnvId::Wsl, EnvId::Wsl),
+            (EnvId::Cloud, EnvId::Local),
+        ] {
+            assert_eq!(source_env(agent, env), source, "{agent:?} {env:?}");
+        }
     }
 }
 

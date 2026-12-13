@@ -14,7 +14,6 @@ pub const DOCKER_ANTIGRAVITY: &str =
 pub const DOCKER_ANTIGRAVITY_LOCAL_NOTE: &str =
     "Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).";
 const WSL: &str = "Für WSL ist keine Kontingentabfrage verfügbar.";
-const CLOUD: &str = "Für Cloud ist keine Kontingentabfrage verfügbar.";
 const ENV_LOGIN: &str =
     "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.";
 
@@ -50,6 +49,19 @@ pub fn quota_source(
     })
 }
 
+/// The environment whose account a quota read of `(agent, env)` uses: a cloud session runs
+/// on the account of the host CLI's sign-in, so Cloud reads the local source of the same
+/// agent and profile (ADR-0018, #189). Every other pair reads its own — Docker differs from
+/// Lokal for every agent in some case (the sign-in variables that count, Antigravity's note
+/// and missing-CLI reason, OpenCode's refusal). The panel keys its quota cache by this rule
+/// (`src/lib/quotaSource.ts → quotaSourceEnv`); the two tables must agree.
+pub fn source_env(_agent: AgentId, env: EnvId) -> EnvId {
+    match env {
+        EnvId::Cloud => EnvId::Local,
+        EnvId::Local | EnvId::Docker | EnvId::Wsl => env,
+    }
+}
+
 fn choose_source(
     agent: AgentId,
     profile: Option<&str>,
@@ -61,10 +73,7 @@ fn choose_source(
     if env == EnvId::Wsl {
         return Err(WSL);
     }
-    // A cloud session's quota is the provider's; nothing is read (ADR-0018).
-    if env == EnvId::Cloud {
-        return Err(CLOUD);
-    }
+    let env = source_env(agent, env);
     if agent == AgentId::Opencode && env == EnvId::Docker {
         return Err(DOCKER_OPENCODE);
     }

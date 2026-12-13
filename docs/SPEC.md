@@ -73,6 +73,12 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      to 2 s jitter); a limited account waits 5, 10,
      20, 40, then 60 minutes or its `Retry-After`, whichever is longer, also on a manual refresh,
      while the automatic read still waits for its regular interval.
+     A reading is cached per account, not per environment: Cloud and Lokal read the same
+     sign-in and share it, Docker and WSL keep their own (`quotaSource.ts` ↔
+     `quota_paths.rs → source_env`). Switching environment, agent or profile within the refresh
+     interval starts no read and shows the cached figures at once; after the interval the
+     cached figures stay while one refresh runs. A reading that was not shown when its read
+     fell due is kept 15 minutes past that moment at most, like the figures of a failed read.
      The line never wraps: the profile name ellipsizes first. The tooltip and accessible
      description carry per profile and metric the used and free share, the reset date, the
      detail and the refresh hint. The other agent buttons keep their mark, status dot and one
@@ -812,7 +818,7 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 - No probe before the start (the starter runs a throwaway container): an engine without the
   socket shows the in-container notice instead (`docs/VALIDATION.md`).
 
-## Cloud sessions ([ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186, #188)
+## Cloud sessions ([ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186, #188, #189)
 
 Implemented by owner order before the Windows spike (`docs/VALIDATION.md`, items 26–34), which is
 a release gate. Every CLI flag and the endpoint here are UNVERIFIED: Claude Code's and
@@ -825,11 +831,21 @@ permissions.
   it; it is off by default, does not count toward the last enabled environment (Lokal or Docker
   must stay) and can never be the default („Cloud kann nicht die Standard-Umgebung sein.“).
 - **Start:** a local start's plan — terminal, title, clone step, `Set-Location`, the host CLI by
-  absolute path — with the cloud argv: Claude Code `--cloud <prompt>`; Codex `--cloud`
-  `[--env <id>]` `[-m <slug>]` `[<prompt>]`; Antigravity `--remote-agent` `[-c]`. Not sent:
-  permission, sandbox, effort, extra arguments, profile, `--` before the prompt; no ports, no
-  Docker socket, no quota read („Für Cloud ist keine Kontingentabfrage verfügbar.“). A CLI that
-  returns after creating the session (Claude Code) keeps its terminal open.
+  absolute path — with the cloud argv: Claude Code `[--model <m>]` `[--effort <e>]`
+  `--cloud <prompt>` (model and effort as a local start sends them, the prompt last; owner
+  decision #189); Codex `--cloud` `[--env <id>]` `[-m <slug>]` `[<prompt>]`; Antigravity
+  `--remote-agent` `[-c]`. Not sent: permission, sandbox, extra arguments, `--` before the
+  prompt, an effort for Codex or Antigravity, a model for Antigravity; no ports, no Docker
+  socket. A CLI that returns after creating the session (Claude Code) keeps its terminal open.
+- **Profile:** a Claude Code cloud start runs in the chosen profile as a local start does — the
+  profile must be listed („Profil nicht gefunden.“ otherwise), is synced before the start and
+  sets `CLAUDE_CONFIG_DIR`; „Standard“ gets a local „Standard“ start's line. Codex and
+  Antigravity have no profile under Cloud: a named one is dropped. UNVERIFIED: the vendor CLI
+  reference (read 2026-12-13) says neither that `--cloud` honours `--model` / `--effort` nor
+  that `CLAUDE_CONFIG_DIR` selects the cloud session's account.
+- **Quota:** a cloud session runs on the account of the host CLI's sign-in, so `get_agent_quota`
+  with `env: cloud` reads the local source of the same agent and profile
+  (`quota_paths.rs → source_env`) and the tile shows the same figures as under Lokal.
 - **Validation:** Rust is the authority — the launch plan checks prompt and environment id on
   every start (composer, ▶, „Bearbeiten …“), saving checks `codexCloud`; the panel's checks are
   convenience only. A broken input on a stored row fails its start with the error line.
@@ -857,7 +873,10 @@ the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.g
   darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.“), the rest of
   the argv the extra-argument line. Stored in plain text with the row (the field's tooltip says
   so), never logged.
-- **Chips under Cloud:** Modell for Codex only; Denken, Profil and „Ports“ hidden; in place of
+- **Chips under Cloud** (one table: `cloudStart.ts → cloudControls`, `launch/cloud.rs →
+controls`): Claude Code Modell, Denken and the profile chip, with the defaults and choices of a
+  local start; Codex Modell and „Environment“ on a new session, no Denken (its `--cloud` takes
+  no `-c` override but `model`) and no profile; Antigravity none; „Ports“ hidden; in place of
   „Freigabe“ a disabled chip „Anbieter“ (tooltip „Freigaben legt der Anbieter fest“, for
   Antigravity „Remote-Agent läuft ohne Rückfragen (always-proceed)“); Session „Neu“ for Claude
   Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last] --cloud`, without `--env`,
@@ -898,11 +917,15 @@ the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.g
   `RecentSession.cloud` = `{ prompt, environment? }`, on every cloud row (`{ prompt: '' }`
   without inputs), keeping only what the agent takes (an environment for Codex only, no prompt
   for Antigravity); a prompt over 2000 characters is emptied and a malformed environment id
-  dropped. A start records its inputs and model, except a resumed cloud session („Fortsetzen“,
-  „Auswahl“), which sends none: an existing row keeps its own. ▶ starts a new cloud session with the
-  stored inputs, single-flight per row; prompt (cut to 300 characters) and environment name — the
+  dropped. A start records its inputs and model — for Claude Code also the effort and, for a
+  named profile, `profile` — except a resumed cloud session („Fortsetzen“, „Auswahl“), which
+  sends none: an existing row keeps its own. A row stored without these fields loads as
+  „Standard“ with the defaults. ▶ starts a new cloud session with the stored inputs,
+  single-flight per row; prompt (cut to 300 characters) and environment name — the
   id when it is not in the list — sit in ▶'s tooltip as text. „Bearbeiten …“ edits the prompt
-  (not for Antigravity) and, for Codex, environment and model; the agent switch offers Claude Code
+  (not for Antigravity), for Codex environment and model, for Claude Code Modell, Denken and
+  Profil as on a local row; a Claude Code row has the profile mark and „Profil wechseln“, and
+  its tooltip names profile, model and thinking level; the agent switch offers Claude Code
   only for a row with a prompt. `update_recent` never moves a row into or out of Cloud („Ein
   Workspace kann nicht nachträglich auf Cloud umgestellt werden.“, „Ein Cloud-Workspace kann die
   Umgebung nicht wechseln.“), and „Rückgängig“ (`restore_recent`) checks a cloud row's prompt and

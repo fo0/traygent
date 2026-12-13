@@ -6,8 +6,13 @@
  * far as the preview can: it reads no `.git/config`, so every local demo
  * folder counts as a clone of the demo account's repository of that name.
  */
-import { catalogEntry, shimStart } from './agents';
-import { cloudInputs, cloudOptions, cloudStartProblem } from './cloudStart';
+import { catalogEntry, effortProblem, shimStart } from './agents';
+import {
+  cloudControls,
+  cloudInputs,
+  cloudOptions,
+  cloudStartProblem,
+} from './cloudStart';
 import { DEMO_LOGIN } from './demoGithub';
 import { folderName } from './folderPath';
 import { repoRef } from './target';
@@ -74,14 +79,17 @@ export function demoCloudStartProblem(
 
 /**
  * What the preview records for a cloud start in `folder`: the repository
- * always set, no ports, profile or Docker socket, the cloud options only.
+ * always set, no ports or Docker socket, the cloud options only and the
+ * `profile` the native side would keep (Claude Code's, none for „Standard“).
  */
 export function demoCloudRequest(
   request: LaunchRequest,
   folder: string,
+  profile?: string,
 ): LaunchRequest {
   const repo = request.repo ?? demoOrigin(folder);
   return {
+    ...(profile && { profile }),
     agent: request.agent,
     env: 'cloud',
     folder,
@@ -95,14 +103,19 @@ export function demoCloudRequest(
 
 /** Why the preview refuses a cloud row's „Bearbeiten …“; empty when fine. */
 export function demoCloudEditProblem(
+  data: Snapshot,
   agent: AgentId,
   options: LaunchOptions,
   cloud: CloudStart | undefined,
 ): string {
-  return cloudStartProblem(
-    agent,
-    cloudInputs(agent, 'cloud', cloud),
-    options.model,
+  const entry = catalogEntry(data, agent);
+  return (
+    cloudStartProblem(
+      agent,
+      cloudInputs(agent, 'cloud', cloud),
+      options.model,
+    ) ||
+    (cloudControls(agent, 'new').effort ? effortProblem(entry, options) : '')
   );
 }
 

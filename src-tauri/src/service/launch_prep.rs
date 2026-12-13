@@ -163,7 +163,7 @@ impl Service {
             .map(str::trim)
             .filter(|id| !id.is_empty() && *id != DEFAULT_PROFILE);
         let Some(id) =
-            // A cloud start sends no profile (ADR-0018): any wanted one is dropped.
+            // Under Cloud only Claude Code takes a profile (ADR-0018): any other is dropped.
             wanted.filter(|_| env == EnvId::Local || crate::profiles::supported(agent, env))
         else {
             return Ok(None);

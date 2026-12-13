@@ -28,7 +28,8 @@ export interface RowParts {
   args: string;
   /**
    * A cloud row's own parts (`rowCloud.ts`): the provider decides approvals
-   * and nothing but Codex's model is sent, so they replace the options.
+   * and no extra argument is sent, so they replace those options; profile,
+   * model and thinking level show as the start sends them (`cloudOptions`).
    */
   cloud?: readonly string[] | undefined;
 }
@@ -46,7 +47,9 @@ export function rowDetails(parts: RowParts) {
       parts.repo,
       parts.envLabel,
       ...cloud,
+      parts.profile && `Profil: ${parts.profile}`,
       options.model !== 'default' && `Modell: ${parts.modelLabel}`,
+      options.effort !== 'default' && `Denken: ${parts.effortLabel}`,
       dateTime(recent.lastStartedAt),
     ]
       .filter((part) => !!part)

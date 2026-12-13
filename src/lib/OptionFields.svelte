@@ -41,10 +41,10 @@
      */
     modelOff?: string;
     /**
-     * Which option rows show: all, the model alone, or none — a cloud row
-     * (ADR-0018) sends only Codex's model.
+     * Which option rows show: all, model and thinking, the model alone, or
+     * none — a cloud row (ADR-0018) sends what `cloudControls` names.
      */
-    parts?: 'all' | 'model' | 'none';
+    parts?: 'all' | 'thinking' | 'model' | 'none';
     /** Rows before the model, e.g. a workspace's „Modell & Denken“ mode. */
     lead?: Snippet;
     /** Further rows of the same grid, e.g. the ports of a Docker session. */
@@ -109,7 +109,7 @@
         </p>{/if}
     </div>
   {/if}
-  {#if parts === 'all'}
+  {#if parts === 'all' || parts === 'thinking'}
     {#if entry.efforts.length}
       <label for={`${prefix}-effort`}>Denken</label>
       <!-- A disabled control shows no tooltip everywhere: its cell carries it too. -->
@@ -129,6 +129,8 @@
         />
       </div>
     {/if}
+  {/if}
+  {#if parts === 'all'}
     <span class="field-label" aria-hidden="true">Freigabe</span>
     <Segmented
       name={`${prefix}-permission-${id}`}

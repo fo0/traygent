@@ -2,9 +2,11 @@
 //! cloud argv and the rules its inputs must keep. The plan around it is a local start's.
 //!
 //! Rust is the authority: [`argv`] validates the prompt and the environment id on every
-//! start — composer, ▶ and „Bearbeiten …“ alike. No permission, sandbox, effort, extra
-//! argument or profile is ever part of a cloud argv; the prompt, when sent, is its last
-//! element, with no `--` before it (unconfirmed for every CLI).
+//! start — composer, ▶ and „Bearbeiten …“ alike — and [`controls`] is the one table of what
+//! an agent's cloud start takes. No permission, sandbox or extra argument is ever part of a
+//! cloud argv; the prompt, when sent, is its last element, with no `--` before it
+//! (unconfirmed for every CLI).
+use super::agents;
 use crate::models::{AgentId, CloudStart, EnvId, LaunchOptions, LaunchRequest, SessionMode};
 use crate::settings;
 
@@ -27,10 +29,46 @@ const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
 /// own parsing may read as one: none may start a prompt.
 const LEADING_DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2212}'];
 
-/// Whether the agent's cloud start takes a prompt: required for Claude Code, optional for
-/// Codex, none for Antigravity (`agy --remote-agent` is not known to take one).
-fn takes_prompt(agent: AgentId) -> bool {
-    matches!(agent, AgentId::Claude | AgentId::Codex)
+/// What a cloud start of an agent takes besides its cloud flag (owner decision #189).
+/// Mirrors `src/lib/cloudStart.ts → cloudControls`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Controls {
+    /// „Modell“: Claude Code `--model`, Codex `-m`; a new session only.
+    pub model: bool,
+    /// „Denken“: Claude Code `--effort`. Codex's `--cloud` rejects every `-c` override but
+    /// `model`, so its `model_reasoning_effort` is never sent.
+    pub effort: bool,
+    /// „Profil“: the account profile, as a local start sets it (`CLAUDE_CONFIG_DIR`).
+    pub profile: bool,
+    /// „Environment“ (`--env`): Codex on a new session.
+    pub environment: bool,
+    /// The prompt: Claude Code (required) and Codex (optional) on a new session;
+    /// `agy --remote-agent` is not known to take one.
+    pub prompt: bool,
+}
+
+/// The one table of the per-agent cloud rule. A resumed session sends no model, effort,
+/// environment or prompt (the Codex CLI rejects them); the profile is the account and holds
+/// for every session mode.
+pub fn controls(agent: AgentId, session: SessionMode) -> Controls {
+    let fresh = session == SessionMode::New;
+    let (model, effort, profile, environment, prompt) = match agent {
+        AgentId::Claude => (true, true, true, false, true),
+        AgentId::Codex => (true, false, false, true, true),
+        AgentId::Antigravity | AgentId::Opencode => (false, false, false, false, false),
+    };
+    Controls {
+        model: model && fresh,
+        effort: effort && fresh,
+        profile,
+        environment: environment && fresh,
+        prompt: prompt && fresh,
+    }
+}
+
+/// Whether a cloud start of the agent runs under an account profile ([`controls`]).
+pub fn takes_profile(agent: AgentId) -> bool {
+    controls(agent, SessionMode::New).profile
 }
 
 /// A CLI that creates the cloud session and returns (Claude Code) keeps its terminal open,
@@ -42,12 +80,13 @@ pub fn returns(agent: AgentId) -> bool {
 /// The inputs as a start sends and a row keeps them: the prompt trimmed and only for an
 /// agent that takes one, the environment trimmed, `None` when empty and only for Codex.
 pub fn normalized(agent: AgentId, cloud: Option<&CloudStart>) -> CloudStart {
+    let takes = controls(agent, SessionMode::New);
     let prompt = cloud
-        .filter(|_| takes_prompt(agent))
+        .filter(|_| takes.prompt)
         .map(|cloud| cloud.prompt.trim().to_string())
         .unwrap_or_default();
     let environment = cloud
-        .filter(|_| agent == AgentId::Codex)
+        .filter(|_| takes.environment)
         .and_then(|cloud| cloud.environment.as_deref())
         .map(str::trim)
         .filter(|id| !id.is_empty())
@@ -138,11 +177,12 @@ impl Argv {
 /// The agent's cloud argv for this session mode, its inputs validated first — also those a
 /// resume does not send, so a stored row with a broken prompt or id never starts.
 ///
-/// - Claude Code: `--cloud <prompt>`; „Neu“ only.
-/// - Codex: `--cloud [--env <id>] [-m <slug>] [<prompt>]`; „Fortsetzen“ is
+/// - Claude Code: `[--model <m>] [--effort <e>] --cloud <prompt>`, model and effort as a
+///   local start sends them ([`agents::claude_model`]); „Neu“ only.
+/// - Codex: `--cloud [--env <id>] [-m <slug>] [<prompt>]`, never an effort; „Fortsetzen“ is
 ///   `resume --last --cloud`, „Auswahl“ `resume --cloud`, both without `--env`, `-m` and
 ///   prompt (the CLI rejects them on a resume).
-/// - Antigravity: `--remote-agent`, with `-c` for „Fortsetzen“.
+/// - Antigravity: `--remote-agent`, with `-c` for „Fortsetzen“; no model, no effort.
 pub fn argv(
     agent: AgentId,
     options: &LaunchOptions,
@@ -154,10 +194,11 @@ pub fn argv(
     validate(agent, &cloud)?;
     let unsupported = || format!("{label} unterstützt diesen Session-Modus nicht.");
     match (agent, session) {
-        (AgentId::Claude, SessionMode::New) => Ok(Argv {
-            args: vec!["--cloud".into(), cloud.prompt],
-            prompt: true,
-        }),
+        (AgentId::Claude, SessionMode::New) => {
+            let mut args = agents::claude_model(options);
+            args.extend(["--cloud".into(), cloud.prompt]);
+            Ok(Argv { args, prompt: true })
+        }
         (AgentId::Codex, SessionMode::New) => {
             let mut args = vec!["--cloud".to_string()];
             if let Some(id) = cloud.environment {

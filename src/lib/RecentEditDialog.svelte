@@ -18,7 +18,12 @@
     shimStart,
   } from './agents';
   import type { RecentEdit } from './bridgeTypes';
-  import { cloudInputs, cloudOptions, cloudStartProblem } from './cloudStart';
+  import {
+    cloudControls,
+    cloudInputs,
+    cloudOptions,
+    cloudStartProblem,
+  } from './cloudStart';
   import { errorMessage } from './format';
   import { normalizePorts } from './ports';
   import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
@@ -46,9 +51,10 @@
 
   // „Bearbeiten …“ of a „Workspaces“ row: agent, environment, options, ports
   // and Docker socket (Docker), profile (when supported) and „Modell & Denken“
-  // mode its ▶ sends. A cloud row (ADR-0018) edits its prompt and, for Codex,
-  // environment and model instead, and never its environment. Staged like the
-  // settings; „Speichern“ stores them without a start.
+  // mode its ▶ sends. A cloud row (ADR-0018) edits its prompt and what its
+  // agent takes there (`cloudControls`: Claude Code model, thinking and
+  // profile; Codex environment and model), never its environment. Staged like
+  // the settings; „Speichern“ stores them without a start.
   let {
     snapshot,
     recent,
@@ -76,7 +82,12 @@
   const cloud = $derived(env === 'cloud');
   let prompt = $state(untrack(() => recent.cloud?.prompt ?? ''));
   let cloudEnv = $state(untrack(() => recent.cloud?.environment ?? ''));
-  const codexCloud = $derived(cloud && agent === 'codex');
+  /** The option rows a cloud row shows (`OptionFields` → `parts`). */
+  const cloudParts = $derived.by(() => {
+    const shown = cloudControls(agent, 'new');
+    if (shown.effort) return 'thinking' as const;
+    return shown.model ? ('model' as const) : ('none' as const);
+  });
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
   let socket = $state(untrack(() => !!recent.dockerSocket));
@@ -159,15 +170,19 @@
   const cloudProblem = $derived(
     cloud ? cloudStartProblem(agent, sentCloud, options.model, shimLabel) : '',
   );
+  /** A thinking level counts where the row sends one. */
+  const effortSent = $derived(!cloud || cloudParts === 'thinking');
   const invalid = $derived(
-    cloud ? !!cloudProblem : !!(model || args || effort || portsProblem),
+    cloud
+      ? !!(cloudProblem || (effortSent && effort))
+      : !!(model || args || effort || portsProblem),
   );
   /** What „Speichern“ would store, compared with what the row has. */
   const next = $derived({
     agent,
     env,
     options: cloud
-      ? cloudOptions(agent, 'new', options)
+      ? cloudOptions(agent, 'new', sentOptions(entry, options))
       : sentOptions(entry, options),
     ports: docker ? normalizePorts(ports) : [],
     profile:
@@ -247,7 +262,7 @@
           modelProblem={model}
           argsProblem={args}
           modelOff={keepAgentModel && !cloud ? 'Modell & Denken vom Agent' : ''}
-          parts={cloud ? (codexCloud ? 'model' : 'none') : 'all'}
+          parts={cloud ? cloudParts : 'all'}
         >
           {#snippet lead()}
             <span class="field-label" aria-hidden="true">Ordner</span>
@@ -359,7 +374,7 @@
         </label>
       {/if}
     </div>
-    {#if error || (effort && !cloud)}<div
+    {#if error || (effort && effortSent)}<div
         class="dialog-alert danger"
         role="alert"
       >

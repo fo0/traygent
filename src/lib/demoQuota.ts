@@ -53,11 +53,7 @@ export function demoQuota(
   epoch: number,
 ): AgentQuota {
   if (!quotaReadOn(settings, agent)) return { windows: {}, detail: null };
-  if (
-    env === 'wsl' ||
-    env === 'cloud' ||
-    (agent === 'opencode' && env === 'docker')
-  )
+  if (env === 'wsl' || (agent === 'opencode' && env === 'docker'))
     return {
       windows: {},
       detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
