@@ -1,5 +1,6 @@
 //! File primitives of the profile sync: atomic writes, the backup folder and the synced
 //! files (the newest wins, the default home on the first sync).
+use crate::i18n::Text;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -7,10 +8,13 @@ use std::time::SystemTime;
 /// A synced file beyond this is left alone.
 pub const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 pub const BACKUP_DIR: &str = ".traygent-backup";
-const TOO_LARGE: &str = "ist zu groß";
-const NOT_A_FILE: &str = "ist keine Datei";
-const IS_A_LINK: &str = "ist eine Verknüpfung und wird nicht überschrieben";
-pub(crate) const ACCESS_FAILED: &str = "Zugriff fehlgeschlagen";
+const TOO_LARGE: Text = Text::new("is too large", "ist zu groß");
+const NOT_A_FILE: Text = Text::new("is not a file", "ist keine Datei");
+const IS_A_LINK: Text = Text::new(
+    "is a link and is not overwritten",
+    "ist eine Verknüpfung und wird nicht überschrieben",
+);
+pub(crate) const ACCESS_FAILED: Text = Text::new("access failed", "Zugriff fehlgeschlagen");
 
 /// Which side of a pair a rule wrote.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -52,8 +56,10 @@ pub(crate) fn without_bom(bytes: &[u8]) -> &[u8] {
     bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
 }
 
-pub(crate) const CHANGED_MEANWHILE: &str =
-    "wurde gerade geändert, nächster Versuch beim nächsten Abgleich";
+pub(crate) const CHANGED_MEANWHILE: Text = Text::new(
+    "was just changed, next attempt at the next sync",
+    "wurde gerade geändert, nächster Versuch beim nächsten Abgleich",
+);
 
 /// Whether `path` still is what `seen` was read from (size and file time; missing stays
 /// missing). The CLI writes its files while a session runs: a rule that merged an older
@@ -77,19 +83,19 @@ pub(crate) fn load(path: &Path, cap: u64) -> Result<Option<Loaded>, &'static str
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             // A dangling link is something, not nothing: never replace it.
             return match std::fs::symlink_metadata(path) {
-                Ok(_) => Err(IS_A_LINK),
+                Ok(_) => Err(IS_A_LINK.get()),
                 Err(_) => Ok(None),
             };
         }
-        Err(_) => return Err(ACCESS_FAILED),
+        Err(_) => return Err(ACCESS_FAILED.get()),
     };
     if !meta.is_file() {
-        return Err(NOT_A_FILE);
+        return Err(NOT_A_FILE.get());
     }
     if meta.len() > cap {
-        return Err(TOO_LARGE);
+        return Err(TOO_LARGE.get());
     }
-    let bytes = std::fs::read(path).map_err(|_| ACCESS_FAILED)?;
+    let bytes = std::fs::read(path).map_err(|_| ACCESS_FAILED.get())?;
     let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
     Ok(Some(Loaded { bytes, modified }))
 }
@@ -97,7 +103,7 @@ pub(crate) fn load(path: &Path, cap: u64) -> Result<Option<Loaded>, &'static str
 /// A link is never written through ([`write_atomic`]).
 pub(crate) fn writable(path: &Path) -> Result<(), &'static str> {
     if is_link(path) {
-        return Err(IS_A_LINK);
+        return Err(IS_A_LINK.get());
     }
     Ok(())
 }
@@ -122,10 +128,10 @@ pub(crate) fn write_stamped(
 ) -> Result<(), &'static str> {
     use std::io::Write;
     if is_link(path) {
-        return Err(IS_A_LINK);
+        return Err(IS_A_LINK.get());
     }
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(ACCESS_FAILED);
+        return Err(ACCESS_FAILED.get());
     };
     let mut temp_name = std::ffi::OsString::from(".traygent-tmp-");
     temp_name.push(std::process::id().to_string());
@@ -143,7 +149,7 @@ pub(crate) fn write_stamped(
         .and_then(|()| std::fs::rename(&temp, path));
     if written.is_err() {
         let _ = std::fs::remove_file(&temp);
-        return Err(ACCESS_FAILED);
+        return Err(ACCESS_FAILED.get());
     }
     Ok(())
 }
@@ -207,7 +213,7 @@ impl Backup {
 
     /// Copies `loser` into a slot before a rule replaces it.
     pub(crate) fn keep(&mut self, name: &str, loser: &Loaded) -> Result<(), &'static str> {
-        let slot = self.slot(name).map_err(|_| ACCESS_FAILED)?;
+        let slot = self.slot(name).map_err(|_| ACCESS_FAILED.get())?;
         copy_to(&slot, loser)
     }
 

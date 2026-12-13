@@ -225,6 +225,6 @@ fn the_printed_object_must_be_a_successful_result() {
         (b"private material".to_vec(), UNREADABLE),
         (Vec::new(), UNREADABLE),
     ] {
-        assert_eq!(result_text(&stdout), Err(reason));
+        assert_eq!(result_text(&stdout), Err(reason.get()));
     }
 }

@@ -1,17 +1,29 @@
 //! The answer of Antigravity CLI's `agy usage --json`: prints one JSON object whose
 //! `command.data.groups` carry the remaining fraction and reset time per bucket.
 use super::{AgentQuota, QuotaWindow};
+use crate::i18n::Text;
 use crate::models::QuotaMetric;
 use crate::profiles::files::without_bom;
 use chrono::{DateTime, SecondsFormat};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-pub(super) const UNREADABLE: &str = "Die Ausgabe der Antigravity-CLI ist nicht lesbar.";
-pub(super) const NO_SUBSCRIPTION: &str =
-    "Die Antigravity-CLI meldet kein Abo-Kontingent für diese Anmeldung.";
-pub(super) const SIGNED_OUT: &str = "Bei Antigravity anmelden, um das Kontingent zu sehen.";
-pub(super) const CLI_ERROR: &str = "Die Antigravity-CLI meldet einen Fehler.";
+pub(super) const UNREADABLE: Text = Text::new(
+    "The output of the Antigravity CLI is not readable.",
+    "Die Ausgabe der Antigravity-CLI ist nicht lesbar.",
+);
+pub(super) const NO_SUBSCRIPTION: Text = Text::new(
+    "The Antigravity CLI reports no subscription quota for this sign-in.",
+    "Die Antigravity-CLI meldet kein Abo-Kontingent für diese Anmeldung.",
+);
+pub(super) const SIGNED_OUT: Text = Text::new(
+    "Sign in to Antigravity to see the quota.",
+    "Bei Antigravity anmelden, um das Kontingent zu sehen.",
+);
+pub(super) const CLI_ERROR: Text = Text::new(
+    "The Antigravity CLI reports an error.",
+    "Die Antigravity-CLI meldet einen Fehler.",
+);
 
 #[derive(Deserialize)]
 struct Printed {

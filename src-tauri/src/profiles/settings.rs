@@ -6,10 +6,17 @@ use super::node::{get, index, same_object, to_file, Entries, Node};
 use super::pair::{commit, modified, sides_read, Out};
 pub use super::pair::{read_base, Synced, BASE_DIR};
 use super::SettingsRule;
+use crate::i18n::Text;
 use std::path::Path;
 
-const UNREADABLE: &str = "ist kein lesbares JSON-Objekt und bleibt unverändert";
-const ENV_NO_OBJECT: &str = "„env“ ist kein Objekt und bleibt unverändert";
+const UNREADABLE: Text = Text::new(
+    "is no readable JSON object and stays unchanged",
+    "ist kein lesbares JSON-Objekt und bleibt unverändert",
+);
+const ENV_NO_OBJECT: Text = Text::new(
+    "“env” is no object and stays unchanged",
+    "„env“ ist kein Objekt und bleibt unverändert",
+);
 
 /// One side as read.
 struct Side<'a> {
@@ -24,7 +31,7 @@ impl<'a> Side<'a> {
         let seen = load(path, MAX_FILE_BYTES)?;
         let doc = match &seen {
             Some(loaded) if !blank(without_bom(&loaded.bytes)) => {
-                Some(Node::parse_object(&loaded.bytes).ok_or(UNREADABLE)?)
+                Some(Node::parse_object(&loaded.bytes).ok_or(UNREADABLE.get())?)
             }
             _ => None,
         };
@@ -170,7 +177,7 @@ fn run(
     };
     let env = get(&shared, rule.env_key);
     if env.is_some_and(|env| env.as_object().is_none()) && (own_env(&ours) || own_env(&theirs)) {
-        return Err(ENV_NO_OBJECT);
+        return Err(ENV_NO_OBJECT.get());
     }
     let lost = [conflict && !default_wins, conflict && default_wins];
     let outs = [

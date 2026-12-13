@@ -296,3 +296,16 @@ fn link_headers_with_commas_inside_targets_parse() {
     assert_eq!(next_page(Some(&last_only)).unwrap(), None);
     assert!(next_page(Some("<https://api.github.com/user/repos; rel=\"next\"")).is_err());
 }
+
+#[test]
+fn user_errors_read_in_english_too() {
+    crate::i18n::testing::english(|| {
+        let api = FakeApi::default().respond(USER_URL, 500, Vec::new(), "{}");
+        assert_eq!(fetch_user(&api, &token()).unwrap_err(), "GitHub error 500.");
+        let api = FakeApi::default().respond(USER_URL, 401, Vec::new(), "{}");
+        assert_eq!(
+            fetch_user(&api, &token()).unwrap_err(),
+            "GitHub token invalid or expired."
+        );
+    });
+}

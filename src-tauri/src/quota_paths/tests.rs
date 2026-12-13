@@ -102,7 +102,7 @@ fn opencode_uses_its_local_data_directory_and_has_its_own_docker_volume() {
     assert_eq!(path(&host), PathBuf::from(r"E:\Open Code\alternate.sqlite"));
     assert_eq!(
         credentials_path(AgentId::Opencode, None, EnvId::Docker, &settings, &host),
-        Err(DOCKER_OPENCODE)
+        Err(DOCKER_OPENCODE.get())
     );
     for db in [
         ":memory:",
@@ -114,7 +114,7 @@ fn opencode_uses_its_local_data_directory_and_has_its_own_docker_volume() {
         host.opencode_db = Some(db.into());
         assert_eq!(
             credentials_path(AgentId::Opencode, None, EnvId::Local, &settings, &host),
-            Err(NO_HOME)
+            Err(NO_HOME.get())
         );
     }
 }
@@ -139,7 +139,7 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
     for agent in AgentId::ALL {
         assert_eq!(
             quota_source(agent, None, EnvId::Wsl, &settings, &host),
-            Err(WSL)
+            Err(WSL.get())
         );
     }
     assert_eq!(
@@ -159,7 +159,7 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
         host.codex_home = Some(invalid.into());
         assert_eq!(
             credentials_path(AgentId::Codex, None, EnvId::Local, &settings, &host),
-            Err(NO_HOME)
+            Err(NO_HOME.get())
         );
     }
 }
@@ -211,7 +211,7 @@ fn cloud_reads_the_local_source_of_the_same_agent_and_profile() {
         assert_eq!(
             choose_source(agent, None, EnvId::Cloud, &settings, &host, |name| name
                 == var),
-            Err(ENV_LOGIN),
+            Err(ENV_LOGIN.get()),
             "{agent:?}"
         );
     }
@@ -256,7 +256,7 @@ fn file_quota_follows_the_credentials_inherited_by_each_launch() {
                     name == var
                 })
             };
-            assert_eq!(read(EnvId::Local), Err(ENV_LOGIN), "{id} {var}");
+            assert_eq!(read(EnvId::Local), Err(ENV_LOGIN.get()), "{id} {var}");
             let forwarded = matches!(var, "ANTHROPIC_API_KEY" | "CLAUDE_CODE_OAUTH_TOKEN");
             assert_eq!(
                 read(EnvId::Docker).is_err(),
@@ -270,7 +270,10 @@ fn file_quota_follows_the_credentials_inherited_by_each_launch() {
             name == var
         })
     };
-    assert_eq!(codex(EnvId::Local, "CODEX_ACCESS_TOKEN"), Err(ENV_LOGIN));
+    assert_eq!(
+        codex(EnvId::Local, "CODEX_ACCESS_TOKEN"),
+        Err(ENV_LOGIN.get())
+    );
     assert!(codex(EnvId::Docker, "CODEX_ACCESS_TOKEN").is_ok());
     for var in ["OPENAI_API_KEY", "CODEX_API_KEY"] {
         assert!(codex(EnvId::Local, var).is_ok());
@@ -331,4 +334,24 @@ fn switching_profile_uses_only_the_selected_accounts_directory() {
         )
         .is_err());
     }
+}
+
+#[test]
+fn an_english_refusal_reads_in_english() {
+    crate::i18n::testing::english(|| {
+        let settings = AppSettings::default();
+        let host = windows_host();
+        assert_eq!(
+            quota_source(AgentId::Codex, None, EnvId::Wsl, &settings, &host),
+            Err("No quota read is available for WSL.")
+        );
+        assert_eq!(
+            quota_source(AgentId::Opencode, None, EnvId::Docker, &settings, &host),
+            Err("In Docker, OpenCode uses its own sign-in in the Docker volume.")
+        );
+        assert_eq!(
+            DOCKER_ANTIGRAVITY_LOCAL_NOTE.to_string(),
+            "Shows the quota of the local sign-in (Docker uses its own volume)."
+        );
+    });
 }

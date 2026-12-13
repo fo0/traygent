@@ -6,6 +6,7 @@
 //! stdout and stderr go to the null device: the CLI's output can hold the sign-in URL or a
 //! code, so it never reaches Traygent's memory, a log or the panel.
 use super::status::Key;
+use crate::i18n::Text;
 use crate::launch::HiddenLogin;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -17,10 +18,13 @@ use std::time::{Duration, Instant};
 pub const LOGIN_LIMIT: Duration = Duration::from_secs(5 * 60);
 /// How long the app's exit waits for running sign-ins to end their process trees.
 pub const EXIT_WAIT: Duration = Duration::from_secs(3);
-pub const LOGIN_FAILED: &str = "Anmeldung fehlgeschlagen.";
-pub const LOGIN_TIMEOUT: &str = "Anmeldung abgelaufen.";
-pub const LOGIN_CANCELLED: &str = "Anmeldung abgebrochen.";
-pub const LOGIN_RUNNING: &str = "Die Anmeldung läuft bereits.";
+pub const LOGIN_FAILED: Text = Text::new("Sign-in failed.", "Anmeldung fehlgeschlagen.");
+pub const LOGIN_TIMEOUT: Text = Text::new("Sign-in timed out.", "Anmeldung abgelaufen.");
+pub const LOGIN_CANCELLED: Text = Text::new("Sign-in cancelled.", "Anmeldung abgebrochen.");
+pub const LOGIN_RUNNING: Text = Text::new(
+    "The sign-in is already running.",
+    "Die Anmeldung läuft bereits.",
+);
 const POLL: Duration = Duration::from_millis(50);
 
 /// How a hidden sign-in ended.
@@ -34,13 +38,13 @@ pub enum LoginEnd {
     NotStarted,
 }
 
-/// Only exit code 0 is a sign-in; everything else is the matching German message.
+/// Only exit code 0 is a sign-in; everything else is the matching message in the app language.
 pub fn verdict(end: &LoginEnd) -> Result<(), &'static str> {
     match end {
         LoginEnd::Exited(Some(0)) => Ok(()),
-        LoginEnd::Exited(_) | LoginEnd::NotStarted => Err(LOGIN_FAILED),
-        LoginEnd::TimedOut => Err(LOGIN_TIMEOUT),
-        LoginEnd::Cancelled => Err(LOGIN_CANCELLED),
+        LoginEnd::Exited(_) | LoginEnd::NotStarted => Err(LOGIN_FAILED.get()),
+        LoginEnd::TimedOut => Err(LOGIN_TIMEOUT.get()),
+        LoginEnd::Cancelled => Err(LOGIN_CANCELLED.get()),
     }
 }
 
@@ -169,7 +173,7 @@ pub struct Ticket {
 pub fn begin(key: Key) -> Result<Ticket, &'static str> {
     let mut running = lock(&RUNNING);
     if running.iter().any(|(listed, _)| *listed == key) {
-        return Err(LOGIN_RUNNING);
+        return Err(LOGIN_RUNNING.get());
     }
     let cancel = Arc::new(AtomicBool::new(false));
     running.push((key, Arc::clone(&cancel)));

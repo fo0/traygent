@@ -4,6 +4,7 @@
 //!
 //! `detect::SystemRunner` truncates output, inherits the environment and has a 5 s
 //! timeout, so token reads get this stricter runner.
+use crate::i18n::Text;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -14,8 +15,14 @@ use super::secret::wipe;
 
 pub const LIMIT: usize = 64 * 1024;
 pub const TIMEOUT: Duration = Duration::from_secs(20);
-pub const GH_FAILED: &str = "gh konnte nicht geprüft werden. Im Terminal „gh auth status“ prüfen.";
-pub const GH_TIMEOUT: &str = "gh antwortet nicht (Zeitlimit erreicht).";
+pub const GH_FAILED: Text = Text::new(
+    "gh could not be checked. Run “gh auth status” in the terminal.",
+    "gh konnte nicht geprüft werden. Im Terminal „gh auth status“ prüfen.",
+);
+pub const GH_TIMEOUT: Text = Text::new(
+    "gh does not answer (time limit reached).",
+    "gh antwortet nicht (Zeitlimit erreicht).",
+);
 
 /// A finished run. Deliberately without `Debug`: stdout may hold a token.
 pub struct Output {
@@ -32,7 +39,7 @@ impl Drop for Output {
 }
 
 pub trait Runner: Sync {
-    /// `Err` is a German message without process output.
+    /// `Err` is a message in the app language without process output.
     fn run(&self, program: &Path, args: &[&str]) -> Result<Output, String>;
 }
 
@@ -94,7 +101,10 @@ pub(crate) fn run_process(
     // Honour the user's explicit gh store; never substitute a different one.
     if let Some(directory) = std::env::var_os("GH_CONFIG_DIR") {
         if !Path::new(&directory).is_absolute() {
-            return Err("GH_CONFIG_DIR muss ein absoluter Pfad sein.".into());
+            return Err(crate::tr!(
+                en: "GH_CONFIG_DIR must be an absolute path.",
+                de: "GH_CONFIG_DIR muss ein absoluter Pfad sein.",
+            ));
         }
         command.env("GH_CONFIG_DIR", directory);
     }

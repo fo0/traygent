@@ -287,3 +287,27 @@ fn the_apps_exit_ends_a_running_read_and_starts_none() {
     // Once the app exits nothing starts.
     assert_eq!(run_process(&plan, &exiting, READ_LIMIT), CliEnd::NotStarted);
 }
+
+#[test]
+fn an_english_read_gives_english_reasons_and_keeps_a_lasting_state_quiet() {
+    crate::i18n::testing::english(|| {
+        let quota = answer(AgentId::Claude, &CliEnd::TimedOut, &now());
+        assert_eq!(
+            quota.detail.as_deref(),
+            Some("The Claude Code CLI did not answer in time.")
+        );
+        let quota = answer(AgentId::Antigravity, &CliEnd::NotStarted, &now());
+        assert_eq!(
+            quota.detail.as_deref(),
+            Some("The Antigravity CLI could not be started.")
+        );
+        let api_key = exited(0, printed("Estimated cost: $0.0000"));
+        let quota = answer(AgentId::Claude, &api_key, &now());
+        let took = Duration::from_millis(1500);
+        let (debug, info) = lines(AgentId::Claude, "default", &api_key, &quota, took);
+        assert!(debug.ends_with(
+            "reason=The Claude Code CLI reports no subscription quota for this sign-in."
+        ));
+        assert_eq!(info, None);
+    });
+}

@@ -142,7 +142,7 @@ fn of_simultaneous_reads_on_many_threads_exactly_one_is_admitted() {
     assert!(results
         .iter()
         .filter_map(|result| result.as_ref().err())
-        .all(|reason| reason == BUSY || reason == TOO_SOON));
+        .all(|reason| *reason == BUSY || *reason == TOO_SOON));
 }
 
 #[cfg(not(feature = "updates"))]
@@ -152,4 +152,17 @@ fn a_build_without_the_network_client_says_so_after_the_gate() {
     let settings = with_cloud();
     let result = read_with(&settings, &gate, Instant::now(), || fetch(&settings));
     assert_eq!(result, Err(UNSUPPORTED.to_string()));
+}
+
+#[test]
+fn the_gate_refuses_in_english_too() {
+    crate::i18n::testing::english(|| {
+        let refused = read_with(
+            &AppSettings::default(),
+            &Gate::new(),
+            Instant::now(),
+            || Ok(()),
+        );
+        assert_eq!(refused, Err("Turn on Cloud and save first.".to_string()));
+    });
 }

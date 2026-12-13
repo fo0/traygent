@@ -58,7 +58,10 @@ pub(super) fn parse(
         }
     }
     if windows.is_empty() {
-        return AgentQuota::unavailable("Der Anbieter meldet keine Kontingente für dieses Konto.");
+        return AgentQuota::unavailable(crate::i18n::Text::new(
+            "The provider reports no quotas for this account.",
+            "Der Anbieter meldet keine Kontingente für dieses Konto.",
+        ));
     }
     AgentQuota {
         windows,

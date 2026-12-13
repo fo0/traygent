@@ -462,3 +462,25 @@ fn filtered_entries_are_counted_as_listed() {
     assert_eq!(read.result, Ok(vec![]));
     assert_eq!(read.trace.listed, 1);
 }
+
+#[test]
+fn every_failure_reads_in_english_too() {
+    crate::i18n::testing::english(|| {
+        assert_eq!(
+            Failure::Status(302).reason(),
+            "The provider redirected the request (HTTP 302)."
+        );
+        assert_eq!(
+            Failure::Status(503).reason(),
+            "The cloud environments could not be fetched (HTTP 503)."
+        );
+        assert_eq!(
+            Failure::Status(401).reason(),
+            "Sign-in expired or invalid. Please sign in again in the CLI."
+        );
+        assert_eq!(
+            Failure::TooLarge.reason(),
+            "The answer from the provider is too large."
+        );
+    });
+}

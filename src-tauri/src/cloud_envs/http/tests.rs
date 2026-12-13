@@ -116,10 +116,10 @@ fn a_sign_in_without_an_account_id_sends_none_and_an_unusable_one_is_refused() {
     // once before the first request without building the bearer header, as by the shared
     // `authorize`.
     let broken = login(&dir, Some("line\nbreak")).unwrap();
-    assert_eq!(quota::check_account(&broken), Err(UNREADABLE_SIGN_IN));
+    assert_eq!(quota::check_account(&broken), Err(UNREADABLE_SIGN_IN.get()));
     assert_eq!(
         quota::authorize(client.get(ENDPOINT), &broken).err(),
-        Some(UNREADABLE_SIGN_IN)
+        Some(UNREADABLE_SIGN_IN.get())
     );
     assert_eq!(quota::check_account(&no_account), Ok(()));
     assert_eq!(
@@ -153,7 +153,7 @@ fn the_sign_in_rules_of_the_quota_read_apply() {
     std::fs::write(&path, "{").unwrap();
     assert_eq!(
         quota::login(AgentId::Codex, &path).err(),
-        Some(UNREADABLE_SIGN_IN)
+        Some(UNREADABLE_SIGN_IN.get())
     );
     // A keyring store in `config.toml`: `auth.json` is not the CLI's sign-in.
     assert!(login(&dir, Some(ACCOUNT)).is_ok());

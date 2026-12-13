@@ -5,14 +5,19 @@
 //! agent's tools volume to probe the version before and after its Linux update command.
 use super::Runners;
 use crate::detect::{self, Runner};
+use crate::i18n::Text;
 use crate::launch::docker::tools_volume;
 use crate::models::{AgentDockerUpdate, AgentId, AgentUpdateState};
 use crate::settings;
 
 /// `by` when `docker ps` could not be read (fail closed).
-pub const DOCKER_LIST_UNREADABLE: &str = "Docker-Containerliste nicht lesbar";
+pub const DOCKER_LIST_UNREADABLE: Text = Text::new(
+    "Docker container list not readable",
+    "Docker-Containerliste nicht lesbar",
+);
 /// `by` when at least one Traygent container for the agent is currently running.
-pub const DOCKER_CONTAINER_RUNNING: &str = "Docker-Container läuft";
+pub const DOCKER_CONTAINER_RUNNING: Text =
+    Text::new("Docker container running", "Docker-Container läuft");
 
 const BEFORE_MARKER: &str = "TRAYGENT_BEFORE=";
 const AFTER_MARKER: &str = "TRAYGENT_AFTER=";

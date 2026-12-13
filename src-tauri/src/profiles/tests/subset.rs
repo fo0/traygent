@@ -399,3 +399,21 @@ fn a_state_file_written_meanwhile_or_too_large_a_subset_keeps_things_safe() {
         3
     );
 }
+
+#[test]
+fn a_sync_problem_reads_in_english_too() {
+    crate::i18n::testing::english(|| {
+        let world = World::new("subset-null-en");
+        write(&world.state("default"), r#"{"projects":null}"#);
+        write(&world.state("team"), r#"{"projects":{}}"#);
+        let reports = world.sync(&["team"], 1);
+        assert_eq!(
+            reports[0].errors,
+            [".claude.json: “projects” is no object and stays unchanged"]
+        );
+        assert_eq!(
+            crate::profiles::sync::foreign_dir(AgentId::Claude),
+            "Profile folder does not belong to Claude Code"
+        );
+    });
+}

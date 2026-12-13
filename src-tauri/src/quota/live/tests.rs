@@ -67,10 +67,10 @@ fn a_claude_read_opens_no_sign_in_file_and_sends_nothing() {
     let mut exchange = Exchange::default();
     assert_eq!(
         super::fetch(AgentId::Claude, &file, &mut exchange),
-        Err(UNREADABLE)
+        Err(UNREADABLE.get())
     );
     assert_eq!(exchange, Exchange::default());
-    assert_eq!(login(AgentId::Claude, &file).err(), Some(UNREADABLE));
+    assert_eq!(login(AgentId::Claude, &file).err(), Some(UNREADABLE.get()));
 }
 
 #[test]
@@ -85,12 +85,12 @@ fn unrelated_logins_and_oversized_or_invalid_files_do_not_produce_usage() {
     assert_eq!(exchange, Exchange::default());
     fs::write(&file, b"private material").unwrap();
     let fetched = super::fetch(AgentId::Codex, &file, &mut Exchange::default());
-    assert_eq!(fetched, Err(UNREADABLE));
+    assert_eq!(fetched, Err(UNREADABLE.get()));
     fs::File::create(&file)
         .unwrap()
         .set_len(MAX_AUTH_BYTES + 1)
         .unwrap();
-    assert_eq!(login(AgentId::Codex, &file).err(), Some(UNREADABLE));
+    assert_eq!(login(AgentId::Codex, &file).err(), Some(UNREADABLE.get()));
     assert_eq!(read_bounded(&b"{}   "[..], 4, 0), None);
 }
 
@@ -112,12 +112,15 @@ fn codex_only_reads_a_file_login_when_its_config_selects_file_storage() {
     }
     for store in ["keyring", "auto", "ephemeral", "unrecognized"] {
         fs::write(&config, format!("'cli_auth_credentials_store' = '{store}'")).unwrap();
-        assert_eq!(login(AgentId::Codex, &auth).err(), Some(CODEX_OTHER_STORE));
+        assert_eq!(
+            login(AgentId::Codex, &auth).err(),
+            Some(CODEX_OTHER_STORE.get())
+        );
     }
     fs::write(config, b"broken toml").unwrap();
     assert_eq!(
         login(AgentId::Codex, &auth).err(),
-        Some(CODEX_CONFIG_UNREADABLE)
+        Some(CODEX_CONFIG_UNREADABLE.get())
     );
 }
 
@@ -185,11 +188,11 @@ fn a_429_is_a_limited_read_with_the_providers_wait() {
         let quota = limited(header);
         assert_eq!(quota.retry_after_secs, Some(secs), "{header:?}");
         assert!(quota.windows.is_empty());
-        assert_eq!(quota.detail.as_deref(), Some(RATE_LIMITED));
+        assert_eq!(quota.detail.as_deref(), Some(RATE_LIMITED.get()));
     }
     assert_eq!(
         serde_json::to_value(limited(Some("30"))).unwrap(),
-        json!({"windows": {}, "detail": RATE_LIMITED, "retryAfterSecs": 30})
+        json!({"windows": {}, "detail": RATE_LIMITED.get(), "retryAfterSecs": 30})
     );
     // Every other answer keeps its shape: no `retryAfterSecs` on the wire.
     assert!(refusal(AgentId::Codex, 200, Some("30"), now).is_none());
@@ -223,5 +226,28 @@ fn linked_credential_file_is_rejected() {
     fs::write(&file, b"{}").unwrap();
     let link = temp.0.join("link");
     std::os::unix::fs::symlink(file, &link).unwrap();
-    assert_eq!(login(AgentId::Codex, &link).err(), Some(UNREADABLE));
+    assert_eq!(login(AgentId::Codex, &link).err(), Some(UNREADABLE.get()));
+}
+
+#[test]
+fn an_english_refusal_and_sign_in_hint_read_in_english() {
+    crate::i18n::testing::english(|| {
+        let now = Utc::now();
+        assert_eq!(
+            refusal(AgentId::Codex, 401, None, now),
+            Some(Err(
+                "Sign-in expired or invalid. Please sign in again in the CLI."
+            ))
+        );
+        assert_eq!(
+            refusal(AgentId::Opencode, 403, None, now),
+            Some(Err(
+                "Access denied. Please check the OpenCode Go subscription and sign-in."
+            ))
+        );
+        assert_eq!(
+            login_required(AgentId::Codex),
+            "Please sign in to Codex with a ChatGPT account."
+        );
+    });
 }

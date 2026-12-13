@@ -1,5 +1,6 @@
 use super::{opencode, read_log::Exchange, windows, AgentQuota};
 use crate::github::http::read_within;
+use crate::i18n::Text;
 use crate::{
     github::secret::{wipe, SecretToken},
     models::AgentId,
@@ -19,13 +20,50 @@ use std::time::Duration;
 const MAX_AUTH_BYTES: u64 = 1024 * 1024;
 const MAX_USAGE_BYTES: usize = 256 * 1024;
 const MAX_TOKEN_BYTES: usize = 8 * 1024;
-const UNREADABLE: &str = "Die Anmeldedatei konnte nicht gelesen werden.";
-const UNREACHABLE: &str = "Der Anbieter ist nicht erreichbar.";
-const INVALID_RESPONSE: &str = "Die Kontingentdaten des Anbieters sind ungültig.";
-const CODEX_CONFIG_UNREADABLE: &str =
-    "Der Anmeldespeicher in der Codex-Konfiguration konnte nicht ermittelt werden.";
-const CODEX_OTHER_STORE: &str =
-    "Der konfigurierte Codex-Anmeldespeicher unterstützt keine Kontingentabfrage über auth.json.";
+const UNREADABLE: Text = Text::new(
+    "The sign-in file could not be read.",
+    "Die Anmeldedatei konnte nicht gelesen werden.",
+);
+const UNREACHABLE: Text = Text::new(
+    "The provider cannot be reached.",
+    "Der Anbieter ist nicht erreichbar.",
+);
+const INVALID_RESPONSE: Text = Text::new(
+    "The quota data from the provider is invalid.",
+    "Die Kontingentdaten des Anbieters sind ungültig.",
+);
+const CODEX_CONFIG_UNREADABLE: Text = Text::new(
+    "The sign-in store in the Codex configuration could not be determined.",
+    "Der Anmeldespeicher in der Codex-Konfiguration konnte nicht ermittelt werden.",
+);
+const CODEX_OTHER_STORE: Text = Text::new(
+    "The configured Codex sign-in store does not support a quota read through auth.json.",
+    "Der konfigurierte Codex-Anmeldespeicher unterstützt keine Kontingentabfrage über auth.json.",
+);
+const EXPIRED: Text = Text::new(
+    "Sign-in expired or invalid. Please sign in again in the CLI.",
+    "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.",
+);
+const OPENCODE_DENIED: Text = Text::new(
+    "Access denied. Please check the OpenCode Go subscription and sign-in.",
+    "Zugriff verweigert. Bitte OpenCode-Go-Abo und Anmeldung prüfen.",
+);
+const DENIED: Text = Text::new(
+    "The provider denies access to the quotas.",
+    "Der Anbieter verweigert den Zugriff auf die Kontingente.",
+);
+const NOT_DELIVERED: Text = Text::new(
+    "The provider could not deliver the quotas.",
+    "Der Anbieter konnte die Kontingente nicht liefern.",
+);
+const OPENCODE_LOGIN: Text = Text::new(
+    "Please sign in to OpenCode with OpenCode Go.",
+    "Bitte in OpenCode mit OpenCode Go anmelden.",
+);
+const CODEX_LOGIN: Text = Text::new(
+    "Please sign in to Codex with a ChatGPT account.",
+    "Bitte in Codex mit einem ChatGPT-Konto anmelden.",
+);
 
 /// A CLI sign-in as the provider request sends it. Shared with „Environments abrufen“
 /// (ADR-0018), which reads the Codex one through [`login`] and sends it with [`authorize`].
@@ -44,7 +82,7 @@ pub(crate) fn client() -> Result<Client, &'static str> {
         .timeout(Duration::from_secs(10))
         .user_agent(concat!("Traygent/", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|_| UNREACHABLE)
+        .map_err(|_| UNREACHABLE.get())
 }
 
 /// `exchange` records what the provider answered, for the log only. Codex and OpenCode Go
@@ -56,12 +94,12 @@ pub(super) fn fetch(
     exchange: &mut Exchange,
 ) -> Result<AgentQuota, &'static str> {
     if agent == AgentId::Claude {
-        return Err(UNREADABLE);
+        return Err(UNREADABLE.get());
     }
     let client = client()?;
     let request = usage_request(&client, agent, login(agent, path)?)?;
     exchange.requested = true;
-    let response = request.send().map_err(|_| UNREACHABLE)?;
+    let response = request.send().map_err(|_| UNREACHABLE.get())?;
     let headers = response.headers();
     let retry_after = headers
         .get(RETRY_AFTER)
@@ -79,8 +117,8 @@ pub(super) fn fetch(
     let bytes = read_within(response, MAX_USAGE_BYTES + 1, Duration::from_secs(10)).ok();
     let bytes = bytes
         .filter(|bytes| bytes.len() <= MAX_USAGE_BYTES)
-        .ok_or(INVALID_RESPONSE)?;
-    let body = serde_json::from_slice(without_bom(&bytes)).map_err(|_| INVALID_RESPONSE)?;
+        .ok_or(INVALID_RESPONSE.get())?;
+    let body = serde_json::from_slice(without_bom(&bytes)).map_err(|_| INVALID_RESPONSE.get())?;
     Ok(windows::parse(agent, &body, codex_used, Utc::now()))
 }
 
@@ -94,13 +132,11 @@ fn refusal(
 ) -> Option<Result<AgentQuota, &'static str>> {
     Some(match status {
         200..=299 => return None,
-        401 => Err("Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden."),
-        403 if agent == AgentId::Opencode => {
-            Err("Zugriff verweigert. Bitte OpenCode-Go-Abo und Anmeldung prüfen.")
-        }
-        403 => Err("Der Anbieter verweigert den Zugriff auf die Kontingente."),
+        401 => Err(EXPIRED.get()),
+        403 if agent == AgentId::Opencode => Err(OPENCODE_DENIED.get()),
+        403 => Err(DENIED.get()),
         429 => Ok(AgentQuota::rate_limited(retry_after_secs(retry_after, now))),
-        _ => Err("Der Anbieter konnte die Kontingente nicht liefern."),
+        _ => Err(NOT_DELIVERED.get()),
     })
 }
 
@@ -122,8 +158,8 @@ fn retry_after_secs(value: Option<&str>, now: DateTime<Utc>) -> u64 {
 
 fn login_required(agent: AgentId) -> &'static str {
     match agent {
-        AgentId::Opencode => "Bitte in OpenCode mit OpenCode Go anmelden.",
-        _ => "Bitte in Codex mit einem ChatGPT-Konto anmelden.",
+        AgentId::Opencode => OPENCODE_LOGIN.get(),
+        _ => CODEX_LOGIN.get(),
     }
 }
 
@@ -137,10 +173,10 @@ pub(crate) fn login(agent: AgentId, path: &Path) -> Result<Login, &'static str> 
         }
         AgentId::Codex => check_codex_store(path)?,
         // No HTTP read for these (ADR-0015; Antigravity has no quota read).
-        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE),
+        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE.get()),
     }
     let mut bytes = read_local_file(path)
-        .map_err(|_| UNREADABLE)?
+        .map_err(|_| UNREADABLE.get())?
         .ok_or_else(|| login_required(agent))?;
     let login = parse_cli_login(agent, &bytes);
     wipe(&mut bytes);
@@ -153,16 +189,16 @@ fn check_codex_store(auth_path: &Path) -> Result<(), &'static str> {
         cli_auth_credentials_store: Option<String>,
     }
     let Some(mut bytes) = read_local_file(&auth_path.with_file_name("config.toml"))
-        .map_err(|_| CODEX_CONFIG_UNREADABLE)?
+        .map_err(|_| CODEX_CONFIG_UNREADABLE.get())?
     else {
         return Ok(());
     };
-    let config =
-        toml::de::from_slice::<Config>(without_bom(&bytes)).map_err(|_| CODEX_CONFIG_UNREADABLE);
+    let config = toml::de::from_slice::<Config>(without_bom(&bytes))
+        .map_err(|_| CODEX_CONFIG_UNREADABLE.get());
     wipe(&mut bytes);
     match config?.cli_auth_credentials_store.as_deref() {
         None | Some("file") => Ok(()),
-        _ => Err(CODEX_OTHER_STORE),
+        _ => Err(CODEX_OTHER_STORE.get()),
     }
 }
 
@@ -214,18 +250,18 @@ fn read_bounded(source: impl Read, limit: u64, expected: usize) -> Option<Vec<u8
 fn parse_cli_login(agent: AgentId, auth: &[u8]) -> Result<Login, &'static str> {
     let (section, token_field) = match agent {
         AgentId::Codex => ("tokens", "access_token"),
-        AgentId::Claude | AgentId::Opencode | AgentId::Antigravity => return Err(UNREADABLE),
+        AgentId::Claude | AgentId::Opencode | AgentId::Antigravity => return Err(UNREADABLE.get()),
     };
     // Borrow raw sections from the file so unrelated accounts and refresh tokens are
     // never materialized. The caller clears the file buffer after extracting the token.
     let sections: BTreeMap<String, &RawValue> =
-        serde_json::from_slice(without_bom(auth)).map_err(|_| UNREADABLE)?;
+        serde_json::from_slice(without_bom(auth)).map_err(|_| UNREADABLE.get())?;
     if !codex_file_login(&sections) {
         return Err(login_required(agent));
     }
     let section = sections.get(section).ok_or_else(|| login_required(agent))?;
     let fields: BTreeMap<String, &RawValue> =
-        serde_json::from_str(section.get()).map_err(|_| UNREADABLE)?;
+        serde_json::from_str(section.get()).map_err(|_| UNREADABLE.get())?;
     let field_text = |name: &str| {
         serde_json::from_str::<String>(fields.get(name)?.get())
             .ok()
@@ -254,7 +290,7 @@ fn usage_request(
     let url = match agent {
         AgentId::Codex => "https://chatgpt.com/backend-api/wham/usage",
         AgentId::Opencode => "https://opencode.ai/zen/go/v1/usage",
-        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE),
+        AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE.get()),
     };
     // No User-Agent override: Traygent never presents itself as the provider's CLI.
     authorize(client.get(url).header("Accept", "application/json"), &login)
@@ -270,7 +306,7 @@ pub(crate) fn authorize(
         .token
         .with_secret(|token| request.bearer_auth(token.trim()));
     if let Some(id) = &login.account_id {
-        let mut header = HeaderValue::from_str(id.trim()).map_err(|_| UNREADABLE)?;
+        let mut header = HeaderValue::from_str(id.trim()).map_err(|_| UNREADABLE.get())?;
         header.set_sensitive(true);
         request = request.header("ChatGPT-Account-Id", header);
     }
@@ -283,7 +319,7 @@ pub(crate) fn check_account(login: &Login) -> Result<(), &'static str> {
     match &login.account_id {
         Some(id) => HeaderValue::from_str(id.trim())
             .map(drop)
-            .map_err(|_| UNREADABLE),
+            .map_err(|_| UNREADABLE.get()),
         None => Ok(()),
     }
 }

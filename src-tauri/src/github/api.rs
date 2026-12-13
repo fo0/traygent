@@ -2,6 +2,7 @@
 //! account's listing). Pure logic over a [`Transport`]; the HTTPS adapter lives in `http`.
 use super::secret::{looks_like_credential, SecretToken};
 use super::{valid_login, RepoSummary};
+use crate::i18n::Text;
 use crate::repo::is_valid_name;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::Deserialize;
@@ -22,10 +23,19 @@ pub const MAX_REPOS: usize = 1000;
 pub const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 const MAX_DESCRIPTION_CHARS: usize = 300;
 
-pub const TOKEN_INVALID: &str = "GitHub-Token ungültig oder abgelaufen.";
-pub const UNREACHABLE: &str = "GitHub nicht erreichbar – Verbindung prüfen.";
-pub const INVALID_RESPONSE: &str = "GitHub-Antwort ungültig.";
-pub const RATE_LIMITED: &str = "GitHub begrenzt gerade die Anfragen. Später erneut versuchen.";
+pub const TOKEN_INVALID: Text = Text::new(
+    "GitHub token invalid or expired.",
+    "GitHub-Token ungültig oder abgelaufen.",
+);
+pub const UNREACHABLE: Text = Text::new(
+    "GitHub cannot be reached – check the connection.",
+    "GitHub nicht erreichbar – Verbindung prüfen.",
+);
+pub const INVALID_RESPONSE: Text = Text::new("Invalid GitHub answer.", "GitHub-Antwort ungültig.");
+pub const RATE_LIMITED: Text = Text::new(
+    "GitHub is limiting requests right now. Try again later.",
+    "GitHub begrenzt gerade die Anfragen. Später erneut versuchen.",
+);
 
 /// An `https://api.github.com/…` URL: exact origin, no userinfo, port, fragment, dot
 /// segments or credential-shaped query values.
@@ -97,7 +107,7 @@ pub const KEPT_HEADERS: [&str; 3] = ["link", "retry-after", "x-ratelimit-remaini
 
 /// One authenticated GET. Implementations send `Accept`, `X-GitHub-Api-Version`,
 /// `User-Agent` and the bearer token, follow no redirect, time out and cap the body at
-/// [`MAX_BODY_BYTES`]. `Err` is a German message without request or token details.
+/// [`MAX_BODY_BYTES`]. `Err` is a message in the app language without request or token details.
 pub trait Transport: Sync {
     fn get(&self, url: &ApiUrl, token: &SecretToken) -> Result<Response, String>;
 }
@@ -118,7 +128,7 @@ fn status_error(response: &Response) -> String {
         {
             RATE_LIMITED.into()
         }
-        status => format!("GitHub-Fehler {status}."),
+        status => crate::tr!(en: "GitHub error {status}.", de: "GitHub-Fehler {status}."),
     }
 }
 
