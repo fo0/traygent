@@ -1,4 +1,4 @@
-import { resetAgent, resetDocker } from './draftReset';
+import { resetAgent, resetCloud, resetDocker } from './draftReset';
 import { toggleEnv } from './environments';
 import { errorMessage } from './format';
 import { rebase, same } from './jsonValues';
@@ -37,6 +37,11 @@ export class SettingsDraft {
   adding = $state(false);
   /** „Speichern“ runs; set by the dialog. */
   saving = $state(false);
+  /**
+   * Codex Cloud environments „Environments abrufen“ renamed (id → the name
+   * before), marked until „Speichern“ (ADR-0018).
+   */
+  cloudRenamed = $state<Record<string, string>>({});
 
   constructor(
     settings: AppSettings,
@@ -73,11 +78,23 @@ export class SettingsDraft {
    * field to its saved value and keeps the valid edits staged, so a hidden
    * field never blocks „Speichern“ and nothing half-typed is saved. The
    * default ports are one field: a list with a conflict resets as a whole.
+   * Hiding Cloud does the same for the staged Codex Cloud list.
    */
   toggleEnv(env: EnvId, on: boolean) {
     toggleEnv(this.value, env, on);
     if (env === 'docker' && !on)
       resetDocker(this.value, this.saved, this.problems);
+    if (
+      env === 'cloud' &&
+      !on &&
+      resetCloud(this.value, this.saved, this.problems)
+    )
+      this.cloudRenamed = {};
+  }
+
+  /** Cloud's settings are in view while the staged list shows Cloud. */
+  get cloudInView() {
+    return this.value.environments.includes('cloud');
   }
 
   /**
@@ -298,6 +315,7 @@ export class SettingsDraft {
   }
 
   commit(settings: AppSettings) {
+    this.cloudRenamed = {};
     this.saved = settings;
     this.value = structuredClone(settings);
   }

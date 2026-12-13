@@ -54,6 +54,7 @@ fn request(agent: AgentId, env: EnvId, profile: Option<&str>) -> LaunchRequest {
         profile: profile.map(Into::into),
         keep_agent_model: false,
         docker_socket: false,
+        cloud: None,
     }
 }
 

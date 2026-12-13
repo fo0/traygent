@@ -5,6 +5,7 @@ use crate::models::{
 };
 use crate::{catalog, launch, ports};
 
+pub mod codex_cloud;
 pub mod profiles;
 pub mod quota_profiles;
 pub mod share;
@@ -18,6 +19,10 @@ const MAX_EXTRA_ARGS_CHARS: usize = 1000;
 const MAX_IMAGE_CHARS: usize = 255;
 const NO_ENVIRONMENT: &str = "Mindestens eine Umgebung muss aktiv sein.";
 const DEFAULT_ENV_OFF: &str = "Die Standard-Umgebung ist deaktiviert.";
+const CLOUD_DEFAULT: &str = "Cloud kann nicht die Standard-Umgebung sein.";
+/// The environments a fresh install offers: all but Cloud, which the user turns on
+/// (ADR-0018) — so a `state.json` from before Cloud stays without it.
+pub const DEFAULT_ENVIRONMENTS: [EnvId; 3] = [EnvId::Local, EnvId::Docker, EnvId::Wsl];
 /// Characters cmd.exe re-parses when a `.cmd` shim forwards its arguments (BatBadBut class);
 /// `(` `)` close the `IF EXIST … ( … %* )` block npm shims forward the arguments in.
 const SHIM_UNSAFE: [char; 9] = ['&', '|', '<', '>', '^', '%', '!', '(', ')'];
@@ -25,6 +30,13 @@ const SHIM_UNSAFE: [char; 9] = ['&', '|', '<', '>', '^', '%', '!', '(', ')'];
 const QUOTES: [char; 10] = [
     '"', '\'', '`', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}', '\u{201C}', '\u{201D}',
     '\u{201E}',
+];
+/// The double quotes a cloud prompt refuses (its only user): the one character no native
+/// argv element may hold (ADR-0003), the typographic ones among [`QUOTES`] and the fullwidth
+/// quote, double prime modifier and combining double vertical line a best-fit ANSI code page
+/// may map to it. Single quotes are doubled inside the prompt's literal.
+pub(crate) const DOUBLE_QUOTES: [char; 7] = [
+    '"', '\u{201C}', '\u{201D}', '\u{201E}', '\u{FF02}', '\u{02BA}', '\u{030E}',
 ];
 
 impl Default for DockerSettings {
@@ -44,7 +56,7 @@ impl Default for AppSettings {
         Self {
             default_agent: AgentId::Claude,
             default_env: EnvId::Local,
-            environments: EnvId::ALL.to_vec(),
+            environments: DEFAULT_ENVIRONMENTS.to_vec(),
             shown_agents: AgentId::ALL.to_vec(),
             terminal: Default::default(),
             shared_window: false,
@@ -55,6 +67,7 @@ impl Default for AppSettings {
             quota_profiles: PerAgent::default(),
             docker: DockerSettings::default(),
             github: GithubSettings::default(),
+            codex_cloud: Default::default(),
             agent_updates: false,
             profiles: PerAgent::default(),
             agent_profile: PerAgent::from_fn(|_| crate::models::DEFAULT_PROFILE.to_string()),
@@ -86,6 +99,7 @@ pub fn normalize(mut settings: AppSettings) -> AppSettings {
     // Canonical when valid, like the ports; `''` means the default clone root.
     let root = settings.github.clone_root.trim();
     settings.github.clone_root = launch::normalize_folder(root).unwrap_or_else(|_| root.into());
+    codex_cloud::normalize(&mut settings);
     profiles::normalize(&mut settings);
     quota_profiles::normalize(&mut settings);
     share::normalize(&mut settings);
@@ -126,9 +140,14 @@ pub fn normalize_environments(list: &[EnvId]) -> Vec<EnvId> {
         .collect()
 }
 
-/// Lokal and Docker start sessions; WSL is listed but not available yet.
+/// Lokal and Docker keep the list valid and can be the default. WSL is listed but not
+/// available yet; Cloud starts sessions but cannot start every agent in any folder, so it
+/// never counts toward „one must stay on“ (ADR-0018).
 fn can_start(env: EnvId) -> bool {
-    env != EnvId::Wsl
+    match env {
+        EnvId::Local | EnvId::Docker => true,
+        EnvId::Wsl | EnvId::Cloud => false,
+    }
 }
 
 /// Trims the free-text fields; a blank model or effort means `default`.
@@ -189,6 +208,7 @@ pub fn sanitize(settings: AppSettings) -> AppSettings {
     if validate_clone_root(&settings.github.clone_root).is_err() {
         settings.github.clone_root = defaults.github.clone_root;
     }
+    codex_cloud::sanitize(&mut settings);
     profiles::sanitize(&mut settings);
     quota_profiles::sanitize(&mut settings);
     share::sanitize(&mut settings);
@@ -198,6 +218,9 @@ pub fn sanitize(settings: AppSettings) -> AppSettings {
 pub fn validate(settings: &AppSettings) -> Result<(), String> {
     if settings.default_env == EnvId::Wsl {
         return Err(launch::WSL_SOON.into());
+    }
+    if settings.default_env == EnvId::Cloud {
+        return Err(CLOUD_DEFAULT.into());
     }
     validate_environments(&settings.environments, settings.default_env)?;
     shown_agents::validate(settings)?;
@@ -213,18 +236,20 @@ pub fn validate(settings: &AppSettings) -> Result<(), String> {
     }
     ports::normalize_ports(&settings.docker.ports).map(drop)?;
     validate_clone_root(&settings.github.clone_root)?;
+    codex_cloud::validate(settings)?;
     profiles::validate(settings)?;
     quota_profiles::validate(settings)?;
     share::validate(settings)
 }
 
-/// At least one environment that can start a session, the default among them.
+/// Lokal or Docker among them, and the default one of the list. A list of WSL alone names
+/// WSL; Cloud alone (or with WSL) counts as no environment.
 pub fn validate_environments(list: &[EnvId], default_env: EnvId) -> Result<(), String> {
-    if list.is_empty() {
-        return Err(NO_ENVIRONMENT.into());
-    }
     if !list.iter().copied().any(can_start) {
-        return Err(launch::WSL_SOON.into());
+        return Err(match list {
+            [EnvId::Wsl] => launch::WSL_SOON.into(),
+            _ => NO_ENVIRONMENT.into(),
+        });
     }
     if !list.contains(&default_env) {
         return Err(DEFAULT_ENV_OFF.into());
@@ -321,9 +346,14 @@ pub fn extra_args(agent: AgentId, raw: &str) -> Result<Vec<String>, String> {
     Ok(raw.split_whitespace().map(str::to_string).collect())
 }
 
+/// Whether an argv element holds a character cmd.exe re-parses behind a `.cmd` shim.
+pub(crate) fn is_shim_unsafe(arg: &str) -> bool {
+    arg.contains(SHIM_UNSAFE)
+}
+
 /// A `.cmd` shim hands its arguments to cmd.exe, which would execute these characters.
 pub fn check_shim_args(agent: AgentId, args: &[String]) -> Result<(), String> {
-    if args.iter().any(|arg| arg.contains(SHIM_UNSAFE)) {
+    if args.iter().any(|arg| is_shim_unsafe(arg)) {
         return Err(format!(
             "Zusatzargumente für {} dürfen bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
             agent.label()

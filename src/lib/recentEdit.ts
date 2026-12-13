@@ -44,19 +44,22 @@ export function editAgentChoices(
 }
 
 /**
- * Selectable environments for `agent`: non-WSL shown environments (plus
- * `current` if hidden) that `agent` supports, in display order.
+ * Selectable environments for `agent`: shown environments (plus `current`
+ * if hidden) that `agent` supports, in display order — never WSL, and never
+ * Cloud: no row switches to it and a cloud row has no switch (ADR-0018).
  */
 export function editEnvChoices(
   snapshot: Snapshot,
   agent: AgentId,
   current: EnvId,
 ): Segment<EnvId>[] {
+  if (current === 'cloud') return [];
   const shown = shownEnvs(snapshot.settings.environments);
   const wanted = new Set<EnvId>([...shown, current]);
   const supported = catalogEntry(snapshot, agent)?.environments ?? [];
   return ENVIRONMENTS.map((item) => item.id)
-    .filter((id) => id !== 'wsl' && wanted.has(id) && supported.includes(id))
+    .filter((id) => id !== 'wsl' && id !== 'cloud')
+    .filter((id) => wanted.has(id) && supported.includes(id))
     .map((id) => ({ id, label: envInfo(id).label }));
 }
 

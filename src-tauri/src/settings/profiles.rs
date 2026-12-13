@@ -131,7 +131,7 @@ const FORMAT: &[(char, char)] = &[
     ('\u{E0020}', '\u{E007F}'),
 ];
 
-fn is_format(c: char) -> bool {
+pub(crate) fn is_format(c: char) -> bool {
     FORMAT
         .iter()
         .any(|&(first, last)| (first..=last).contains(&c))

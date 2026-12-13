@@ -67,6 +67,10 @@
     "github": {
       "cloneRoot": ""
     },
+    "codexCloud": {
+      "environments": [],
+      "defaultEnvironment": ""
+    },
     "agentUpdates": false,
     "profiles": {
       "claude": [],
@@ -183,7 +187,7 @@
         }
       ],
       "sessions": ["new", "continue", "resume"],
-      "environments": ["local", "docker"],
+      "environments": ["local", "docker", "cloud"],
       "install": {
         "command": "irm https://claude.ai/install.ps1 | iex",
         "docsUrl": "https://code.claude.com/docs/en/setup",
@@ -363,7 +367,7 @@
         }
       ],
       "sessions": ["new", "continue", "resume"],
-      "environments": ["local", "docker"],
+      "environments": ["local", "docker", "cloud"],
       "install": {
         "command": "irm https://chatgpt.com/codex/install.ps1 | iex",
         "docsUrl": "https://github.com/openai/codex",
@@ -471,7 +475,7 @@
         }
       ],
       "sessions": ["new", "continue"],
-      "environments": ["local", "docker"],
+      "environments": ["local", "docker", "cloud"],
       "install": {
         "command": "irm https://antigravity.google/cli/install.ps1 | iex",
         "docsUrl": "https://antigravity.google/docs/cli/overview",

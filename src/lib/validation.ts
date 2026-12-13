@@ -4,6 +4,7 @@
  * word (docs/SPEC.md → Launch rules); these only keep an obviously invalid
  * value from reaching it.
  */
+import { codexCloudProblem } from './codexCloud';
 import { envsProblem } from './environments';
 import { DOCKER_ONLY, portListProblem } from './ports';
 import { agentShare, shareProblems } from './profileShare';
@@ -20,7 +21,7 @@ const QUOTES = /["'`‘’‚‛“”„]/;
  * What cmd.exe re-parses when an npm `.cmd` shim forwards its arguments; `(`
  * `)` close the `IF EXIST … ( … %* )` block the shim forwards them in.
  */
-const SHIM_UNSAFE = /[&|<>^%!()]/;
+export const SHIM_UNSAFE = /[&|<>^%!()]/;
 const MAX_MODEL_CHARS = 128;
 const MAX_EXTRA_ARGS_CHARS = 1000;
 const MAX_IMAGE_CHARS = 255;
@@ -137,6 +138,7 @@ export type SettingsField =
   | 'docker.ports'
   | 'app.quotaRefreshMinutes'
   | 'environments'
+  | 'codexCloud'
   | 'shownAgents'
   | 'github.cloneRoot';
 
@@ -157,6 +159,8 @@ export function settingsProblems(
       'Eine ganze Zahl von 1 bis 60 eingeben.';
   const environments = envsProblem(settings);
   if (environments) problems.environments = environments;
+  const cloud = codexCloudProblem(settings.codexCloud);
+  if (cloud) problems.codexCloud = cloud;
   const agents = agentsProblem(settings);
   if (agents) problems.shownAgents = agents;
   for (const agent of Object.keys(settings.agents) as AgentId[]) {

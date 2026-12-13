@@ -4,6 +4,8 @@ use crate::detect::Host;
 use crate::launch::normalize_folder;
 use crate::models::RepoRef;
 
+pub mod origin;
+
 const MAX_OWNER_CHARS: usize = 39;
 const MAX_NAME_CHARS: usize = 100;
 pub const INVALID_OWNER: &str = "Ungültiger GitHub-Besitzer im Repository.";

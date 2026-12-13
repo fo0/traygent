@@ -18,6 +18,7 @@ fn request(folder: &str, agent: AgentId, env: EnvId) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         ports: Vec::new(),
+        cloud: None,
     }
 }
 
@@ -285,10 +286,9 @@ fn the_profile_follows_the_latest_start_and_the_id_ignores_it() {
             "{id}"
         );
     }
-    assert_eq!(
-        stored_profile(AgentId::Claude, EnvId::Wsl, Some("team")),
-        None
-    );
+    for env in [EnvId::Wsl, EnvId::Cloud] {
+        assert_eq!(stored_profile(AgentId::Claude, env, Some("team")), None);
+    }
     let mut tampered = team;
     tampered.profile = Some("..\\..\\evil".into());
     assert_eq!(tidy(vec![tampered]).remove(0).profile, None);
@@ -335,5 +335,161 @@ fn a_start_never_changes_the_agent_model_mode_and_a_kept_start_keeps_model_and_e
     assert_eq!(
         (composed.options.model.as_str(), composed.starts),
         ("sonnet", 4)
+    );
+}
+
+#[test]
+fn cloud_inputs_are_kept_for_cloud_rows_only() {
+    let inputs = crate::models::CloudStart {
+        prompt: "Fix the failing test".into(),
+        environment: Some("env-demo-1".into()),
+    };
+    assert_eq!(
+        stored_cloud(AgentId::Codex, EnvId::Cloud, Some(&inputs)),
+        Some(inputs.clone())
+    );
+    // Every Cloud row has inputs, empty without any.
+    let empty = crate::models::CloudStart {
+        prompt: String::new(),
+        environment: None,
+    };
+    for agent in [AgentId::Claude, AgentId::Codex, AgentId::Antigravity] {
+        assert_eq!(stored_cloud(agent, EnvId::Cloud, None), Some(empty.clone()));
+    }
+    for env in [EnvId::Local, EnvId::Docker, EnvId::Wsl] {
+        assert_eq!(stored_cloud(AgentId::Codex, env, Some(&inputs)), None);
+    }
+    // One row per (folder, agent, env): the cloud row sits beside the local one.
+    let mut list = Vec::new();
+    let mut cloud = request("C:\\a", AgentId::Codex, EnvId::Cloud);
+    cloud.cloud = Some(inputs.clone());
+    let plain = request("C:\\a", AgentId::Codex, EnvId::Local);
+    let local = upsert(&mut list, &plain, at(1));
+    let row = upsert(&mut list, &cloud, at(2));
+    assert_ne!(row.id, local.id);
+    assert_eq!((row.cloud, local.cloud), (Some(inputs), None));
+    assert_eq!(list.len(), 2);
+}
+
+/// A row keeps only what its agent takes: the environment is Codex's, Antigravity has no
+/// prompt; what is kept is trimmed.
+#[test]
+fn stored_cloud_inputs_follow_the_agent() {
+    let inputs = crate::models::CloudStart {
+        prompt: "  Fix the failing test ".into(),
+        environment: Some(" env-demo-1 ".into()),
+    };
+    let stored = |agent| stored_cloud(agent, EnvId::Cloud, Some(&inputs)).unwrap();
+    let kept = |prompt: &str, environment: Option<&str>| crate::models::CloudStart {
+        prompt: prompt.into(),
+        environment: environment.map(str::to_string),
+    };
+    assert_eq!(
+        stored(AgentId::Codex),
+        kept("Fix the failing test", Some("env-demo-1"))
+    );
+    assert_eq!(stored(AgentId::Claude), kept("Fix the failing test", None));
+    assert_eq!(stored(AgentId::Antigravity), kept("", None));
+    // A recorded start and a loaded list go through the same rule.
+    let mut list = Vec::new();
+    let mut request = request("C:\\a", AgentId::Claude, EnvId::Cloud);
+    request.cloud = Some(inputs.clone());
+    let row = upsert(&mut list, &request, at(1));
+    assert_eq!(row.cloud, Some(kept("Fix the failing test", None)));
+    let mut tampered = row.clone();
+    tampered.agent = AgentId::Antigravity;
+    tampered.id = recent_id(&tampered.folder, tampered.agent, tampered.env);
+    tampered.cloud = Some(inputs.clone());
+    assert_eq!(tidy(vec![tampered])[0].cloud, Some(kept("", None)));
+    // A restart of the row with its stored inputs stores the same again.
+    let mut again = request.clone();
+    again.cloud = row.cloud.clone();
+    let second = upsert(&mut list, &again, at(2));
+    assert_eq!((second.cloud, second.starts), (row.cloud, 2));
+    assert_eq!(list.len(), 1);
+}
+
+/// A tampered `state.json` carries neither an over-long prompt nor a malformed environment
+/// id into a snapshot.
+#[test]
+fn stored_cloud_drops_an_over_long_prompt_and_a_malformed_environment_id() {
+    let stored = |prompt: &str, environment: &str| {
+        let inputs = crate::models::CloudStart {
+            prompt: prompt.into(),
+            environment: Some(environment.into()),
+        };
+        stored_cloud(AgentId::Codex, EnvId::Cloud, Some(&inputs)).unwrap()
+    };
+    let longest = "ä".repeat(2000);
+    assert_eq!(stored(&longest, "env-1").prompt, longest);
+    assert_eq!(stored(&"ä".repeat(2001), "env-1").prompt, "");
+    assert_eq!(stored("x", "env-1").environment.as_deref(), Some("env-1"));
+    for id in ["-x", "a b", "a;b", "ä", &"a".repeat(65)] {
+        assert_eq!(stored("x", id).environment, None, "{id}");
+        assert_eq!(stored("x", id).prompt, "x");
+    }
+    let mut row = upsert(
+        &mut Vec::new(),
+        &request("C:\\a", AgentId::Codex, EnvId::Cloud),
+        at(1),
+    );
+    row.cloud = Some(crate::models::CloudStart {
+        prompt: "x".repeat(2001),
+        environment: Some("-x".into()),
+    });
+    let loaded = tidy(vec![row]).remove(0).cloud.unwrap();
+    assert_eq!((loaded.prompt.as_str(), loaded.environment), ("", None));
+}
+
+/// A resumed cloud session sends no prompt, environment or model: the row keeps those of the
+/// start that created it; a new session replaces them; without a row it stores what was sent.
+#[test]
+fn a_cloud_resume_keeps_the_rows_prompt_environment_and_model() {
+    let created = crate::models::CloudStart {
+        prompt: "Fix the failing test".into(),
+        environment: Some("env-demo-1".into()),
+    };
+    let start = |session, prompt: &str, model: &str| {
+        let mut request = request("C:\\a", AgentId::Codex, EnvId::Cloud);
+        request.session = session;
+        request.options.model = model.into();
+        request.cloud = Some(crate::models::CloudStart {
+            prompt: prompt.into(),
+            environment: None,
+        });
+        request
+    };
+    let sent = |row: &RecentSession| (row.cloud.clone().unwrap(), row.options.model.clone());
+    let mut first = start(SessionMode::New, "", "gpt-5.5");
+    first.cloud = Some(created.clone());
+    let mut list = Vec::new();
+    upsert(&mut list, &first, at(1));
+    for (minute, session) in [(2, SessionMode::Continue), (3, SessionMode::Resume)] {
+        let row = upsert(&mut list, &start(session, "", "default"), at(minute));
+        assert_eq!(
+            sent(&row),
+            (created.clone(), "gpt-5.5".into()),
+            "{session:?}"
+        );
+    }
+    let row = upsert(
+        &mut list,
+        &start(SessionMode::New, "Next", "default"),
+        at(4),
+    );
+    assert_eq!(
+        (sent(&row).0.prompt.as_str(), sent(&row).0.environment),
+        ("Next", None)
+    );
+    assert_eq!((row.options.model.as_str(), row.starts), ("default", 4));
+    // No row yet: what was sent.
+    let row = upsert(
+        &mut Vec::new(),
+        &start(SessionMode::Continue, "", "default"),
+        at(5),
+    );
+    assert_eq!(
+        sent(&row),
+        (crate::models::CloudStart::default(), "default".into())
     );
 }

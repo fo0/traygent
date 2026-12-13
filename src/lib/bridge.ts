@@ -26,6 +26,7 @@ const nativeBridge: Bridge = {
     profile,
     keepAgentModel,
     dockerSocket,
+    cloud,
   ) =>
     call('update_recent', {
       id,
@@ -36,7 +37,9 @@ const nativeBridge: Bridge = {
       profile: profile ?? null,
       keepAgentModel,
       dockerSocket,
+      cloud: cloud ?? null,
     }),
+  codexCloudEnvironments: () => call('codex_cloud_environments'),
   pickFolder: (initial) => call('pick_folder', { initial }),
   installAgent: (agent) => call('install_agent', { agent }),
   openFolder: (path) => call('open_folder', { path }),

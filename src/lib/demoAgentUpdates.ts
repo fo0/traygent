@@ -42,7 +42,8 @@ export function launchUpdateProblem(
   const running = snapshot.agentUpdates.some(
     (status) => status.agent === request.agent && status.state === 'running',
   );
-  return request.env === 'local' && running
+  // Cloud starts through the host CLI too.
+  return (request.env === 'local' || request.env === 'cloud') && running
     ? `${agentLabel(snapshot, request.agent)} wird gerade aktualisiert.`
     : '';
 }

@@ -68,5 +68,6 @@ export function profileSwitchEdit(
     id === DEFAULT_PROFILE ? undefined : id,
     !!recent.keepAgentModel,
     !!recent.dockerSocket,
+    recent.cloud && { ...recent.cloud },
   ];
 }

@@ -212,6 +212,14 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
     if let Some(github) = object.get("github").and_then(Value::as_object) {
         settings.github.clone_root = field(github, "cloneRoot", String::new());
     }
+    // Absent (a file from before Cloud): no saved environment; entry by entry, so one
+    // unreadable entry is dropped alone. [`settings::sanitize`] validates the rest.
+    if let Some(cloud) = object.get("codexCloud").and_then(Value::as_object) {
+        settings.codex_cloud.environments =
+            known_items(cloud.get("environments")).unwrap_or_default();
+        settings.codex_cloud.default_environment =
+            field(cloud, "defaultEnvironment", String::new());
+    }
     settings
 }
 

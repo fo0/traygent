@@ -7,8 +7,8 @@ use traygent_core::detect::{self, Host, RealFs, SystemRunner};
 use traygent_core::launch::{self, LaunchPlan};
 use traygent_core::service::{self, DetectionEnd, Service};
 use traygent_core::{
-    spawn, AgentId, AppSettings, EnvId, LaunchOptions, LaunchOutcome, LaunchRequest, PerAgent,
-    RecentSession,
+    spawn, AgentId, AppSettings, CloudStart, EnvId, LaunchOptions, LaunchOutcome, LaunchRequest,
+    PerAgent, RecentSession,
 };
 
 /// Panel event carrying the snapshot of a finished detection.
@@ -128,7 +128,36 @@ pub async fn launch_session(
     outcome
 }
 
+/// A cloud start in an existing folder first reads the folder's `origin` (ADR-0018): the
+/// validated repository becomes the request's `repo`, which the launch then requires; a
+/// request that already names one (▶ of a stored row, the repository form) must name the
+/// folder's own, else it is refused. A folder still to be cloned is not read. The Git call
+/// runs on a blocking worker without the service lock.
+async fn with_cloud_origin(
+    app: &AppHandle,
+    request: LaunchRequest,
+) -> Result<LaunchRequest, String> {
+    let probe = request.clone();
+    let read = work(app.clone(), move |service| {
+        service.cloud_origin_read(&probe, &Host::current(), &RealFs)
+    })
+    .await?;
+    let Some(read) = read else {
+        return Ok(request);
+    };
+    let repo = tauri::async_runtime::spawn_blocking(move || {
+        read.run(&traygent_core::repo::origin::GitRunner::default())
+    })
+    .await
+    .map_err(|_| launch::cloud::NEEDS_GITHUB_REPO.to_string())??;
+    Ok(LaunchRequest {
+        repo: Some(repo),
+        ..request
+    })
+}
+
 async fn launch(app: AppHandle, request: LaunchRequest) -> Result<LaunchOutcome, String> {
+    let request = with_cloud_origin(&app, request).await?;
     let (prepared, plan) = work(app.clone(), move |service| {
         let host = Host::current();
         let prepared = service.prepare_launch(&request, &host, &RealFs, &service::nonce())?;
@@ -193,6 +222,7 @@ pub async fn update_recent(
     profile: Option<String>,
     keep_agent_model: bool,
     docker_socket: bool,
+    cloud: Option<CloudStart>,
 ) -> Result<traygent_core::Snapshot, String> {
     work(app, move |service| {
         service.update_recent(
@@ -204,6 +234,7 @@ pub async fn update_recent(
             profile,
             keep_agent_model,
             docker_socket,
+            cloud,
         )
     })
     .await

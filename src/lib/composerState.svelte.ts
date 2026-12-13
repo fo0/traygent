@@ -1,4 +1,11 @@
 import { catalogEntry, nextPermission, sentOptions } from './agents';
+import {
+  cloudOptions,
+  cloudSessions,
+  cloudStart,
+  defaultCloudEnv,
+} from './cloudStart';
+import { STANDARD_ENVIRONMENT } from './codexCloud';
 import { shownEnv, shownEnvs } from './environments';
 import { same } from './jsonValues';
 import {
@@ -53,6 +60,13 @@ export class Composer {
    * after every start and agent change.
    */
   profile = $state(DEFAULT_PROFILE);
+  /** The cloud prompt (Cloud only); kept across agents, cleared by a start. */
+  prompt = $state('');
+  /**
+   * The Codex Cloud environment id, `''` for „Standard“; from the saved
+   * default, back to it after every start and agent change, like `profile`.
+   */
+  cloudEnvironment = $state(STANDARD_ENVIRONMENT);
   /** The snapshot the form follows; null until the first one. */
   #snapshot = $state.raw<Snapshot | null>(null);
 
@@ -99,6 +113,16 @@ export class Composer {
       !knownProfile(settings, this.agent, this.profile)
     )
       this.profile = defaultProfile(settings, this.agent);
+    // A changed default, or the chosen environment removed meanwhile;
+    // „Standard“ is never in the list and stays chosen.
+    const { codexCloud } = settings;
+    if (
+      codexCloud.defaultEnvironment !==
+        previous.codexCloud.defaultEnvironment ||
+      (this.cloudEnvironment !== STANDARD_ENVIRONMENT &&
+        !codexCloud.environments.some((e) => e.id === this.cloudEnvironment))
+    )
+      this.cloudEnvironment = defaultCloudEnv(codexCloud);
   }
 
   /** The agents the form offers, in catalog order. */
@@ -127,6 +151,9 @@ export class Composer {
     this.profile = settings
       ? defaultProfile(settings, this.agent)
       : DEFAULT_PROFILE;
+    this.cloudEnvironment = settings
+      ? defaultCloudEnv(settings.codexCloud)
+      : STANDARD_ENVIRONMENT;
     this.session = 'new';
   }
 
@@ -171,34 +198,54 @@ export class Composer {
     return list.length > 1 ? list : [];
   }
 
-  /** The session modes the selected agent supports; `new` always. */
+  /**
+   * The session modes the selected agent supports here; `new` always. Cloud
+   * has its own set per agent (`cloudStart.ts`).
+   */
   get sessions(): SessionMode[] {
     const entry = this.#snapshot && catalogEntry(this.#snapshot, this.agent);
-    return entry?.sessions.length ? entry.sessions : ['new'];
+    const modes = entry?.sessions.length ? entry.sessions : ['new' as const];
+    return this.env === 'cloud' ? cloudSessions(this.agent, modes) : modes;
+  }
+
+  /** The session mode a start sends: the chosen one while it is offered. */
+  get sentSession(): SessionMode {
+    return this.sessions.includes(this.session) ? this.session : 'new';
   }
 
   /**
    * What „Starten“ sends: a repository with folder `''`, else the trimmed
-   * field text; an effort the model cannot use goes as `default`.
+   * field text; an effort the model cannot use goes as `default`. A cloud
+   * start adds `cloud` and carries no thinking level or extra arguments.
    */
   request(): LaunchRequest {
-    const session = this.sessions.includes(this.session) ? this.session : 'new';
+    const session = this.sentSession;
+    const cloud = this.env === 'cloud';
     const entry = this.#snapshot
       ? catalogEntry(this.#snapshot, this.agent)
       : undefined;
+    const options = sentOptions(entry, $state.snapshot(this.options));
     const target = this.target;
     return {
       agent: this.agent,
       env: this.env,
       folder: target.kind === 'repo' ? '' : this.folder.trim(),
       ...(target.kind === 'repo' && { repo: target.repo }),
-      options: sentOptions(entry, $state.snapshot(this.options)),
+      options: cloud ? cloudOptions(this.agent, session, options) : options,
       session,
       ports: this.env === 'docker' ? $state.snapshot(this.ports) : [],
       ...(this.env === 'docker' &&
         this.#snapshot?.settings.docker.socket && { dockerSocket: true }),
       ...(this.profileApplies &&
         this.profile !== DEFAULT_PROFILE && { profile: this.profile }),
+      ...(cloud && {
+        cloud: cloudStart(
+          this.agent,
+          session,
+          this.prompt,
+          this.cloudEnvironment,
+        ),
+      }),
     };
   }
 
@@ -206,5 +253,6 @@ export class Composer {
   launched() {
     this.resetOptions();
     this.resetPorts();
+    this.prompt = '';
   }
 }

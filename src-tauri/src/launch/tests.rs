@@ -87,6 +87,7 @@ pub(crate) fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest
         keep_agent_model: false,
         docker_socket: false,
         ports: Vec::new(),
+        cloud: None,
     }
 }
 
@@ -454,5 +455,6 @@ fn no_plan_ever_contains_powershell_51_pitfalls() {
 
 mod agent_model;
 mod clone;
+mod cloud;
 mod profiles;
 mod terminal;

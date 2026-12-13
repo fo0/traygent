@@ -26,6 +26,11 @@ export interface RowParts {
   portsTitle: string;
   /** The trimmed extra arguments. */
   args: string;
+  /**
+   * A cloud row's own parts (`rowCloud.ts`): the provider decides approvals
+   * and nothing but Codex's model is sent, so they replace the options.
+   */
+  cloud?: readonly string[] | undefined;
 }
 
 /**
@@ -34,7 +39,18 @@ export interface RowParts {
  * neither model nor effort.
  */
 export function rowDetails(parts: RowParts) {
-  const { recent, options } = parts;
+  const { recent, options, cloud } = parts;
+  if (cloud)
+    return [
+      recent.folder,
+      parts.repo,
+      parts.envLabel,
+      ...cloud,
+      options.model !== 'default' && `Modell: ${parts.modelLabel}`,
+      dateTime(recent.lastStartedAt),
+    ]
+      .filter((part) => !!part)
+      .join(' · ');
   const optionTitle = recent.keepAgentModel
     ? 'Modell & Denken vom Agent'
     : [

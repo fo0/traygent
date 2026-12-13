@@ -14,6 +14,10 @@ mod claude_cli;
 mod claude_usage;
 #[cfg(feature = "updates")]
 mod live;
+/// The Codex sign-in and the client of the provider request, for „Environments abrufen“
+/// (ADR-0018): the same code as the quota read, not a copy.
+#[cfg(feature = "updates")]
+pub(crate) use live::{authorize, check_account, client, login, Login};
 #[cfg(feature = "updates")]
 mod opencode;
 #[cfg(feature = "updates")]

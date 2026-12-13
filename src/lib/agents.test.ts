@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ENVIRONMENTS,
   catalogEntry,
   choiceTitle,
   dockerLine,
   effortChoices,
   effortNeedsModel,
+  envInfo,
   folderName,
   nextPermission,
   parentPath,
@@ -171,6 +173,49 @@ describe('startState', () => {
       kind: 'blocked',
       reason: 'Bald verfügbar',
     });
+  });
+  it('starts Cloud through the local CLI and blocks OpenCode there', () => {
+    expect(envInfo('cloud')).toEqual({
+      id: 'cloud',
+      label: 'Cloud',
+      icon: 'external',
+    });
+    expect(ENVIRONMENTS.map((env) => env.id)).toEqual([
+      'local',
+      'docker',
+      'wsl',
+      'cloud',
+    ]);
+    for (const agent of ['claude', 'codex', 'antigravity'] as const)
+      expect(startState(snapshot, { agent, env: 'cloud', folder })).toEqual({
+        kind: 'ready',
+      });
+    // The unsupported pair wins over the missing local CLI.
+    expect(
+      startState(snapshot, { agent: 'opencode', env: 'cloud', folder }),
+    ).toEqual({ kind: 'blocked', reason: 'OpenCode läuft nicht in Cloud' });
+    expect(
+      startState(snapshot, { agent: 'claude', env: 'cloud', folder: '' }),
+    ).toEqual({ kind: 'blocked', reason: 'Ordner wählen' });
+    // Readiness is the host CLI's: a missing one offers the install; Docker
+    // being down does not matter.
+    const missing: Snapshot = {
+      ...snapshot,
+      agents: snapshot.agents.map((status) =>
+        status.agent === 'codex' && status.env === 'local'
+          ? { agent: 'codex', env: 'local', state: 'missing' }
+          : status,
+      ),
+      environments: snapshot.environments.map((env) =>
+        env.env === 'docker' ? { env: 'docker', state: 'stopped' } : env,
+      ),
+    };
+    expect(
+      startState(missing, { agent: 'codex', env: 'cloud', folder }),
+    ).toEqual({ kind: 'install' });
+    expect(
+      startState(missing, { agent: 'claude', env: 'cloud', folder }),
+    ).toEqual({ kind: 'ready' });
   });
   it('offers the install for a local CLI that cannot start', () => {
     const broken: Snapshot = {

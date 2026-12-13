@@ -4,6 +4,8 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  CloudStart,
+  CodexCloudEnvironment,
   DownloadProgress,
   LaunchOptions,
   LaunchOutcome,
@@ -43,7 +45,8 @@ export interface Commands {
   restore_recent: { args: { recent: RecentSession }; result: Snapshot };
   /**
    * „Bearbeiten …“: the agent, environment, options, ports, profile,
-   * „Modell & Denken“ mode and Docker socket the next restart sends.
+   * „Modell & Denken“ mode, Docker socket and (a Cloud row) prompt and
+   * environment the next restart sends.
    */
   update_recent: {
     args: {
@@ -57,8 +60,19 @@ export interface Commands {
       keepAgentModel: boolean;
       /** Ignored (stored false) outside Docker. */
       dockerSocket: boolean;
+      /** A Cloud row's prompt and environment; `null` keeps the stored ones. */
+      cloud: CloudStart | null;
     };
     result: Snapshot;
+  };
+  /**
+   * „Environments abrufen“ (ADR-0018): the Codex Cloud environments of the
+   * Codex CLI's sign-in, validated; writes nothing. Refused unless the saved
+   * `settings.environments` contain `cloud`; rejects with a German message.
+   */
+  codex_cloud_environments: {
+    args: undefined;
+    result: CodexCloudEnvironment[];
   };
   /** Native folder dialog; `null` when cancelled. */
   pick_folder: { args: { initial: string | null }; result: string | null };
@@ -149,6 +163,7 @@ const REGISTERED: Record<Command, true> = {
   remove_recent: true,
   restore_recent: true,
   update_recent: true,
+  codex_cloud_environments: true,
   pick_folder: true,
   install_agent: true,
   open_folder: true,

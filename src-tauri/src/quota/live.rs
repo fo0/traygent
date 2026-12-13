@@ -27,9 +27,24 @@ const CODEX_CONFIG_UNREADABLE: &str =
 const CODEX_OTHER_STORE: &str =
     "Der konfigurierte Codex-Anmeldespeicher unterstützt keine Kontingentabfrage über auth.json.";
 
-struct Login {
+/// A CLI sign-in as the provider request sends it. Shared with „Environments abrufen“
+/// (ADR-0018), which reads the Codex one through [`login`] and sends it with [`authorize`].
+pub(crate) struct Login {
     token: SecretToken,
     account_id: Option<String>,
+}
+
+/// The client of every provider request: HTTPS only (rustls, bundled roots), redirects
+/// refused, 5 s to connect, 10 s per request, Traygent's own `User-Agent`.
+pub(crate) fn client() -> Result<Client, &'static str> {
+    Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(10))
+        .user_agent(concat!("Traygent/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|_| UNREACHABLE)
 }
 
 /// `exchange` records what the provider answered, for the log only. Codex and OpenCode Go
@@ -43,14 +58,7 @@ pub(super) fn fetch(
     if agent == AgentId::Claude {
         return Err(UNREADABLE);
     }
-    let client = Client::builder()
-        .https_only(true)
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(10))
-        .user_agent(concat!("Traygent/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|_| UNREACHABLE)?;
+    let client = client()?;
     let request = usage_request(&client, agent, login(agent, path)?)?;
     exchange.requested = true;
     let response = request.send().map_err(|_| UNREACHABLE)?;
@@ -119,7 +127,7 @@ fn login_required(agent: AgentId) -> &'static str {
     }
 }
 
-fn login(agent: AgentId, path: &Path) -> Result<Login, &'static str> {
+pub(crate) fn login(agent: AgentId, path: &Path) -> Result<Login, &'static str> {
     match agent {
         AgentId::Opencode => {
             return Ok(Login {
@@ -248,19 +256,36 @@ fn usage_request(
         AgentId::Opencode => "https://opencode.ai/zen/go/v1/usage",
         AgentId::Claude | AgentId::Antigravity => return Err(UNREADABLE),
     };
-    let mut request = login.token.with_secret(|token| {
-        client
-            .get(url)
-            .header("Accept", "application/json")
-            .bearer_auth(token.trim())
-    });
     // No User-Agent override: Traygent never presents itself as the provider's CLI.
-    if let Some(id) = login.account_id {
+    authorize(client.get(url).header("Accept", "application/json"), &login)
+}
+
+/// Adds the sign-in to `request`: the token as `Authorization: Bearer` and, when the
+/// sign-in has one, the account id as `ChatGPT-Account-Id` — both marked sensitive.
+pub(crate) fn authorize(
+    request: RequestBuilder,
+    login: &Login,
+) -> Result<RequestBuilder, &'static str> {
+    let mut request = login
+        .token
+        .with_secret(|token| request.bearer_auth(token.trim()));
+    if let Some(id) = &login.account_id {
         let mut header = HeaderValue::from_str(id.trim()).map_err(|_| UNREADABLE)?;
         header.set_sensitive(true);
         request = request.header("ChatGPT-Account-Id", header);
     }
     Ok(request)
+}
+
+/// The account-id half of [`authorize`] alone: whether a sign-in's account id is a header
+/// value, without building the bearer header (no extra copy of the token).
+pub(crate) fn check_account(login: &Login) -> Result<(), &'static str> {
+    match &login.account_id {
+        Some(id) => HeaderValue::from_str(id.trim())
+            .map(drop)
+            .map_err(|_| UNREADABLE),
+        None => Ok(()),
+    }
 }
 
 fn codex_file_login(sections: &BTreeMap<String, &RawValue>) -> bool {

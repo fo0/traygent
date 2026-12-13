@@ -4,6 +4,7 @@
  * times are invented and never read from the machine.
  */
 import type { AgentStatus, AppSettings, PortPreset, Snapshot } from './types';
+import { emptyCodexCloud } from './codexCloud';
 import { DEMO_CATALOG } from './demoCatalog';
 import { DEFAULT_QUOTA_REFRESH_MINUTES } from './quotaTypes';
 import { demoGithub } from './demoGithub';
@@ -94,6 +95,7 @@ export function demoSettings(): AppSettings {
     // Only „Standard“ is signed in: the tile shows the start profile alone.
     quotaProfiles: { claude: [], opencode: [], codex: [], antigravity: [] },
     github: { cloneRoot: '' },
+    codexCloud: emptyCodexCloud(),
     agentUpdates: false,
     logLevel: 'info',
     profiles: demoProfileSettings(),

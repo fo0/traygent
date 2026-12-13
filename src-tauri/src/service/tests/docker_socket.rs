@@ -61,6 +61,7 @@ fn an_edit_stores_the_socket_for_docker_rows_only() {
                 None,
                 false,
                 socket,
+                None,
             )
             .unwrap();
         let recent = snapshot.recents.iter().find(|r| r.id == id).unwrap();

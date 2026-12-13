@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import AgentDefaults from './AgentDefaults.svelte';
+  import CloudEnvironments from './CloudEnvironments.svelte';
   import CopyField from './CopyField.svelte';
   import Icon from './Icon.svelte';
   import ProfileSettings from './ProfileSettings.svelte';
@@ -20,7 +21,12 @@
   import { hasQuota } from './quotaTypes';
   import type { ProfileActions } from './profileActions.svelte';
   import type { SettingsDraft } from './settingsDraft.svelte';
-  import type { AgentId, ProbeState, Snapshot } from './types';
+  import type {
+    AgentId,
+    CodexCloudEnvironment,
+    ProbeState,
+    Snapshot,
+  } from './types';
 
   // „Agenten“: one agent at a time — what was detected, how to install it,
   // and its staged defaults.
@@ -33,6 +39,7 @@
     demo,
     profiles,
     onInstall,
+    onFetchCloud,
   }: {
     snapshot: Snapshot;
     quotas: AgentQuotas;
@@ -48,6 +55,8 @@
      * dialog closes with it (the composer's install flow), so no note is due.
      */
     onInstall: (agent: AgentId) => Promise<boolean>;
+    /** „Environments abrufen“: an immediate read; rejects in German. */
+    onFetchCloud: () => Promise<CodexCloudEnvironment[]>;
   } = $props();
 
   const entry = $derived(catalogEntry(snapshot, agent));
@@ -185,6 +194,11 @@
       </div>{/if}
   </section>
   <AgentDefaults {entry} {draft} />
+  {#if entry.id === 'codex' && draft.cloudInView}<CloudEnvironments
+      {draft}
+      {demo}
+      onFetch={onFetchCloud}
+    />{/if}
   {#if entry.profiles}<ProfileSettings
       {entry}
       {snapshot}

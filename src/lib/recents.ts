@@ -3,8 +3,10 @@
  * (folder, agent, env), at most `RECENT_LIMIT`. The native core owns the real
  * list; the demo and the panel's undo use these rules to mirror it.
  */
+import { storedCloud } from './cloudStart';
 import type {
   AgentId,
+  CloudStart,
   EnvId,
   LaunchOptions,
   LaunchRequest,
@@ -25,8 +27,10 @@ const newestFirst = (a: RecentSession, b: RecentSession) =>
  * The entry a start records: a new one, or the bumped existing one. A
  * repository start passes the folder derived from it. As natively
  * (src-tauri/src/recents.rs → upsert), `keepAgentModel` stays the entry's,
- * a start that kept the agent's model keeps the stored model and effort, and
- * the Docker socket is stored for a Docker start only.
+ * a start that kept the agent's model keeps the stored model and effort, the
+ * Docker socket is stored for a Docker start only and `cloud` for a Cloud
+ * start only (`cloudStart.ts → storedCloud`). A resumed cloud session sends no
+ * prompt, environment or model, so an existing entry keeps its own.
  */
 export function recordStart(
   list: readonly RecentSession[],
@@ -36,6 +40,13 @@ export function recordStart(
   const id = recentId(request.folder, request.agent, request.env);
   const previous = list.find((recent) => recent.id === id);
   const kept = request.keepAgentModel ? previous?.options : undefined;
+  const resumed =
+    request.env === 'cloud' && request.session !== 'new' ? previous : undefined;
+  const cloud = storedCloud(
+    request.agent,
+    request.env,
+    resumed ? resumed.cloud : request.cloud,
+  );
   return {
     id,
     agent: request.agent,
@@ -45,6 +56,7 @@ export function recordStart(
     options: {
       ...request.options,
       ...(kept && { model: kept.model, effort: kept.effort }),
+      ...(resumed && { model: resumed.options.model }),
     },
     ports: [...request.ports],
     lastStartedAt: now.toISOString(),
@@ -54,6 +66,7 @@ export function recordStart(
     ...(previous?.keepAgentModel && { keepAgentModel: true }),
     ...(request.dockerSocket &&
       request.env === 'docker' && { dockerSocket: true }),
+    ...(cloud && { cloud }),
   };
 }
 
@@ -79,7 +92,8 @@ export function withoutRecent(
  * The undo of a removal, as natively (src-tauri/src/recents.rs → restore):
  * back at its place by start time under its recomputed id; an entry started
  * again since the removal is newer and wins. The oldest falls off beyond the
- * limit. Null for an entry without a readable time or start count.
+ * limit; `cloud` is kept for a Cloud entry only. Null for an entry without a
+ * readable time or start count.
  */
 export function restoreRecent(
   list: readonly RecentSession[],
@@ -87,9 +101,12 @@ export function restoreRecent(
 ): RecentSession[] | null {
   if (Number.isNaN(Date.parse(recent.lastStartedAt)) || recent.starts < 1)
     return null;
-  const entry = {
-    ...recent,
+  const { cloud: given, ...rest } = recent;
+  const cloud = storedCloud(recent.agent, recent.env, given);
+  const entry: RecentSession = {
+    ...rest,
     id: recentId(recent.folder, recent.agent, recent.env),
+    ...(cloud && { cloud }),
   };
   if (list.some((item) => item.id === entry.id)) return [...list];
   return [...list, entry].sort(newestFirst).slice(0, RECENT_LIMIT);
@@ -101,7 +118,9 @@ export function restoreRecent(
  * colliding on that id), options (trimmed, a blank model or effort `default`),
  * ports, profile (already normalized, `undefined` for „Standard“), „Modell &
  * Denken“ mode and Docker socket (Docker entries only) on the entry; its place,
- * start time and count stay. Null when the id is no longer listed.
+ * start time and count stay; `cloud` (a Cloud entry only) as `storedCloud`
+ * keeps it. Null when the id is no longer listed, or when the edit would
+ * switch the entry into or out of Cloud, which the native side refuses.
  */
 export function editRecent(
   list: readonly RecentSession[],
@@ -113,10 +132,14 @@ export function editRecent(
   profile?: string,
   keepAgentModel = false,
   dockerSocket = false,
+  cloud?: CloudStart,
 ): RecentSession[] | null {
   const index = list.findIndex((item) => item.id === id);
   if (index < 0) return null;
   const current = list[index]!;
+  if ((current.env === 'cloud') !== (env === 'cloud')) return null;
+  // A cloud row takes the edit's inputs, else keeps its own.
+  const inputs = cloud ?? current.cloud;
   const newId = recentId(current.folder, agent, env);
   const trimmed = {
     ...options,
@@ -138,6 +161,9 @@ export function editRecent(
   else delete edited.keepAgentModel;
   if (dockerSocket && env === 'docker') edited.dockerSocket = true;
   else delete edited.dockerSocket;
+  const stored = storedCloud(agent, env, inputs);
+  if (stored) edited.cloud = stored;
+  else delete edited.cloud;
   const result: RecentSession[] = [];
   for (let i = 0; i < list.length; i++) {
     if (i === index) result.push(edited);

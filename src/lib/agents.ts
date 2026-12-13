@@ -19,6 +19,13 @@ import type {
   SessionMode,
   Snapshot,
 } from './types';
+import { envInfo } from './envInfo';
+
+import { dockerLine } from './probeLabels';
+
+export { ENVIRONMENTS, envInfo, type EnvInfo } from './envInfo';
+export { folderName, parentPath } from './folderPath';
+export { STATE_LABELS, dockerLine, shortVersion } from './probeLabels';
 
 /** Each agent's product mark, for badges, segments and labels. */
 export const AGENT_ICONS: Record<AgentId, IconName> = {
@@ -27,19 +34,6 @@ export const AGENT_ICONS: Record<AgentId, IconName> = {
   codex: 'codex',
   antigravity: 'antigravity',
 };
-
-export interface EnvInfo {
-  id: EnvId;
-  label: string;
-  icon: IconName;
-}
-export const ENVIRONMENTS: readonly EnvInfo[] = [
-  { id: 'local', label: 'Lokal', icon: 'monitor' },
-  { id: 'docker', label: 'Docker', icon: 'docker' },
-  { id: 'wsl', label: 'WSL', icon: 'terminal' },
-];
-export const envInfo = (env: EnvId): EnvInfo =>
-  ENVIRONMENTS.find((item) => item.id === env) ?? ENVIRONMENTS[0]!;
 
 /** Tooltip of the reserved environment (WSL only). */
 export const SOON = 'Bald verfügbar';
@@ -90,10 +84,13 @@ export function envStatus(
   return snapshot.environments.find((status) => status.env === env);
 }
 
-/** A local start through an npm `.cmd` shim, which cmd.exe re-parses. */
+/**
+ * A start through an npm `.cmd` shim, which cmd.exe re-parses: local, or
+ * Cloud, which runs the host CLI.
+ */
 export function shimStart(snapshot: Snapshot, agent: AgentId, env: EnvId) {
   const path = agentStatus(snapshot, agent, 'local')?.path ?? '';
-  return env === 'local' && /\.cmd$/i.test(path);
+  return (env === 'local' || env === 'cloud') && /\.cmd$/i.test(path);
 }
 
 /** The next permission in the cycle ask → auto → bypass → ask. */
@@ -240,68 +237,6 @@ export function sentOptions(
     : { ...options, effort: 'default' };
 }
 
-/** `C:\a\b\` → `C:\a\b`; a drive root keeps its backslash. */
-function trimSeparators(path: string) {
-  const trimmed = path.trim().replace(/[\\/]+$/, '');
-  return /^[A-Za-z]:$/.test(trimmed) ? `${trimmed}\\` : trimmed;
-}
-
-/** The last segment of a Windows path: `C:\Users\demo\app` → `app`. */
-export function folderName(path: string) {
-  const trimmed = trimSeparators(path);
-  if (/^[A-Za-z]:\\$/.test(trimmed)) return trimmed;
-  return trimmed.split(/[\\/]/).at(-1) || trimmed;
-}
-
-/** Everything before the last segment: `C:\Users\demo\app` → `C:\Users\demo`. */
-export function parentPath(path: string) {
-  const trimmed = trimSeparators(path);
-  const cut = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
-  if (cut < 0 || /^[A-Za-z]:\\$/.test(trimmed)) return '';
-  const parent = trimmed.slice(0, cut);
-  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
-}
-
-/** `27.5.1` → `27.5`; other shapes stay as they are. */
-export function shortVersion(version: string | undefined) {
-  if (!version) return '';
-  return /^(\d+\.\d+)\.\d+/.exec(version)?.[1] ?? version;
-}
-
-/** German state words for tooltips and status lines. */
-export const STATE_LABELS: Record<ProbeState, string> = {
-  ready: 'bereit',
-  missing: 'nicht installiert',
-  stopped: 'nicht erreichbar',
-  unavailable: 'nicht verfügbar',
-  unknown: 'wird erkannt',
-};
-
-/** The Docker line of the footer and the settings. */
-export function dockerLine(status: EnvStatus | undefined): {
-  text: string;
-  state: ProbeState;
-} {
-  const state = status?.state ?? 'unknown';
-  switch (state) {
-    case 'ready': {
-      const version = shortVersion(status?.version);
-      return {
-        text: version ? `Docker ${version} · bereit` : 'Docker bereit',
-        state,
-      };
-    }
-    case 'missing':
-      return { text: 'Docker fehlt', state };
-    case 'stopped':
-      return { text: 'Docker nicht erreichbar', state };
-    case 'unavailable':
-      return { text: 'Docker nicht verfügbar', state };
-    default:
-      return { text: 'Docker wird erkannt …', state };
-  }
-}
-
 /** Whether a start can run now, and what the primary action becomes. */
 export type StartState =
   | { kind: 'ready' }
@@ -319,7 +254,8 @@ const DOWN: ReadonlySet<ProbeState> = new Set([
 /**
  * Only WSL is „bald“. A Docker that is down or unusable (e.g. Windows
  * containers) stays selectable and names its probe's reason; a local CLI that
- * is missing or cannot start offers the install.
+ * is missing or cannot start offers the install — also under Cloud, which
+ * starts through the local CLI.
  */
 export function startState(
   snapshot: Snapshot,
@@ -334,7 +270,7 @@ export function startState(
       kind: 'blocked',
       reason: `${label} läuft nicht in ${envInfo(target.env).label}`,
     };
-  if (target.env === 'local') {
+  if (target.env === 'local' || target.env === 'cloud') {
     const local = agentStatus(snapshot, target.agent, 'local')?.state;
     if (local === 'missing' || local === 'unavailable')
       return { kind: 'install' };

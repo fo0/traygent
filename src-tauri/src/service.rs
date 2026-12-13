@@ -4,8 +4,8 @@
 use crate::detect::Detection;
 use crate::launch;
 use crate::models::{
-    AgentId, AgentStatus, AgentUpdateStatus, AppSettings, EnvId, EnvStatus, GithubState,
-    LaunchOptions, LaunchRequest, PerAgent, ProbeState, RecentSession, Snapshot,
+    AgentId, AgentStatus, AgentUpdateStatus, AppSettings, CloudStart, EnvId, EnvStatus,
+    GithubState, LaunchOptions, LaunchRequest, PerAgent, ProbeState, RecentSession, Snapshot,
 };
 use crate::store::{self, Persisted};
 use crate::{catalog, ports, recents, settings};
@@ -13,10 +13,12 @@ use chrono::{DateTime, Utc};
 use std::path::PathBuf;
 
 mod agent_updates;
+mod cloud;
 mod github;
 mod launch_prep;
 mod profiles;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
+pub use cloud::OriginRead;
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};
@@ -272,10 +274,17 @@ impl Service {
             .as_ref()
             .map(crate::repo::validate)
             .transpose()?;
+        // A cloud row's prompt and environment id are checked like a start's.
+        if recent.env == EnvId::Cloud {
+            let inputs = launch::cloud::normalized(recent.agent, recent.cloud.as_ref());
+            launch::cloud::validate(recent.agent, &inputs)?;
+        }
         let mut list = self.state.recents.clone();
         let profile = recents::stored_profile(recent.agent, recent.env, recent.profile.as_deref());
         let docker_socket = recents::stored_socket(recent.env, recent.docker_socket);
+        let cloud = recents::stored_cloud(recent.agent, recent.env, recent.cloud.as_ref());
         let recent = RecentSession {
+            cloud,
             folder,
             repo,
             options,
@@ -294,7 +303,9 @@ impl Service {
     /// (the profile none for „Standard“ and for unsupported agents, the socket false outside
     /// Docker); the entry keeps its place, start time and count. When switching agent or
     /// environment changes `id`, any other existing entry with that target id is dropped so
-    /// `(folder, agent, env)` stays unique.
+    /// `(folder, agent, env)` stays unique. `cloud` replaces a cloud row's prompt and
+    /// environment (absent: the row keeps its own); no edit moves a row into or out of Cloud
+    /// ([`cloud::edited`]).
     #[allow(clippy::too_many_arguments)]
     pub fn update_recent(
         &mut self,
@@ -306,6 +317,7 @@ impl Service {
         profile: Option<String>,
         keep_agent_model: bool,
         docker_socket: bool,
+        cloud: Option<CloudStart>,
     ) -> Result<Snapshot, String> {
         let mut list = self.state.recents.clone();
         let index = list
@@ -321,6 +333,7 @@ impl Service {
                 agent.label()
             ));
         }
+        let cloud = cloud::edited(&list[index], agent, env, cloud)?;
         let options = settings::normalize_options(options);
         settings::validate_options(agent, &options)?;
         let ports = ports::normalize_ports(&ports)?;
@@ -339,6 +352,7 @@ impl Service {
             recent.profile = profile;
             recent.keep_agent_model = keep_agent_model;
             recent.docker_socket = recents::stored_socket(env, docker_socket);
+            recent.cloud = cloud;
         }
         if new_id != id {
             let mut pos = 0;

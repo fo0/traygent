@@ -87,6 +87,7 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
     profile: null,
     keepAgentModel: false,
     dockerSocket: false,
+    cloud: null,
   },
   pick_folder: { initial: null },
   install_agent: { agent: 'claude' as AgentId },

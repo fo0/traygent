@@ -21,6 +21,7 @@ const SETTING_TABS = {
   profiles: 'agents',
   agentProfile: 'agents',
   profileShare: 'agents',
+  codexCloud: 'agents',
   defaultAgent: 'environment',
   defaultEnv: 'environment',
   environments: 'environment',

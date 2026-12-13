@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startState } from './agents';
+import { codexCloudProblem, emptyCodexCloud } from './codexCloud';
 import { Composer } from './composerState.svelte';
 import { DEMO_CATALOG } from './demoData';
 import { envsProblem } from './environments';
@@ -19,7 +20,9 @@ const fixture: Record<string, unknown> = JSON.parse(
 );
 
 const AGENTS = ['claude', 'opencode', 'codex', 'antigravity'];
-const ENVS = ['local', 'docker', 'wsl'];
+const ENVS = ['local', 'docker', 'wsl', 'cloud'];
+/** A fresh install offers every environment but Cloud (ADR-0018). */
+const DEFAULT_ENVS = ['local', 'docker', 'wsl'];
 const PERMISSIONS = ['ask', 'auto', 'bypass'];
 const SESSIONS = ['new', 'continue', 'resume'];
 const STATES = ['ready', 'missing', 'stopped', 'unavailable', 'unknown'];
@@ -99,6 +102,7 @@ describe('golden snapshot fixture', () => {
           'quotaRefreshMinutes',
           'quotaProfiles',
           'github',
+          'codexCloud',
           'agentUpdates',
           'profiles',
           'agentProfile',
@@ -139,9 +143,18 @@ describe('golden snapshot fixture', () => {
     expect(settings.github.cloneRoot).toBeTypeOf('string');
     expect(AGENTS).toContain(settings.defaultAgent);
     expect(ENVS).toContain(settings.defaultEnv);
-    // Every environment, in order: a fresh install offers what it always did.
-    expect(settings.environments).toEqual(ENVS);
+    // In order, without Cloud: a fresh install offers what it always did.
+    expect(settings.environments).toEqual(DEFAULT_ENVS);
+    expect(settings.defaultEnv).not.toBe('cloud');
     expect(envsProblem(settings), 'environments').toBe('');
+    // No Codex Cloud environment is saved; „Standard“ is the default.
+    expectShape(
+      settings.codexCloud,
+      { required: ['environments', 'defaultEnvironment'] },
+      'codexCloud',
+    );
+    expect(settings.codexCloud).toEqual(emptyCodexCloud());
+    expect(codexCloudProblem(settings.codexCloud), 'codexCloud').toBe('');
     expect(TERMINALS).toContain(settings.terminal);
     // A fresh install opens a window per session, as before.
     expect(settings.sharedWindow).toBe(false);
@@ -211,7 +224,15 @@ describe('golden snapshot fixture', () => {
         );
       expect(entry.sessions).toContain('new');
       for (const mode of entry.sessions) expect(SESSIONS).toContain(mode);
-      for (const env of entry.environments) expect(ENVS).toContain(env);
+      // Cloud for every agent whose CLI has a cloud start, as in the demo.
+      expect(entry.environments, `${entry.id}: environments`).toEqual(
+        entry.id === 'opencode'
+          ? ['local', 'docker']
+          : ['local', 'docker', 'cloud'],
+      );
+      expect(
+        DEMO_CATALOG.find((demo) => demo.id === entry.id)?.environments,
+      ).toEqual(entry.environments);
       expectShape(
         entry.install,
         { required: ['command', 'docsUrl'], optional: ['update', 'requires'] },
@@ -263,7 +284,8 @@ describe('golden snapshot fixture', () => {
     expect(pairs).toEqual(
       AGENTS.flatMap((agent) => [`${agent}:docker`, `${agent}:local`]).sort(),
     );
-    expect(snapshot.environments.map((env) => env.env)).toEqual(ENVS);
+    // Cloud has no probe of its own: its readiness is the local CLI's.
+    expect(snapshot.environments.map((env) => env.env)).toEqual(DEFAULT_ENVS);
     for (const env of snapshot.environments) {
       expectShape(
         env,

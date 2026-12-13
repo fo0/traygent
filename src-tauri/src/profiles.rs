@@ -199,9 +199,14 @@ pub fn recipe(agent: AgentId) -> Option<&'static Recipe> {
     }
 }
 
-/// Environments that can start or restore this agent with an account profile.
+/// Environments that can start or restore this agent with an account profile. A cloud start
+/// sends none (ADR-0018).
 pub fn supported(agent: AgentId, env: EnvId) -> bool {
-    env != EnvId::Wsl && recipe(agent).is_some()
+    let profiles = match env {
+        EnvId::Local | EnvId::Docker => true,
+        EnvId::Wsl | EnvId::Cloud => false,
+    };
+    profiles && recipe(agent).is_some()
 }
 
 /// `^[a-z0-9][a-z0-9-]{0,23}$` and not `default`: safe as part of a directory name.

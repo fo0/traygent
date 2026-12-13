@@ -15,7 +15,7 @@ fn enums_serialize_to_the_exact_ts_unions() {
     let agents: Vec<_> = AgentId::ALL.into_iter().map(text).collect();
     assert_eq!(agents, ["claude", "opencode", "codex", "antigravity"]);
     let envs: Vec<_> = EnvId::ALL.into_iter().map(text).collect();
-    assert_eq!(envs, ["local", "docker", "wsl"]);
+    assert_eq!(envs, ["local", "docker", "wsl", "cloud"]);
     let permissions = [PermissionId::Ask, PermissionId::Auto, PermissionId::Bypass].map(text);
     assert_eq!(permissions, ["ask", "auto", "bypass"]);
     let sessions = [SessionMode::New, SessionMode::Continue, SessionMode::Resume].map(text);
@@ -151,6 +151,7 @@ fn struct_fields_are_camel_case() {
         docker_socket: false,
         last_started_at: "2026-11-03T09:00:00Z".into(),
         starts: 2,
+        cloud: None,
     };
     let value = serde_json::to_value(&recent).unwrap();
     assert_eq!(value["lastStartedAt"], "2026-11-03T09:00:00Z");
@@ -513,3 +514,5 @@ fn the_docker_socket_is_camel_case_absent_when_off_and_off_by_default() {
     .unwrap();
     assert!(request.docker_socket);
 }
+
+mod cloud;

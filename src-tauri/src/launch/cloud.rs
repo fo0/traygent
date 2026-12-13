@@ -1,0 +1,205 @@
+//! The cloud start (docs/adr/0018 → Launch, docs/SPEC.md → Cloud sessions): the agent's own
+//! cloud argv and the rules its inputs must keep. The plan around it is a local start's.
+//!
+//! Rust is the authority: [`argv`] validates the prompt and the environment id on every
+//! start — composer, ▶ and „Bearbeiten …“ alike. No permission, sandbox, effort, extra
+//! argument or profile is ever part of a cloud argv; the prompt, when sent, is its last
+//! element, with no `--` before it (unconfirmed for every CLI).
+use crate::models::{AgentId, CloudStart, EnvId, LaunchOptions, LaunchRequest, SessionMode};
+use crate::settings;
+
+pub const MAX_PROMPT_CHARS: usize = 2000;
+/// Claude Code creates the session from its prompt; without one there is nothing to start.
+const PROMPT_MISSING: &str = "Prompt fehlt";
+pub const NEEDS_LOCAL_FOLDER: &str = "Cloud braucht einen lokalen Ordner.";
+pub const NEEDS_GITHUB_REPO: &str = "Cloud braucht ein GitHub-Repository.";
+const PROMPT_TOO_LONG: &str = "Der Prompt ist zu lang (höchstens 2000 Zeichen).";
+const PROMPT_CONTROL: &str = "Der Prompt darf keine Zeilenumbrüche oder Steuerzeichen enthalten.";
+const PROMPT_FORMAT: &str = "Der Prompt darf keine unsichtbaren Formatzeichen enthalten.";
+const PROMPT_QUOTES: &str = "Der Prompt darf keine doppelten Anführungszeichen enthalten.";
+const PROMPT_LEADING_DASH: &str = "Der Prompt darf nicht mit „-“ beginnen.";
+const PROMPT_TRAILING_BACKSLASH: &str = "Der Prompt darf nicht mit „\\“ enden.";
+const INVALID_ENVIRONMENT: &str = "Die ID des Cloud-Environments ist ungültig.";
+/// Line and paragraph separator: no control characters (`Zl`, `Zp`), yet line breaks to
+/// PowerShell, so they fall under the control-character rule.
+const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
+/// `-` and the hyphen, non-breaking hyphen and minus sign a best-fit code page or a CLI's
+/// own parsing may read as one: none may start a prompt.
+const LEADING_DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2212}'];
+
+/// Whether the agent's cloud start takes a prompt: required for Claude Code, optional for
+/// Codex, none for Antigravity (`agy --remote-agent` is not known to take one).
+fn takes_prompt(agent: AgentId) -> bool {
+    matches!(agent, AgentId::Claude | AgentId::Codex)
+}
+
+/// A CLI that creates the cloud session and returns (Claude Code) keeps its terminal open,
+/// so what it printed stays readable; an interactive one follows the closing rule.
+pub fn returns(agent: AgentId) -> bool {
+    agent == AgentId::Claude
+}
+
+/// The inputs as a start sends and a row keeps them: the prompt trimmed and only for an
+/// agent that takes one, the environment trimmed, `None` when empty and only for Codex.
+pub fn normalized(agent: AgentId, cloud: Option<&CloudStart>) -> CloudStart {
+    let prompt = cloud
+        .filter(|_| takes_prompt(agent))
+        .map(|cloud| cloud.prompt.trim().to_string())
+        .unwrap_or_default();
+    let environment = cloud
+        .filter(|_| agent == AgentId::Codex)
+        .and_then(|cloud| cloud.environment.as_deref())
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string);
+    CloudStart {
+        prompt,
+        environment,
+    }
+}
+
+/// What a request keeps of its cloud inputs: [`normalized`] under Cloud, none elsewhere.
+pub fn request_inputs(request: &LaunchRequest) -> Option<CloudStart> {
+    (request.env == EnvId::Cloud).then(|| normalized(request.agent, request.cloud.as_ref()))
+}
+
+/// A prompt, already trimmed; `''` is none and passes. It becomes one single-quoted argv
+/// literal: no control character or [`LINE_BREAKS`], no `"` (ADR-0003) and none of the other
+/// [`settings::DOUBLE_QUOTES`], nothing that reads as a flag ([`LEADING_DASHES`]), and no
+/// trailing `\`, which PowerShell 5.1 does not double before the closing quote of a native
+/// argument.
+pub fn validate_prompt(prompt: &str) -> Result<(), String> {
+    if prompt.chars().count() > MAX_PROMPT_CHARS {
+        return Err(PROMPT_TOO_LONG.into());
+    }
+    if prompt
+        .chars()
+        .any(|c| c.is_control() || LINE_BREAKS.contains(&c))
+    {
+        return Err(PROMPT_CONTROL.into());
+    }
+    if prompt.chars().any(settings::profiles::is_format) {
+        return Err(PROMPT_FORMAT.into());
+    }
+    if prompt.contains(settings::DOUBLE_QUOTES) {
+        return Err(PROMPT_QUOTES.into());
+    }
+    if prompt.starts_with(LEADING_DASHES) {
+        return Err(PROMPT_LEADING_DASH.into());
+    }
+    if prompt.ends_with('\\') {
+        return Err(PROMPT_TRAILING_BACKSLASH.into());
+    }
+    Ok(())
+}
+
+/// The [`normalized`] inputs of `agent` checked: the prompt's rules, a prompt at all for
+/// Claude Code, the environment id's format (the saved list is a naming aid, not a ban).
+pub fn validate(agent: AgentId, cloud: &CloudStart) -> Result<(), String> {
+    validate_prompt(&cloud.prompt)?;
+    if agent == AgentId::Claude && cloud.prompt.is_empty() {
+        return Err(PROMPT_MISSING.into());
+    }
+    match &cloud.environment {
+        Some(id) if !settings::codex_cloud::is_valid_id(id) => Err(INVALID_ENVIRONMENT.into()),
+        _ => Ok(()),
+    }
+}
+
+/// A cloud argv and whether its last element is the prompt.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Argv {
+    pub args: Vec<String>,
+    pub prompt: bool,
+}
+
+impl Argv {
+    fn of(args: &[&str]) -> Self {
+        Self {
+            args: args.iter().map(|arg| arg.to_string()).collect(),
+            prompt: false,
+        }
+    }
+
+    /// The npm-shim rule over the whole argv (cmd.exe re-parses what a `.cmd` shim
+    /// forwards), with a line that names the prompt when the prompt is what breaks it.
+    pub fn check_shim(&self, agent: AgentId) -> Result<(), String> {
+        let prompt = self.args.last().filter(|_| self.prompt);
+        if prompt.is_some_and(|prompt| settings::is_shim_unsafe(prompt)) {
+            return Err(format!(
+                "Der Prompt für {} darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
+                agent.label()
+            ));
+        }
+        settings::check_shim_args(agent, &self.args)
+    }
+}
+
+/// The agent's cloud argv for this session mode, its inputs validated first — also those a
+/// resume does not send, so a stored row with a broken prompt or id never starts.
+///
+/// - Claude Code: `--cloud <prompt>`; „Neu“ only.
+/// - Codex: `--cloud [--env <id>] [-m <slug>] [<prompt>]`; „Fortsetzen“ is
+///   `resume --last --cloud`, „Auswahl“ `resume --cloud`, both without `--env`, `-m` and
+///   prompt (the CLI rejects them on a resume).
+/// - Antigravity: `--remote-agent`, with `-c` for „Fortsetzen“.
+pub fn argv(
+    agent: AgentId,
+    options: &LaunchOptions,
+    session: SessionMode,
+    cloud: Option<&CloudStart>,
+) -> Result<Argv, String> {
+    let label = agent.label();
+    let cloud = normalized(agent, cloud);
+    validate(agent, &cloud)?;
+    let unsupported = || format!("{label} unterstützt diesen Session-Modus nicht.");
+    match (agent, session) {
+        (AgentId::Claude, SessionMode::New) => Ok(Argv {
+            args: vec!["--cloud".into(), cloud.prompt],
+            prompt: true,
+        }),
+        (AgentId::Codex, SessionMode::New) => {
+            let mut args = vec!["--cloud".to_string()];
+            if let Some(id) = cloud.environment {
+                args.extend(["--env".into(), id]);
+            }
+            if options.model != "default" {
+                args.extend(["-m".into(), options.model.clone()]);
+            }
+            let prompt = !cloud.prompt.is_empty();
+            if prompt {
+                args.push(cloud.prompt);
+            }
+            Ok(Argv { args, prompt })
+        }
+        (AgentId::Codex, SessionMode::Continue) => Ok(Argv::of(&["resume", "--last", "--cloud"])),
+        (AgentId::Codex, SessionMode::Resume) => Ok(Argv::of(&["resume", "--cloud"])),
+        (AgentId::Antigravity, SessionMode::New) => Ok(Argv::of(&["--remote-agent"])),
+        (AgentId::Antigravity, SessionMode::Continue) => Ok(Argv::of(&["--remote-agent", "-c"])),
+        (AgentId::Claude | AgentId::Antigravity, _) => Err(unsupported()),
+        (AgentId::Opencode, _) => Err(format!("{label} kann in dieser Umgebung nicht starten.")),
+    }
+}
+
+/// The cloud argv of a request about to start in `folder` (normalized). A cloud session
+/// runs for a GitHub repository in a local clone: a request without a validated `repo` —
+/// the caller sets it from the folder's `origin` for a plain folder
+/// ([`crate::repo::origin`]) — and a network path are refused.
+pub fn checked(
+    request: &LaunchRequest,
+    folder: &str,
+    options: &LaunchOptions,
+) -> Result<Argv, String> {
+    if super::is_network_path(folder) {
+        return Err(NEEDS_LOCAL_FOLDER.into());
+    }
+    if request.repo.is_none() {
+        return Err(NEEDS_GITHUB_REPO.into());
+    }
+    argv(
+        request.agent,
+        options,
+        request.session,
+        request.cloud.as_ref(),
+    )
+}

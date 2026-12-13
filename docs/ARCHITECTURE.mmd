@@ -31,6 +31,7 @@ flowchart TD
         DesktopStartup["desktop_startup.rs Run value adapter"]
         DesktopUpdates["desktop_updates.rs update commands"]
         DesktopLog["desktop_log.rs open_log_folder, tray Log-Ordner öffnen"]
+        DesktopCloud("desktop_cloud.rs codex_cloud_environments")
         TrayPopup["tray_popup.rs and windows.rs Win32"]
         Plugins["plugins: single-instance, dialog, opener, updater"]
     end
@@ -38,20 +39,23 @@ flowchart TD
     subgraph Core["Rust Core (traygent_core)"]
         ServiceRs["service.rs Service: settings, recents, detection, snapshot"]
         LaunchPrepRs["service/launch_prep.rs resolve, repo folder, clone or reuse"]
+        ServiceCloudRs["service/cloud.rs origin read to run, cloud row edits"]
         ServiceGithubRs["service/github.rs account and listing commits"]
         ServiceProfilesRs["service/profiles.rs statuses, sync before a local start, background sync due"]
         ProfilesRs["profiles.rs and profiles/* recipe, Homes, links, three-way merge, file sync, status, hidden sign-in, status watch"]
         AgentUpdatesRs["agent_updates.rs in-use check, update commands, schedule rule"]
         RepoRs["repo.rs classification, clone folder and URL"]
+        OriginRs["repo/origin.rs one git config read of a cloud folder's origin"]
+        CloudEnvsRs["cloud_envs.rs and cloud_envs/* gate, pages, http, log"]
         GithubRs["github.rs and github/* api, http, gh, discover, process, vault, secret"]
         StoreRs["store.rs versioned state.json"]
-        SettingsRs["settings.rs, settings/profiles.rs, settings/share.rs defaults and validation"]
+        SettingsRs["settings.rs, settings/profiles.rs, settings/share.rs, settings/codex_cloud.rs defaults and validation"]
         RecentsRs["recents.rs recent sessions"]
         CatalogRs["catalog.rs agent catalog"]
         DetectRs["detect.rs, host.rs, runner.rs CLI and Docker probes"]
-        LaunchRs["launch.rs, agents.rs, docker.rs, quote.rs argv builder"]
+        LaunchRs["launch.rs, agents.rs, docker.rs, cloud.rs, quote.rs argv builder"]
         SpawnRs["spawn.rs detached process"]
-        ModelsRs["models.rs, models/github.rs, models/profiles.rs IPC model"]
+        ModelsRs["models.rs, models/github.rs, models/profiles.rs, models/settings.rs, models/cloud.rs IPC model"]
         StartupRs["startup.rs login-startup rules"]
         PopupRs["popup.rs popup geometry and dismissal"]
         UpdatesRs["updates.rs and installer.rs, feature updates"]
@@ -71,6 +75,7 @@ flowchart TD
         GithubApi(["api.github.com /user, /user/repos with the user's token"])
         Git(["git.exe clone from github.com, user's Git credentials"])
         GhCli(["gh.exe sign-ins, token read on consent"])
+        CodexCloud(["codex-cloud-backend.chatgpt.com environment-configs, on click"])
         Vault[("OS credential vault keyring, traygent / github-id")]
         ConfigDirs[("USERPROFILE .claude and .claude-id, junctions, merge bases, backups")]
     end
@@ -121,6 +126,12 @@ flowchart TD
     DesktopRs --> DesktopStartup
     DesktopRs --> DesktopUpdates
     DesktopRs --> DesktopLog
+    DesktopRs --> DesktopCloud
+    IpcTs -- "Tauri IPC, camelCase JSON" --> DesktopCloud
+    DesktopCloud -- "worker, no lock" --> CloudEnvsRs
+    CloudEnvsRs -- "Codex CLI sign-in, pinned host" --> CodexCloud
+    DesktopAgents -- "cloud origin read, no lock" --> OriginRs
+    OriginRs --> Git
     DesktopLog --> AppLogRs
     ServiceRs --> AppLogRs
     AppLogRs --> LogFile
@@ -136,6 +147,8 @@ flowchart TD
     ServiceRs --> RecentsRs
     ServiceRs --> CatalogRs
     ServiceRs --> LaunchPrepRs
+    ServiceRs --> ServiceCloudRs
+    ServiceCloudRs --> OriginRs
     ServiceRs --> ServiceGithubRs
     ServiceRs --> ServiceProfilesRs
     ServiceProfilesRs --> ProfilesRs

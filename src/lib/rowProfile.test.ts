@@ -67,6 +67,7 @@ describe('the row profile switch', () => {
       'team',
       false,
       false,
+      undefined,
     ]);
     const after = await bridge.updateRecent(docker.id, ...edit);
     const switched = find(after.recents, 'kunden-portal');

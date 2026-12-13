@@ -48,15 +48,42 @@ fn wsl_cannot_be_the_default_environment() {
     );
 }
 
+/// Cloud is off until the user ticks it (ADR-0018).
 #[test]
-fn every_environment_is_offered_by_default() {
-    assert_eq!(AppSettings::default().environments, EnvId::ALL.to_vec());
+fn every_environment_but_cloud_is_offered_by_default() {
+    let defaults = AppSettings::default().environments;
+    assert_eq!(defaults, [EnvId::Local, EnvId::Docker, EnvId::Wsl]);
+    assert_eq!(defaults, DEFAULT_ENVIRONMENTS);
+}
+
+#[test]
+fn cloud_cannot_be_the_default_environment() {
+    let settings = AppSettings {
+        environments: EnvId::ALL.to_vec(),
+        default_env: EnvId::Cloud,
+        ..AppSettings::default()
+    };
+    assert_eq!(
+        validate(&settings),
+        Err("Cloud kann nicht die Standard-Umgebung sein.".into())
+    );
+    let shown = AppSettings {
+        environments: EnvId::ALL.to_vec(),
+        ..AppSettings::default()
+    };
+    assert_eq!(validate(&shown), Ok(()));
 }
 
 #[test]
 fn environments_normalize_to_each_once_in_canonical_order() {
     let settings = AppSettings {
-        environments: vec![EnvId::Wsl, EnvId::Docker, EnvId::Wsl, EnvId::Local],
+        environments: vec![
+            EnvId::Cloud,
+            EnvId::Wsl,
+            EnvId::Docker,
+            EnvId::Wsl,
+            EnvId::Local,
+        ],
         ..AppSettings::default()
     };
     assert_eq!(normalize(settings).environments, EnvId::ALL.to_vec());
@@ -86,17 +113,35 @@ fn environments_keep_one_that_starts_and_the_default() {
         Err("Die Standard-Umgebung ist deaktiviert.".into())
     );
     assert_eq!(validate(&with(vec![EnvId::Docker], EnvId::Docker)), Ok(()));
+    // Cloud does not count toward „one must stay on“: Lokal or Docker must stay.
+    for list in [vec![EnvId::Cloud], vec![EnvId::Wsl, EnvId::Cloud]] {
+        assert_eq!(
+            validate(&with(list, EnvId::Local)),
+            Err("Mindestens eine Umgebung muss aktiv sein.".into())
+        );
+    }
+    assert_eq!(
+        validate(&with(vec![EnvId::Docker, EnvId::Cloud], EnvId::Docker)),
+        Ok(())
+    );
 }
 
-/// A hand-edited list: no usable environment → all of them; a hidden default → the first shown.
+/// A hand-edited list: neither Lokal nor Docker → the default list; a hidden default, or
+/// Cloud as the default → the first shown of Lokal and Docker.
 #[test]
 fn sanitize_repairs_the_environments_and_their_default() {
-    for broken in [Vec::new(), vec![EnvId::Wsl]] {
+    let broken = [
+        Vec::new(),
+        vec![EnvId::Wsl],
+        vec![EnvId::Cloud],
+        vec![EnvId::Wsl, EnvId::Cloud],
+    ];
+    for broken in broken {
         let clean = sanitize(AppSettings {
             environments: broken,
             ..AppSettings::default()
         });
-        assert_eq!(clean.environments, EnvId::ALL.to_vec());
+        assert_eq!(clean.environments, DEFAULT_ENVIRONMENTS);
         assert_eq!(clean.default_env, EnvId::Local);
     }
     let clean = sanitize(AppSettings {
@@ -105,6 +150,14 @@ fn sanitize_repairs_the_environments_and_their_default() {
         ..AppSettings::default()
     });
     assert_eq!(clean.environments, [EnvId::Docker, EnvId::Wsl]);
+    assert_eq!(clean.default_env, EnvId::Docker);
+    assert_eq!(validate(&clean), Ok(()));
+    let clean = sanitize(AppSettings {
+        environments: vec![EnvId::Cloud, EnvId::Docker],
+        default_env: EnvId::Cloud,
+        ..AppSettings::default()
+    });
+    assert_eq!(clean.environments, [EnvId::Docker, EnvId::Cloud]);
     assert_eq!(clean.default_env, EnvId::Docker);
     assert_eq!(validate(&clean), Ok(()));
 }

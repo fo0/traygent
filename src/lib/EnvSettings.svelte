@@ -3,7 +3,7 @@
   import Segmented, { type Segment } from './Segmented.svelte';
   import Icon from './Icon.svelte';
   import { AGENT_ICONS, ENVIRONMENTS, SOON } from './agents';
-  import { NO_ENVIRONMENT, lastEnv } from './environments';
+  import { CLOUD_DEFAULT, NO_ENVIRONMENT, lastEnv } from './environments';
   import { NO_AGENT, lastAgent } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, EnvId, Snapshot, TerminalId } from './types';
@@ -22,8 +22,14 @@
         id: env.id,
         label: env.label,
         icon: env.icon,
-        disabled: env.id === 'wsl',
-        hint: env.id === 'wsl' ? SOON : undefined,
+        // Neither can be the default: WSL is not available, Cloud never is.
+        disabled: env.id === 'wsl' || env.id === 'cloud',
+        hint:
+          env.id === 'wsl'
+            ? SOON
+            : env.id === 'cloud'
+              ? CLOUD_DEFAULT
+              : undefined,
       }),
     ),
   );

@@ -83,6 +83,7 @@ fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         ports: Vec::new(),
+        cloud: None,
     }
 }
 
@@ -486,6 +487,8 @@ fn nonces_are_six_hex_digits() {
     assert_eq!(nonce.len(), 6);
     assert!(nonce.chars().all(|c| c.is_ascii_hexdigit()));
 }
+
+mod cloud;
 
 mod docker_socket;
 

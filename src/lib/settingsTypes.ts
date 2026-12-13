@@ -3,6 +3,7 @@
  * `state.json`, edited in the Settings dialog), its parts and the Docker port
  * presets. Re-exported by `types.ts`; Rust mirrors it in src-tauri/src/models.rs.
  */
+import type { CodexCloudSettings } from './cloudTypes';
 import type { AgentProfile, ProfileShare } from './profileTypes';
 import type { QuotaMetric } from './quotaTypes';
 import type { AgentId, EnvId, LaunchOptions, TerminalId } from './types';
@@ -44,12 +45,13 @@ export interface GithubSettings {
 
 export interface AppSettings {
   defaultAgent: AgentId;
-  /** Always one of `environments`, never `wsl`. */
+  /** Always one of `environments`, never `wsl` or `cloud`. */
   defaultEnv: EnvId;
   /**
-   * The environments the composer offers, in `local` · `docker` · `wsl`
-   * order; at least one of them starts sessions (Lokal or Docker). A display
-   * preference: recents keep their environment and restart unchanged.
+   * The environments the composer offers, in `local` · `docker` · `wsl` ·
+   * `cloud` order; at least one of them is Lokal or Docker, `cloud` is off
+   * by default. A display preference: recents keep their environment and
+   * restart unchanged.
    */
   environments: EnvId[];
   /**
@@ -84,6 +86,8 @@ export interface AppSettings {
   quotaProfiles?: Partial<Record<AgentId, string[]>>;
   docker: DockerSettings;
   github: GithubSettings;
+  /** The saved Codex Cloud environments and their default; empty by default. */
+  codexCloud: CodexCloudSettings;
   /** Update the local agent CLIs every 4 hours while no session uses them. */
   agentUpdates: boolean;
   /** Extra profiles per agent; `[]` for an agent without `profiles`. */

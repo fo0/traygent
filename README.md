@@ -39,7 +39,7 @@ Every start lands in **Workspaces**, so the next one is a single click.
 | ⚡ **One-click starts**               | Agent, folder, environment, Enter. Model, effort and permission default to your settings; the session mode starts at **Neu**.                                                   |
 | **Subscription quotas**               | See the used quota and weekly reset beside the selected CLI, for up to three of its profiles. Opt-in per agent: off for Claude Code, Codex and Antigravity, on for OpenCode Go. |
 | 🕘 **Workspaces**                     | Up to 20 folder · agent · environment rows; a click restarts one as it was, or lets the agent keep its own model and effort.                                                    |
-| 🐳 **Local or Docker**                | Run the agent on the host or in a container with shared host sign-in for Claude Code and Codex, plus optional port publishing.                                                  |
+| 🐳 **Local, Docker or Cloud**         | Run the agent on the host, in a container (shared host sign-in for Claude Code and Codex, optional ports) or, opt-in, in the provider's cloud (not yet confirmed on Windows).   |
 | 🐙 **Start from a GitHub repository** | Paste a URL, type `owner/name` or search your repositories; Traygent clones it on first use and reuses the folder afterwards.                                                   |
 | 👥 **Several Claude accounts**        | One profile per sign-in; skills, plugins, settings, MCP servers and history stay the same in all of them, synced in the background every 15 minutes too.                        |
 | 🔍 **Detects what is installed**      | Agent CLIs, their versions and Docker are detected; a missing CLI offers its install command instead of a dead start.                                                           |
@@ -107,15 +107,15 @@ No environment variables or `.env` file are needed to build, run or test; option
 
 ## Documentation
 
-| Topic                                                                                           | For                                          |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| [User guide](docs/USAGE.md)                                                                     | every control, GitHub repositories, Docker   |
-| [Specification](docs/SPEC.md)                                                                   | product, IPC contract, launch rules          |
-| [Agent recipes](docs/AGENT_RECIPES.md)                                                          | per-agent flags, install paths, Docker setup |
-| [Architecture](docs/ARCHITECTURE.md) · [diagram](docs/ARCHITECTURE.mmd) · [decisions](docs/adr) | how it is built and why                      |
-| [Releases and updates](docs/RELEASES.md) · [verification](docs/VALIDATION.md)                   | shipping and testing                         |
-| [Windows autostart](docs/WINDOWS_AUTOSTART.md) · [popup](docs/WINDOWS_POPUP_VALIDATION.md)      | Windows integration details                  |
-| [Asset sources](docs/ASSETS.md)                                                                 | icon and image provenance                    |
+| Topic                                                                                           | For                                               |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| [User guide](docs/USAGE.md)                                                                     | every control, GitHub repositories, Docker, Cloud |
+| [Specification](docs/SPEC.md)                                                                   | product, IPC contract, launch rules               |
+| [Agent recipes](docs/AGENT_RECIPES.md)                                                          | per-agent flags, install paths, Docker setup      |
+| [Architecture](docs/ARCHITECTURE.md) · [diagram](docs/ARCHITECTURE.mmd) · [decisions](docs/adr) | how it is built and why                           |
+| [Releases and updates](docs/RELEASES.md) · [verification](docs/VALIDATION.md)                   | shipping and testing                              |
+| [Windows autostart](docs/WINDOWS_AUTOSTART.md) · [popup](docs/WINDOWS_POPUP_VALIDATION.md)      | Windows integration details                       |
+| [Asset sources](docs/ASSETS.md)                                                                 | icon and image provenance                         |
 
 ## License
 

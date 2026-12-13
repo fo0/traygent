@@ -6,6 +6,7 @@
   import OptionFields from './OptionFields.svelte';
   import PortPicker from './PortPicker.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
+  import RecentCloudFields from './RecentCloudFields.svelte';
   import Segmented from './Segmented.svelte';
   import {
     AGENT_ICONS,
@@ -16,6 +17,8 @@
     sentOptions,
     shimStart,
   } from './agents';
+  import type { RecentEdit } from './bridgeTypes';
+  import { cloudInputs, cloudOptions, cloudStartProblem } from './cloudStart';
   import { errorMessage } from './format';
   import { normalizePorts } from './ports';
   import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
@@ -43,8 +46,9 @@
 
   // „Bearbeiten …“ of a „Workspaces“ row: agent, environment, options, ports
   // and Docker socket (Docker), profile (when supported) and „Modell & Denken“
-  // mode its ▶ sends. Staged like the settings; „Speichern“ stores them without
-  // a start.
+  // mode its ▶ sends. A cloud row (ADR-0018) edits its prompt and, for Codex,
+  // environment and model instead, and never its environment. Staged like the
+  // settings; „Speichern“ stores them without a start.
   let {
     snapshot,
     recent,
@@ -58,15 +62,7 @@
     returnFocus?: () => HTMLElement | null | undefined;
     onOpenFolder: (path: string) => void;
     /** Rejects with the German message; the dialog then stays open. */
-    onSave: (
-      agent: AgentId,
-      env: EnvId,
-      options: LaunchOptions,
-      ports: string[],
-      profile: string | undefined,
-      keepAgentModel: boolean,
-      dockerSocket: boolean,
-    ) => Promise<void>;
+    onSave: (...edit: RecentEdit) => Promise<void>;
     onClose: () => void;
   } = $props();
 
@@ -77,6 +73,10 @@
   const entry = $derived(catalogEntry(snapshot, agent));
   const originalEntry = $derived(catalogEntry(snapshot, recent.agent));
   const docker = $derived(env === 'docker');
+  const cloud = $derived(env === 'cloud');
+  let prompt = $state(untrack(() => recent.cloud?.prompt ?? ''));
+  let cloudEnv = $state(untrack(() => recent.cloud?.environment ?? ''));
+  const codexCloud = $derived(cloud && agent === 'codex');
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
   let socket = $state(untrack(() => !!recent.dockerSocket));
@@ -149,17 +149,32 @@
   const portsProblem = $derived(
     launchPortsProblem({ env, ports: docker ? ports : [] }),
   );
-  const invalid = $derived(!!(model || args || effort || portsProblem));
+  const shimLabel = $derived(
+    shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
+  );
+  const sentCloud = $derived(
+    cloudInputs(agent, env, { prompt, environment: cloudEnv }),
+  );
+  /** As a cloud row's ▶ checks them; empty outside Cloud. */
+  const cloudProblem = $derived(
+    cloud ? cloudStartProblem(agent, sentCloud, options.model, shimLabel) : '',
+  );
+  const invalid = $derived(
+    cloud ? !!cloudProblem : !!(model || args || effort || portsProblem),
+  );
   /** What „Speichern“ would store, compared with what the row has. */
   const next = $derived({
     agent,
     env,
-    options: sentOptions(entry, options),
+    options: cloud
+      ? cloudOptions(agent, 'new', options)
+      : sentOptions(entry, options),
     ports: docker ? normalizePorts(ports) : [],
     profile:
       profiles.length && profile !== DEFAULT_PROFILE ? profile : undefined,
-    keepAgentModel,
+    keepAgentModel: keepAgentModel && !cloud,
     dockerSocket: docker && socket,
+    cloud: sentCloud,
   });
   const dirty = $derived(
     JSON.stringify(next) !==
@@ -171,6 +186,7 @@
         profile: recent.profile,
         keepAgentModel: !!recent.keepAgentModel,
         dockerSocket: !!recent.dockerSocket,
+        cloud: cloudInputs(recent.agent, recent.env, recent.cloud),
       }),
   );
   const blocked = $derived(!dirty || saving || invalid);
@@ -188,6 +204,7 @@
         next.profile,
         next.keepAgentModel,
         next.dockerSocket,
+        next.cloud && { ...next.cloud },
       );
       if (alive) onClose();
     } catch (cause) {
@@ -229,7 +246,8 @@
           prefix="recent"
           modelProblem={model}
           argsProblem={args}
-          modelOff={keepAgentModel ? 'Modell & Denken vom Agent' : ''}
+          modelOff={keepAgentModel && !cloud ? 'Modell & Denken vom Agent' : ''}
+          parts={cloud ? (codexCloud ? 'model' : 'none') : 'all'}
         >
           {#snippet lead()}
             <span class="field-label" aria-hidden="true">Ordner</span>
@@ -278,14 +296,27 @@
                 </Dropdown>
               </div>
             {/if}
-            <span class="field-label" aria-hidden="true">Modell & Denken</span>
-            <Segmented
-              name="recent-model-mode"
-              label="Modell & Denken"
-              items={MODEL_MODES}
-              value={mode}
-              onChange={(value) => (mode = value)}
-            />
+            {#if cloud}
+              <RecentCloudFields
+                {agent}
+                codexCloud={snapshot.settings.codexCloud}
+                bind:prompt
+                bind:environment={cloudEnv}
+                {shimLabel}
+                problem={cloudProblem === model ? '' : cloudProblem}
+              />
+            {:else}
+              <span class="field-label" aria-hidden="true">
+                Modell & Denken
+              </span>
+              <Segmented
+                name="recent-model-mode"
+                label="Modell & Denken"
+                items={MODEL_MODES}
+                value={mode}
+                onChange={(value) => (mode = value)}
+              />
+            {/if}
           {/snippet}
           {#if profiles.length}
             <label for="recent-profile">Profil</label>
@@ -328,7 +359,10 @@
         </label>
       {/if}
     </div>
-    {#if error || effort}<div class="dialog-alert danger" role="alert">
+    {#if error || (effort && !cloud)}<div
+        class="dialog-alert danger"
+        role="alert"
+      >
         {error || effort}
       </div>{/if}
     <div class="modal-actions">

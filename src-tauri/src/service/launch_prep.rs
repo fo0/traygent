@@ -11,7 +11,7 @@ use crate::models::{
 use crate::profiles::Homes;
 use crate::{repo, settings};
 
-const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
+pub(super) const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
 const NO_CLONE_ROOT: &str =
     "Kein Klon-Ordner verfügbar. Bitte in den Einstellungen unter GitHub einen Klon-Ordner wählen.";
 const CLONE_ROOT_FAILED: &str = "Der Klon-Ordner konnte nicht angelegt werden.";
@@ -33,9 +33,9 @@ pub struct Prepared {
 }
 
 /// Where a start runs: the folder, and the clone root when the folder must be cloned first.
-struct Target {
-    folder: String,
-    clone_root: Option<String>,
+pub(super) struct Target {
+    pub(super) folder: String,
+    pub(super) clone_root: Option<String>,
 }
 
 impl Service {
@@ -79,6 +79,7 @@ impl Service {
             options: settings::normalize_options(request.options.clone()),
             ports: launch::request_ports(request)?,
             docker_socket: request.docker_socket && request.env == EnvId::Docker,
+            cloud: launch::cloud::request_inputs(request),
             profile,
             ..request.clone()
         };
@@ -117,8 +118,9 @@ impl Service {
 
     /// The given folder while it exists, so a recent's clone stays in use after the clone
     /// root changed (#40); else `<clone root>\<owner>\<name>`, reused when it is a folder,
-    /// else cloned into.
-    fn repo_target(
+    /// else cloned into. A cloud start checks the folder's `origin` against `repo` whenever
+    /// this folder exists ([`Service::cloud_origin_read`]).
+    pub(super) fn repo_target(
         &self,
         repo: &crate::models::RepoRef,
         folder: &str,
@@ -161,6 +163,7 @@ impl Service {
             .map(str::trim)
             .filter(|id| !id.is_empty() && *id != DEFAULT_PROFILE);
         let Some(id) =
+            // A cloud start sends no profile (ADR-0018): any wanted one is dropped.
             wanted.filter(|_| env == EnvId::Local || crate::profiles::supported(agent, env))
         else {
             return Ok(None);
@@ -372,7 +375,7 @@ impl Service {
         let settings = &self.state.settings;
         let detection = self.detection.as_ref();
         let exists = |path: &String| fs.is_file(path);
-        let cli = (env == EnvId::Local).then(|| {
+        let cli = env.uses_host_cli().then(|| {
             // A detection's choice (e.g. the V2 OpenCode among several) wins while it exists.
             let detected = detection.and_then(|found| found.clis.get(agent).clone());
             let rejected = detection

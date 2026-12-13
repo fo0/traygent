@@ -1,8 +1,9 @@
 /*
  * Which environments the composer offers (`settings.environments`), mirroring
- * src-tauri/src/settings.rs: each once in canonical order, at least one that
- * starts a session (Lokal or Docker), the default among them. Hiding one is a
- * display preference: recents keep their environment and restart unchanged.
+ * src-tauri/src/settings.rs: each once in canonical order, Lokal or Docker
+ * among them, the default one of those two. Cloud (ADR-0018) is off until the
+ * user ticks it. Hiding one is a display preference: recents keep their
+ * environment and restart unchanged.
  */
 import { ENVIRONMENTS } from './agents';
 import type { AppSettings, EnvId } from './types';
@@ -10,17 +11,27 @@ import type { AppSettings, EnvId } from './types';
 const ORDER: readonly EnvId[] = ENVIRONMENTS.map((env) => env.id);
 export const NO_ENVIRONMENT = 'Mindestens eine Umgebung muss aktiv sein.';
 
-/** Lokal and Docker start sessions; WSL is listed but not available yet. */
-const canStart = (env: EnvId) => env !== 'wsl';
+export const CLOUD_DEFAULT = 'Cloud kann nicht die Standard-Umgebung sein.';
+/** What a fresh install offers: every environment but Cloud. */
+export const DEFAULT_ENVS: readonly EnvId[] = ['local', 'docker', 'wsl'];
+
+/**
+ * Lokal and Docker keep the list valid and can be the default. WSL is listed
+ * but not available yet; Cloud never counts toward „one must stay on“.
+ */
+const canStart = (env: EnvId) => env === 'local' || env === 'docker';
 
 /** Each environment once, in canonical order. */
 export const normalizeEnvs = (list: readonly EnvId[]): EnvId[] =>
   ORDER.filter((env) => list.includes(env));
 
-/** What the composer offers; a list without a usable environment offers all. */
+/**
+ * What the composer offers; a list without Lokal or Docker offers the
+ * default list.
+ */
 export function shownEnvs(list: readonly EnvId[] | undefined): EnvId[] {
-  const shown = normalizeEnvs(list ?? ORDER);
-  return shown.some(canStart) ? shown : [...ORDER];
+  const shown = normalizeEnvs(list ?? DEFAULT_ENVS);
+  return shown.some(canStart) ? shown : [...DEFAULT_ENVS];
 }
 
 /** `env` while it is shown, else the first shown one that starts sessions. */
@@ -52,8 +63,11 @@ export function envsProblem(
   settings: Pick<AppSettings, 'environments' | 'defaultEnv'>,
 ) {
   const list = settings.environments;
-  if (!list.length) return NO_ENVIRONMENT;
-  if (!list.some(canStart)) return 'WSL ist noch nicht verfügbar.';
+  if (settings.defaultEnv === 'cloud') return CLOUD_DEFAULT;
+  if (!list.some(canStart))
+    return list.length === 1 && list[0] === 'wsl'
+      ? 'WSL ist noch nicht verfügbar.'
+      : NO_ENVIRONMENT;
   if (!list.includes(settings.defaultEnv))
     return 'Die Standard-Umgebung ist deaktiviert.';
   return '';

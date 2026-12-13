@@ -13,6 +13,7 @@ use crate::models::{AgentId, AppSettings, EnvId, LaunchRequest, TerminalId};
 use crate::{ports, settings};
 
 pub mod agents;
+pub mod cloud;
 pub mod docker;
 pub mod folder;
 mod login;
@@ -146,6 +147,10 @@ fn build(
     };
     let extra = settings::extra_args(agent, &options.extra_args)?;
     let ports = request_ports(request)?;
+    // A cloud start is a local start's plan around the agent's cloud argv (ADR-0018).
+    let cloud = (request.env == EnvId::Cloud)
+        .then(|| cloud::checked(request, &folder, &options))
+        .transpose()?;
     let title = title(agent, &folder);
     let mut script = vec![format!("$Host.UI.RawUI.WindowTitle={}", ps_literal(&title))];
     let cwd = match clone_root {
@@ -164,7 +169,10 @@ fn build(
     let config = (agent == AgentId::Opencode)
         .then(|| agents::opencode_config(&options))
         .flatten();
-    let argv = agents::args(agent, request.env, &options, request.session, extra);
+    let argv = match &cloud {
+        Some(cloud) => cloud.args.clone(),
+        None => agents::args(agent, request.env, &options, request.session, extra),
+    };
     let wanted = request
         .profile
         .as_deref()
@@ -173,7 +181,7 @@ fn build(
         return Err(PROFILE_UNRESOLVED.into());
     }
     match request.env {
-        EnvId::Local => {
+        EnvId::Local | EnvId::Cloud => {
             let cli = resolved
                 .cli
                 .as_ref()
@@ -184,7 +192,10 @@ fn build(
                 ));
             }
             if cli.shim {
-                settings::check_shim_args(agent, &argv)?;
+                match &cloud {
+                    Some(cloud) => cloud.check_shim(agent)?,
+                    None => settings::check_shim_args(agent, &argv)?,
+                }
             }
             if let Some(config) = &config {
                 script.push(set_env_base64("OPENCODE_CONFIG_CONTENT", config));
@@ -195,7 +206,12 @@ fn build(
                 // Claude Code would replace the title with its own.
                 script.push("$env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE='1'".into());
             }
-            script.push(run_agent(label, &[invoke(&cli.path, &argv)], &[]));
+            let call = invoke(&cli.path, &argv);
+            // A cloud start that only creates the session and returns stays open (`-NoExit`).
+            script.push(match cloud.is_some() && cloud::returns(agent) {
+                true => call,
+                false => run_agent(label, &[call], &[]),
+            });
         }
         EnvId::Docker | EnvId::Wsl => {
             if is_network_path(&folder) {

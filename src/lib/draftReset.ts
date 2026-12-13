@@ -1,9 +1,10 @@
 /*
- * Hiding a part of the staged settings (Docker, an agent) takes its fields out
+ * Hiding a part of the staged settings (Docker, Cloud, an agent) takes its fields out
  * of view. Each of them that is invalid goes back to its saved value and the
  * valid edits stay staged, so a hidden field never blocks „Speichern“ and
  * nothing half-typed is saved (ADR-0007, ADR-0016).
  */
+import { emptyCodexCloud } from './codexCloud';
 import { emptyShare } from './profileShare';
 import { DEFAULT_PROFILE } from './profiles';
 import type { AgentId, AppSettings } from './types';
@@ -12,6 +13,20 @@ import type { SettingsField } from './validation';
 type Problems = Partial<Record<SettingsField, string>>;
 
 const fields = (problems: Problems) => Object.keys(problems) as SettingsField[];
+
+/**
+ * The staged Codex Cloud list, one field: an invalid one goes back to the
+ * saved list as a whole (ADR-0018). True when it was reset.
+ */
+export function resetCloud(
+  value: AppSettings,
+  saved: AppSettings,
+  problems: Problems,
+) {
+  if (!problems.codexCloud) return false;
+  value.codexCloud = structuredClone(saved.codexCloud ?? emptyCodexCloud());
+  return true;
+}
 
 /** The invalid Docker fields; the default ports are one field. */
 export function resetDocker(

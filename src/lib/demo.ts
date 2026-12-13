@@ -1,11 +1,14 @@
-import { agentLabel, agentStatus, effortProblem, envStatus } from './agents';
 import type { Bridge, ObserveSnapshots } from './bridgeTypes';
 import {
   agentUpdatesProblem,
   agentUpdateSteps,
-  launchUpdateProblem,
   scheduleSteps,
 } from './demoAgentUpdates';
+import {
+  CLOUD_NOT_ENABLED,
+  DemoCloudGate,
+  demoCloudEnvironments,
+} from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
 import { DEMO_PICKED_FOLDER, demoSnapshot } from './demoData';
@@ -15,27 +18,12 @@ import {
   demoLocalAccounts,
   demoRepos,
 } from './demoGithub';
+import { demoEdit, demoLaunch } from './demoLaunch';
 import { demoProfiles, demoSignIns, syncedProfiles } from './demoProfiles';
-import {
-  PROFILE_MISSING,
-  editedProfile,
-  launchProfileProblem,
-} from './profiles';
-import {
-  editRecent,
-  recordStart,
-  restoreRecent,
-  upsertRecent,
-  withoutRecent,
-} from './recents';
-import { cloneFolder, repoProblem } from './target';
+import { restoreRecent, upsertRecent, withoutRecent } from './recents';
 import type { GithubAccount, GithubSource, Snapshot } from './types';
-import {
-  folderProblem,
-  launchPortsProblem,
-  optionsProblem,
-  settingsProblems,
-} from './validation';
+import { settingsProblems } from './validation';
+import { normalizeCodexCloud } from './codexCloud';
 import { normalizeEnvs } from './environments';
 import { normalizeAgents } from './shownAgents';
 import { normalizePorts } from './ports';
@@ -65,6 +53,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
   const listeners = new Set<(snapshot: Snapshot) => void>();
   let detectionTimer: ReturnType<typeof setTimeout> | undefined;
   let listingTimer: ReturnType<typeof setTimeout> | undefined;
+  const cloudGate = new DemoCloudGate();
   const delay = () =>
     new Promise<void>((resolve) => setTimeout(resolve, latency));
   const copy = () => structuredClone(data);
@@ -136,6 +125,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       const saved = structuredClone(settings);
       saved.docker.ports = normalizePorts(saved.docker.ports);
       saved.environments = normalizeEnvs(saved.environments);
+      saved.codexCloud = normalizeCodexCloud(saved.codexCloud);
       saved.shownAgents = normalizeAgents(saved.shownAgents);
       const profiles = demoProfiles(saved, data.catalog, data.profiles);
       change({ settings: saved, profiles });
@@ -143,56 +133,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     },
     async launchSession(request) {
       await delay();
-      const label = agentLabel(data, request.agent);
-      const env = envStatus(data, request.env);
-      if (request.env === 'wsl' || env?.state !== 'ready')
-        throw new Error('Diese Umgebung ist nicht bereit.');
-      const updating = launchUpdateProblem(data, request);
-      if (updating) throw new Error(updating);
-      if (
-        request.env === 'local' &&
-        agentStatus(data, request.agent, 'local')?.state !== 'ready'
-      )
-        throw new Error(`${label} ist lokal nicht installiert.`);
-      const { repo } = request;
-      const given = request.folder.trim();
-      const problem =
-        (repo ? repoProblem(repo) : '') ||
-        (repo && !given ? '' : folderProblem(request.folder)) ||
-        optionsProblem(request) ||
-        launchPortsProblem(request) ||
-        launchProfileProblem(data, request);
-      if (problem) throw new Error(problem);
-      if (
-        request.env === 'docker' &&
-        data.settings.docker.ghToken &&
-        !data.github.account
-      )
-        throw new Error(
-          'Für die Token-Weitergabe bitte unter GitHub ein Konto verbinden oder „GitHub-Token weitergeben“ ausschalten.',
-        );
-      // Every demo folder exists: a repository start reuses the folder it
-      // brings (a recent's restart), else starts in its clone folder, as
-      // natively; nothing clones.
-      const root =
-        data.settings.github.cloneRoot.trim() || data.github.defaultCloneRoot;
-      const folder = repo && !given ? cloneFolder(root, repo) : request.folder;
-      // Normalized like natively: the recent stores what the start published
-      // and the selected profile („Standard“ is omitted).
-      const ports = normalizePorts(request.ports);
-      const { profile: wanted, ...rest } = request;
-      const profile = editedProfile(
-        data.settings,
-        rest.agent,
-        rest.env,
-        wanted,
-      );
-      const recent = recordStart(data.recents, {
-        ...rest,
-        folder,
-        ports,
-        ...(profile && { profile }),
-      });
+      const recent = demoLaunch(data, request);
       change({ recents: upsertRecent(data.recents, recent) });
       return { recent: structuredClone(recent), snapshot: copy() };
     },
@@ -209,46 +150,22 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       change({ recents: restored });
       return copy();
     },
-    async updateRecent(
-      id,
-      agent,
-      env,
-      options,
-      ports,
-      profile,
-      keepAgentModel,
-      socket,
-    ) {
+    async updateRecent(id, ...edit) {
       await delay();
-      const recent = data.recents.find((item) => item.id === id);
-      if (!recent)
-        throw new Error('Dieser Workspace steht nicht mehr in „Workspaces“.');
-      if (env === 'wsl') throw new Error('WSL ist noch nicht verfügbar.');
-      const entry = data.catalog.find((item) => item.id === agent);
-      if (entry && !entry.environments.includes(env))
-        throw new Error(
-          `${entry.label} kann in dieser Umgebung nicht starten.`,
-        );
-      const problem =
-        optionsProblem({ agent, options }) ||
-        effortProblem(entry, options) ||
-        launchPortsProblem({ env, ports });
-      if (problem) throw new Error(problem);
-      const stored = editedProfile(data.settings, agent, env, profile);
-      if (stored === null) throw new Error(PROFILE_MISSING);
-      const edited = editRecent(
-        data.recents,
-        id,
-        agent,
-        env,
-        structuredClone(options),
-        normalizePorts(ports),
-        stored,
-        keepAgentModel,
-        socket,
-      );
-      if (edited) change({ recents: edited });
+      change({ recents: demoEdit(data, id, ...edit) });
       return copy();
+    },
+    /** Gated as natively: Cloud saved, then single flight and spacing. */
+    async codexCloudEnvironments() {
+      if (!data.settings.environments.includes('cloud'))
+        throw new Error(CLOUD_NOT_ENABLED);
+      const done = cloudGate.enter(Date.now());
+      try {
+        await delay();
+        return demoCloudEnvironments(data.settings);
+      } finally {
+        done();
+      }
     },
     async pickFolder() {
       await delay();

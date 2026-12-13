@@ -19,7 +19,9 @@
   import { landing } from './focus';
   import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
+  import { cloudOptions, cloudStartProblem } from './cloudStart';
   import { rowAgents } from './rowAgent';
+  import { rowCloudParts } from './rowCloud';
   import { rowProfiles } from './rowProfile';
   import { rowDetails, rowPorts } from './rowTitle';
   import {
@@ -92,16 +94,32 @@
   const repo = $derived(
     recent.repo ? `GitHub-Repository ${repoLabel(recent.repo)}` : '',
   );
-  /** What a restart sends: an effort the model cannot use never shows. */
-  const options = $derived(sentOptions(entry, recent.options));
+  const cloud = $derived(recent.env === 'cloud');
+  /**
+   * What a restart sends: an effort the model cannot use never shows, and a
+   * cloud row (ADR-0018) sends nothing but Codex's model.
+   */
+  const options = $derived(
+    cloud
+      ? cloudOptions(recent.agent, 'new', recent.options)
+      : sentOptions(entry, recent.options),
+  );
   const permission = $derived(permissionChoice(entry, options.permission));
   /** Never hidden: a one-click restart names the arguments it passes. */
   const args = $derived(options.extraArgs.trim());
   const argsNote = $derived(args ? ` · Extra-Argumente: ${args}` : '');
   /** The ports a restart publishes, as the chip shows them (`rowTitle.ts`). */
   const ports = $derived(rowPorts(recent.ports));
+  const shim = $derived(shimStart(snapshot, recent.agent, recent.env));
   const problem = $derived(
-    optionsProblem(recent, shimStart(snapshot, recent.agent, recent.env)),
+    cloud
+      ? cloudStartProblem(
+          recent.agent,
+          recent.cloud,
+          options.model,
+          shim ? label : '',
+        )
+      : optionsProblem(recent, shim),
   );
   const start = $derived(startState(snapshot, recent));
   const agents = $derived(rowAgents(snapshot, recent, profile));
@@ -118,7 +136,9 @@
    * one with this model, „Standard“ as dim bars.
    */
   const modelLabel = $derived(choiceLabel(entry?.models ?? [], options.model));
-  const thinks = $derived(effortChoices(entry, options.model).length > 0);
+  const thinks = $derived(
+    !cloud && effortChoices(entry, options.model).length > 0,
+  );
   const effortLabel = $derived(
     choiceLabel(entry?.efforts ?? [], options.effort),
   );
@@ -135,6 +155,9 @@
       permissionLabel: permission.label,
       portsTitle: ports.title,
       args,
+      cloud: cloud
+        ? rowCloudParts(recent, snapshot.settings.codexCloud)
+        : undefined,
     }),
   );
   const restartTitle = $derived(
@@ -241,7 +264,7 @@
     portsText={ports.text}
     portsTitle={ports.title}
     exposed={ports.exposed}
-    {permission}
+    permission={cloud ? undefined : permission}
     lastStartedAt={recent.lastStartedAt}
     {now}
     profileSwitch={profiles ? profileSwitch : undefined}
