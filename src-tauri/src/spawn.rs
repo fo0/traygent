@@ -1,7 +1,13 @@
 //! Starts a [`LaunchPlan`] as a detached terminal process; Windows only.
+use crate::i18n::Text;
 use crate::launch::LaunchPlan;
 
-pub const SPAWN_FAILED: &str = "Terminal konnte nicht gestartet werden.";
+pub const SPAWN_FAILED: Text = Text::new(
+    "The terminal could not be started.",
+    "Terminal konnte nicht gestartet werden.",
+);
+#[cfg(not(windows))]
+const WINDOWS_ONLY: Text = Text::new("Only available on Windows.", "Nur unter Windows verfügbar.");
 
 /// Console plans get their own console window. Stdio stays inherited: the release build has
 /// no console, std then leaves `STARTF_USESTDHANDLES` unset and the child uses its new
@@ -29,5 +35,5 @@ pub fn spawn(plan: &LaunchPlan) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn spawn(plan: &LaunchPlan) -> Result<(), String> {
     let _ = plan;
-    Err("Nur unter Windows verfügbar.".into())
+    Err(WINDOWS_ONLY.into())
 }

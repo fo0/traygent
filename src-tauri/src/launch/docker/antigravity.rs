@@ -2,6 +2,7 @@
 //! with selective read-only host overlays for `GEMINI.md` and `config/skills` (the host sign-in
 //! sits in the Windows Credential Manager, and host settings/MCP configs carry Windows commands).
 //! UNVERIFIED end to end (docs/AGENT_RECIPES.md §4).
+use crate::i18n::Text;
 use crate::launch::quote::ps_literal;
 
 pub const TOOLS: &str = "traygent-antigravity-tools";
@@ -12,19 +13,44 @@ pub const SSH_CONNECTION: &str = "SSH_CONNECTION=traygent 0 localhost 0";
 
 /// The vendor installer into the tools volume, login check, automatic workspace trust, and launch
 /// as the session user. `chown -R` ignores non-zero exits caused by read-only host overlay mounts.
-pub const INIT: &[&str] = &[
-    "mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.gemini/config",
-    "chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true",
-    "as_agy() { runuser -u node -- /home/node/.local/bin/agy \"$@\"; }",
-    "if ! as_agy --version >/dev/null 2>&1; then",
-    "  echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'",
-    "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1",
-    "  as_agy --version >/dev/null 2>&1 || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }",
-    "fi",
-    "if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi",
-    "runuser -u node -- node -e 'const fs=require(\"fs\"),p=\"/home/node/.gemini/antigravity-cli/settings.json\",cwd=process.cwd();let d={};try{if(fs.existsSync(p)){const raw=fs.readFileSync(p,\"utf8\").trim();if(raw){const v=JSON.parse(raw);if(v&&typeof v===\"object\"&&!Array.isArray(v))d=v;else{console.error(\"[traygent] WARNUNG: settings.json hat unerwartetes Format - trustedWorkspaces uebersprungen\");process.exit(0);}}}}catch(e){console.error(\"[traygent] WARNUNG: settings.json nicht lesbar - trustedWorkspaces uebersprungen:\",e.message);process.exit(0);}const list=Array.isArray(d.trustedWorkspaces)?d.trustedWorkspaces:[];if(!list.includes(cwd)){d.trustedWorkspaces=[...list,cwd];const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true",
-    "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.local/bin/agy \"$@\"",
-];
+pub fn init() -> Vec<String> {
+    let trust = TRUST
+        .replace("{FORMAT}", FORMAT_UNEXPECTED.get())
+        .replace("{UNREADABLE}", UNREADABLE.get());
+    vec![
+        "mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.gemini/config".into(),
+        "chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true".into(),
+        "as_agy() { runuser -u node -- /home/node/.local/bin/agy \"$@\"; }".into(),
+        "if ! as_agy --version >/dev/null 2>&1; then".into(),
+        format!("  echo '{INSTALLING}'"),
+        "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1".into(),
+        format!("  as_agy --version >/dev/null 2>&1 || {{ echo '{FAILED}'; exit 1; }}"),
+        "fi".into(),
+        "if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi".into(),
+        trust,
+        "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.local/bin/agy \"$@\"".into(),
+    ]
+}
+
+const INSTALLING: Text = Text::new(
+    "[traygent] Installing the Antigravity CLI into the volume traygent-antigravity-tools ...",
+    "[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...",
+);
+const FAILED: Text = Text::new(
+    "ERROR: Antigravity CLI installation failed",
+    "FEHLER: Antigravity CLI Installation fehlgeschlagen",
+);
+const FORMAT_UNEXPECTED: Text = Text::new(
+    "[traygent] WARNING: settings.json has an unexpected format - trustedWorkspaces skipped",
+    "[traygent] WARNUNG: settings.json hat unerwartetes Format - trustedWorkspaces uebersprungen",
+);
+const UNREADABLE: Text = Text::new(
+    "[traygent] WARNING: settings.json not readable - trustedWorkspaces skipped:",
+    "[traygent] WARNUNG: settings.json nicht lesbar - trustedWorkspaces uebersprungen:",
+);
+/// Adds the folder to `trustedWorkspaces` atomically; `{FORMAT}` and `{UNREADABLE}` are its
+/// two warnings.
+const TRUST: &str = "runuser -u node -- node -e 'const fs=require(\"fs\"),p=\"/home/node/.gemini/antigravity-cli/settings.json\",cwd=process.cwd();let d={};try{if(fs.existsSync(p)){const raw=fs.readFileSync(p,\"utf8\").trim();if(raw){const v=JSON.parse(raw);if(v&&typeof v===\"object\"&&!Array.isArray(v))d=v;else{console.error(\"{FORMAT}\");process.exit(0);}}}}catch(e){console.error(\"{UNREADABLE}\",e.message);process.exit(0);}const list=Array.isArray(d.trustedWorkspaces)?d.trustedWorkspaces:[];if(!list.includes(cwd)){d.trustedWorkspaces=[...list,cwd];const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true";
 
 /// PowerShell 5.1 snippet that builds `$tgAgyMounts` for selective read-only overlays from the
 /// host `%USERPROFILE%\.gemini` directory (`GEMINI.md` file and `config\skills` directory),

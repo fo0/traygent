@@ -1,15 +1,36 @@
 //! Folder paths a session may start in: absolute Windows paths, normalized, without the
 //! device, stream and reserved-name forms Windows resolves to something else.
+use crate::i18n::Text;
 
 const MAX_FOLDER_CHARS: usize = 1024;
-const NOT_ABSOLUTE: &str = "Bitte einen absoluten Ordnerpfad wählen.";
-const DEVICE_PATH: &str = r"Geräte-Pfade wie \\?\ oder \\.\ werden nicht unterstützt.";
-const INVALID_CHARS: &str = "Der Ordnerpfad enthält unzulässige Zeichen.";
-const RESERVED_NAME: &str =
-    "Der Ordnerpfad enthält einen reservierten Gerätenamen (z. B. CON, NUL).";
-const DOT_SEGMENT: &str = "Der Ordnerpfad darf keine Abschnitte „.“ oder „..“ enthalten.";
-const TRAILING_DOT_OR_SPACE: &str =
-    "Ordnernamen im Pfad dürfen nicht auf einen Punkt oder ein Leerzeichen enden.";
+const CONTROL_CHARS: Text = Text::new(
+    "The folder path contains control characters.",
+    "Der Ordnerpfad enthält Steuerzeichen.",
+);
+const NOT_ABSOLUTE: Text = Text::new(
+    "Choose an absolute folder path.",
+    "Bitte einen absoluten Ordnerpfad wählen.",
+);
+const DEVICE_PATH: Text = Text::new(
+    r"Device paths such as \\?\ or \\.\ are not supported.",
+    r"Geräte-Pfade wie \\?\ oder \\.\ werden nicht unterstützt.",
+);
+const INVALID_CHARS: Text = Text::new(
+    "The folder path contains invalid characters.",
+    "Der Ordnerpfad enthält unzulässige Zeichen.",
+);
+const RESERVED_NAME: Text = Text::new(
+    "The folder path contains a reserved device name (e.g. CON, NUL).",
+    "Der Ordnerpfad enthält einen reservierten Gerätenamen (z. B. CON, NUL).",
+);
+const DOT_SEGMENT: Text = Text::new(
+    "The folder path must not contain “.” or “..” segments.",
+    "Der Ordnerpfad darf keine Abschnitte „.“ oder „..“ enthalten.",
+);
+const TRAILING_DOT_OR_SPACE: Text = Text::new(
+    "Folder names in the path must not end in a dot or a space.",
+    "Ordnernamen im Pfad dürfen nicht auf einen Punkt oder ein Leerzeichen enden.",
+);
 
 /// `C:\…` / `C:/…` or a UNC path; what the CLI, docker.exe and gh.exe must resolve to.
 pub(crate) fn is_windows_absolute(path: &str) -> bool {
@@ -32,7 +53,7 @@ pub(crate) fn is_windows_absolute(path: &str) -> bool {
 pub fn normalize_folder(folder: &str) -> Result<String, String> {
     let folder = folder.trim();
     if folder.chars().any(char::is_control) {
-        return Err("Der Ordnerpfad enthält Steuerzeichen.".into());
+        return Err(CONTROL_CHARS.into());
     }
     if folder.chars().count() > MAX_FOLDER_CHARS || !is_windows_absolute(folder) {
         return Err(NOT_ABSOLUTE.into());

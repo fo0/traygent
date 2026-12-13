@@ -73,4 +73,12 @@ fn english_refusals_of_the_codebase_lose_their_user_values() {
         let line = recent_edit("update", Err(&gone));
         assert!(line.starts_with("recent update -> failed reason=This workspace"));
     });
+    // Launch, detection and catalog (R1): a refused port repeats the user's spec.
+    english(|| {
+        let port = crate::ports::normalize_port("jane-private").unwrap_err();
+        assert_eq!(reason(&port), "Port “<v>” is invalid.");
+        let ip = crate::ports::normalize_port("10.9.8.777:3000:3000").unwrap_err();
+        assert_eq!(reason(&ip), "IP address in “<v>” is invalid (IPv4 only).");
+        assert_clean(&reason(&port), &["jane", "private"]);
+    });
 }
