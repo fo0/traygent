@@ -207,12 +207,18 @@ describe('demo bridge under Cloud', () => {
     });
   });
 
-  it('reads no quota for a cloud session', () => {
+  // #189: a cloud session runs on the host CLI's account.
+  it('reads the local quota for a cloud session', () => {
     const snapshot = withCloud();
-    expect(demoQuota('claude', 'default', 'cloud', snapshot, 0)).toEqual({
-      windows: {},
-      detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
-    });
+    const claude = demoQuota('claude', 'default', 'cloud', snapshot, 0);
+    expect(Object.keys(claude.windows)).not.toHaveLength(0);
+    for (const agent of ['claude', 'codex', 'antigravity'] as const)
+      expect(demoQuota(agent, 'default', 'cloud', snapshot, 0)).toEqual(
+        demoQuota(agent, 'default', 'local', snapshot, 0),
+      );
+    expect(demoQuota('claude', 'default', 'wsl', snapshot, 0).windows).toEqual(
+      {},
+    );
   });
 
   it('never offers Cloud in a row’s environment switch', () => {

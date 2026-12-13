@@ -91,15 +91,21 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
     'title',
     'Freigaben legt der Anbieter fest',
   );
-  await expect(chips.getByRole('combobox', { name: 'Denken' })).toHaveCount(0);
+  await expect(chips.getByRole('combobox', { name: 'Denken' })).toBeVisible();
 
-  // Codex: optional prompt, the saved default environment preselected.
+  // Codex: optional prompt, the saved default environment preselected, and
+  // neither „Denken“ nor a profile (its `--cloud` takes no such override).
   await page
     .getByRole('radiogroup', { name: 'Agent' })
     .getByRole('radio', { name: 'Codex' })
     .check();
   const environment = chips.getByRole('combobox', { name: 'Environment' });
   await expect(environment).toHaveText('Demo-API (Staging)');
+  await expect(chips.getByRole('combobox', { name: 'Modell' })).toBeVisible();
+  await expect(chips.getByRole('combobox', { name: 'Denken' })).toHaveCount(0);
+  await expect(chips.getByRole('combobox', { name: /^Profil: / })).toHaveCount(
+    0,
+  );
   await expect(start).not.toHaveAttribute('aria-disabled');
   const prompt = page.getByRole('textbox', { name: 'Prompt' });
   await expect(prompt).toHaveAttribute(

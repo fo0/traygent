@@ -286,8 +286,15 @@ fn the_profile_follows_the_latest_start_and_the_id_ignores_it() {
             "{id}"
         );
     }
-    for env in [EnvId::Wsl, EnvId::Cloud] {
-        assert_eq!(stored_profile(AgentId::Claude, env, Some("team")), None);
+    // #189: a Claude Code cloud row keeps its profile; no other agent has one there.
+    for (agent, env, kept) in [
+        (AgentId::Claude, EnvId::Wsl, None),
+        (AgentId::Claude, EnvId::Cloud, Some("team")),
+        (AgentId::Codex, EnvId::Cloud, None),
+        (AgentId::Antigravity, EnvId::Cloud, None),
+    ] {
+        let stored = stored_profile(agent, env, Some("team"));
+        assert_eq!(stored.as_deref(), kept, "{agent:?} {env:?}");
     }
     let mut tampered = team;
     tampered.profile = Some("..\\..\\evil".into());

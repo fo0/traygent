@@ -27,18 +27,26 @@ pub fn claude(options: &LaunchOptions, session: SessionMode, extra: Vec<String>)
         ]),
         PermissionId::Bypass => strings(&["--dangerously-skip-permissions"]),
     };
-    if let Some(model) = set(&options.model) {
-        args.extend(strings(&["--model", model]));
-    }
-    if let Some(effort) = set(&options.effort) {
-        args.extend(strings(&["--effort", effort]));
-    }
+    args.extend(claude_model(options));
     match session {
         SessionMode::New => {}
         SessionMode::Continue => args.push("--continue".into()),
         SessionMode::Resume => args.push("--resume".into()),
     }
     args.extend(extra);
+    args
+}
+
+/// Claude Code's model and effort arguments, `--model <m>` then `--effort <e>`; `default`
+/// sends neither. A local, a Docker and a cloud start (ADR-0018) share them.
+pub fn claude_model(options: &LaunchOptions) -> Vec<String> {
+    let mut args = Vec::new();
+    if let Some(model) = set(&options.model) {
+        args.extend(strings(&["--model", model]));
+    }
+    if let Some(effort) = set(&options.effort) {
+        args.extend(strings(&["--effort", effort]));
+    }
     args
 }
 

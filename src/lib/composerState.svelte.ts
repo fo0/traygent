@@ -216,7 +216,8 @@ export class Composer {
   /**
    * What „Starten“ sends: a repository with folder `''`, else the trimmed
    * field text; an effort the model cannot use goes as `default`. A cloud
-   * start adds `cloud` and carries no thinking level or extra arguments.
+   * start adds `cloud` and carries what the agent takes there
+   * (`cloudOptions`): never extra arguments, a profile for Claude Code.
    */
   request(): LaunchRequest {
     const session = this.sentSession;

@@ -35,8 +35,6 @@ fn a_cloud_start_is_prepared_with_the_host_cli_and_normalized_inputs() {
     let mut started = cloud_request(AgentId::Claude, r"C:\Code\demo");
     started.repo = Some(repo());
     started.cloud = Some(inputs("  Fix the failing test ", Some("env-demo-1")));
-    // A profile is not applied under Cloud: a named one is dropped, not refused.
-    started.profile = Some("team".into());
     let prepared = prepare(&started).unwrap();
     assert_eq!(
         prepared.request.cloud,
@@ -365,3 +363,4 @@ fn an_agent_switch_on_a_cloud_row_keeps_what_the_agent_takes() {
 }
 
 mod origin;
+mod profile;

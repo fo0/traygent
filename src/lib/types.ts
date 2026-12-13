@@ -134,7 +134,10 @@ export interface LaunchRequest {
    * workspace row its stored value; omitted (false) when off.
    */
   dockerSocket?: boolean;
-  /** The selected profile for local or Docker starts; omit for `default`. */
+  /**
+   * The selected profile for local and Docker starts and Claude Code's cloud
+   * start; omit for `default`.
+   */
   profile?: string;
   /**
    * Prompt and Codex environment of a cloud start (ADR-0018); Cloud only,

@@ -36,28 +36,35 @@ describe('the chips under Cloud', () => {
     expect(cloudSessions('antigravity', [])).toEqual(['new']);
   });
 
-  it('shows Modell and Environment for Codex on a new session only', () => {
+  // The one table of the per-agent rule (#189), as natively
+  // (src-tauri/src/launch/tests/cloud/options.rs → the_controls_table_…).
+  it('names per agent what a cloud start shows', () => {
+    const none = {
+      model: false,
+      effort: false,
+      profile: false,
+      environment: false,
+      prompt: 'none',
+    };
+    expect(cloudControls('claude', 'new')).toEqual({
+      model: true,
+      effort: true,
+      profile: true,
+      environment: false,
+      prompt: 'required',
+    });
     expect(cloudControls('codex', 'new')).toEqual({
+      ...none,
       model: true,
       environment: true,
       prompt: 'optional',
     });
+    // Codex's `--cloud` takes no `-c` override but `model`: never „Denken“.
     for (const session of ['continue', 'resume'] as const)
-      expect(cloudControls('codex', session)).toEqual({
-        model: false,
-        environment: false,
-        prompt: 'none',
-      });
-    expect(cloudControls('claude', 'new')).toEqual({
-      model: false,
-      environment: false,
-      prompt: 'required',
-    });
-    expect(cloudControls('antigravity', 'new')).toEqual({
-      model: false,
-      environment: false,
-      prompt: 'none',
-    });
+      expect(cloudControls('codex', session)).toEqual(none);
+    expect(cloudControls('antigravity', 'new')).toEqual(none);
+    expect(cloudControls('antigravity', 'continue')).toEqual(none);
+    expect(cloudControls('opencode', 'new')).toEqual(none);
   });
 
   it('names who decides approvals, Antigravity with its own text', () => {
@@ -139,7 +146,7 @@ describe('what a cloud start sends', () => {
       });
   });
 
-  it('carries the model for Codex on a new session and nothing else', () => {
+  it('carries model and effort for Claude Code, the model alone for Codex', () => {
     const options: LaunchOptions = {
       model: 'gpt-6.1-sol',
       effort: 'high',
@@ -153,10 +160,21 @@ describe('what a cloud start sends', () => {
       extraArgs: '',
     });
     expect(cloudOptions('codex', 'continue', options).model).toBe('default');
-    expect(cloudOptions('claude', 'new', options).model).toBe('default');
+    expect(cloudOptions('claude', 'new', options)).toEqual({
+      model: 'gpt-6.1-sol',
+      effort: 'high',
+      permission: 'bypass',
+      extraArgs: '',
+    });
+    expect(cloudOptions('antigravity', 'new', options)).toEqual({
+      model: 'default',
+      effort: 'default',
+      permission: 'bypass',
+      extraArgs: '',
+    });
   });
 
-  it('checks prompt, environment id and Codex model', () => {
+  it('checks prompt, environment id and the model where one is sent', () => {
     expect(cloudStartProblem('claude', { prompt: '' }, 'default')).toBe(
       'Prompt fehlt',
     );
@@ -170,8 +188,12 @@ describe('what a cloud start sends', () => {
     expect(cloudStartProblem('codex', { prompt: '' }, '-m')).toBe(
       'Ungültiges Modell.',
     );
-    // Only Codex sends a model.
-    expect(cloudStartProblem('claude', { prompt: 'x' }, '-m')).toBe('');
+    expect(cloudStartProblem('claude', { prompt: 'x' }, '-m')).toBe(
+      'Ungültiges Modell.',
+    );
+    expect(cloudStartProblem('claude', { prompt: 'x' }, 'opus')).toBe('');
+    // Antigravity sends none.
+    expect(cloudStartProblem('antigravity', { prompt: '' }, '-m')).toBe('');
     expect(
       cloudStartProblem(
         'codex',

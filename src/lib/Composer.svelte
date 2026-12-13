@@ -87,7 +87,7 @@
   const shimLabel = $derived(shim ? (entry?.label ?? composer.agent) : '');
   /** Why the prompt field is invalid, for assistive tech only. */
   const promptReason = $derived(promptProblem(composer.prompt, shimLabel));
-  /** What the start sends; under Cloud its prompt, environment and model. */
+  /** What the start sends; under Cloud prompt, environment, model, effort. */
   const sent = $derived(composer.request());
   const inputs = $derived(
     sent.cloud

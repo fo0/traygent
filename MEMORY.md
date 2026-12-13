@@ -49,7 +49,7 @@ Stable project knowledge. **Read at session start.**
 ### Cloud is a fourth environment, shipped unverified
 
 - **Date:** 2026-12-13
-- **Decision:** `EnvId::Cloud` (owner, #186; implemented by owner order before the spike, #188): a local start's plan in a GitHub clone with the host CLI's cloud flag (`claude --cloud <prompt>`, `codex --cloud [--env] [-m] [<prompt>]`, `agy --remote-agent [-c]`); off by default, never the default env, never toward „one must stay on“. A plain folder needs a github.com `origin` (one hidden `git config --local --no-includes` read, outside the lock). „Environments abrufen“ reads the Codex Cloud environments only on click, gated in Rust. Every flag and the endpoint are UNVERIFIED — `docs/VALIDATION.md` items 26–40 are a release gate. Detail: [ADR-0018](docs/adr/0018-cloud-as-a-fourth-session-environment.md).
+- **Decision:** `EnvId::Cloud` (owner, #186; implemented by owner order before the spike, #188): a local start's plan in a GitHub clone with the host CLI's cloud flag (`claude [--model] [--effort] --cloud <prompt>` in the chosen profile — owner decision #189 —, `codex --cloud [--env] [-m] [<prompt>]`, `agy --remote-agent [-c]`); off by default, never the default env, never toward „one must stay on“. A plain folder needs a github.com `origin` (one hidden `git config --local --no-includes` read, outside the lock). „Environments abrufen“ reads the Codex Cloud environments only on click, gated in Rust. Every flag and the endpoint are UNVERIFIED — `docs/VALIDATION.md` items 26–42 are a release gate. Quota: Cloud reads Lokal's source. Detail: [ADR-0018](docs/adr/0018-cloud-as-a-fourth-session-environment.md).
 
 ## Gotchas & Pitfalls
 

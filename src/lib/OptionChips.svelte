@@ -56,9 +56,10 @@
   /** Hidden while the model cannot carry a thinking level (nothing is sent). */
   const efforts = $derived(effortChoices(entry, options.model));
   /**
-   * Under Cloud (ADR-0018) the provider decides: „Modell“ and „Environment“
-   * for Codex on a new session only, no „Denken“, and „Anbieter“ in the
-   * place of „Freigabe“ — a hidden chip would read as „the default applies“.
+   * Under Cloud (ADR-0018, issue 189) `cloudControls` names the chips: „Modell“
+   * and „Denken“ for Claude Code, „Modell“ and „Environment“ for Codex on a
+   * new session, and „Anbieter“ in the place of „Freigabe“ — a hidden chip
+   * would read as „the default applies“. „Profil“ follows `composer.profiles`.
    */
   const cloud = $derived(
     composer.env === 'cloud'
@@ -113,7 +114,7 @@
       {#snippet lead()}<Icon name="cpu" size={13} />{/snippet}
     </Dropdown>
   {/if}
-  {#if efforts.length && !cloud}
+  {#if efforts.length && (!cloud || cloud.effort)}
     <Dropdown
       id="composer-effort"
       label="Denken"

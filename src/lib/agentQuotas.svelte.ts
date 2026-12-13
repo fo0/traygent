@@ -3,6 +3,20 @@ import { MINUTE, minuteClock } from './clock';
 import { atTime } from './format';
 import type { QuotaContext } from './quotaContexts';
 import {
+  MIN_INTERVAL,
+  STALE_LIMIT,
+  entryKey,
+  evictable,
+  hasWindows,
+  hidden,
+  markMissedRead,
+  newEntry,
+  resets,
+  slot,
+  unavailable,
+  type Entry,
+} from './quotaEntry';
+import {
   Backoff,
   ProviderQueue,
   rateLimited,
@@ -11,48 +25,6 @@ import {
 import { DEFAULT_QUOTA_REFRESH_MINUTES, type AgentQuota } from './quotaTypes';
 import type { AgentId } from './types';
 
-// A provider that keeps reporting a reset moments away must not turn into a request loop.
-const MIN_INTERVAL = 30_000;
-// A failed read keeps the last good windows this long from the first failure after a
-// good read (later failures do not extend it): enough for a network blip, short enough
-// that a signed-out account does not keep its old figures. A read the provider limited
-// (429, #100) says nothing about the account: windows with a reset stay until it; only
-// those without one follow this limit, counted from the last good read.
-const STALE_LIMIT = 15 * 60_000;
-const unavailable: AgentQuota = {
-  windows: {},
-  detail: 'Kontingent konnte nicht geladen werden.',
-};
-
-const hasWindows = (quota?: AgentQuota) =>
-  Object.keys(quota?.windows ?? {}).length > 0;
-
-const resets = (quota?: AgentQuota) =>
-  Object.values(quota?.windows ?? {})
-    .map((window) => Date.parse(window.resetAt ?? ''))
-    .filter((reset) => !Number.isNaN(reset));
-
-const hidden = () => typeof document !== 'undefined' && document.hidden;
-
-interface Entry {
-  /** The account: agent, environment, profile and sign-in. */
-  key: string;
-  context: QuotaContext;
-  result?: AgentQuota;
-  busy: boolean;
-  /** Due, waiting for its provider to be free (#100). */
-  queued: boolean;
-  nextRead: number;
-  lastRead?: number;
-  goodAt?: number;
-  failedAt?: number;
-  staleUntil?: number;
-}
-
-/** Where an agent's profile sits among the shown readings. */
-const slot = (agent: AgentId, profile: string) =>
-  JSON.stringify([agent, profile]);
-
 interface Shown {
   entries: Record<string, Entry>;
   /** Per agent, the profile `read(agent)` answers for. */
@@ -60,9 +32,13 @@ interface Shown {
 }
 
 /**
- * Cache by launch account, one entry per shown profile (#94). A late reply
- * can only update its own entry. Provider reads are paced and backed off by
- * `quotaSchedule.ts` (#100, #183).
+ * Cache by account source (`quotaSource.ts`), one entry per profile (#94):
+ * environments that read the same account share it, and an entry that is not
+ * shown is kept until its figures would have gone stale, so switching
+ * environment or agent reads nothing within the interval and shows the last
+ * figures while one refresh runs after it. A late reply can only update its
+ * own entry. Provider reads are paced and backed off by `quotaSchedule.ts`
+ * (#100, #183).
  */
 export class AgentQuotas {
   now = $state(Date.now());
@@ -117,16 +93,12 @@ export class AgentQuotas {
     }
     const next = new Map<string, Entry>();
     const lead = new Map<AgentId, string>();
+    const now = Date.now();
     for (const context of contexts) {
-      const { agent, env, profile, identity } = context;
-      const key = JSON.stringify([agent, env, profile, identity]);
-      const entry = this.#cache.get(key) ?? {
-        key,
-        context,
-        busy: false,
-        queued: false,
-        nextRead: 0,
-      };
+      const { agent, profile } = context;
+      const key = entryKey(context);
+      const entry = this.#cache.get(key) ?? newEntry(context);
+      if (!this.#isSelected(entry)) markMissedRead(entry, now);
       this.#cache.set(key, entry);
       next.set(slot(agent, profile), entry);
       if (context.lead || !lead.has(agent)) lead.set(agent, profile);
@@ -169,7 +141,7 @@ export class AgentQuotas {
     for (const [key, entry] of this.#cache) {
       if (this.#isSelected(entry)) continue;
       entry.queued = false;
-      if (!entry.busy && entry.nextRead <= now) this.#cache.delete(key);
+      if (evictable(entry, now)) this.#cache.delete(key);
     }
     this.#backoff.prune(this.#cache, now);
     this.#pump(now);

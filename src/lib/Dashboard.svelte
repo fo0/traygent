@@ -65,7 +65,8 @@
    * blocks a start whose profile was removed since (#61), and Rust refuses one
    * that slips through with a German message — never another profile. A cloud
    * row sends its stored prompt and environment and the options its row shows
-   * and checks (`cloudOptions`, ADR-0018).
+   * and checks (`cloudOptions`, ADR-0018) — for Claude Code model, effort and
+   * the profile.
    */
   function restart(recent: RecentSession) {
     const entry = snapshot ? catalogEntry(snapshot, recent.agent) : undefined;
@@ -77,7 +78,11 @@
         ...(recent.repo && { repo: { ...recent.repo } }),
         options:
           recent.env === 'cloud'
-            ? cloudOptions(recent.agent, 'new', recent.options)
+            ? cloudOptions(
+                recent.agent,
+                'new',
+                sentOptions(entry, recent.options),
+              )
             : sentOptions(entry, recent.options),
         session: 'new',
         ports: [...recent.ports],
