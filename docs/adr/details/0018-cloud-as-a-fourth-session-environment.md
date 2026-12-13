@@ -57,6 +57,11 @@ The Codex CLI lists the saved environments through a private endpoint (`codex-rs
 - ▶ starts a **new** cloud session with the stored prompt and environment — it never reattaches, since no terminal outlives the start for Claude Code. ▶ is single-flight per row until the terminal has spawned: a second click in between starts nothing. „Entfernen“ deletes the stored prompt from `state.json` with the row. „Bearbeiten …“ offers the prompt (not for Antigravity), for Codex the environment and model; the environment switcher does not offer Cloud and a cloud row has none. The row's agent switch offers Claude Code only for a row with a prompt; a switch away from Codex drops the environment. „Ordner öffnen“, „Pfad kopieren“ and „Entfernen“ work on the local clone as today.
 - No link to the provider's web UI: the session runs in a terminal Traygent does not read, and Traygent builds no URL of its own.
 
+### Owner decisions (2026-12-13, #186)
+
+- **Labels.** „Environment“, „Environments abrufen“ and „Cloud-Environments“ keep Codex's own term although UI labels are German: the Codex web settings use it, and „Umgebung“ already names Lokal, Docker and Cloud in Traygent.
+- **No mockup round.** The disabled „Anbieter“ chip and the mark on a renamed entry are built as designed here, without a `ui-mockup` step. Both carry information the user needs and are no decorative badges (`ux_rules` 1); the mark's visual form is chosen at implementation from the existing controls, with no new component.
+
 ## Security
 
 - **What leaves the machine.** „Environments abrufen“ sends the Codex CLI's ChatGPT access token as `Authorization: Bearer`, its account id as `chatgpt-account-id` (marked sensitive) and `x-openai-product-sku: codex` to `https://codex-cloud-backend.chatgpt.com` — a private, undocumented interface; headers and host as the CLI sends them at `6837a0f` (`cloud_backend/auth.rs`), UNVERIFIED. Nothing else triggers the request: no schedule, no background read, no start, no dialog opening.
