@@ -54,7 +54,8 @@
     portsTitle: string;
     /** A port the network reaches. */
     exposed: boolean;
-    permission: PermissionChoice;
+    /** Absent on a cloud row: the provider decides approvals. */
+    permission: PermissionChoice | undefined;
     lastStartedAt: string;
     now: number;
     /** „Profil wechseln“ (issue 119), where the row offers profiles. */
@@ -111,16 +112,16 @@
     ></span>{/if}
   <!-- Above the start's hit area for its own tooltip; a click on it still
        starts the row (`rowStart.ts → startThrough`). -->
-  <span
-    class="recent-permission"
-    data-warn={permission.danger ? 'true' : undefined}
-    data-start-through
-    role="img"
-    aria-label={`Freigabe: ${permission.label}`}
-    title={`Freigabe: ${permission.label}`}
-  >
-    <Icon name={PERMISSION_ICONS[permission.id]} size={13} />
-  </span>
+  {#if permission}<span
+      class="recent-permission"
+      data-warn={permission.danger ? 'true' : undefined}
+      data-start-through
+      role="img"
+      aria-label={`Freigabe: ${permission.label}`}
+      title={`Freigabe: ${permission.label}`}
+    >
+      <Icon name={PERMISSION_ICONS[permission.id]} size={13} />
+    </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
   <time class="recent-time" datetime={lastStartedAt}>
     {relativeTime(lastStartedAt, now)}
   </time>

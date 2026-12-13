@@ -62,7 +62,8 @@
    * exists and clones into the current Klon-Ordner only when it is gone, so a
    * clone that failed is tried again (#40). Its profile goes as stored; the row
    * blocks a start whose profile was removed since (#61), and Rust refuses one
-   * that slips through with a German message — never another profile.
+   * that slips through with a German message — never another profile. A cloud
+   * row sends its stored prompt and environment (ADR-0018).
    */
   function restart(recent: RecentSession) {
     const entry = snapshot ? catalogEntry(snapshot, recent.agent) : undefined;
@@ -78,6 +79,9 @@
         ...(recent.profile && { profile: recent.profile }),
         ...(recent.keepAgentModel && { keepAgentModel: true }),
         ...(recent.dockerSocket && { dockerSocket: true }),
+        ...(recent.env === 'cloud' && {
+          cloud: { prompt: '', ...recent.cloud },
+        }),
       }),
     );
   }

@@ -4,6 +4,7 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  CloudStart,
   CodexCloudEnvironment,
   LaunchOptions,
   LaunchOutcome,
@@ -22,6 +23,11 @@ export type RecentEdit = [
   profile: string | undefined,
   keepAgentModel: boolean,
   dockerSocket: boolean,
+  /**
+   * Prompt and Codex environment of a Cloud row. Absent, a Cloud row keeps
+   * its stored inputs, reduced to what the new agent takes; ignored elsewhere.
+   */
+  cloud?: CloudStart | undefined,
 ];
 
 /** The domain commands both the native shell and the demo serve. */
@@ -45,8 +51,8 @@ export interface Bridge {
   restoreRecent(recent: RecentSession): Promise<Snapshot>;
   /**
    * Stores new options, ports, profile (`undefined` for „Standard“),
-   * „Modell & Denken“ mode and Docker socket on a recent; rejects with a
-   * German message.
+   * „Modell & Denken“ mode, Docker socket and (a Cloud row) prompt and
+   * environment on a recent; rejects with a German message.
    */
   updateRecent(id: string, ...edit: RecentEdit): Promise<Snapshot>;
   /**

@@ -212,6 +212,8 @@ for (const [name, stale] of STALE)
       profile: null,
       keepAgentModel: false,
       dockerSocket: false,
+      // Not a cloud row: no cloud inputs (ADR-0018).
+      cloud: null,
     });
   });
 

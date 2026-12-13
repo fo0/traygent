@@ -4,6 +4,7 @@
  * has the last word: ids, names, the cap and the default.
  */
 import type { CodexCloudEnvironment, CodexCloudSettings } from './types';
+import { trimSpace } from './unicodeTrim';
 
 export const MAX_CLOUD_ENVIRONMENTS = 50;
 const MAX_NAME_CHARS = 60;
@@ -24,7 +25,7 @@ export const cloudIdValid = (id: string) => ID.test(id);
 
 /** Why a name is refused; empty when fine. Checked trimmed, as Rust stores it. */
 export function cloudNameProblem(text: string) {
-  const name = text.trim();
+  const name = trimSpace(text);
   if (!name) return 'Der Name eines Cloud-Environments fehlt.';
   if ([...name].length > MAX_NAME_CHARS)
     return `Der Name eines Cloud-Environments ist zu lang (höchstens ${MAX_NAME_CHARS} Zeichen).`;
@@ -35,7 +36,7 @@ export function cloudNameProblem(text: string) {
 
 /** Why one entry is refused on its own; empty when fine. */
 export function cloudEntryProblem(entry: CodexCloudEnvironment) {
-  if (!cloudIdValid(entry.id.trim()))
+  if (!cloudIdValid(trimSpace(entry.id)))
     return 'Die ID eines Cloud-Environments ist ungültig.';
   return cloudNameProblem(entry.name);
 }
@@ -50,12 +51,12 @@ export function codexCloudProblem(cloud: CodexCloudSettings | undefined) {
   for (const entry of list) {
     const problem = cloudEntryProblem(entry);
     if (problem) return problem;
-    const id = entry.id.trim();
+    const id = trimSpace(entry.id);
     if (seen.has(id))
       return `Cloud-Environment-ID „${id}“ ist doppelt vergeben.`;
     seen.add(id);
   }
-  const chosen = cloud.defaultEnvironment.trim();
+  const chosen = trimSpace(cloud.defaultEnvironment);
   if (chosen !== STANDARD_ENVIRONMENT && !seen.has(chosen))
     return 'Das Standard-Cloud-Environment steht nicht in der Liste.';
   return '';
@@ -68,9 +69,9 @@ export function normalizeCodexCloud(
   if (!cloud) return emptyCodexCloud();
   return {
     environments: cloud.environments.map((entry) => ({
-      id: entry.id.trim(),
-      name: entry.name.trim(),
+      id: trimSpace(entry.id),
+      name: trimSpace(entry.name),
     })),
-    defaultEnvironment: cloud.defaultEnvironment.trim(),
+    defaultEnvironment: trimSpace(cloud.defaultEnvironment),
   };
 }

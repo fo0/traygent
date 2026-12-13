@@ -60,6 +60,7 @@ describe('the row agent switch', () => {
       undefined,
       false,
       false,
+      undefined,
     ]);
     const after = await bridge.updateRecent(portal.id, ...edit);
     const expectedId = recentId(portal.folder, 'antigravity', portal.env);

@@ -1,0 +1,38 @@
+/*
+ * Cloud (ADR-0018): Einstellungen → Agenten → Codex → „Cloud-Environments“
+ * reuses the profile list's rows; only the name's share of a row is its own.
+ * Tokens only.
+ */
+.profile-list .cloud-env-name {
+  flex: 0 1 auto;
+  max-width: 55%;
+  padding-left: 4px;
+}
+/* The add row: the id is short, the name takes the rest. */
+.profile-add .text-field.mono {
+  flex: 0 1 38%;
+}
+
+/* The composer under Cloud: „Environment“ is the one chip whose text is
+   free (a name from the provider), so it gives way and cuts its text; the
+   chips keep one row beside „Starten“. The full name is its tooltip. */
+.option-chips:has(.cloud-env-chip) {
+  flex-wrap: nowrap;
+}
+.option-chips:has(.cloud-env-chip) > :not(.cloud-env-chip) {
+  flex-shrink: 0;
+}
+.cloud-env-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cloud-env-chip .dropdown-chip {
+  min-width: 0;
+  max-width: 100%;
+}
+/* The list opens to the left so it fits beside „Starten“. */
+.cloud-env-chip .choice-list {
+  right: 0;
+  left: auto;
+}

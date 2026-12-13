@@ -11,6 +11,7 @@ import {
 import { demoSettings } from './demoData';
 import { SettingsDraft } from './settingsDraft.svelte';
 import type { CodexCloudEnvironment, CodexCloudSettings } from './types';
+import { trimSpace } from './unicodeTrim';
 import { settingsProblems } from './validation';
 
 const env = (id: string, name = 'Demo'): CodexCloudEnvironment => ({
@@ -112,6 +113,34 @@ describe('Codex Cloud environments', () => {
     expect(normalizeCodexCloud(typed)).toEqual(
       cloud([env('env-1', 'Demo')], 'env-1'),
     );
+  });
+
+  it('trim exactly what Rust trims: U+0085 goes, U+FEFF stays', () => {
+    // JS `trim()` would do the reverse of both.
+    expect(trimSpace('\u0085 env-1\u00A0\u2003')).toBe('env-1');
+    expect(trimSpace('\uFEFFenv-1\uFEFF')).toBe('\uFEFFenv-1\uFEFF');
+    expect(trimSpace(' \t\n ')).toBe('');
+    const next = cloud([env('\u0085env-1\u0085', '\u0085Demo\u0085')], 'env-1');
+    expect(codexCloudProblem(next)).toBe('');
+    expect(normalizeCodexCloud(next)).toEqual(
+      cloud([env('env-1', 'Demo')], 'env-1'),
+    );
+    // U+FEFF is no white space: it stays and is refused as a format character.
+    expect(cloudEntryProblem(env('\uFEFFenv-1', 'Demo'))).toBe(
+      'Die ID eines Cloud-Environments ist ungültig.',
+    );
+    expect(cloudNameProblem('\uFEFFDemo')).toBe(
+      'Der Name eines Cloud-Environments enthält unzulässige Zeichen.',
+    );
+    expect(cloudNameProblem('\u0085')).toBe(
+      'Der Name eines Cloud-Environments fehlt.',
+    );
+  });
+
+  it('tell ids apart by case, as natively', () => {
+    expect(
+      codexCloudProblem(cloud([env('env-1', 'A'), env('ENV-1', 'B')], 'ENV-1')),
+    ).toBe('');
   });
 
   it('block „Speichern“ under their own settings field', () => {

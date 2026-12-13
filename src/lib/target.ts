@@ -32,7 +32,7 @@ const SSH = /^git@github\.com:([^/\s]+)\/([^/\s]+)$/i;
 const BARE = /^([^/\s]+)\/([^/\s]+)$/;
 
 /** A valid repository, the name without its `.git` suffix; null otherwise. */
-function repoRef(owner: string, rawName: string): RepoRef | null {
+export function repoRef(owner: string, rawName: string): RepoRef | null {
   const name = rawName.replace(/\.git$/, '');
   if (!OWNER.test(owner) || !NAME.test(name)) return null;
   if (name === '.' || name === '..') return null;

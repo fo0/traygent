@@ -23,6 +23,7 @@
     modelProblem = '',
     argsProblem = '',
     modelOff = '',
+    parts = 'all',
     lead,
     children,
   }: {
@@ -39,6 +40,11 @@
      * their tooltip, e.g. a workspace that keeps the agent's own model (#43).
      */
     modelOff?: string;
+    /**
+     * Which option rows show: all, the model alone, or none — a cloud row
+     * (ADR-0018) sends only Codex's model.
+     */
+    parts?: 'all' | 'model' | 'none';
     /** Rows before the model, e.g. a workspace's „Modell & Denken“ mode. */
     lead?: Snippet;
     /** Further rows of the same grid, e.g. the ports of a Docker session. */
@@ -69,83 +75,87 @@
 
 <div class="field-grid">
   {@render lead?.()}
-  <label for={`${prefix}-model`}>Modell</label>
-  <div class="field-cell" title={modelOff || undefined}>
-    {#if entry.freeModel}
-      <ModelCombo
-        id={`${prefix}-model`}
-        models={entry.models}
-        value={options.model}
-        onChange={(model) =>
-          onChange(modelChangedPatch(entry, model, options.effort))}
-        title={modelTitle}
-        invalid={modelProblem}
-        describedBy={modelProblem ? `${prefix}-model-error` : undefined}
-        variant="field"
-        disabled={!!modelOff}
-      />
-    {:else}
-      <Dropdown
-        id={`${prefix}-model`}
-        label="Modell"
-        items={toItems(entry.models, options.model)}
-        value={options.model}
-        onChange={(model) =>
-          onChange(modelChangedPatch(entry, model, options.effort))}
-        title={modelTitle}
-        disabled={!!modelOff}
-        variant="field"
-      />
-    {/if}
-    {#if modelProblem}<p id={`${prefix}-model-error`} class="field-error">
-        {modelProblem}
-      </p>{/if}
-  </div>
-  {#if entry.efforts.length}
-    <label for={`${prefix}-effort`}>Denken</label>
-    <!-- A disabled control shows no tooltip everywhere: its cell carries it too. -->
-    <div class="field-cell" title={effortTitle}>
-      <Dropdown
-        id={`${prefix}-effort`}
-        label="Denken"
-        items={toItems(
-          efforts.length ? efforts : entry.efforts,
-          options.effort,
-        )}
-        value={options.effort}
-        onChange={(effort) => onChange({ effort })}
-        title={effortTitle}
-        disabled={effortOff || !!modelOff}
-        variant="field"
-      />
+  {#if parts !== 'none'}
+    <label for={`${prefix}-model`}>Modell</label>
+    <div class="field-cell" title={modelOff || undefined}>
+      {#if entry.freeModel}
+        <ModelCombo
+          id={`${prefix}-model`}
+          models={entry.models}
+          value={options.model}
+          onChange={(model) =>
+            onChange(modelChangedPatch(entry, model, options.effort))}
+          title={modelTitle}
+          invalid={modelProblem}
+          describedBy={modelProblem ? `${prefix}-model-error` : undefined}
+          variant="field"
+          disabled={!!modelOff}
+        />
+      {:else}
+        <Dropdown
+          id={`${prefix}-model`}
+          label="Modell"
+          items={toItems(entry.models, options.model)}
+          value={options.model}
+          onChange={(model) =>
+            onChange(modelChangedPatch(entry, model, options.effort))}
+          title={modelTitle}
+          disabled={!!modelOff}
+          variant="field"
+        />
+      {/if}
+      {#if modelProblem}<p id={`${prefix}-model-error`} class="field-error">
+          {modelProblem}
+        </p>{/if}
     </div>
   {/if}
-  <span class="field-label" aria-hidden="true">Freigabe</span>
-  <Segmented
-    name={`${prefix}-permission-${id}`}
-    label="Freigabe"
-    items={permissions}
-    value={options.permission}
-    onChange={(value) => onChange({ permission: value })}
-  />
-  <label for={`${prefix}-args`}>Extra-Argumente</label>
-  <div class="field-cell">
-    <input
-      id={`${prefix}-args`}
-      class="text-field mono"
-      type="text"
-      placeholder="keine"
-      spellcheck="false"
-      autocomplete="off"
-      title="Durch Leerzeichen getrennt, ohne Anführungszeichen"
-      aria-invalid={argsProblem ? 'true' : undefined}
-      aria-describedby={argsProblem ? `${prefix}-args-error` : undefined}
-      value={options.extraArgs}
-      oninput={(event) => onChange({ extraArgs: event.currentTarget.value })}
+  {#if parts === 'all'}
+    {#if entry.efforts.length}
+      <label for={`${prefix}-effort`}>Denken</label>
+      <!-- A disabled control shows no tooltip everywhere: its cell carries it too. -->
+      <div class="field-cell" title={effortTitle}>
+        <Dropdown
+          id={`${prefix}-effort`}
+          label="Denken"
+          items={toItems(
+            efforts.length ? efforts : entry.efforts,
+            options.effort,
+          )}
+          value={options.effort}
+          onChange={(effort) => onChange({ effort })}
+          title={effortTitle}
+          disabled={effortOff || !!modelOff}
+          variant="field"
+        />
+      </div>
+    {/if}
+    <span class="field-label" aria-hidden="true">Freigabe</span>
+    <Segmented
+      name={`${prefix}-permission-${id}`}
+      label="Freigabe"
+      items={permissions}
+      value={options.permission}
+      onChange={(value) => onChange({ permission: value })}
     />
-    {#if argsProblem}<p id={`${prefix}-args-error`} class="field-error">
-        {argsProblem}
-      </p>{/if}
-  </div>
+    <label for={`${prefix}-args`}>Extra-Argumente</label>
+    <div class="field-cell">
+      <input
+        id={`${prefix}-args`}
+        class="text-field mono"
+        type="text"
+        placeholder="keine"
+        spellcheck="false"
+        autocomplete="off"
+        title="Durch Leerzeichen getrennt, ohne Anführungszeichen"
+        aria-invalid={argsProblem ? 'true' : undefined}
+        aria-describedby={argsProblem ? `${prefix}-args-error` : undefined}
+        value={options.extraArgs}
+        oninput={(event) => onChange({ extraArgs: event.currentTarget.value })}
+      />
+      {#if argsProblem}<p id={`${prefix}-args-error`} class="field-error">
+          {argsProblem}
+        </p>{/if}
+    </div>
+  {/if}
   {@render children?.()}
 </div>

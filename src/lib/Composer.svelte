@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
   import Icon from './Icon.svelte';
   import OptionChips from './OptionChips.svelte';
@@ -15,6 +16,7 @@
     shimStart,
     startState,
   } from './agents';
+  import { cloudControls, cloudStartProblem } from './cloudStart';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { tileProfiles } from './quotaContexts';
@@ -73,16 +75,27 @@
   const invalidModel = $derived(
     modelProblem(composer.options.model, composer.agent),
   );
+  const shim = $derived(shimStart(snapshot, composer.agent, composer.env));
+  /** The „Prompt“ field under Cloud: required, optional or none (hidden). */
+  const prompt = $derived(
+    composer.env === 'cloud'
+      ? cloudControls(composer.agent, composer.sentSession).prompt
+      : 'none',
+  );
+  /** The agent's label when a cloud prompt passes an npm `.cmd` shim. */
+  const shimLabel = $derived(shim ? (entry?.label ?? composer.agent) : '');
+  /** What the start sends; under Cloud its prompt, environment and model. */
+  const sent = $derived(composer.request());
+  const inputs = $derived(
+    sent.cloud
+      ? cloudStartProblem(sent.agent, sent.cloud, sent.options.model, shimLabel)
+      : optionsProblem(composer, shim) || launchPortsProblem(sent),
+  );
   /** Why „Starten“ cannot run now; empty when it can. */
   const blocked = $derived(
     target.kind === 'blocked'
       ? target.reason
-      : targetProblem(composer.target) ||
-          optionsProblem(
-            composer,
-            shimStart(snapshot, composer.agent, composer.env),
-          ) ||
-          launchPortsProblem(composer.request()),
+      : targetProblem(composer.target) || inputs,
   );
 
   function agentHint(label: string, status: AgentStatus | undefined) {
@@ -244,11 +257,17 @@
       value={composer.env}
       onChange={(id) => composer.selectEnv(id)}
     />{/if}
+  {#if prompt !== 'none'}<CloudPrompt
+      bind:value={composer.prompt}
+      required={prompt === 'required'}
+      {shimLabel}
+    />{/if}
   <div class="composer-actions">
     {#if entry}<OptionChips
         {entry}
         {composer}
         presets={snapshot.portPresets}
+        codexCloud={snapshot.settings.codexCloud}
         {invalidModel}
         onEnter={() => form?.requestSubmit()}
       />{/if}

@@ -14,10 +14,18 @@
     permissionChoice,
   } from './agents';
   import { toItems } from './choices';
+  import {
+    ENVIRONMENT_LABEL,
+    PROVIDER_LABEL,
+    cloudControls,
+    cloudEnvItems,
+    providerHint,
+  } from './cloudStart';
   import type { Composer } from './composerState.svelte';
   import { effortLevel } from './optionMarks';
   import type {
     AgentCatalogEntry,
+    CodexCloudSettings,
     EnvId,
     PortPreset,
     SessionMode,
@@ -28,6 +36,7 @@
     entry,
     composer,
     presets,
+    codexCloud,
     invalidModel = '',
     onEnter,
   }: {
@@ -35,6 +44,8 @@
     composer: Composer;
     /** The port checkboxes of the Docker-only „Ports“ chip. */
     presets: readonly PortPreset[];
+    /** The saved Codex Cloud environments of the „Environment“ chip. */
+    codexCloud: CodexCloudSettings | undefined;
     /** Why the typed model is refused; marks the chip. */
     invalidModel?: string;
     /** Enter on a closed dropdown starts like everywhere else in the composer. */
@@ -44,6 +55,22 @@
   const permission = $derived(permissionChoice(entry, options.permission));
   /** Hidden while the model cannot carry a thinking level (nothing is sent). */
   const efforts = $derived(effortChoices(entry, options.model));
+  /**
+   * Under Cloud (ADR-0018) the provider decides: „Modell“ and „Environment“
+   * for Codex on a new session only, no „Denken“, and „Anbieter“ in the
+   * place of „Freigabe“ — a hidden chip would read as „the default applies“.
+   */
+  const cloud = $derived(
+    composer.env === 'cloud'
+      ? cloudControls(entry.id, composer.sentSession)
+      : null,
+  );
+  const environments = $derived(
+    cloudEnvItems(codexCloud, composer.cloudEnvironment),
+  );
+  const environment = $derived(
+    environments.find((item) => item.id === composer.cloudEnvironment),
+  );
   const sessions = $derived(composer.sessions);
   /** An agent with an extra profile in a supported environment. */
   const profiles = $derived(composer.profiles);
@@ -55,7 +82,7 @@
 </script>
 
 <div class="option-chips" role="group" aria-label="Optionen">
-  {#if entry.freeModel}
+  {#if cloud && !cloud.model}<!-- No model is sent. -->{:else if entry.freeModel}
     <ModelCombo
       id={`composer-model-${entry.id}`}
       models={entry.models}
@@ -86,7 +113,7 @@
       {#snippet lead()}<Icon name="cpu" size={13} />{/snippet}
     </Dropdown>
   {/if}
-  {#if efforts.length}
+  {#if efforts.length && !cloud}
     <Dropdown
       id="composer-effort"
       label="Denken"
@@ -103,17 +130,34 @@
         />{/snippet}
     </Dropdown>
   {/if}
-  <!-- Icon only: the label lives in the accessible name and the tooltip. -->
-  <button
-    type="button"
-    class="chip chip-button chip-icon"
-    data-warn={permission.danger ? 'true' : undefined}
-    aria-label={`Freigabe: ${permission.label}`}
-    title={`Freigabe: ${permission.label}${permission.hint ? ` – ${permission.hint}` : ''} (klicken zum Wechseln)`}
-    onclick={() => composer.cyclePermission()}
-  >
-    <Icon name={PERMISSION_ICONS[permission.id]} size={14} />
-  </button>
+  {#if cloud}
+    <!-- Icon only, like „Freigabe“ whose place it takes; off via
+         aria-disabled, so it keeps its tooltip and its focus. -->
+    <button
+      type="button"
+      class="chip chip-button chip-icon provider-chip"
+      aria-disabled="true"
+      aria-label={PROVIDER_LABEL}
+      aria-describedby="composer-provider-hint"
+      title={providerHint(entry.id)}
+    >
+      <Icon name="shield" size={14} />
+    </button><span id="composer-provider-hint" hidden>
+      {providerHint(entry.id)}
+    </span>
+  {:else}
+    <!-- Icon only: the label lives in the accessible name and the tooltip. -->
+    <button
+      type="button"
+      class="chip chip-button chip-icon"
+      data-warn={permission.danger ? 'true' : undefined}
+      aria-label={`Freigabe: ${permission.label}`}
+      title={`Freigabe: ${permission.label}${permission.hint ? ` – ${permission.hint}` : ''} (klicken zum Wechseln)`}
+      onclick={() => composer.cyclePermission()}
+    >
+      <Icon name={PERMISSION_ICONS[permission.id]} size={14} />
+    </button>
+  {/if}
   {#if sessions.length > 1}
     <Dropdown
       id="composer-session"
@@ -130,6 +174,21 @@
     >
       {#snippet lead()}<Icon name="history" size={13} />{/snippet}
     </Dropdown>
+  {/if}
+  {#if cloud?.environment}
+    <span class="cloud-env-chip">
+      <Dropdown
+        id="composer-cloud-env"
+        label={ENVIRONMENT_LABEL}
+        items={environments}
+        value={composer.cloudEnvironment}
+        onChange={(id) => (composer.cloudEnvironment = id)}
+        title={`${ENVIRONMENT_LABEL}: ${environment?.label ?? composer.cloudEnvironment}`}
+        {onEnter}
+      >
+        {#snippet lead()}<Icon name="external" size={13} />{/snippet}
+      </Dropdown>
+    </span>
   {/if}
   {#if profiles.length}
     <ProfileChip

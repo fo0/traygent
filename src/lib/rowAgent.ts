@@ -7,6 +7,8 @@
 import type { ChoiceItem } from './ChoiceList.svelte';
 import { catalogEntry, sentOptions } from './agents';
 import type { RecentEdit } from './bridgeTypes';
+import { promptMode } from './cloudPrompt';
+import { cloudOptions, storedCloud } from './cloudStart';
 import { DEFAULT_PROFILE, defaultProfile, profilesApply } from './profiles';
 import { listedAgents, shownAgents } from './shownAgents';
 import type { AgentId, RecentSession, Snapshot } from './types';
@@ -23,19 +25,28 @@ export interface RowAgents {
 
 /**
  * The agents offered for `recent`: shown agents (plus `recent.agent` if hidden)
- * whose catalog entry supports `recent.env`. `null` when fewer than two apply.
+ * whose catalog entry supports `recent.env`. A Cloud row without a prompt
+ * never offers an agent that needs one (Claude Code, ADR-0018). `null` when
+ * fewer than two apply.
  */
 export function rowAgents(
   snapshot: Pick<Snapshot, 'catalog' | 'settings'>,
-  recent: Pick<RecentSession, 'agent' | 'env'>,
+  recent: Pick<RecentSession, 'agent' | 'env' | 'cloud'>,
   profile = '',
 ): RowAgents | null {
   const candidates = listedAgents(
     shownAgents(snapshot.settings.shownAgents),
     recent.agent,
-  ).filter((id) =>
-    catalogEntry(snapshot as Snapshot, id)?.environments.includes(recent.env),
-  );
+  )
+    .filter((id) =>
+      catalogEntry(snapshot as Snapshot, id)?.environments.includes(recent.env),
+    )
+    .filter(
+      (id) =>
+        id === recent.agent ||
+        promptMode(id, recent.env) !== 'required' ||
+        !!recent.cloud?.prompt.trim(),
+    );
   if (candidates.length <= 1) return null;
   const items: ChoiceItem[] = candidates.map((id) => ({
     id,
@@ -55,6 +66,8 @@ export function rowAgents(
  * What `update_recent` gets when switching a row to `nextAgent`: the target
  * agent's saved default options and default profile (if supported in this
  * environment), keeping the row's ports, `keepAgentModel` mode and Docker socket.
+ * A Cloud row keeps its prompt where the target takes one; a switch away from
+ * Codex drops the environment, and one to Codex starts at „Standard“.
  */
 export function agentSwitchEdit(
   snapshot: Pick<Snapshot, 'catalog' | 'settings'>,
@@ -62,7 +75,9 @@ export function agentSwitchEdit(
   nextAgent: AgentId,
 ): RecentEdit {
   const entry = catalogEntry(snapshot as Snapshot, nextAgent);
-  const options = sentOptions(entry, snapshot.settings.agents[nextAgent]);
+  const saved = sentOptions(entry, snapshot.settings.agents[nextAgent]);
+  const cloud = recent.env === 'cloud';
+  const options = cloud ? cloudOptions(nextAgent, 'new', saved) : saved;
   const profile = profilesApply(snapshot as Snapshot, nextAgent, recent.env)
     ? defaultProfile(snapshot.settings, nextAgent)
     : DEFAULT_PROFILE;
@@ -74,5 +89,12 @@ export function agentSwitchEdit(
     profile === DEFAULT_PROFILE ? undefined : profile,
     !!recent.keepAgentModel,
     !!recent.dockerSocket,
+    storedCloud(
+      nextAgent,
+      recent.env,
+      recent.agent === nextAgent
+        ? recent.cloud
+        : { prompt: recent.cloud?.prompt ?? '' },
+    ),
   ];
 }

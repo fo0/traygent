@@ -182,6 +182,7 @@
     profiles={panel.profiles}
     onSaveSettings={(settings) => panel.saveSettings(settings)}
     onInstallAgent={(agent) => panel.installAgent(agent)}
+    onFetchCloud={() => bridge.codexCloudEnvironments()}
     onUpdateAgents={() => panel.updateAgents()}
     onOpenLogFolder={() => bridge.openLogFolder()}
     onPickFolder={(initial) => bridge.pickFolder(initial)}
@@ -201,18 +202,9 @@
       {recent}
       returnFocus={editReturnFocus}
       onOpenFolder={(path) => void panel.openFolder(path)}
-      onSave={(agent, env, options, ports, profile, keep, socket) => {
-        edited = { agent, env, folder: recent.folder };
-        const saving = panel.updateRecent(
-          recent,
-          agent,
-          env,
-          options,
-          ports,
-          profile,
-          keep,
-          socket,
-        );
+      onSave={(...edit) => {
+        edited = { agent: edit[0], env: edit[1], folder: recent.folder };
+        const saving = panel.updateRecent(recent, ...edit);
         // A failed save leaves the row as it was; the dialog stays open.
         saving.catch(() => (edited = null));
         return saving;

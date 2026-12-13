@@ -4,6 +4,7 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  CloudStart,
   CodexCloudEnvironment,
   DownloadProgress,
   LaunchOptions,
@@ -44,7 +45,8 @@ export interface Commands {
   restore_recent: { args: { recent: RecentSession }; result: Snapshot };
   /**
    * „Bearbeiten …“: the agent, environment, options, ports, profile,
-   * „Modell & Denken“ mode and Docker socket the next restart sends.
+   * „Modell & Denken“ mode, Docker socket and (a Cloud row) prompt and
+   * environment the next restart sends.
    */
   update_recent: {
     args: {
@@ -58,6 +60,8 @@ export interface Commands {
       keepAgentModel: boolean;
       /** Ignored (stored false) outside Docker. */
       dockerSocket: boolean;
+      /** A Cloud row's prompt and environment; `null` keeps the stored ones. */
+      cloud: CloudStart | null;
     };
     result: Snapshot;
   };

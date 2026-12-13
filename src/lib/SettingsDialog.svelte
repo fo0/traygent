@@ -27,7 +27,12 @@
   import { isSaveShortcut } from './shortcuts';
   import { listedAgents, shownAgents } from './shownAgents';
   import { appliedTheme, applyTheme, rememberTheme } from './theme';
-  import type { AgentId, AppSettings, Snapshot } from './types';
+  import type {
+    AgentId,
+    AppSettings,
+    CodexCloudEnvironment,
+    Snapshot,
+  } from './types';
   import type { Updater } from './updater.svelte';
 
   let {
@@ -45,6 +50,7 @@
     profiles,
     onSaveSettings,
     onInstallAgent,
+    onFetchCloud,
     onUpdateAgents,
     onOpenLogFolder,
     onPickFolder,
@@ -75,6 +81,8 @@
     onSaveSettings: (settings: AppSettings) => Promise<Snapshot>;
     /** An immediate action, not staged: opens the install terminal. */
     onInstallAgent: (agent: AgentId) => Promise<void>;
+    /** An immediate action, not staged: reads the Codex Cloud environments. */
+    onFetchCloud: () => Promise<CodexCloudEnvironment[]>;
     /** An immediate action, not staged: starts an agent CLI update run. */
     onUpdateAgents: () => Promise<void>;
     /** An immediate action, not staged: shows the log folder. */
@@ -295,6 +303,7 @@
         {demo}
         {profiles}
         onInstall={install}
+        {onFetchCloud}
       />
     {:else if tab === 'environment'}
       <EnvSettings {snapshot} {draft} />
