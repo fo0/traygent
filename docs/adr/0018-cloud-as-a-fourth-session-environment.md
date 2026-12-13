@@ -8,7 +8,7 @@
 
 ## Decision
 
-We will add `cloud` („Cloud“) as a fourth `EnvId` beside `local`, `docker` and the reserved `wsl`: Traygent opens its terminal in a local GitHub clone exactly as a local start does and calls the host CLI with the CLI's own cloud flag, so the session runs at the provider. Every flag and the endpoint below are UNVERIFIED on Windows; nothing is implemented until the owner's spike (`docs/VALIDATION.md`, items 26–34) confirms them.
+We will add `cloud` („Cloud“) as a fourth `EnvId` beside `local`, `docker` and the reserved `wsl`: Traygent opens its terminal in a local GitHub clone exactly as a local start does and calls the host CLI with the CLI's own cloud flag, so the session runs at the provider. Every flag and the endpoint below are UNVERIFIED — Claude Code's and Antigravity's taken from vendor web docs, Codex's and the endpoint read from the `openai/codex` source at `6837a0f`, none run on Windows; nothing is implemented until the owner's spike (`docs/VALIDATION.md`, items 26–34) confirms them.
 
 - **Argv** (built as in [ADR-0003](0003-launch-through-a-powershell-argv.md)): Claude Code `claude --cloud <prompt>`; Codex `codex --cloud [--env <id>] [-m <slug>] [<prompt>]`; Antigravity `agy --remote-agent [-c]`. OpenCode does not support `cloud` and is blocked like any unsupported pair. Permission, sandbox, effort and extra arguments, ports, the Docker socket, mounts, profiles and quota reads do not apply.
 - **Inputs:** a GitHub repository — the folder field's repository form ([ADR-0005](0005-start-from-a-github-repository.md)), or a folder whose `origin` is a `github.com` repository — and a prompt: required for Claude Code, optional for Codex, not offered for Antigravity.

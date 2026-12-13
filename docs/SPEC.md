@@ -809,7 +809,8 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 
 A design awaiting the Windows spike (`docs/VALIDATION.md`, items 26–34). Nothing in this section
 is in the shipped app, and every other section describes the app without it. Every CLI flag and
-the endpoint here are UNVERIFIED on Windows.
+the endpoint here are UNVERIFIED: Claude Code's and Antigravity's come from vendor web docs,
+Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran on Windows.
 
 - **Environment:** `EnvId` `cloud` („Cloud“), last after `wsl`, supported by `claude`, `codex` and
   `antigravity`; OpenCode is blocked like any unsupported pair. `settings.environments` may list
@@ -826,14 +827,15 @@ the endpoint here are UNVERIFIED on Windows.
   anything else → „Cloud braucht ein GitHub-Repository.“.
 - **Prompt:** a single-line field „Prompt“ under Cloud — required for Claude Code („Prompt
   fehlt“), optional for Codex, hidden for Antigravity. At most 2000 characters, no control
-  characters, no `"`, no leading `-`; one argv literal.
+  characters, no `"`, no leading `-`; one argv literal; the npm-shim argument rule applies.
 - **Chips under Cloud:** Modell for Codex only; Denken, Freigabe, Profil and „Ports“ hidden;
   Session „Neu“ for Claude Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last]
 --cloud`, without `--env`, `-m` and prompt), „Neu“ / „Fortsetzen“ for Antigravity. For Codex an
   „Environment“ dropdown: „Standard“ (no `--env`) and the saved environments by name.
 - **Settings:** `settings.codexCloud: { environments: { id, name }[], defaultEnvironment }`
-  (`''` = „Standard“; id 1–64 of `A-Za-z0-9_-`, name 1–60 characters, at most 50 entries) under
-  Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove.
+  (`''` = „Standard“; id 1–64 of `A-Za-z0-9_-` starting with a letter or digit, name 1–60
+  characters, at most 50 entries) under Einstellungen → Agenten → Codex → „Cloud-Environments“,
+  staged, with manual add and remove; unticking Cloud resets an invalid staged entry.
   „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
   `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
   Codex CLI's ChatGPT sign-in from `auth.json`, as the Codex quota read does (ADR-0014): pinned
@@ -843,7 +845,8 @@ the endpoint here are UNVERIFIED on Windows.
 - **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
   `RecentSession.cloud` = `{ prompt, environment? }`. ▶ starts a new cloud session with the
   stored inputs; prompt and environment name sit in ▶'s tooltip. „Bearbeiten …“ edits the prompt
-  and, for Codex, environment and model. No link to the provider's web UI is stored or built.
+  (not for Antigravity) and, for Codex, environment and model; the agent switch offers Claude Code
+  only for a row with a prompt. No link to the provider's web UI is stored or built.
 
 ## Launch rules (Rust, pure builder + thin Windows spawn adapter)
 
