@@ -50,7 +50,7 @@ pub struct PortPreset {
 #[serde(rename_all = "camelCase", default)]
 pub struct GithubSettings {
     /// Folder repositories are cloned into as `<cloneRoot>\<owner>\<name>`;
-    /// `''` = [`GithubState::default_clone_root`].
+    /// `''` = [`super::GithubState::default_clone_root`].
     pub clone_root: String,
 }
 
