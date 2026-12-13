@@ -1,8 +1,21 @@
 //! The static agent catalog (docs/AGENT_RECIPES.md §1–§5): labels, choices, install commands.
+use crate::i18n::Text;
 use crate::models::{
     AgentCatalogEntry, AgentId, Choice, EnvId, InstallInfo, PermissionChoice, PermissionId,
     SessionMode,
 };
+
+/// A catalog text in the current language; the catalog is built anew for every snapshot.
+fn tx(en: &'static str, de: &'static str) -> &'static str {
+    Text::new(en, de).get()
+}
+
+const STANDARD: Text = Text::new("Default", "Standard");
+const MODEL_DEFAULT_EFFORT: Text = Text::new(
+    "Without --effort: the model default",
+    "Ohne --effort: Standard des Modells",
+);
+const SKIPS_ALL_PROMPTS: Text = Text::new("Skips every prompt", "Überspringt alle Rückfragen");
 
 /// Codex 0.170.0 models (`codex debug models --bundled`, visibility `list`, by priority).
 const CODEX_MODELS: [&str; 11] = [
@@ -63,12 +76,12 @@ fn choice_with_efforts(id: &str, label: &str, hint: Option<&str>, efforts: &[&st
 /// `default` plus the five levels every agent understands.
 fn efforts(default_hint: &str) -> Vec<Choice> {
     vec![
-        choice("default", "Standard", Some(default_hint)),
-        choice("low", "Niedrig", None),
-        choice("medium", "Mittel", None),
-        choice("high", "Hoch", None),
-        choice("xhigh", "Sehr hoch", None),
-        choice("max", "Maximal", None),
+        choice("default", STANDARD.get(), Some(default_hint)),
+        choice("low", tx("Low", "Niedrig"), None),
+        choice("medium", tx("Medium", "Mittel"), None),
+        choice("high", tx("High", "Hoch"), None),
+        choice("xhigh", tx("Very high", "Sehr hoch"), None),
+        choice("max", tx("Maximum", "Maximal"), None),
     ]
 }
 
@@ -81,7 +94,7 @@ fn permissions(bypass_label: &str, [ask, auto, bypass]: [&str; 3]) -> Vec<Permis
         danger,
     };
     vec![
-        permission(PermissionId::Ask, "Nachfragen", ask, false),
+        permission(PermissionId::Ask, tx("Ask", "Nachfragen"), ask, false),
         permission(PermissionId::Auto, "Auto", auto, false),
         permission(PermissionId::Bypass, bypass_label, bypass, true),
     ]
@@ -94,32 +107,51 @@ fn claude() -> AgentCatalogEntry {
         models: vec![
             choice(
                 "default",
-                "Standard",
-                Some("Ohne --model: Standard des Kontos"),
+                STANDARD.get(),
+                Some(tx(
+                    "Without --model: the account default",
+                    "Ohne --model: Standard des Kontos",
+                )),
             ),
             choice(
                 "fable",
                 "Fable 5.2",
-                Some("Für die schwersten, längsten Aufgaben"),
+                Some(tx(
+                    "For the hardest, longest tasks",
+                    "Für die schwersten, längsten Aufgaben",
+                )),
             ),
             choice("opus", "Opus 5.5", None),
             choice("sonnet", "Sonnet 5.5", None),
-            choice("haiku", "Haiku 5.5", Some("Schnell und günstig")),
+            choice(
+                "haiku",
+                "Haiku 5.5",
+                Some(tx("Fast and low-cost", "Schnell und günstig")),
+            ),
             choice(
                 "opusplan",
                 "Opus Plan",
-                Some("Opus beim Planen, sonst Sonnet"),
+                Some(tx(
+                    "Opus while planning, Sonnet otherwise",
+                    "Opus beim Planen, sonst Sonnet",
+                )),
             ),
         ],
         free_model: true,
-        efforts: efforts("Ohne --effort: Standard des Modells"),
+        efforts: efforts(MODEL_DEFAULT_EFFORT.get()),
         // Claude Code calls this mode `bypassPermissions`.
         permissions: permissions(
             "Bypass",
             [
-                "Fragt vor Änderungen und Befehlen",
-                "Auto-Modus: sichere Schritte ohne Rückfrage",
-                "Überspringt alle Rückfragen",
+                tx(
+                    "Asks before changes and commands",
+                    "Fragt vor Änderungen und Befehlen",
+                ),
+                tx(
+                    "Auto mode: safe steps without asking",
+                    "Auto-Modus: sichere Schritte ohne Rückfrage",
+                ),
+                SKIPS_ALL_PROMPTS.get(),
             ],
         ),
         sessions: vec![SessionMode::New, SessionMode::Continue, SessionMode::Resume],
@@ -128,7 +160,7 @@ fn claude() -> AgentCatalogEntry {
             command: "irm https://claude.ai/install.ps1 | iex".into(),
             docs_url: "https://code.claude.com/docs/en/setup".into(),
             update: Some("claude update".into()),
-            requires: Some("Git for Windows empfohlen".into()),
+            requires: Some(tx("Git for Windows recommended", "Git for Windows empfohlen").into()),
         },
         profiles: crate::profiles::recipe(AgentId::Claude).is_some(),
     }
@@ -140,17 +172,32 @@ fn opencode() -> AgentCatalogEntry {
         label: AgentId::Opencode.label().into(),
         models: vec![choice(
             "default",
-            "Standard",
-            Some("Aus der OpenCode-Konfiguration; eigenes Modell als provider/model (opencode models)"),
+            STANDARD.get(),
+            Some(tx(
+                "From the OpenCode configuration; your own model as provider/model (opencode models)",
+                "Aus der OpenCode-Konfiguration; eigenes Modell als provider/model (opencode models)",
+            )),
         )],
         free_model: true,
-        efforts: efforts("Nur mit gewähltem Modell (Modell-Variante)"),
+        efforts: efforts(tx(
+            "Only with a chosen model (model variant)",
+            "Nur mit gewähltem Modell (Modell-Variante)",
+        )),
         permissions: permissions(
             "YOLO",
             [
-                "Regeln aus der OpenCode-Konfiguration",
-                "Genehmigt alles, was nicht ausdrücklich verboten ist",
-                "Erlaubt jede Aktion ohne Rückfrage",
+                tx(
+                    "Rules from the OpenCode configuration",
+                    "Regeln aus der OpenCode-Konfiguration",
+                ),
+                tx(
+                    "Approves everything not explicitly denied",
+                    "Genehmigt alles, was nicht ausdrücklich verboten ist",
+                ),
+                tx(
+                    "Allows every action without asking",
+                    "Erlaubt jede Aktion ohne Rückfrage",
+                ),
             ],
         ),
         sessions: vec![SessionMode::New, SessionMode::Continue],
@@ -168,8 +215,11 @@ fn opencode() -> AgentCatalogEntry {
 fn codex() -> AgentCatalogEntry {
     let mut models = vec![choice(
         "default",
-        "Standard",
-        Some("Ohne -m: Standard aus Konto und Konfiguration"),
+        STANDARD.get(),
+        Some(tx(
+            "Without -m: the default of account and configuration",
+            "Ohne -m: Standard aus Konto und Konfiguration",
+        )),
     )];
     models.extend(CODEX_MODELS.iter().map(|slug| choice(slug, slug, None)));
     AgentCatalogEntry {
@@ -177,14 +227,26 @@ fn codex() -> AgentCatalogEntry {
         label: AgentId::Codex.label().into(),
         models,
         free_model: true,
-        efforts: efforts("Ohne model_reasoning_effort: Standard des Modells"),
+        efforts: efforts(tx(
+            "Without model_reasoning_effort: the model default",
+            "Ohne model_reasoning_effort: Standard des Modells",
+        )),
         // Codex's `--yolo` alias.
         permissions: permissions(
             "YOLO",
             [
-                "Lokal nur lesen, Änderungen nach Rückfrage; in Docker fragt Codex nur bei Bedarf",
-                "Automatische Prüfung, schreibt im Arbeitsordner",
-                "Ohne Rückfragen und ohne Sandbox",
+                tx(
+                    "Read-only locally, changes after asking; in Docker Codex asks only when needed",
+                    "Lokal nur lesen, Änderungen nach Rückfrage; in Docker fragt Codex nur bei Bedarf",
+                ),
+                tx(
+                    "Automatic review, writes in the working folder",
+                    "Automatische Prüfung, schreibt im Arbeitsordner",
+                ),
+                tx(
+                    "No prompts and no sandbox",
+                    "Ohne Rückfragen und ohne Sandbox",
+                ),
             ],
         ),
         sessions: vec![SessionMode::New, SessionMode::Continue, SessionMode::Resume],
@@ -193,7 +255,7 @@ fn codex() -> AgentCatalogEntry {
             command: "irm https://chatgpt.com/codex/install.ps1 | iex".into(),
             docs_url: "https://github.com/openai/codex".into(),
             update: Some("codex update".into()),
-            requires: Some("Windows 10 1809+ mit winget".into()),
+            requires: Some(tx("Windows 10 1809+ with winget", "Windows 10 1809+ mit winget").into()),
         },
         profiles: crate::profiles::recipe(AgentId::Codex).is_some(),
     }
@@ -292,8 +354,11 @@ pub fn parse_antigravity_models(stdout: &str) -> Vec<Choice> {
 fn antigravity_with(live_models: Option<&[Choice]>) -> AgentCatalogEntry {
     let mut models = vec![choice(
         "default",
-        "Standard",
-        Some("Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"),
+        STANDARD.get(),
+        Some(tx(
+            "Without --model: the default of account and settings; your own model as a slug (agy models)",
+            "Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)",
+        )),
     )];
     if let Some(live) = live_models.filter(|list| !list.is_empty()) {
         models.extend(live.iter().cloned());
@@ -355,14 +420,20 @@ fn antigravity_with(live_models: Option<&[Choice]>) -> AgentCatalogEntry {
         // Model slugs depend on the account (`agy models`); display names do not work.
         models,
         free_model: true,
-        efforts: efforts("Ohne --effort: Standard des Modells"),
+        efforts: efforts(MODEL_DEFAULT_EFFORT.get()),
         // Ask = no flag, Auto = `--mode accept-edits`, Bypass = `--dangerously-skip-permissions`.
         permissions: permissions(
             "Bypass",
             [
-                "Standardmodus: fragt vor Änderungen und Befehlen",
-                "Übernimmt Dateiänderungen ohne Rückfrage, fragt vor Befehlen",
-                "Überspringt alle Rückfragen",
+                tx(
+                    "Default mode: asks before changes and commands",
+                    "Standardmodus: fragt vor Änderungen und Befehlen",
+                ),
+                tx(
+                    "Accepts file changes without asking, asks before commands",
+                    "Übernimmt Dateiänderungen ohne Rückfrage, fragt vor Befehlen",
+                ),
+                SKIPS_ALL_PROMPTS.get(),
             ],
         ),
         // The resume picker is the TUI's `/resume` only; no CLI flag opens it.
@@ -372,7 +443,13 @@ fn antigravity_with(live_models: Option<&[Choice]>) -> AgentCatalogEntry {
             command: "irm https://antigravity.google/cli/install.ps1 | iex".into(),
             docs_url: "https://antigravity.google/docs/cli/overview".into(),
             update: Some("agy update".into()),
-            requires: Some("Google-AI-Abo (Free, Plus, Pro, Ultra), kein Workspace-Konto".into()),
+            requires: Some(
+                tx(
+                    "Google AI plan (Free, Plus, Pro, Ultra), no Workspace account",
+                    "Google-AI-Abo (Free, Plus, Pro, Ultra), kein Workspace-Konto",
+                )
+                .into(),
+            ),
         },
         profiles: crate::profiles::recipe(AgentId::Antigravity).is_some(),
     }

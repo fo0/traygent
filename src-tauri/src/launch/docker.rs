@@ -5,6 +5,7 @@
 //! script, LF only) and is sourced by a fixed loader, which keeps `"$@"` intact.
 use super::quote::{ps_literal, set_env_base64};
 use super::Resolved;
+use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings};
 use crate::recents::hex_prefix;
 use crate::settings;
@@ -13,7 +14,9 @@ use sha2::{Digest, Sha256};
 mod antigravity;
 pub mod claude_hooks;
 mod home;
+mod init;
 pub use home::AgentHome;
+pub use init::{init_script, DOCKER_CLI_FALLBACK, DOCKER_SOCK, LANG_VAR};
 
 pub const CLAUDE_TOOLS: &str = "claude-code-tools";
 pub const OPENCODE_BIN: &str = "traygent-opencode-bin";
@@ -27,6 +30,30 @@ pub const LOADER: &str = "printenv TRAYGENT_INIT >/tmp/traygent-init.sh && . /tm
 /// Git uses the same token as gh for github.com over HTTPS. The empty helper value
 /// before this one clears helpers inherited from the mounted Windows gitconfig.
 pub const GIT_HELPER: &str = "!gh auth git-credential";
+const EXE_MISSING: Text = Text::new(
+    "The Traygent program for the Docker environment was not found.",
+    "Das Traygent-Programm für die Docker-Umgebung wurde nicht gefunden.",
+);
+const FILES_MISSING: Text = Text::new(
+    "The Docker files of the Traygent installation are missing. Reinstall Traygent.",
+    "Die Docker-Dateien der Traygent-Installation fehlen. Bitte Traygent erneut installieren.",
+);
+const CLAUDE_HOME_MISSING: Text = Text::new(
+    "Claude configuration folder missing.",
+    "Claude-Konfigurationsordner fehlt.",
+);
+const CODEX_HOME_MISSING: Text = Text::new(
+    "Codex configuration folder missing.",
+    "Codex-Konfigurationsordner fehlt.",
+);
+const HOOKS_UNCHANGED: Text = Text::new(
+    "Claude uses the existing settings without path adjustment.",
+    "Claude verwendet die vorhandenen Einstellungen ohne Pfadanpassung.",
+);
+const HOOKS_FAILED: Text = Text::new(
+    "The Claude hooks for Docker could not be prepared.",
+    "Die Claude-Hooks für Docker konnten nicht vorbereitet werden.",
+);
 
 /// The volume that holds the agent's CLI; missing means the first start installs it.
 pub fn tools_volume(agent: AgentId) -> &'static str {
@@ -36,128 +63,6 @@ pub fn tools_volume(agent: AgentId) -> &'static str {
         AgentId::Codex => CODEX_TOOLS,
         AgentId::Antigravity => ANTIGRAVITY_TOOLS,
     }
-}
-
-/// Only the Linux tools volume needs ownership changes. Host files retain their permissions.
-const CLAUDE_INIT: &[&str] = &[
-    "mkdir -p /home/node/.local/bin /home/node/.local/share",
-    "chown -R node:node /home/node/.local 2>/dev/null",
-    "if [ ! -x /home/node/.local/bin/claude ]; then",
-    "  echo '[traygent] Installiere Claude Code ins Volume claude-code-tools ...'",
-    "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://claude.ai/install.sh | bash' || exit 1",
-    "  [ -x /home/node/.local/bin/claude ] || { echo 'FEHLER: Claude Code Installation fehlgeschlagen'; exit 1; }",
-    "fi",
-    "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.local/bin/claude \"$@\"",
-];
-
-/// OpenCode V2's official installer into a volume (UNVERIFIED end to end); loopback joins
-/// NO_PROXY because the CLI talks to its own local server (ADR-0005).
-const OPENCODE_INIT: &[&str] = &[
-    "mkdir -p /home/node/.opencode /home/node/.local/share /home/node/.config/opencode",
-    "chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null",
-    "if [ ! -x /home/node/.opencode/bin/opencode ]; then",
-    "  echo '[traygent] Installiere OpenCode V2 ins Volume traygent-opencode-bin ...'",
-    "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path' || exit 1",
-    "  [ -x /home/node/.opencode/bin/opencode ] || { echo 'FEHLER: OpenCode Installation fehlgeschlagen'; exit 1; }",
-    "fi",
-    "export NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1\"; export no_proxy=\"$NO_PROXY\"",
-    "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.opencode/bin/opencode --standalone \"$@\"",
-];
-
-/// An npm shim can survive a missing native package. Probe the binary as the session user
-/// and serialize repairs across containers sharing the tools volume.
-///
-/// On the Docker Desktop bind, files the Windows CLI created appear as root-owned mode 0777.
-/// The TUI enforces 0644 on `installation_id` with `fchmod`, which only the owner may call
-/// (EPERM, #55). Only that file goes to node; its value stays shared with the host CLI.
-const CODEX_INIT: &[&str] = &[
-    "chown node:node /home/node/.codex/tmp || exit 1",
-    "codex_id=/home/node/.codex/installation_id",
-    "if [ -e \"$codex_id\" ] || [ -L \"$codex_id\" ]; then",
-    "  [ -f \"$codex_id\" ] && [ ! -L \"$codex_id\" ] && [ \"$(stat -c %h \"$codex_id\")\" = 1 ] || { echo '[traygent] installation_id muss eine reguläre Datei ohne Verknüpfungen sein.' >&2; exit 1; }",
-    "  if [ \"$(stat -c %u \"$codex_id\")\" != \"$(id -u node)\" ]; then",
-    "    chown -h node:node \"$codex_id\" || { echo '[traygent] Die Dateirechte für die Codex-Installations-ID konnten nicht vorbereitet werden.' >&2; exit 1; }",
-    "  fi",
-    "fi",
-    "mkdir -p /home/node/.local/bin \"$CODEX_SQLITE_HOME\" || exit 1",
-    "chown -R node:node /home/node/.local 2>/dev/null",
-    "as_codex() { runuser -u node -- /home/node/.local/bin/codex \"$@\"; }",
-    "(",
-    "  flock -x 9 || exit 1",
-    "  if ! as_codex --version >/dev/null 2>&1; then",
-    "    echo '[traygent] Installiere oder repariere Codex CLI im Volume traygent-codex-tools ...'",
-    "    runuser -u node -- env NPM_CONFIG_PREFIX=/home/node/.local npm install -g --include=optional @openai/codex@latest || exit 1",
-    "    as_codex --version || { echo 'FEHLER: Codex CLI konnte nach der Installation nicht gestartet werden'; exit 1; }",
-    "  fi",
-    ") 9</home/node/.local || exit 1",
-    "codex_login() { as_codex -c \"sqlite_home=$CODEX_SQLITE_HOME\" login \"$@\"; }",
-    "if ! codex_login status >/dev/null 2>&1; then",
-    "  if [ -n \"$OPENAI_API_KEY\" ]; then printenv OPENAI_API_KEY | codex_login --with-api-key",
-    "  else codex_login --device-auth; fi || exit 1",
-    "fi",
-    "codex_cli=(/home/node/.local/bin/codex)",
-    "if [[ $(readlink -f /home/node/.local/bin/codex) == *.js ]]; then codex_cli=(\"$(command -v node)\" /home/node/.local/bin/codex); fi",
-    "exec runuser -u node -- env PATH=\"$agent_path\" \"${codex_cli[@]}\" -c \"sqlite_home=$CODEX_SQLITE_HOME\" \"$@\"",
-];
-
-/// `DOCKER_CLI_FALLBACK_VERSION` of the starter: used when the listing gives no version.
-pub const DOCKER_CLI_FALLBACK: &str = "27.5.1";
-const DOCKER_STATIC: &str = "https://download.docker.com/linux/static/stable/x86_64/";
-/// The host socket's path inside the container, and on the engine's side of the mount.
-pub const DOCKER_SOCK: &str = "/var/run/docker.sock";
-
-/// Prepended (as root) when the host Docker socket is passed through (#46): the starter's
-/// `INSTALL_DOCKER_LATEST_SH` (static CLI into the agent's `/home/node/.local` volume, so it
-/// persists; a failure only warns, and curl's limits end a dropped or stalled download) and
-/// `DOCKER_SOCK_INIT` (node joins the socket's group, a non-zero GID only; `chmod a+rw` when
-/// node still cannot use it).
-fn socket_init() -> Vec<String> {
-    let bin = "/home/node/.local/bin";
-    let sock = DOCKER_SOCK;
-    vec![
-        format!("mkdir -p {bin}"),
-        format!("if [ ! -x {bin}/docker ]; then"),
-        "  echo '[traygent] Installiere Docker CLI ...'".into(),
-        format!("  DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 {DOCKER_STATIC} 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)"),
-        format!("  [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
-        format!("  if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"{DOCKER_STATIC}docker-$DVER.tgz\" | tar xz --strip-components=1 -C {bin} docker/docker && [ -x {bin}/docker ]; then"),
-        format!("    chown node:node {bin}/docker; echo \"[traygent] Docker CLI $DVER installiert\""),
-        format!("  else rm -f {bin}/docker; echo '[traygent] WARNUNG: Docker CLI konnte nicht installiert werden - docker fehlt im Container'; fi"),
-        "fi".into(),
-        format!("if [ -S {sock} ]; then"),
-        format!("  DSG=$(ls -n {sock} | awk '{{print $4}}')"),
-        "  case \"x$DSG\" in x|x0) ;; *)".into(),
-        "    getent group \"$DSG\" >/dev/null 2>&1 || groupadd -g \"$DSG\" hostdocker >/dev/null 2>&1".into(),
-        "    DGN=$(getent group \"$DSG\" | awk -F: '{print $1}')".into(),
-        "    [ -z \"$DGN\" ] || usermod -aG \"$DGN\" node >/dev/null 2>&1;;".into(),
-        "  esac".into(),
-        format!("  runuser -u node -- sh -c 'test -r {sock} && test -w {sock}' || chmod a+rw {sock} 2>/dev/null"),
-        "else echo '[traygent] Kein Docker-Socket im Container - laeuft Docker auf dem Host?'; fi".into(),
-    ]
-}
-
-/// The init script for the agent, LF line endings whatever the checkout uses; with
-/// `socket` the Docker socket block ([`socket_init`]) runs first.
-pub fn init_script(agent: AgentId, socket: bool) -> String {
-    let lines = match agent {
-        AgentId::Claude => CLAUDE_INIT,
-        AgentId::Opencode => OPENCODE_INIT,
-        AgentId::Codex => CODEX_INIT,
-        AgentId::Antigravity => antigravity::INIT,
-    };
-    let mut all = if socket { socket_init() } else { Vec::new() };
-    all.push(". /opt/traygent/install-gh.sh || exit 1".into());
-    // Only the session user loads or executes tools from its writable cache.
-    all.push("agent_path=/home/node/.local/bin:$PATH".into());
-    all.push("if [ \"${TRAYGENT_MANAGE_NODE:-0}\" = 1 ]; then".into());
-    all.push("  chown -h node:node /home/node/.local || exit 1".into());
-    all.push("  node_bin=$(runuser -u node -- /opt/traygent/prepare-node) || { echo '[traygent] Linux-Node konnte nicht vorbereitet werden. Bitte die Meldung oben prüfen.' >&2; exit 1; }".into());
-    all.push("  agent_path=${node_bin:+$node_bin:}$agent_path".into());
-    all.push("fi".into());
-    all.extend(lines.iter().map(|line| line.to_string()));
-    let mut script = all.join("\n");
-    script.push('\n');
-    script
 }
 
 /// `CLAUDE_CODE_PROJECT_DIR_NAME`, byte for byte the starter's `PROJECT_DIR_INIT`: the path
@@ -242,12 +147,13 @@ pub fn run(
         .traygent_exe
         .as_deref()
         .filter(|path| super::is_windows_absolute(path))
-        .ok_or("Das Traygent-Programm für die Docker-Umgebung wurde nicht gefunden.")?;
+        .ok_or(EXE_MISSING)?;
     let (install_dir, _) = exe.rsplit_once(['\\', '/']).expect("absolute executable");
     let resources = format!(r"{install_dir}\docker");
     env.push(format!(
-        "if (-not (Test-Path -LiteralPath {} -PathType Leaf)) {{ throw 'Die Docker-Dateien der Traygent-Installation fehlen. Bitte Traygent erneut installieren.' }}",
-        ps_literal(&format!(r"{resources}\install-gh.sh"))
+        "if (-not (Test-Path -LiteralPath {} -PathType Leaf)) {{ throw {} }}",
+        ps_literal(&format!(r"{resources}\install-gh.sh")),
+        ps_literal(FILES_MISSING.get())
     ));
     let mut args = Vec::new();
     push(&mut args, &["run", "--rm", "-it", "--init"]);
@@ -274,21 +180,20 @@ pub fn run(
     );
     match agent {
         AgentId::Claude => {
-            let home = resolved
-                .docker_home
-                .as_ref()
-                .ok_or("Claude-Konfigurationsordner fehlt.")?;
+            let home = resolved.docker_home.as_ref().ok_or(CLAUDE_HOME_MISSING)?;
             let source = ps_literal(&home.directory);
             let standard = ps_literal(home.shared_from.as_ref().unwrap_or(&home.directory));
             // DeleteOnClose releases even when the terminal is killed during docker run.
             fetch.push("$tgHookMount=@(); $tgHookFile=[IO.Path]::Combine([IO.Path]::GetTempPath(),('traygent-hooks-'+[guid]::NewGuid().ToString('N')+'.json')); \
                 $tgHookLease=[IO.FileStream]::new($tgHookFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete),4096,[IO.FileOptions]::DeleteOnClose)".into());
             fetch.push(format!(
-                "$env:TRAYGENT_HOOK_NODES=(& {} '--docker-claude-hooks' {source} {standard} {} {} $tgHookFile '{manage_node}' | Out-String).Trim(); \
-                 if ($LASTEXITCODE -eq 2) {{ Write-Warning 'Claude verwendet die vorhandenen Einstellungen ohne Pfadanpassung.' }} \
-                 elseif ($LASTEXITCODE -ne 0) {{ throw 'Die Claude-Hooks für Docker konnten nicht vorbereitet werden.' }}; \
+                "$env:{LANG_VAR}='{}'; $env:TRAYGENT_HOOK_NODES=(& {} '--docker-claude-hooks' {source} {standard} {} {} $tgHookFile '{manage_node}' | Out-String).Trim(); \
+                 if ($LASTEXITCODE -eq 2) {{ Write-Warning {} }} \
+                 elseif ($LASTEXITCODE -ne 0) {{ throw {} }}; \
                  if ($tgHookLease.Length) {{ $tgHookMount=@('-v',($tgHookFile+':/home/node/.claude/settings.json:ro')) }}",
-                ps_literal(exe), ps_literal(folder), ps_literal(&workspace)
+                crate::i18n::current().id(),
+                ps_literal(exe), ps_literal(folder), ps_literal(&workspace),
+                ps_literal(HOOKS_UNCHANGED.get()), ps_literal(HOOKS_FAILED.get())
             ));
             cleanup.push("if ($tgHookLease) { $tgHookLease.Dispose() }".into());
             push(&mut args, &["-e", "TRAYGENT_HOOK_NODES"]);
@@ -349,10 +254,7 @@ pub fn run(
             }
         }
         AgentId::Codex => {
-            let home = resolved
-                .docker_home
-                .as_ref()
-                .ok_or("Codex-Konfigurationsordner fehlt.")?;
+            let home = resolved.docker_home.as_ref().ok_or(CODEX_HOME_MISSING)?;
             push(
                 &mut args,
                 &["-v", &format!("{CODEX_TOOLS}:/home/node/.local")],
@@ -426,7 +328,7 @@ pub fn run(
             ps_literal(HELPER_ARG),
             id
         ));
-        fetch.push(format!("if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {{ throw {} }}", ps_literal(UNAVAILABLE)));
+        fetch.push(format!("if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {{ throw {} }}", ps_literal(UNAVAILABLE.get())));
         push(
             &mut args,
             &[

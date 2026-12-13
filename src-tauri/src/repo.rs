@@ -1,6 +1,7 @@
 //! GitHub repositories as a start target (docs/SPEC.md → Repositories, docs/adr/0005): what
 //! the folder field's text means, the rules for `owner/name` and where a clone lives.
 use crate::detect::Host;
+use crate::i18n::Text;
 use crate::launch::normalize_folder;
 use crate::models::RepoRef;
 
@@ -8,8 +9,11 @@ pub mod origin;
 
 const MAX_OWNER_CHARS: usize = 39;
 const MAX_NAME_CHARS: usize = 100;
-pub const INVALID_OWNER: &str = "Ungültiger GitHub-Besitzer im Repository.";
-pub const INVALID_NAME: &str = "Ungültiger Repository-Name.";
+pub const INVALID_OWNER: Text = Text::new(
+    "Invalid GitHub owner in the repository.",
+    "Ungültiger GitHub-Besitzer im Repository.",
+);
+pub const INVALID_NAME: Text = Text::new("Invalid repository name.", "Ungültiger Repository-Name.");
 
 /// What the folder field's trimmed text names.
 #[derive(Clone, Debug, PartialEq, Eq)]

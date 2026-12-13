@@ -158,7 +158,9 @@ fn an_encoded_command_over_the_limit_fails_in_german() {
     assert_eq!(script(&ok).len(), 11_000);
     let long = wrap("t", r"C:\x", &"a".repeat(12_000), PS, None, false);
     assert_eq!(long, Err(COMMAND_TOO_LONG.into()));
-    assert!(COMMAND_TOO_LONG.starts_with("Der Startbefehl ist zu lang."));
+    assert!(COMMAND_TOO_LONG
+        .get()
+        .starts_with("Der Startbefehl ist zu lang."));
 }
 
 #[test]
@@ -456,6 +458,7 @@ fn no_plan_ever_contains_powershell_51_pitfalls() {
 mod agent_model;
 mod clone;
 mod cloud;
+mod english;
 mod log_shape;
 mod profiles;
 mod terminal;
