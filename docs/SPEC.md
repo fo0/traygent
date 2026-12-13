@@ -822,29 +822,46 @@ Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran o
   permission, sandbox, effort, extra arguments, profile; no ports, no Docker socket, no quota read
   („Für Cloud ist keine Kontingentabfrage verfügbar.“). A CLI that returns after creating the
   session (Claude Code) keeps its terminal open.
-- **Repository:** the folder field's repository form (_Repositories_), or a folder whose `origin`
-  is a `github.com` repository (read through Git at the start, stored as the row's `repo`);
-  anything else → „Cloud braucht ein GitHub-Repository.“.
+- **Validation:** Rust is the authority — the launch plan checks prompt and environment id on
+  every start (composer, ▶, „Bearbeiten …“), saving checks `codexCloud`; the panel's checks are
+  convenience only.
+- **Repository:** the folder field's repository form (_Repositories_), or a local folder whose
+  `origin` is a `github.com` repository, stored as the row's `repo`. Rust reads it with
+  `git -C <folder> config --local --no-includes --get remote.origin.url` only (cleared
+  environment, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.git]`,
+  `git@github.com:<owner>/<name>[.git]` and `ssh://git@github.com/<owner>/<name>[.git]`, userinfo
+  stripped; the raw URL is never stored, logged or sent to the panel. A network path → „Cloud
+  braucht einen lokalen Ordner.“; anything else → „Cloud braucht ein GitHub-Repository.“.
 - **Prompt:** a single-line field „Prompt“ under Cloud — required for Claude Code („Prompt
-  fehlt“), optional for Codex, hidden for Antigravity. At most 2000 characters, no control
-  characters, no `"`, no leading `-`; one argv literal; the npm-shim argument rule applies.
-- **Chips under Cloud:** Modell for Codex only; Denken, Freigabe, Profil and „Ports“ hidden;
+  fehlt“), optional for Codex, hidden for Antigravity. At most 2000 characters; no control or
+  format (Cf) characters, none of `"` U+201C U+201D U+201E, no leading `-`, no trailing `\`.
+  Always the last argv literal; the npm-shim argument rule covers the whole argv. Stored in plain
+  text with the row (the field's tooltip says so), never logged.
+- **Chips under Cloud:** Modell for Codex only; Denken, Profil and „Ports“ hidden; in place of
+  „Freigabe“ a disabled chip „Anbieter“ (tooltip „Freigaben legt der Anbieter fest“);
   Session „Neu“ for Claude Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last]
 --cloud`, without `--env`, `-m` and prompt), „Neu“ / „Fortsetzen“ for Antigravity. For Codex an
   „Environment“ dropdown: „Standard“ (no `--env`) and the saved environments by name.
 - **Settings:** `settings.codexCloud: { environments: { id, name }[], defaultEnvironment }`
   (`''` = „Standard“; id 1–64 of `A-Za-z0-9_-` starting with a letter or digit, name 1–60
-  characters, at most 50 entries) under Einstellungen → Agenten → Codex → „Cloud-Environments“,
+  characters without control or format characters, at most 50 entries) under Einstellungen → Agenten → Codex → „Cloud-Environments“,
   staged, with manual add and remove; unticking Cloud resets an invalid staged entry.
   „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
   `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
-  Codex CLI's ChatGPT sign-in from `auth.json`, as the Codex quota read does (ADR-0014): pinned
-  host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s, 1 MiB per page, nothing logged but
-  status and count; never scheduled. The panel merges into the staged list — new ids added, known
-  ids renamed, nothing removed, the default kept. Failure → a German error line, list unchanged.
+  Codex CLI's ChatGPT sign-in from `auth.json`, through the Codex quota read's source and client
+  (ADR-0014): pinned host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s for the whole read,
+  1 MiB per page and 2 MiB in all, nothing logged but status, duration and count; never
+  scheduled. Rust refuses it unless the saved `settings.environments` contains `cloud`, runs one
+  read at a time and none within 10 s of the last; the button is disabled until Cloud is saved.
+  Its tooltip: „Sendet das Zugriffstoken der Codex-CLI-Anmeldung an
+  codex-cloud-backend.chatgpt.com (nicht offiziell dokumentierte Schnittstelle)“. Rust validates
+  and caps the answer; the panel merges into the staged list — new ids added up to 50 (the notice
+  counts the rest), known ids renamed and marked, nothing removed, the default kept. A duplicate
+  name or „Standard“ shows as `<name> (<id>)`. Failure → a German error line, list unchanged.
 - **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
   `RecentSession.cloud` = `{ prompt, environment? }`. ▶ starts a new cloud session with the
-  stored inputs; prompt and environment name sit in ▶'s tooltip. „Bearbeiten …“ edits the prompt
+  stored inputs, single-flight per row; prompt (cut to 300 characters) and environment name — the
+  id when it is not in the list — sit in ▶'s tooltip as text. „Bearbeiten …“ edits the prompt
   (not for Antigravity) and, for Codex, environment and model; the agent switch offers Claude Code
   only for a row with a prompt. No link to the provider's web UI is stored or built.
 
