@@ -18,9 +18,10 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
   `antigravity` (Google Antigravity CLI `agy`, #143, [ADR-0017](adr/0017-add-the-antigravity-cli.md)).
   `settings.shownAgents` lists the ones the composer offers (default: all four, #132).
 - **Environments** (`EnvId`): `local` (CLI on the Windows host), `docker` (CLI in a container,
-  workspace bind-mounted), `wsl` (reserved, shown disabled as „bald“ — not implemented).
-  `settings.environments` lists the ones the composer offers (default: all three).
-  Planned, not implemented: a fourth, `cloud` (#186, _Cloud sessions_ below).
+  workspace bind-mounted), `wsl` (reserved, shown disabled as „bald“ — not implemented), `cloud`
+  (the host CLI hands the session to its provider; _Cloud sessions_ below).
+  `settings.environments` lists the ones the composer offers (default: `local` · `docker` · `wsl`;
+  `cloud` is off until the user turns it on).
 - **Permission mode** (`PermissionId`, unified): `ask` (Nachfragen), `auto` (Auto), `bypass`
   (skip all prompts, `danger: true`; labelled the way the CLI names it: „Bypass“ for Claude Code and
   Antigravity, „YOLO“ for OpenCode and Codex). Each agent maps it to its own flags.
@@ -85,7 +86,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
      Empty when the panel opens (owner request, #20) — a placeholder shows both forms
      (`C:\Projekte\app oder owner/repo`), never a pre-filled folder.
    - Env segmented control with icons: Lokal (monitor) · Docker (container/whale) · WSL (disabled,
-     „bald“) — only the environments shown in Settings → Umgebung („Umgebungen“). With a single
+     „bald“) · Cloud (when turned on, _Cloud sessions_) — only the environments shown in Settings → Umgebung („Umgebungen“). With a single
      one the row is hidden and that one is used. A hidden saved default environment falls back to
      the first shown one that starts sessions.
    - Compact option chips for the selected agent: Modell (dropdown, or for agents with free
@@ -142,7 +143,8 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    a ban: its recents keep their environment and ▶ restarts them unchanged. „Bearbeiten …“
    (#3) opens a staged dialog with the workspace's host folder path (with a 1-click „Ordner
    öffnen“ icon button), environment switcher (`Lokal` / `Docker` when more than one shown
-   non-WSL environment is supported by the selected agent; switching `Lokal → Docker` pre-fills
+   non-WSL environment is supported by the selected agent; never Cloud, and a cloud row has none —
+   _Cloud sessions_ → Workspaces; switching `Lokal → Docker` pre-fills
    saved Docker default ports and socket, switching `Docker → Lokal` hides and clears them on
    save), agent (when more than one shown agent supports the chosen environment; switching loads
    the target agent's saved defaults and default profile),
@@ -218,7 +220,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   figure and no bar, only the description „Kontingentabfrage ausgeschaltet“. Then local status (version or „Nicht installiert“), Docker
   readiness (only while Docker is shown), best-practice Windows install command (copy button + „Installieren“ = opens a
   terminal running it, then re-detects on demand), update command; defaults: model, effort,
-  permission, extra CLI args (free text, validated). For an agent with `profiles` a „Profile“
+  permission, extra CLI args (free text, validated). For Codex, while the staged environments
+  include Cloud, „Cloud-Environments“ (_Cloud sessions_ → Settings). For an agent with `profiles` a „Profile“
   block (info tip „Eigene Anmeldung je Profil, alles andere wird abgeglichen. Weitere Ordner und
   Dateien werden wie die eingebauten abgeglichen.“): „Jetzt
   synchronisieren“ beside the heading (immediate, `sync_profiles`, tooltip „Automatisch alle 15
@@ -277,18 +280,19 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   (`profileShare.ts → BUILT_IN_SHARE`, as `share.rs → name_lists` splits them). Removing the last
   extra profile hides them; a list that is then invalid goes back to its saved value.
 - **Umgebung**: „Umgebungen“ — one checkbox per environment the composer shows (Lokal / Docker /
-  WSL, all on by default; the last of Lokal and Docker cannot be turned off and says why in its
+  WSL, all on by default, and Cloud, off by default; the last of Lokal and Docker cannot be turned off and says why in its
   tooltip), „Agenten“ — one checkbox per agent the composer shows (Claude Code / OpenCode / Codex /
   Antigravity, all on by default; the last one cannot be turned off and says why in its tooltip), default
-  environment (one of the shown ones, WSL disabled; it moves to the first shown
+  environment (one of the shown ones, WSL disabled, never Cloud; it moves to the first shown
   one when its own is hidden, the row hides with a single one), default agent (likewise one of
   the shown agents; it moves to the first shown one, the row hides with a single one), terminal
   (Windows Terminal / Konsole; with Windows Terminal, `sharedWindow` (default off) opens every
   start as a tab of one window named `traygent`), Docker: image per shown agent (defaults from research), forward the connected Traygent account’s token to Git and gh in the container (off by default), „Docker-Socket durchreichen“ (`docker.socket`, off by default, tooltip
-  only; _Docker socket_). Rust stores the list each once in `local` · `docker` · `wsl` order and
+  only; _Docker socket_). Rust stores the list each once in `local` · `docker` · `wsl` · `cloud` order and
   refuses one without Lokal or Docker („Mindestens eine Umgebung muss aktiv sein.“, „WSL ist noch
-  nicht verfügbar.“) or without the default („Die Standard-Umgebung ist deaktiviert.“); a
-  `state.json` without the field shows all three, an unknown id is dropped. While the staged list
+  nicht verfügbar.“) or without the default („Die Standard-Umgebung ist deaktiviert.“) and Cloud as the default
+  („Cloud kann nicht die Standard-Umgebung sein.“); a
+  `state.json` without the field shows Lokal, Docker and WSL, an unknown id is dropped. While the staged list
   hides Docker, the Docker section (images, default ports, gh token, socket) and the Agenten tab's Docker
   readiness are hidden too, their values kept; unticking Docker resets each invalid Docker field to
   its saved value, valid edits stay staged; the default ports count as one field, so a list with a
@@ -349,37 +353,40 @@ empty lists by default and for an agent without `profiles`),
 `LaunchRequest.keepAgentModel` and `RecentSession.keepAgentModel` (optional, absent = false,
 #43 — _Dashboard_ → Workspaces), `DockerSettings.socket` (default false) and
 `LaunchRequest.dockerSocket` / `RecentSession.dockerSocket` (optional, absent = false, Docker
-only — _Docker socket_),
+only — _Docker socket_), `LaunchRequest.cloud` / `RecentSession.cloud` (`CloudStart`, `{ prompt,
+environment? }`, Cloud only, else absent) and `AppSettings.codexCloud` (`{ environments: { id, name }[],
+defaultEnvironment }`) in `cloudTypes.ts` ↔ `models/cloud.rs` (_Cloud sessions_),
 `Snapshot.profiles` (`ProfileStatus[]`: `agent`, `id`, `label`, `dir`, `signedIn`, optional
 `icon`, `account`, `organization`, `plan`, `syncedAt`, `syncError`) and `LaunchOutcome.warning` (optional,
 German: the session started, the profile sync before it was incomplete).
 
 Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `src/lib/ipc.ts`):
 
-| command                            | args                                                                                             | result                                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `snapshot`                         | –                                                                                                | `Snapshot` (cached detection)                                                               |
-| `get_agent_quota`                  | `{ agent, profile, env }`                                                                        | `AgentQuota` (reported windows with usage and reset time; read off → no windows, no detail) |
-| `refresh_detection`                | –                                                                                                | `Snapshot` (re-probes CLIs + Docker)                                                        |
-| `save_settings`                    | `{ settings }`                                                                                   | `Snapshot` (validated; invalid → Err)                                                       |
-| `launch_session`                   | `{ request }`                                                                                    | `LaunchOutcome` (validates, opens terminal, records recent)                                 |
-| `remove_recent`                    | `{ id }`                                                                                         | `Snapshot`                                                                                  |
-| `restore_recent`                   | `{ recent }`                                                                                     | `Snapshot` (undo of remove)                                                                 |
-| `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket }`      | `Snapshot` (edit, no start)                                                                 |
-| `pick_folder`                      | `{ initial?: string }`                                                                           | `string \| null` (native folder dialog)                                                     |
-| `install_agent`                    | `{ agent }`                                                                                      | `void` (opens a terminal running the catalog install command)                               |
-| `open_folder`                      | `{ path }`                                                                                       | `void` (Explorer)                                                                           |
-| `update_agents`                    | –                                                                                                | `Snapshot` (starts an agent-CLI update run, events follow)                                  |
-| `github_connect_token`             | `{ token }`                                                                                      | `Snapshot` (verifies `/user`, vaults the token, lists repos)                                |
-| `github_local_accounts`            | –                                                                                                | `LocalAccounts` (gh sign-ins; reads no token)                                               |
-| `github_import_local`              | `{ login }`                                                                                      | `Snapshot` (explicit consent: reads that gh token, as above)                                |
-| `github_disconnect`                | –                                                                                                | `Snapshot` (deletes the vault copy; gh stays signed in)                                     |
-| `github_refresh_repos`             | –                                                                                                | `Snapshot` (returns with `github.loading`, event follows)                                   |
-| `sync_profiles`                    | –                                                                                                | `Snapshot` (syncs every profile now, statuses in `profiles`)                                |
-| `profile_login`                    | `{ agent, profile }`                                                                             | `Snapshot` (hidden: after the sign-in; level „Debug“: once opened)                          |
-| `cancel_profile_login`             | `{ agent, profile }`                                                                             | `boolean` (ends that profile's sign-in; false: none running)                                |
-| `open_log_folder`                  | –                                                                                                | `void` (creates the log folder if missing, shows it in Explorer)                            |
-| shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel | unchanged                                                                                   |
+| command                            | args                                                                                                                   | result                                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `snapshot`                         | –                                                                                                                      | `Snapshot` (cached detection)                                                               |
+| `get_agent_quota`                  | `{ agent, profile, env }`                                                                                              | `AgentQuota` (reported windows with usage and reset time; read off → no windows, no detail) |
+| `refresh_detection`                | –                                                                                                                      | `Snapshot` (re-probes CLIs + Docker)                                                        |
+| `save_settings`                    | `{ settings }`                                                                                                         | `Snapshot` (validated; invalid → Err)                                                       |
+| `launch_session`                   | `{ request }`                                                                                                          | `LaunchOutcome` (validates, opens terminal, records recent)                                 |
+| `remove_recent`                    | `{ id }`                                                                                                               | `Snapshot`                                                                                  |
+| `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove)                                                                 |
+| `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket, cloud: CloudStart \| null }` | `Snapshot` (edit, no start; a row never moves into or out of Cloud)                         |
+| `codex_cloud_environments`         | –                                                                                                                      | `CodexCloudEnvironment[]` (on click; gated, writes nothing — _Cloud sessions_)              |
+| `pick_folder`                      | `{ initial?: string }`                                                                                                 | `string \| null` (native folder dialog)                                                     |
+| `install_agent`                    | `{ agent }`                                                                                                            | `void` (opens a terminal running the catalog install command)                               |
+| `open_folder`                      | `{ path }`                                                                                                             | `void` (Explorer)                                                                           |
+| `update_agents`                    | –                                                                                                                      | `Snapshot` (starts an agent-CLI update run, events follow)                                  |
+| `github_connect_token`             | `{ token }`                                                                                                            | `Snapshot` (verifies `/user`, vaults the token, lists repos)                                |
+| `github_local_accounts`            | –                                                                                                                      | `LocalAccounts` (gh sign-ins; reads no token)                                               |
+| `github_import_local`              | `{ login }`                                                                                                            | `Snapshot` (explicit consent: reads that gh token, as above)                                |
+| `github_disconnect`                | –                                                                                                                      | `Snapshot` (deletes the vault copy; gh stays signed in)                                     |
+| `github_refresh_repos`             | –                                                                                                                      | `Snapshot` (returns with `github.loading`, event follows)                                   |
+| `sync_profiles`                    | –                                                                                                                      | `Snapshot` (syncs every profile now, statuses in `profiles`)                                |
+| `profile_login`                    | `{ agent, profile }`                                                                                                   | `Snapshot` (hidden: after the sign-in; level „Debug“: once opened)                          |
+| `cancel_profile_login`             | `{ agent, profile }`                                                                                                   | `boolean` (ends that profile's sign-in; false: none running)                                |
+| `open_log_folder`                  | –                                                                                                                      | `void` (creates the log folder if missing, shows it in Explorer)                            |
+| shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                   |
 
 ## Repositories (GitHub, [ADR-0005](adr/0005-start-from-a-github-repository.md))
 
@@ -805,12 +812,13 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 - No probe before the start (the starter runs a throwaway container): an engine without the
   socket shows the in-container notice instead (`docs/VALIDATION.md`).
 
-## Cloud sessions (planned — not implemented; [ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186)
+## Cloud sessions ([ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186, #188)
 
-A design awaiting the Windows spike (`docs/VALIDATION.md`, items 26–34). Nothing in this section
-is in the shipped app, and every other section describes the app without it. Every CLI flag and
-the endpoint here are UNVERIFIED: Claude Code's and Antigravity's come from vendor web docs,
-Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran on Windows.
+Implemented by owner order before the Windows spike (`docs/VALIDATION.md`, items 26–34), which is
+a release gate. Every CLI flag and the endpoint here are UNVERIFIED: Claude Code's and
+Antigravity's come from vendor web docs, Codex's and the endpoint from the `openai/codex` source
+at `6837a0f`; none ran on Windows. A session runs at the provider with the provider's
+permissions.
 
 - **Environment:** `EnvId` `cloud` („Cloud“), last after `wsl`, supported by `claude`, `codex` and
   `antigravity`; OpenCode is blocked like any unsupported pair. `settings.environments` may list
@@ -819,24 +827,34 @@ Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran o
 - **Start:** a local start's plan — terminal, title, clone step, `Set-Location`, the host CLI by
   absolute path — with the cloud argv: Claude Code `--cloud <prompt>`; Codex `--cloud`
   `[--env <id>]` `[-m <slug>]` `[<prompt>]`; Antigravity `--remote-agent` `[-c]`. Not sent:
-  permission, sandbox, effort, extra arguments, profile; no ports, no Docker socket, no quota read
-  („Für Cloud ist keine Kontingentabfrage verfügbar.“). A CLI that returns after creating the
-  session (Claude Code) keeps its terminal open.
+  permission, sandbox, effort, extra arguments, profile, `--` before the prompt; no ports, no
+  Docker socket, no quota read („Für Cloud ist keine Kontingentabfrage verfügbar.“). A CLI that
+  returns after creating the session (Claude Code) keeps its terminal open.
 - **Validation:** Rust is the authority — the launch plan checks prompt and environment id on
   every start (composer, ▶, „Bearbeiten …“), saving checks `codexCloud`; the panel's checks are
-  convenience only.
+  convenience only. A broken input on a stored row fails its start with the error line.
 - **Repository:** the folder field's repository form (_Repositories_), or a local folder whose
-  `origin` is a `github.com` repository, stored as the row's `repo`. Rust reads it with
-  `git -C <folder> config --local --no-includes --get remote.origin.url` only (cleared
-  environment, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.git]`,
-  `git@github.com:<owner>/<name>[.git]` and `ssh://git@github.com/<owner>/<name>[.git]`, userinfo
-  stripped; the raw URL is never stored, logged or sent to the panel. A network path → „Cloud
-  braucht einen lokalen Ordner.“; anything else → „Cloud braucht ein GitHub-Repository.“.
+  `origin` is a `github.com` repository, stored as the row's `repo`. Before the start is prepared,
+  outside the service lock, Rust reads it with
+  `git -C <folder> config --local --no-includes --get remote.origin.url` only (Git by absolute
+  path, cleared environment plus `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of
+the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.git]` (userinfo
+  stripped), `git@github.com:<owner>/<name>[.git]` and `ssh://git@github.com/<owner>/<name>[.git]`
+  (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
+  refused. The raw URL is never stored, logged or sent to the panel. A request that already names
+  a repository (▶ of a row, the repository form) whose folder exists must name that folder's
+  `origin` (owner and name ignoring ASCII case); a folder still to be cloned is not read. A
+  network path, typed or derived, → „Cloud braucht einen lokalen Ordner.“; a missing Git → „Git
+  ist nicht installiert.“; anything else → „Cloud braucht ein GitHub-Repository.“.
 - **Prompt:** a single-line field „Prompt“ under Cloud — required for Claude Code („Prompt
-  fehlt“), optional for Codex, hidden for Antigravity. At most 2000 characters; no control or
-  format (Cf) characters, none of `"` U+201C U+201D U+201E, no leading `-`, no trailing `\`.
-  Always the last argv literal; the npm-shim argument rule covers the whole argv. Stored in plain
-  text with the row (the field's tooltip says so), never logged.
+  fehlt“), optional for Codex, hidden for Antigravity. Trimmed; at most 2000 characters (Unicode
+  scalar values); no control characters, no U+2028 / U+2029, no format (Cf) characters, none of
+  the double quotes U+0022 U+201C U+201D U+201E U+FF02 U+02BA U+030E, no leading `-` U+2010 U+2011
+  U+2212, no trailing `\`. Always the last argv literal. With an npm `.cmd` shim none of
+  `& | < > ^ % ! ( )` — a prompt that breaks this rule has its own line („Der Prompt für <Agent>
+  darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.“), the rest of
+  the argv the extra-argument line. Stored in plain text with the row (the field's tooltip says
+  so), never logged.
 - **Chips under Cloud:** Modell for Codex only; Denken, Profil and „Ports“ hidden; in place of
   „Freigabe“ a disabled chip „Anbieter“ (tooltip „Freigaben legt der Anbieter fest“, for
   Antigravity „Remote-Agent läuft ohne Rückfragen (always-proceed)“); Session „Neu“ for Claude
@@ -845,28 +863,46 @@ Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran o
   dropdown: „Standard“ (no `--env`) and the saved environments by name.
 - **Settings:** `settings.codexCloud: { environments: { id, name }[], defaultEnvironment }`
   (`''` = „Standard“; unique ids 1–64 of `A-Za-z0-9_-` starting with a letter or digit, names
-  trimmed, 1–60 characters without control or format characters, at most 50 entries) under
+  trimmed, 1–60 characters without control or format characters, at most 50 entries; on load an
+  invalid or repeated entry is dropped and a default that is not listed becomes `''`) under
   Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove;
   unticking Cloud resets an invalid staged entry.
   „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
   `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
   Codex CLI's ChatGPT sign-in from `auth.json`, through the Codex quota read's source and client
   (ADR-0014): pinned host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s for the whole read,
-  1 MiB per page and 2 MiB in all, nothing logged but status, duration, count and the German
-  reason; never scheduled. Rust refuses it unless the saved `settings.environments` contains
-  `cloud`, runs one read at a time and none within 10 s of the last; the button is disabled until
-  Cloud is saved.
+  1 MiB per page, 2 MiB in all and 5 pages per scope, nothing logged but status, duration, count
+  and the German reason; never scheduled. A sign-in without an account id sends no account
+  header. Rust refuses it unless the saved `settings.environments` contains `cloud` („Erst Cloud
+  aktivieren und speichern.“), runs one read at a time („Die Cloud-Environments werden bereits
+  abgerufen.“) and none within 10 s of the last („Bitte kurz warten, bevor die
+  Cloud-Environments erneut abgerufen werden.“); the button is disabled until Cloud is saved.
   Its tooltip: „Sendet das Zugriffstoken der Codex-CLI-Anmeldung an
   codex-cloud-backend.chatgpt.com (nicht offiziell dokumentierte Schnittstelle)“. Rust validates
   the answer; the panel merges into the staged list — new ids added up to 50 (a warning counts
   the rest), known ids renamed and marked, nothing removed, the default kept. A duplicate
-  name or „Standard“ shows as `<name> (<id>)`. Failure → a German error line, list unchanged.
+  name or „Standard“ shows as `<name> (<id>)`.
+  Failure → a German error line, list unchanged: any error, also on a later page or in the
+  second scope, discards the whole read, and more than 5 pages in a scope is one („Die Antwort
+  des Anbieters ist zu groß.“), never a cut list. Lines: 401 „Anmeldung abgelaufen oder ungültig.
+  Bitte im CLI erneut anmelden.“, 403 „Der Anbieter verweigert den Zugriff auf die
+  Cloud-Environments.“, 429 „Zu viele Abfragen. Bitte später erneut versuchen.“, a redirect „Der
+  Anbieter hat die Abfrage umgeleitet (HTTP <n>).“, another status „Cloud-Environments konnten
+  nicht abgerufen werden (HTTP <n>).“, „Der Anbieter ist nicht erreichbar.“, „Der Anbieter hat
+  nicht rechtzeitig geantwortet.“, „Die Antwort des Anbieters konnte nicht gelesen werden.“; the
+  sign-in lines of the Codex quota read verbatim (some name the „Kontingentabfrage“); without
+  the `updates` feature „Dieses Build unterstützt kein Abrufen der Cloud-Environments.“.
 - **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
-  `RecentSession.cloud` = `{ prompt, environment? }`. ▶ starts a new cloud session with the
+  `RecentSession.cloud` = `{ prompt, environment? }`, keeping only what the agent takes (an
+  environment for Codex only, no prompt for Antigravity); on load a prompt over 2000 characters
+  is emptied and a malformed environment id dropped. ▶ starts a new cloud session with the
   stored inputs, single-flight per row; prompt (cut to 300 characters) and environment name — the
   id when it is not in the list — sit in ▶'s tooltip as text. „Bearbeiten …“ edits the prompt
   (not for Antigravity) and, for Codex, environment and model; the agent switch offers Claude Code
-  only for a row with a prompt. No link to the provider's web UI is stored or built.
+  only for a row with a prompt. `update_recent` never moves a row into or out of Cloud („Ein
+  Workspace kann nicht nachträglich auf Cloud umgestellt werden.“, „Ein Cloud-Workspace kann die
+  Umgebung nicht wechseln.“), and „Rückgängig“ (`restore_recent`) checks a cloud row's prompt and
+  environment id like a start. No link to the provider's web UI is stored or built.
 
 ## Launch rules (Rust, pure builder + thin Windows spawn adapter)
 
@@ -891,7 +927,8 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   CLI that cannot start). After the agent call a normal end (exit code 0, 130, `0xC000013A`, or
   the call stopped by Ctrl+C) closes the terminal with `[Environment]::Exit(0)`, after the Docker
   token cleanup; any other code stays open with „[traygent] <Agent> wurde mit Code <n> beendet.“
-  The install terminal always stays open.
+  The install terminal always stays open, and so does a Claude Code cloud start, whose call is
+  not wrapped by this rule (_Cloud sessions_).
 - Docker bind-mounts the workspace and, for Claude Code and Codex, the host agent configuration read-write (ADR-0011). Linux tools, OpenCode state and Antigravity's own Docker sign-in (`traygent-antigravity-config` at `/home/node/.gemini`, copy/paste sign-in through a fixed `SSH_CONNECTION`; ADR-0017) use named volumes. The Git config is mounted read-only when present and the Docker socket is optional (_Docker socket_).
 - Detection: local — find the CLI on PATH + known install locations (Antigravity: `agy.exe` only, never a
   shim or a path inside `\Programs\Antigravity\`, the desktop app's), run `<cli> --version` with

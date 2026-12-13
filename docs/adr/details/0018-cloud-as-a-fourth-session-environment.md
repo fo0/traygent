@@ -76,6 +76,18 @@ The Codex CLI lists the saved environments through a private endpoint (`codex-rs
 - **Provider-side permissions.** A cloud session's approvals are the provider's (Antigravity: always-proceed); the „Anbieter“ chip says so where „Freigabe“ would sit.
 - **The start itself** adds no credential handling: the CLI uses its own sign-in, and the clone uses Git's credentials as in ADR-0005.
 
+## Implementation notes (#188)
+
+Implemented by owner order (2026-12-13) before the spike. Only where the code deviates from or sharpens the design above; the spike can still change each point.
+
+- **Origin forms.** The SSH forms (`git@github.com:…`, `ssh://git@github.com/…`) take exactly the userinfo `git`; only the HTTPS form drops a userinfo part. An `origin` line holding whitespace, a control character, `#`, `?` or `\` is refused outright (`repo/origin.rs → classify`).
+- **Repository check.** A request that already names a repository (▶ of a stored row, the repository form) is checked against the `origin` of its folder when that folder exists — owner and name compared ASCII case-insensitively, a mismatch refused with „Cloud braucht ein GitHub-Repository.“; a folder still to be cloned is not read. A network path is refused for every cloud start, the typed folder and the derived clone folder alike (`service/cloud.rs → cloud_origin_read`, `launch/cloud.rs → checked`).
+- **Where the read runs.** Before `prepare_launch`, on a blocking worker outside the service lock (`desktop_agents.rs → with_cloud_origin`); its result becomes the request's `repo`. Besides the kept environment and `GIT_TERMINAL_PROMPT=0`, Git gets `GIT_CEILING_DIRECTORIES=<parent of the folder>`, and it is never started in the folder it reads (`repo/origin.rs → GitRunner`).
+- **Prompt.** U+2028 and U+2029 count as line breaks and are refused with the control characters; the refused double quotes are U+0022, U+201C, U+201D, U+201E, U+FF02, U+02BA and U+030E (`settings::DOUBLE_QUOTES`); a leading U+002D, U+2010, U+2011 or U+2212 is refused; the 2000-character limit counts Unicode scalar values. No `--` precedes the prompt. A prompt the npm-shim rule refuses has its own line („Der Prompt für <Agent> darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.“); the rest of the argv keeps `check_shim_args`' line (`launch/cloud.rs → Argv::check_shim`).
+- **Rows.** „Rückgängig“ (`restore_recent`) validates a cloud row's prompt and environment id like a start. On load `recents::stored_cloud` empties a prompt over 2000 characters and drops a malformed environment id. The stored inputs follow the agent: an environment only for Codex, no prompt for Antigravity (`launch/cloud.rs → normalized`). `update_recent` takes the cloud inputs as its last argument and refuses to move a row into or out of Cloud („Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.“, „Ein Cloud-Workspace kann die Umgebung nicht wechseln.“, `service/cloud.rs → edited`).
+- **„Environments abrufen“** (`cloud_envs/`, `desktop_cloud.rs`). More than 5 pages in one scope is an error („Die Antwort des Anbieters ist zu groß.“), nothing is truncated; a non-2xx status in either scope fails the whole read. Failure lines are specific instead of the one line of the design: 401 „Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.“, 403 „Der Anbieter verweigert den Zugriff auf die Cloud-Environments.“, 429 the quota read's „Zu viele Abfragen. Bitte später erneut versuchen.“, a redirect „Der Anbieter hat die Abfrage umgeleitet (HTTP <n>).“, any other status „Cloud-Environments konnten nicht abgerufen werden (HTTP <n>).“, plus lines for unreachable, timeout and an unreadable answer. A sign-in without an account id sends the request without the `ChatGPT-Account-Id` header, as the quota read does. The gate answers „Erst Cloud aktivieren und speichern.“, „Die Cloud-Environments werden bereits abgerufen.“ and „Bitte kurz warten, bevor die Cloud-Environments erneut abgerufen werden.“. A build without the `updates` feature answers „Dieses Build unterstützt kein Abrufen der Cloud-Environments.“ after the gate. Sign-in errors pass through from the quota read unchanged, so some of them name the „Kontingentabfrage“.
+- **Open questions** that a code choice now partly answers (no `--`, no prompt for Antigravity, `origin` as the repository, no profile) stay open: the spike decides.
+
 ## Consequences
 
 ### Positive
@@ -130,11 +142,12 @@ The Codex CLI lists the saved environments through a private endpoint (`codex-rs
 
 ## Out of Scope
 
-Implementation; OpenCode; WSL; background or scheduled environment reads; scraping the `codex cloud` TUI; creating or editing a Codex environment (web settings only); pulling a cloud session back (`claude --teleport`).
+OpenCode; WSL; background or scheduled environment reads; scraping the `codex cloud` TUI; creating or editing a Codex environment (web settings only); pulling a cloud session back (`claude --teleport`).
 
 ## References
 
-- #186, `docs/SPEC.md → Cloud sessions`, `docs/VALIDATION.md` items 26–34, `agent_docs/ux_rules.md` (rules 2–7)
+- #186, #188 (implementation), `docs/SPEC.md → Cloud sessions`, `docs/VALIDATION.md` items 26–34, `agent_docs/ux_rules.md` (rules 2–7)
 - [ADR-0003](../0003-launch-through-a-powershell-argv.md), [ADR-0005](../0005-start-from-a-github-repository.md), [ADR-0007](../0007-persisted-environment-visibility.md), [ADR-0014](../0014-opt-in-subscription-quota-reads.md), [ADR-0017](../0017-add-the-antigravity-cli.md)
+- Implementation (#188): `src-tauri/src/launch/cloud.rs`, `repo/origin.rs`, `service/cloud.rs`, `cloud_envs.rs` and `cloud_envs/*`, `settings/codex_cloud.rs`, `models/cloud.rs`, `desktop_cloud.rs`, `desktop_agents.rs → with_cloud_origin`
 - `src-tauri/src/models.rs` (`EnvId`, `LaunchRequest`, `RecentSession`), `src/lib/agents.ts → startState`, `src-tauri/src/settings.rs`, `src-tauri/src/quota_paths.rs`, `src-tauri/src/quota/live.rs`, `src-tauri/src/launch/agents.rs → codex`
 - `openai/codex` at `6837a0f91427b6e31a8b360befacdab0552bbc36`: `codex-rs/utils/cli/src/cloud_options.rs`, `codex-rs/cli/src/main.rs`, `codex-rs/tui/src/app/cloud_environments.rs`, `codex-rs/cloud-client/src/environments.rs`, `codex-rs/app-server-client/src/cloud_backend/auth.rs`, `codex-rs/app-server-client/src/cloud_backend/cloud_project.rs`; openai/codex#24777, openai/codex#50182

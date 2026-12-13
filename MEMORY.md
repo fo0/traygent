@@ -46,6 +46,11 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-11-22
 - **Decision:** `settings.quotaReads` (owner, #83): off by default for Claude and Codex, on for OpenCode Go; `quota::read` returns before any path, file, request or process when off; ≥ 30 s between scheduled reads. Codex and OpenCode Go: the provider endpoint with the CLI's own key, Traygent's own User-Agent only ([ADR-0014](docs/adr/0014-opt-in-subscription-quota-reads.md)). Claude Code (owner, #110): the host CLI's `-p /usage --output-format json --no-session-persistence --setting-sources user`, hidden like the sign-in, in the app data dir (no fallback), never in a missing or foreign profile dir, profile env as a local start, 64 KiB / 20 s — never the OAuth endpoint or `.credentials.json` ([ADR-0015](docs/adr/0015-read-the-claude-code-quota-through-the-cli.md)).
 
+### Cloud is a fourth environment, shipped unverified
+
+- **Date:** 2026-12-13
+- **Decision:** `EnvId::Cloud` (owner, #186; implemented by owner order before the spike, #188): a local start's plan in a GitHub clone with the host CLI's cloud flag (`claude --cloud <prompt>`, `codex --cloud [--env] [-m] [<prompt>]`, `agy --remote-agent [-c]`); off by default, never the default env, never toward „one must stay on“. A plain folder needs a github.com `origin` (one hidden `git config --local --no-includes` read, outside the lock). „Environments abrufen“ reads the Codex Cloud environments only on click, gated in Rust. Every flag and the endpoint are UNVERIFIED — `docs/VALIDATION.md` items 26–40 are a release gate. Detail: [ADR-0018](docs/adr/0018-cloud-as-a-fourth-session-environment.md).
+
 ## Gotchas & Pitfalls
 
 - **Releases are manual only** — _Actions → Desktop Release → Run workflow_ on `main` runs `ci.yml` for that commit, then builds and publishes; merges never release. Never start one unprompted. (2026-11-03)
