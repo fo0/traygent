@@ -1,4 +1,6 @@
-//! App settings: defaults, normalization and validation (German errors reach the panel).
+//! App settings: defaults, normalization and validation (errors reach the panel in the app
+//! language, ADR-0019).
+use crate::i18n::Text;
 use crate::models::{
     AgentId, AppSettings, DockerSettings, EnvId, GithubSettings, LaunchOptions, PerAgent,
     QuotaMetric,
@@ -17,9 +19,30 @@ const QUOTA_REFRESH_MINUTES: std::ops::RangeInclusive<u32> = 1..=60;
 const MAX_MODEL_CHARS: usize = 128;
 const MAX_EXTRA_ARGS_CHARS: usize = 1000;
 const MAX_IMAGE_CHARS: usize = 255;
-const NO_ENVIRONMENT: &str = "Mindestens eine Umgebung muss aktiv sein.";
-const DEFAULT_ENV_OFF: &str = "Die Standard-Umgebung ist deaktiviert.";
-const CLOUD_DEFAULT: &str = "Cloud kann nicht die Standard-Umgebung sein.";
+const NO_ENVIRONMENT: Text = Text::new(
+    "At least one environment must be on.",
+    "Mindestens eine Umgebung muss aktiv sein.",
+);
+const DEFAULT_ENV_OFF: Text = Text::new(
+    "The default environment is turned off.",
+    "Die Standard-Umgebung ist deaktiviert.",
+);
+const CLOUD_DEFAULT: Text = Text::new(
+    "Cloud cannot be the default environment.",
+    "Cloud kann nicht die Standard-Umgebung sein.",
+);
+const QUOTA_REFRESH_RANGE: Text = Text::new(
+    "The quota refresh interval must be between 1 and 60 minutes.",
+    "Das Aktualisierungsintervall für Kontingente muss zwischen 1 und 60 Minuten liegen.",
+);
+const OPENCODE_MODEL: Text = Text::new(
+    "Give the model for OpenCode as provider/model.",
+    "Modell für OpenCode als provider/model angeben.",
+);
+const ANTIGRAVITY_MODEL: Text = Text::new(
+    "Give the model for Antigravity as a slug (agy models).",
+    "Modell für Antigravity als Slug angeben (agy models).",
+);
 /// The environments a fresh install offers: all but Cloud, which the user turns on
 /// (ADR-0018) — so a `state.json` from before Cloud stays without it.
 pub const DEFAULT_ENVIRONMENTS: [EnvId; 3] = [EnvId::Local, EnvId::Docker, EnvId::Wsl];
@@ -226,10 +249,7 @@ pub fn validate(settings: &AppSettings) -> Result<(), String> {
     validate_environments(&settings.environments, settings.default_env)?;
     shown_agents::validate(settings)?;
     if !QUOTA_REFRESH_MINUTES.contains(&settings.quota_refresh_minutes) {
-        return Err(
-            "Das Aktualisierungsintervall für Kontingente muss zwischen 1 und 60 Minuten liegen."
-                .into(),
-        );
+        return Err(QUOTA_REFRESH_RANGE.into());
     }
     for agent in AgentId::ALL {
         validate_options(agent, settings.agents.get(agent))?;
@@ -266,14 +286,18 @@ pub fn validate_clone_root(root: &str) -> Result<(), String> {
     }
     launch::normalize_folder(root)
         .map(drop)
-        .map_err(|error| format!("Klon-Ordner: {error}"))
+        .map_err(|error| crate::tr!(en: "Clone folder: {error}", de: "Klon-Ordner: {error}"))
 }
 
 /// Checks model, effort and extra arguments against the agent's catalog entry.
 pub fn validate_options(agent: AgentId, options: &LaunchOptions) -> Result<(), String> {
     validate_model(agent, &options.model)?;
     if !is_catalog_effort(agent, &options.effort) {
-        return Err(format!("Unbekannte Denkstufe für {}.", agent.label()));
+        return Err(crate::tr!(
+            en: "Unknown effort level for {}.",
+            de: "Unbekannte Denkstufe für {}.",
+            agent.label()
+        ));
     }
     extra_args(agent, &options.extra_args).map(drop)
 }
@@ -291,19 +315,25 @@ fn validate_model(agent: AgentId, model: &str) -> Result<(), String> {
     }
     let label = agent.label();
     if model.chars().count() > MAX_MODEL_CHARS {
-        return Err(format!("Modell für {label} ist zu lang."));
+        return Err(crate::tr!(
+            en: "Model for {label} is too long.",
+            de: "Modell für {label} ist zu lang."
+        ));
     }
     // `#` stays out: OpenCode's `#variant` is built from the effort.
     let safe = |c: char| c.is_ascii_alphanumeric() || "._:/@[]-".contains(c);
     // A leading `-` would turn the value into a flag of its own.
     if model.is_empty() || model.starts_with('-') || !model.chars().all(safe) {
-        return Err(format!("Modell für {label} enthält unzulässige Zeichen."));
+        return Err(crate::tr!(
+            en: "Model for {label} contains invalid characters.",
+            de: "Modell für {label} enthält unzulässige Zeichen."
+        ));
     }
     if agent == AgentId::Opencode && !is_provider_model(model) {
-        return Err("Modell für OpenCode als provider/model angeben.".into());
+        return Err(OPENCODE_MODEL.into());
     }
     if agent == AgentId::Antigravity && !is_slug(model) {
-        return Err("Modell für Antigravity als Slug angeben (agy models).".into());
+        return Err(ANTIGRAVITY_MODEL.into());
     }
     Ok(())
 }
@@ -332,16 +362,21 @@ fn is_provider_model(model: &str) -> bool {
 pub fn extra_args(agent: AgentId, raw: &str) -> Result<Vec<String>, String> {
     let label = agent.label();
     if raw.chars().count() > MAX_EXTRA_ARGS_CHARS {
-        return Err(format!("Zusatzargumente für {label} sind zu lang."));
+        return Err(crate::tr!(
+            en: "Extra arguments for {label} are too long.",
+            de: "Zusatzargumente für {label} sind zu lang."
+        ));
     }
     if raw.chars().any(char::is_control) {
-        return Err(format!(
-            "Zusatzargumente für {label} enthalten Steuerzeichen."
+        return Err(crate::tr!(
+            en: "Extra arguments for {label} contain control characters.",
+            de: "Zusatzargumente für {label} enthalten Steuerzeichen."
         ));
     }
     if raw.contains(QUOTES) {
-        return Err(format!(
-            "Zusatzargumente für {label} dürfen keine Anführungszeichen enthalten."
+        return Err(crate::tr!(
+            en: "Extra arguments for {label} must not contain quotes.",
+            de: "Zusatzargumente für {label} dürfen keine Anführungszeichen enthalten."
         ));
     }
     Ok(raw.split_whitespace().map(str::to_string).collect())
@@ -355,8 +390,9 @@ pub(crate) fn is_shim_unsafe(arg: &str) -> bool {
 /// A `.cmd` shim hands its arguments to cmd.exe, which would execute these characters.
 pub fn check_shim_args(agent: AgentId, args: &[String]) -> Result<(), String> {
     if args.iter().any(|arg| is_shim_unsafe(arg)) {
-        return Err(format!(
-            "Zusatzargumente für {} dürfen bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
+        return Err(crate::tr!(
+            en: "Extra arguments for {} must not contain any of the characters & | < > ^ % ! ( ) with an npm installation.",
+            de: "Zusatzargumente für {} dürfen bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
             agent.label()
         ));
     }
@@ -375,7 +411,11 @@ pub fn is_valid_image(image: &str) -> bool {
 
 pub fn validate_image(agent: AgentId, image: &str) -> Result<(), String> {
     if !is_valid_image(image) {
-        return Err(format!("Docker-Image für {} ist ungültig.", agent.label()));
+        return Err(crate::tr!(
+            en: "Docker image for {} is invalid.",
+            de: "Docker-Image für {} ist ungültig.",
+            agent.label()
+        ));
     }
     Ok(())
 }

@@ -2,8 +2,12 @@
 //! „Protokoll“ → „Ordner öffnen“) and the tray's „Log-Ordner öffnen“. The log itself is
 //! `traygent_core::app_log`; its level is a setting, saved through `save_settings`.
 use traygent_core::app_log;
+use traygent_core::i18n::Text;
 
-const OPEN_FAILED: &str = "Log-Ordner konnte nicht geöffnet werden.";
+const OPEN_FAILED: Text = Text::new(
+    "The log folder could not be opened.",
+    "Log-Ordner konnte nicht geöffnet werden.",
+);
 
 /// Creates the log folder if it is missing and shows it in Explorer.
 #[tauri::command]

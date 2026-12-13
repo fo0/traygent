@@ -1,6 +1,6 @@
 //! The profile settings (#33): extra profiles per agent and the one a new session starts
-//! with. German errors reach the panel.
-use crate::models::{AgentId, AgentProfile, AppSettings, DEFAULT_PROFILE, DEFAULT_PROFILE_LABEL};
+//! with. Errors reach the panel in the app language.
+use crate::models::{AgentId, AgentProfile, AppSettings, DEFAULT_PROFILE, RESERVED_PROFILE_LABEL};
 use crate::profiles::{self, MAX_PROFILES};
 
 const MAX_LABEL_CHARS: usize = 24;
@@ -48,19 +48,24 @@ fn validate_list(agent: AgentId, list: &[AgentProfile]) -> Result<(), String> {
         return Ok(());
     }
     if profiles::recipe(agent).is_none() {
-        return Err(format!("{name} unterstützt keine Profile."));
+        return Err(crate::tr!(
+            en: "{name} does not support profiles.",
+            de: "{name} unterstützt keine Profile."
+        ));
     }
     if list.len() > MAX_PROFILES {
-        return Err(format!(
-            "Höchstens {MAX_PROFILES} Profile für {name} möglich."
+        return Err(crate::tr!(
+            en: "At most {MAX_PROFILES} profiles for {name} allowed.",
+            de: "Höchstens {MAX_PROFILES} Profile für {name} möglich."
         ));
     }
     for (index, profile) in list.iter().enumerate() {
         validate_profile(agent, profile)?;
         let earlier = &list[..index];
         if earlier.iter().any(|other| other.id == profile.id) {
-            return Err(format!(
-                "Profil-ID „{}“ für {name} ist doppelt vergeben.",
+            return Err(crate::tr!(
+                en: "Profile ID “{}” for {name} is used twice.",
+                de: "Profil-ID „{}“ für {name} ist doppelt vergeben.",
                 profile.id
             ));
         }
@@ -69,8 +74,9 @@ fn validate_list(agent: AgentId, list: &[AgentProfile]) -> Result<(), String> {
             .iter()
             .any(|other| other.label.to_lowercase() == label)
         {
-            return Err(format!(
-                "Profilname „{}“ für {name} ist doppelt vergeben.",
+            return Err(crate::tr!(
+                en: "Profile name “{}” for {name} is used twice.",
+                de: "Profilname „{}“ für {name} ist doppelt vergeben.",
                 profile.label
             ));
         }
@@ -81,25 +87,34 @@ fn validate_list(agent: AgentId, list: &[AgentProfile]) -> Result<(), String> {
 fn validate_profile(agent: AgentId, profile: &AgentProfile) -> Result<(), String> {
     let name = agent.label();
     if !profiles::is_valid_id(&profile.id) {
-        return Err(format!(
-            "Profil-ID für {name} ist ungültig: nur a–z, 0–9 und „-“, höchstens 24 Zeichen, nicht „default“."
+        return Err(crate::tr!(
+            en: "Profile ID for {name} is invalid: only a–z, 0–9 and “-”, at most 24 characters, not “default”.",
+            de: "Profil-ID für {name} ist ungültig: nur a–z, 0–9 und „-“, höchstens 24 Zeichen, nicht „default“."
         ));
     }
     let label = &profile.label;
     if label.is_empty() {
-        return Err(format!("Profilname für {name} fehlt."));
+        return Err(crate::tr!(
+            en: "Profile name for {name} is missing.",
+            de: "Profilname für {name} fehlt."
+        ));
     }
     if label.chars().count() > MAX_LABEL_CHARS {
-        return Err(format!(
-            "Profilname für {name} ist zu lang (höchstens {MAX_LABEL_CHARS} Zeichen)."
+        return Err(crate::tr!(
+            en: "Profile name for {name} is too long (at most {MAX_LABEL_CHARS} characters).",
+            de: "Profilname für {name} ist zu lang (höchstens {MAX_LABEL_CHARS} Zeichen)."
         ));
     }
     if label.chars().any(char::is_control) {
-        return Err(format!("Profilname für {name} enthält Steuerzeichen."));
+        return Err(crate::tr!(
+            en: "Profile name for {name} contains control characters.",
+            de: "Profilname für {name} enthält Steuerzeichen."
+        ));
     }
-    if label.to_lowercase() == DEFAULT_PROFILE_LABEL.to_lowercase() {
-        return Err(format!(
-            "Profilname „{DEFAULT_PROFILE_LABEL}“ ist für das Standard-Profil reserviert."
+    if label.to_lowercase() == RESERVED_PROFILE_LABEL.to_lowercase() {
+        return Err(crate::tr!(
+            en: "Profile name “{RESERVED_PROFILE_LABEL}” is reserved for the default profile.",
+            de: "Profilname „{RESERVED_PROFILE_LABEL}“ ist für das Standard-Profil reserviert."
         ));
     }
     validate_icon(agent, profile.icon.as_deref())
@@ -145,15 +160,22 @@ fn validate_icon(agent: AgentId, icon: Option<&str>) -> Result<(), String> {
     };
     let name = agent.label();
     if icon.trim().is_empty() {
-        return Err(format!("Profilkürzel für {name} ist leer."));
+        return Err(crate::tr!(
+            en: "Profile initials for {name} are empty.",
+            de: "Profilkürzel für {name} ist leer."
+        ));
     }
     if icon.chars().count() > MAX_ICON_CHARS {
-        return Err(format!(
-            "Profilkürzel für {name} ist zu lang (höchstens {MAX_ICON_CHARS} Zeichen)."
+        return Err(crate::tr!(
+            en: "Profile initials for {name} are too long (at most {MAX_ICON_CHARS} characters).",
+            de: "Profilkürzel für {name} ist zu lang (höchstens {MAX_ICON_CHARS} Zeichen)."
         ));
     }
     if icon.chars().any(|c| c.is_control() || is_format(c)) {
-        return Err(format!("Profilkürzel für {name} enthält Steuerzeichen."));
+        return Err(crate::tr!(
+            en: "Profile initials for {name} contain control characters.",
+            de: "Profilkürzel für {name} enthält Steuerzeichen."
+        ));
     }
     Ok(())
 }

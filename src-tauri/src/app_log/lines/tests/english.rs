@@ -113,4 +113,70 @@ fn english_refusals_of_the_codebase_lose_their_user_values() {
         assert_eq!(reason(&ip), "IP address in “<v>” is invalid (IPv4 only).");
         assert_clean(&reason(&port), &["jane", "private"]);
     });
+    // Service, settings and shell (R3): a refused setting repeats the user's name or id, a
+    // cloud start the repository it expected.
+    english(|| {
+        use crate::models::{AgentProfile, CodexCloudEnvironment, RepoRef};
+        let refused = |settings: crate::models::AppSettings| {
+            crate::settings::validate(&crate::settings::normalize(settings)).unwrap_err()
+        };
+        let profile = |id: &str, label: &str| AgentProfile {
+            id: id.into(),
+            label: label.into(),
+            icon: None,
+        };
+        let mut settings = crate::models::AppSettings::default();
+        settings.profiles.claude = vec![profile("a", "Jane private"), profile("b", "jane PRIVATE")];
+        let name = refused(settings);
+        assert_eq!(
+            reason(&name),
+            "Profile name “<v>” for Claude Code is used twice."
+        );
+        assert_clean(&reason(&name), &["Jane", "jane", "private", "PRIVATE"]);
+        let mut settings = crate::models::AppSettings::default();
+        settings.profiles.claude = vec![profile("jane-x", "A"), profile("jane-x", "B")];
+        let id = refused(settings);
+        assert_eq!(
+            reason(&id),
+            "Profile ID “<v>” for Claude Code is used twice."
+        );
+        let mut settings = crate::models::AppSettings::default();
+        settings.profile_share.claude.dirs = vec!["jane private".into()];
+        let shared = refused(settings);
+        assert_eq!(reason(&shared), "Name “<v>” for Claude Code is invalid.");
+        let mut settings = crate::models::AppSettings::default();
+        let env = |id: &str| CodexCloudEnvironment {
+            id: id.into(),
+            name: "Jane".into(),
+        };
+        settings.codex_cloud.environments = vec![env("jane-env"), env("jane-env")];
+        let cloud = refused(settings);
+        assert_eq!(reason(&cloud), "Cloud environment ID “<v>” is used twice.");
+        assert_clean(&reason(&cloud), &["jane"]);
+
+        struct OtherOrigin;
+        impl crate::detect::Runner for OtherOrigin {
+            fn run(
+                &self,
+                _: &str,
+                _: &[&str],
+            ) -> Result<crate::detect::RunOutput, crate::detect::RunError> {
+                Ok(crate::detect::RunOutput {
+                    success: true,
+                    stdout: "https://github.com/someone/other.git\n".into(),
+                })
+            }
+        }
+        let read = crate::service::OriginRead {
+            git: r"C:\Program Files\Git\cmd\git.exe".into(),
+            folder: r"C:\Users\jane.doe\secret-project".into(),
+            expected: Some(RepoRef {
+                owner: "jane-doe".into(),
+                name: "secret-project".into(),
+            }),
+        };
+        let origin = read.run(&OtherOrigin).unwrap_err();
+        assert_eq!(reason(&origin), "The folder does not belong to <v>.");
+        assert_clean(&reason(&origin), &["jane", "secret"]);
+    });
 }

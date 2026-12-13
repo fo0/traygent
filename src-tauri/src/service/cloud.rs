@@ -2,12 +2,19 @@
 //! folder needs before it is prepared, and what „Bearbeiten …“ may change on a cloud row.
 use super::Service;
 use crate::detect::{host, Fs, Host, Runner};
+use crate::i18n::Text;
 use crate::launch;
 use crate::models::{AgentId, CloudStart, EnvId, LaunchRequest, RecentSession, RepoRef};
 use crate::{catalog, repo};
 
-const TO_CLOUD: &str = "Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.";
-pub(super) const FROM_CLOUD: &str = "Ein Cloud-Workspace kann die Umgebung nicht wechseln.";
+const TO_CLOUD: Text = Text::new(
+    "A workspace cannot be switched to Cloud afterwards.",
+    "Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.",
+);
+pub(super) const FROM_CLOUD: Text = Text::new(
+    "A cloud workspace cannot change its environment.",
+    "Ein Cloud-Workspace kann die Umgebung nicht wechseln.",
+);
 
 /// The one Git call a cloud start in an existing folder makes before it is prepared; the
 /// caller runs it off the UI thread and without the service lock.
@@ -33,9 +40,9 @@ impl OriginRead {
         match &self.expected {
             None => Ok(read),
             Some(expected) if same_repo(expected, &read) => Ok(expected.clone()),
-            Some(expected) => Err(format!(
-                "Der Ordner gehört nicht zu {}/{}.",
-                expected.owner, expected.name
+            Some(expected) => Err(super::texts::foreign_origin(
+                &expected.owner,
+                &expected.name,
             )),
         }
     }
@@ -88,7 +95,7 @@ impl Service {
                     return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
                 }
                 if !fs.is_dir(&folder) {
-                    return Err(super::launch_prep::FOLDER_MISSING.into());
+                    return Err(super::texts::FOLDER_MISSING.into());
                 }
                 folder
             }

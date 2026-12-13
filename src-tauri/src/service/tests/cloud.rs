@@ -73,7 +73,7 @@ fn a_cloud_start_is_prepared_with_the_host_cli_and_normalized_inputs() {
 
 #[test]
 fn a_cloud_start_is_refused_while_the_host_cli_updates() {
-    let mut service = Service::read_only("nur lesen");
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
     let status = |docker_only| AgentUpdateStatus {
         docker_only,
         ..crate::agent_updates::status(

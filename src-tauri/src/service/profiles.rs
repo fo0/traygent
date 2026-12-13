@@ -1,9 +1,10 @@
 //! Agent profiles in the service (#33): the statuses the snapshot shows and the sync runs.
 //! The file system work is a [`SyncPlan`], so the shell can run it without the service lock.
-use super::launch_prep::PROFILE_DIR_FAILED;
+use super::texts::{self, PROFILE_DIR_FAILED};
 use super::Service;
 use crate::app_log::{self, FailureLog};
 use crate::detect::{Fs, Host};
+use crate::i18n::Text;
 use crate::launch::{HiddenLogin, LaunchPlan};
 use crate::models::{AgentId, LaunchRequest, ProfileStatus};
 use crate::profiles::status::{self, Facts, Key};
@@ -14,7 +15,10 @@ use std::time::{Duration, Instant};
 
 /// `LaunchOutcome.warning`: one sentence, the session started all the same. What could not
 /// be done stays in each profile's `syncError`.
-pub const SYNC_WARNING: &str = "Profile konnten nicht vollständig synchronisiert werden.";
+pub const SYNC_WARNING: Text = Text::new(
+    "Profiles could not be synced completely.",
+    "Profile konnten nicht vollständig synchronisiert werden.",
+);
 const MAX_ERROR_CHARS: usize = 400;
 /// How long after the last sync of any kind the background schedule syncs the profiles
 /// again (#37); before the first one the interval runs from the app's start.
@@ -275,10 +279,7 @@ impl Service {
             .map(|report| report.foreign);
         let text = self.apply_profiles(outcome);
         match blocked {
-            Some(true) => Err(format!(
-                "Der {}.",
-                crate::profiles::sync::foreign_dir(request.agent)
-            )),
+            Some(true) => Err(texts::foreign_profile(request.agent)),
             Some(false) => Err(PROFILE_DIR_FAILED.into()),
             None => Ok(text),
         }

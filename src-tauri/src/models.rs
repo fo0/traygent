@@ -321,7 +321,7 @@ pub struct AgentStatus {
     /// Resolved CLI path (local only), for the tooltip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
-    /// Short German note, e.g. „CLI wird beim ersten Start installiert“.
+    /// Short note in the app language, e.g. „CLI wird beim ersten Start installiert“.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
@@ -414,7 +414,7 @@ pub struct Snapshot {
     /// Increases with every native state change and every finished detection; the panel
     /// drops a snapshot older than the one it shows.
     pub revision: u64,
-    /// Persistent German warning, e.g. `state.json` is read-only and nothing is saved.
+    /// Persistent warning in the app language, e.g. `state.json` is read-only and nothing is saved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
     /// RFC 3339 time of the last finished detection.
@@ -427,7 +427,8 @@ pub struct Snapshot {
 pub struct LaunchOutcome {
     pub recent: RecentSession,
     pub snapshot: Snapshot,
-    /// German, non-fatal: the profiles could not be synced completely; the session started.
+    /// In the app language, non-fatal: the profiles could not be synced completely; the
+    /// session started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
 }

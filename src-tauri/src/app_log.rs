@@ -5,9 +5,9 @@
 //! (tests, a run without an app data directory) every call is a no-op. Credentials never
 //! reach the file: every line passes [`sanitise`], and URLs are reduced to their path by
 //! [`url_path`]. Callers log only agent and profile ids, environments, statuses, durations,
-//! versions and the German text the panel already shows — never tokens, headers, bodies,
-//! file contents, sign-in output or account e-mails. Lines are English; an embedded
-//! `reason=` carries the panel's German error text.
+//! versions and the text the panel already shows — never tokens, headers, bodies, file
+//! contents, sign-in output or account e-mails. Lines are English; an embedded `reason=`
+//! carries the panel's error text in the app language (ADR-0019).
 
 use serde::{Deserialize, Serialize};
 use std::{

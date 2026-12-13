@@ -2,9 +2,25 @@
 //! documented Run mechanism directly so ownership checks precede every mutation
 //! and no plugin can fall back to HKLM or override Windows' startup veto.
 use std::sync::Mutex;
+use traygent_core::i18n::Text;
 use traygent_core::startup::StartupStatus;
 #[cfg(not(windows))]
 use traygent_core::startup::Status;
+
+const UNAVAILABLE: Text = Text::new(
+    "Autostart service not available.",
+    "Autostartdienst nicht verfügbar.",
+);
+#[cfg(windows)]
+const OPEN_FAILED: Text = Text::new(
+    "Windows autostart could not be opened. Open Windows Settings → Apps → Startup.",
+    "Windows-Autostart konnte nicht geöffnet werden. Öffne Windows-Einstellungen → Apps → Autostart.",
+);
+#[cfg(not(windows))]
+const WINDOWS_ONLY: Text = Text::new(
+    "Windows autostart is only available on Windows.",
+    "Windows-Autostart ist nur unter Windows verfügbar.",
+);
 
 #[derive(Default)]
 pub struct StartupState(Mutex<()>);
@@ -12,10 +28,7 @@ pub struct StartupState(Mutex<()>);
 #[tauri::command]
 pub fn autostart_status(state: tauri::State<'_, StartupState>) -> Result<StartupStatus, String> {
     crate::desktop_ipc::logged_sync("autostart_status", || {
-        let _guard = state
-            .0
-            .lock()
-            .map_err(|_| "Autostartdienst nicht verfügbar.")?;
+        let _guard = state.0.lock().map_err(|_| UNAVAILABLE)?;
         status()
     })
 }
@@ -29,10 +42,7 @@ pub fn set_autostart(
 }
 
 fn set(state: &StartupState, enabled: bool) -> Result<StartupStatus, String> {
-    let _guard = state
-        .0
-        .lock()
-        .map_err(|_| "Autostartdienst nicht verfügbar.")?;
+    let _guard = state.0.lock().map_err(|_| UNAVAILABLE)?;
     #[cfg(windows)]
     {
         let expected = windows::expected()?;
@@ -70,19 +80,21 @@ fn open_settings(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
         use tauri_plugin_opener::OpenerExt;
-        app.opener().open_url("ms-settings:startupapps", None::<&str>)
-            .map_err(|_| "Windows-Autostart konnte nicht geöffnet werden. Öffne Windows-Einstellungen → Apps → Autostart.".into())
+        app.opener()
+            .open_url("ms-settings:startupapps", None::<&str>)
+            .map_err(|_| OPEN_FAILED.into())
     }
     #[cfg(not(windows))]
     {
         let _ = app;
-        Err("Windows-Autostart ist nur unter Windows verfügbar.".into())
+        Err(WINDOWS_ONLY.into())
     }
 }
 
 #[cfg(windows)]
 mod windows {
     use std::{io, path::Path};
+    use traygent_core::i18n::Text;
     use traygent_core::startup::{self, Approval, Registration, VALUE_NAME};
     use winreg::{enums::*, RegKey};
 
@@ -90,20 +102,25 @@ mod windows {
     const APPROVAL: &str =
         r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
+    const PATH_UNREADABLE: Text = Text::new(
+        "The installation path could not be read.",
+        "Installationspfad konnte nicht gelesen werden.",
+    );
+    const PATH_NOT_ABSOLUTE: Text = Text::new(
+        "Windows autostart needs an absolute installation path.",
+        "Windows-Autostart benötigt einen absoluten Installationspfad.",
+    );
+
     pub(super) fn expected() -> Result<String, String> {
-        let executable = std::env::current_exe()
-            .map_err(|_| "Installationspfad konnte nicht gelesen werden.")?;
+        let executable = std::env::current_exe().map_err(|_| PATH_UNREADABLE)?;
         command_for_path(&executable)
     }
 
     fn command_for_path(path: &Path) -> Result<String, String> {
         if !path.is_absolute() {
-            return Err("Windows-Autostart benötigt einen absoluten Installationspfad.".into());
+            return Err(PATH_NOT_ABSOLUTE.into());
         }
-        startup::registration_command(
-            path.to_str()
-                .ok_or("Installationspfad konnte nicht gelesen werden.")?,
-        )
+        startup::registration_command(path.to_str().ok_or(PATH_UNREADABLE)?)
     }
 
     pub(super) struct Registry {
