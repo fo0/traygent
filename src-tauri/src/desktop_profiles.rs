@@ -133,8 +133,8 @@ pub async fn profile_login(
     let end = match &result {
         Ok((_, true)) => format!("signed in after {took}s"),
         Ok((_, false)) => "visible terminal opened".to_string(),
-        Err(error) if error == login::LOGIN_CANCELLED => format!("cancelled after {took}s"),
-        Err(error) if error == login::LOGIN_TIMEOUT => format!("timed out after {took}s"),
+        Err(error) if error == login::LOGIN_CANCELLED.get() => format!("cancelled after {took}s"),
+        Err(error) if error == login::LOGIN_TIMEOUT.get() => format!("timed out after {took}s"),
         Err(error) => format!("failed after {took}s reason={error}"),
     };
     app_log::info(&format!("sign-in: {who} {end}"));

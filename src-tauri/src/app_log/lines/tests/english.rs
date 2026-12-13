@@ -72,6 +72,38 @@ fn english_refusals_of_the_codebase_lose_their_user_values() {
         assert_eq!(reason(&gone), "This workspace is no longer in “<v>”.");
         let line = recent_edit("update", Err(&gone));
         assert!(line.starts_with("recent update -> failed reason=This workspace"));
+
+        // The gh sign-in of another account names the login the user chose.
+        let (cli, _) = crate::github::fakes::FakeGh::default().cli();
+        let api = crate::github::fakes::FakeApi::default().user(6, "someone-else");
+        let vault = crate::github::vault::MemoryVault::default();
+        let foreign = crate::github::import_local("fixture-alex", &cli, &vault, &api);
+        let masked = reason(&foreign.unwrap_err());
+        assert_eq!(
+            masked,
+            "The gh token does not belong to <v>. Check the local sign-in again."
+        );
+        assert_clean(&masked, &["fixture", "alex"]);
+
+        // A profile sync: a key from the user's file is quoted, a name the user shares on top
+        // stands before the colon; the recipe's own file names stay.
+        let fixed = |name: &str| name == ".claude.json" || name == "settings.json";
+        let problems = [
+            crate::profiles::files::problem(
+                ".claude.json",
+                &crate::profiles::state::not_an_object("jane-private"),
+            ),
+            format!("Jane-Notes: {}", crate::profiles::share::SKIPPED),
+            crate::profiles::files::problem("settings.json", "is too large"),
+        ]
+        .join(" · ");
+        let line = sync_problems(&problems, fixed);
+        assert_eq!(
+            line,
+            ".claude.json: “<v>” is no object and stays unchanged · \
+             <v>: invalid name, not synced · settings.json: is too large"
+        );
+        assert_clean(&line, &["jane", "Jane", "private", "Notes"]);
     });
     // Launch, detection and catalog (R1): a refused port repeats the user's spec.
     english(|| {

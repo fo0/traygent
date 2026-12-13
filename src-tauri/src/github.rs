@@ -3,8 +3,9 @@
 //! listing. Ported from RepoWatch (`local_auth`, `auth::native`, `github`).
 //!
 //! Every function blocks (process, vault, network): the shell runs them off the UI thread.
-//! `Err` strings are German and carry no token, process output or platform error.
+//! `Err` strings are in the app language and carry no token, process output or platform error.
 //! The account and listing types are the IPC contract's, defined once in [`crate::models`].
+use crate::i18n::Text;
 
 pub mod api;
 pub mod discover;
@@ -28,9 +29,18 @@ pub use secret::SecretToken;
 pub use vault::KeyringVault;
 pub use vault::{NoVault, Vault};
 
-pub const TOKEN_EMPTY: &str = "Bitte ein GitHub-Token eingeben.";
-pub const TOKEN_MALFORMED: &str = "Das GitHub-Token enthält ungültige Zeichen.";
-pub const TOKEN_MISSING: &str = "GitHub-Token fehlt im Tresor – Konto neu verbinden.";
+pub const TOKEN_EMPTY: Text = Text::new(
+    "Please enter a GitHub token.",
+    "Bitte ein GitHub-Token eingeben.",
+);
+pub const TOKEN_MALFORMED: Text = Text::new(
+    "The GitHub token contains invalid characters.",
+    "Das GitHub-Token enthält ungültige Zeichen.",
+);
+pub const TOKEN_MISSING: Text = Text::new(
+    "GitHub token missing from the vault – connect the account again.",
+    "GitHub-Token fehlt im Tresor – Konto neu verbinden.",
+);
 
 /// A GitHub login: 1–39 of `A-Za-z0-9-_`, no leading or trailing `-` or `_`, at most one `_`
 /// (the `<name>_<shortcode>` login of an Enterprise Managed User), not credential-shaped.
@@ -95,8 +105,9 @@ pub fn import_local(
     let token = gh::read_token(gh, login)?;
     let user = api::fetch_user(api, &token)?;
     if !user.login.eq_ignore_ascii_case(login) {
-        return Err(format!(
-            "Das gh-Token gehört nicht zu {login}. Lokale Anmeldung erneut prüfen."
+        return Err(crate::tr!(
+            en: "The gh token does not belong to {login}. Check the local sign-in again.",
+            de: "Das gh-Token gehört nicht zu {login}. Lokale Anmeldung erneut prüfen.",
         ));
     }
     store(user, &token, GithubSource::Gh, vault)

@@ -1,6 +1,7 @@
 //! Read-only CLI subscription limits. Only measured percentages, reset times and display
 //! errors cross the IPC boundary. Codex and OpenCode Go are read from the provider with the
 //! CLI's own key (ADR-0014), Claude Code by running its CLI's `/usage` (ADR-0015).
+use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings, QuotaMetric};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -45,7 +46,10 @@ pub struct AgentQuota {
 
 /// The longest `Retry-After` taken over from a provider: one day.
 pub const MAX_RETRY_AFTER_SECS: u64 = 24 * 60 * 60;
-pub const RATE_LIMITED: &str = "Zu viele Abfragen. Bitte später erneut versuchen.";
+pub const RATE_LIMITED: Text = Text::new(
+    "Too many requests. Please try again later.",
+    "Zu viele Abfragen. Bitte später erneut versuchen.",
+);
 
 impl AgentQuota {
     pub fn unavailable(detail: impl Into<String>) -> Self {
@@ -151,7 +155,10 @@ fn fetch_file(agent: AgentId, profile: &str, credentials_path: &Path) -> AgentQu
 
 #[cfg(not(feature = "updates"))]
 fn fetch_file(_: AgentId, _: &str, _: &Path) -> AgentQuota {
-    AgentQuota::unavailable("Dieses Build unterstützt keine Kontingentabfragen.")
+    AgentQuota::unavailable(crate::i18n::Text::new(
+        "This build does not support quota reads.",
+        "Dieses Build unterstützt keine Kontingentabfragen.",
+    ))
 }
 
 #[cfg(test)]

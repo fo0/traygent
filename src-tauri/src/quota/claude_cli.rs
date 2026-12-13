@@ -9,6 +9,7 @@
 //! the user's skills, subagents and MCP servers. The log gets the exit, the duration, the
 //! number of windows and, at the debug level, the parsed metrics and percentages.
 use super::{antigravity_usage, claude_usage, AgentQuota};
+use crate::i18n::Text;
 use crate::launch::HiddenLogin;
 use crate::models::{AgentId, QuotaMetric};
 use crate::profiles::login::{hidden_command, watch_child, LoginEnd};
@@ -25,9 +26,18 @@ use std::time::{Duration, Instant};
 pub const MAX_OUTPUT: usize = 64 * 1024;
 /// The CLI answers in about 1.5 s; past this its process tree is ended.
 pub const READ_LIMIT: Duration = Duration::from_secs(20);
-const TIMED_OUT: &str = "Die Claude-Code-CLI hat nicht rechtzeitig geantwortet.";
-const NOT_STARTED: &str = "Die Claude-Code-CLI konnte nicht gestartet werden.";
-const FAILED: &str = "Die Claude-Code-CLI konnte das Kontingent nicht lesen.";
+const TIMED_OUT: Text = Text::new(
+    "The Claude Code CLI did not answer in time.",
+    "Die Claude-Code-CLI hat nicht rechtzeitig geantwortet.",
+);
+const NOT_STARTED: Text = Text::new(
+    "The Claude Code CLI could not be started.",
+    "Die Claude-Code-CLI konnte nicht gestartet werden.",
+);
+const FAILED: Text = Text::new(
+    "The Claude Code CLI could not read the quota.",
+    "Die Claude-Code-CLI konnte das Kontingent nicht lesen.",
+);
 
 /// How one CLI run ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,29 +186,41 @@ pub fn wait_for_cli_reads(wait: Duration) -> bool {
 
 fn timed_out(agent: AgentId) -> &'static str {
     match agent {
-        AgentId::Antigravity => "Die Antigravity-CLI hat nicht rechtzeitig geantwortet.",
-        _ => TIMED_OUT,
+        AgentId::Antigravity => Text::new(
+            "The Antigravity CLI did not answer in time.",
+            "Die Antigravity-CLI hat nicht rechtzeitig geantwortet.",
+        )
+        .get(),
+        _ => TIMED_OUT.get(),
     }
 }
 
 fn not_started(agent: AgentId) -> &'static str {
     match agent {
-        AgentId::Antigravity => "Die Antigravity-CLI konnte nicht gestartet werden.",
-        _ => NOT_STARTED,
+        AgentId::Antigravity => Text::new(
+            "The Antigravity CLI could not be started.",
+            "Die Antigravity-CLI konnte nicht gestartet werden.",
+        )
+        .get(),
+        _ => NOT_STARTED.get(),
     }
 }
 
 fn failed(agent: AgentId) -> &'static str {
     match agent {
-        AgentId::Antigravity => "Die Antigravity-CLI konnte das Kontingent nicht lesen.",
-        _ => FAILED,
+        AgentId::Antigravity => Text::new(
+            "The Antigravity CLI could not read the quota.",
+            "Die Antigravity-CLI konnte das Kontingent nicht lesen.",
+        )
+        .get(),
+        _ => FAILED.get(),
     }
 }
 
 fn unreadable(agent: AgentId) -> &'static str {
     match agent {
-        AgentId::Antigravity => antigravity_usage::UNREADABLE,
-        _ => claude_usage::UNREADABLE,
+        AgentId::Antigravity => antigravity_usage::UNREADABLE.get(),
+        _ => claude_usage::UNREADABLE.get(),
     }
 }
 
@@ -273,12 +295,15 @@ fn lines(
     }
     // A sign-in without a subscription (or signed out) is a lasting state, not a failure:
     // like Codex's signed-out read (`read_log.rs`) it stays at the debug level, with its reason.
-    let lasting = matches!(
-        quota.detail.as_deref(),
-        Some(claude_usage::NO_SUBSCRIPTION)
-            | Some(antigravity_usage::NO_SUBSCRIPTION)
-            | Some(antigravity_usage::SIGNED_OUT)
-    );
+    let lasting = quota.detail.as_deref().is_some_and(|detail| {
+        [
+            claude_usage::NO_SUBSCRIPTION,
+            antigravity_usage::NO_SUBSCRIPTION,
+            antigravity_usage::SIGNED_OUT,
+        ]
+        .iter()
+        .any(|text| detail == text.get())
+    });
     if lasting {
         if let Some(reason) = quota.detail.as_deref() {
             let _ = write!(debug, " reason={reason}");

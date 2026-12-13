@@ -1,7 +1,7 @@
 //! The log lines of one „Environments abrufen“ read, in the shape of `quota/read_log.rs`: a
 //! debug line for every read, an info line when a request was sent and the read failed. Only
-//! the status code, the duration, the entry counts (kept and listed) and the German reason are
-//! written — never the token, the account id, a cursor, a `Location` header or the response
+//! the status code, the duration, the entry counts (kept and listed) and the reason (in the
+//! app language) are written — never the token, the account id, a cursor, a `Location` header or the response
 //! body.
 use super::pages::Trace;
 use crate::models::CodexCloudEnvironment;

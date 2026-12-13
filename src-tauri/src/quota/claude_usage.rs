@@ -5,6 +5,7 @@
 //! ` · resets <when>` count; everything else — the "What's contributing" block too — is
 //! ignored and may change freely. The shapes seen are pinned in `fixtures/claude-usage/`.
 use super::{AgentQuota, QuotaWindow};
+use crate::i18n::Text;
 use crate::models::QuotaMetric;
 use crate::profiles::files::without_bom;
 use chrono::{
@@ -14,10 +15,18 @@ use chrono::{
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-pub(super) const UNREADABLE: &str = "Die Ausgabe der Claude-Code-CLI ist nicht lesbar.";
-pub(super) const NO_SUBSCRIPTION: &str =
-    "Die Claude-Code-CLI meldet kein Abo-Kontingent für diese Anmeldung.";
-pub(super) const CLI_ERROR: &str = "Die Claude-Code-CLI meldet einen Fehler.";
+pub(super) const UNREADABLE: Text = Text::new(
+    "The output of the Claude Code CLI is not readable.",
+    "Die Ausgabe der Claude-Code-CLI ist nicht lesbar.",
+);
+pub(super) const NO_SUBSCRIPTION: Text = Text::new(
+    "The Claude Code CLI reports no subscription quota for this sign-in.",
+    "Die Claude-Code-CLI meldet kein Abo-Kontingent für diese Anmeldung.",
+);
+pub(super) const CLI_ERROR: Text = Text::new(
+    "The Claude Code CLI reports an error.",
+    "Die Claude-Code-CLI meldet einen Fehler.",
+);
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -44,14 +53,14 @@ pub(super) fn result_text(stdout: &[u8]) -> Result<String, &'static str> {
                 .rev()
                 .find_map(|line| serde_json::from_str::<Printed>(line.trim()).ok())
         })
-        .ok_or(UNREADABLE)?;
+        .ok_or(UNREADABLE.get())?;
     if printed.is_error {
-        return Err(CLI_ERROR);
+        return Err(CLI_ERROR.get());
     }
     if printed.local_command.as_deref() != Some("usage") {
-        return Err(UNREADABLE);
+        return Err(UNREADABLE.get());
     }
-    printed.result.ok_or(UNREADABLE)
+    printed.result.ok_or(UNREADABLE.get())
 }
 
 /// The windows of a `/usage` text. `now` carries the local zone: the CLI prints its reset

@@ -11,7 +11,11 @@ use std::path::Path;
 /// An existing, non-empty directory without the CLI's state file, its sign-in or the marker
 /// is someone else's (`.claude-mem`, `.claude-backup`): nothing in it is touched.
 pub fn foreign_dir(agent: AgentId) -> String {
-    format!("Profilordner gehört nicht zu {}", agent.label())
+    crate::tr!(
+        en: "Profile folder does not belong to {}",
+        de: "Profilordner gehört nicht zu {}",
+        agent.label()
+    )
 }
 
 /// An existing directory that holds something but nothing of the agent's: none of its own

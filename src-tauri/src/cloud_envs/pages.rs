@@ -2,6 +2,7 @@
 //! any network code: the exchange sits behind [`Backend`], the clock behind a closure. Both
 //! scopes are read, user first; entries are validated, filtered and de-duplicated by id in
 //! server order. Any failure — also on a later page — discards everything already read.
+use crate::i18n::Text;
 use crate::models::CodexCloudEnvironment;
 use crate::profiles::files::without_bom;
 use crate::quota::RATE_LIMITED;
@@ -19,12 +20,30 @@ pub(super) const MAX_CURSOR_BYTES: usize = 512;
 const BASE_ID: &str = "asenvcfg_base";
 const STATUSES: [&str; 3] = ["ready", "pending", "failed"];
 
-const UNREACHABLE: &str = "Der Anbieter ist nicht erreichbar.";
-const TIMEOUT: &str = "Der Anbieter hat nicht rechtzeitig geantwortet.";
-const TOO_LARGE: &str = "Die Antwort des Anbieters ist zu groß.";
-const UNREADABLE: &str = "Die Antwort des Anbieters konnte nicht gelesen werden.";
-const EXPIRED: &str = "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.";
-const FORBIDDEN: &str = "Der Anbieter verweigert den Zugriff auf die Cloud-Environments.";
+const UNREACHABLE: Text = Text::new(
+    "The provider cannot be reached.",
+    "Der Anbieter ist nicht erreichbar.",
+);
+const TIMEOUT: Text = Text::new(
+    "The provider did not answer in time.",
+    "Der Anbieter hat nicht rechtzeitig geantwortet.",
+);
+const TOO_LARGE: Text = Text::new(
+    "The answer from the provider is too large.",
+    "Die Antwort des Anbieters ist zu groß.",
+);
+const UNREADABLE: Text = Text::new(
+    "The answer from the provider could not be read.",
+    "Die Antwort des Anbieters konnte nicht gelesen werden.",
+);
+const EXPIRED: Text = Text::new(
+    "Sign-in expired or invalid. Please sign in again in the CLI.",
+    "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.",
+);
+const FORBIDDEN: Text = Text::new(
+    "The provider denies access to the cloud environments.",
+    "Der Anbieter verweigert den Zugriff auf die Cloud-Environments.",
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Scope {
@@ -54,7 +73,7 @@ pub(super) enum Failure {
 }
 
 impl Failure {
-    /// The German line for the panel and the log.
+    /// The line, in the app language, for the panel and the log.
     pub(super) fn reason(self) -> String {
         match self {
             Self::Unreachable => UNREACHABLE.into(),
@@ -66,10 +85,16 @@ impl Failure {
             Self::Status(429) => RATE_LIMITED.into(),
             // A refused redirect: the status only, never its `Location`.
             Self::Status(status @ 300..=399) => {
-                format!("Der Anbieter hat die Abfrage umgeleitet (HTTP {status}).")
+                crate::tr!(
+                    en: "The provider redirected the request (HTTP {status}).",
+                    de: "Der Anbieter hat die Abfrage umgeleitet (HTTP {status}).",
+                )
             }
             Self::Status(status) => {
-                format!("Cloud-Environments konnten nicht abgerufen werden (HTTP {status}).")
+                crate::tr!(
+                    en: "The cloud environments could not be fetched (HTTP {status}).",
+                    de: "Cloud-Environments konnten nicht abgerufen werden (HTTP {status}).",
+                )
             }
         }
     }

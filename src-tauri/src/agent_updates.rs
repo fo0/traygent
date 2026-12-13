@@ -5,6 +5,7 @@
 //! every status to the service. The in-use check fails closed: a process list that cannot
 //! be read counts every agent as in use, so an update never replaces a running CLI.
 use crate::detect::{self, Candidate, Fs, Host, RunError, Runner};
+use crate::i18n::Text;
 use crate::models::{AgentDockerUpdate, AgentId, AgentUpdateState, AgentUpdateStatus, PerAgent};
 use chrono::{DateTime, Utc};
 use std::time::Duration;
@@ -76,10 +77,14 @@ const BUNDLED: [&str; 5] = [
 const STORE: &str = r"\windowsapps\";
 
 /// `by` of a skipped agent when the process list could not be read.
-pub const LIST_UNREADABLE: &str = "Prozessliste nicht lesbar";
+pub const LIST_UNREADABLE: Text =
+    Text::new("process list not readable", "Prozessliste nicht lesbar");
 /// `by` of a skipped agent when only a node or bun process without a readable command line
 /// holds it.
-pub const PROCESS_UNREADABLE: &str = "node- oder bun-Prozess ohne lesbare Befehlszeile";
+pub const PROCESS_UNREADABLE: Text = Text::new(
+    "node or bun process without a readable command line",
+    "node- oder bun-Prozess ohne lesbare Befehlszeile",
+);
 
 /// Whether a binary at this path belongs to another program's bundle; one without a
 /// readable path never does, so it still counts as the CLI. Neither does the CLI the run

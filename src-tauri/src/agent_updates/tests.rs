@@ -189,7 +189,7 @@ fn an_unreadable_process_list_counts_every_agent_as_in_use() {
     let host = windows_host();
     let flags = |runner: &FakeRunner| {
         AgentId::ALL.map(|agent| {
-            in_use(&host, runner, CODEX).get(agent).as_deref() == Some(LIST_UNREADABLE)
+            in_use(&host, runner, CODEX).get(agent).as_deref() == Some(LIST_UNREADABLE.get())
         })
     };
     assert_eq!(flags(&FakeRunner::default()), all);
@@ -230,7 +230,7 @@ fn a_node_process_with_an_unreadable_command_line_counts_for_every_agent() {
     assert_eq!(held(list, AgentId::Claude).as_deref(), Some("claude.exe"));
     assert_eq!(
         held(list, AgentId::Codex).as_deref(),
-        Some(PROCESS_UNREADABLE)
+        Some(PROCESS_UNREADABLE.get())
     );
 }
 
@@ -563,7 +563,7 @@ fn docker_in_use_fails_closed_and_detects_running_containers() {
     );
     assert_eq!(
         docker::docker_in_use(AgentId::Codex, DOCKER, &running).as_deref(),
-        Some(DOCKER_CONTAINER_RUNNING)
+        Some(DOCKER_CONTAINER_RUNNING.get())
     );
 
     // Fail closed on error, timeout, or non-zero exit.
@@ -574,7 +574,7 @@ fn docker_in_use_fails_closed_and_detects_running_containers() {
     ] {
         assert_eq!(
             docker::docker_in_use(AgentId::Codex, DOCKER, &runner).as_deref(),
-            Some(DOCKER_LIST_UNREADABLE)
+            Some(DOCKER_LIST_UNREADABLE.get())
         );
     }
 }
@@ -730,3 +730,5 @@ fn run_target_handles_combined_local_and_docker_and_docker_only() {
         })
     );
 }
+
+mod english;

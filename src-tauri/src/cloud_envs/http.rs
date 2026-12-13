@@ -4,6 +4,7 @@
 use super::pages::{self, Answer, Backend, Failure, Scope, Trace};
 use crate::detect::Host;
 use crate::github::http::read_within;
+use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings, CodexCloudEnvironment, EnvId};
 use crate::quota::{self, Login};
 use crate::quota_paths::{quota_source, QuotaSource};
@@ -21,7 +22,10 @@ use std::time::{Duration, Instant};
 const ENDPOINT: &str = "https://codex-cloud-backend.chatgpt.com/v2/environment-configs";
 const HOST: &str = "codex-cloud-backend.chatgpt.com";
 const PATH: &str = "/v2/environment-configs";
-const UNREADABLE_SIGN_IN: &str = "Die Anmeldedatei konnte nicht gelesen werden.";
+const UNREADABLE_SIGN_IN: Text = Text::new(
+    "The sign-in file could not be read.",
+    "Die Anmeldedatei konnte nicht gelesen werden.",
+);
 
 /// One read: sign-in, then the pages within the deadline that began at `started`.
 pub(super) fn read(
@@ -45,7 +49,9 @@ pub(super) fn read(
 fn sign_in_file(settings: &AppSettings, host: &Host) -> Result<PathBuf, &'static str> {
     match quota_source(AgentId::Codex, None, EnvId::Local, settings, host)? {
         QuotaSource::File(path) => Ok(path),
-        QuotaSource::ClaudeCli { .. } | QuotaSource::AntigravityCli => Err(UNREADABLE_SIGN_IN),
+        QuotaSource::ClaudeCli { .. } | QuotaSource::AntigravityCli => {
+            Err(UNREADABLE_SIGN_IN.get())
+        }
     }
 }
 
