@@ -1,5 +1,6 @@
 import type { NoticeTone } from './StatusBanners.svelte';
 import { agentLabel } from './agents';
+import { t } from './i18n';
 import type { AgentId, LaunchOutcome } from './types';
 
 /** Key of the one general panel notice (refresh, settings). */
@@ -81,9 +82,10 @@ export function startedNotice(
   agent: AgentId,
 ): Omit<Notice, 'id'> {
   const label = agentLabel(outcome.snapshot, agent);
+  const notices = t().dashboard.notices;
   const text = outcome.snapshot.demo
-    ? `${label} gestartet (Demo).`
-    : `${label} gestartet.`;
+    ? notices.startedDemo(label)
+    : notices.started(label);
   const { warning } = outcome;
   return {
     key: LAUNCH_NOTICE,

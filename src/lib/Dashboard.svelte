@@ -10,6 +10,7 @@
   import { catalogEntry, sentOptions } from './agents';
   import { cloudOptions } from './cloudStart';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import { agentSwitchEdit } from './rowAgent';
   import { profileSwitchEdit } from './rowProfile';
   import { RestartGate } from './rowStart';
@@ -33,6 +34,7 @@
     onConnectGithub: () => void;
   } = $props();
   const loading = $derived(!snapshot);
+  const text = $derived(t().dashboard);
   const composer = new ComposerState();
   /** Shared by the rows, so a re-rendered row keeps its cooldown. */
   const gate = new RestartGate();
@@ -63,7 +65,7 @@
    * exists and clones into the current Klon-Ordner only when it is gone, so a
    * clone that failed is tried again (#40). Its profile goes as stored; the row
    * blocks a start whose profile was removed since (#61), and Rust refuses one
-   * that slips through with a German message — never another profile. A cloud
+   * that slips through with a message — never another profile. A cloud
    * row sends its stored prompt and environment and the options its row shows
    * and checks (`cloudOptions`, ADR-0018) — for Claude Code model, effort and
    * the profile.
@@ -151,7 +153,7 @@
 <div class="dashboard" aria-busy={loading ? 'true' : undefined}>
   <!-- The composer sits right under the app bar, like RepoWatch's search
        field; its section is named for assistive tech only. -->
-  <section class="dashboard-section" aria-label="Neue Session">
+  <section class="dashboard-section" aria-label={text.newSession}>
     {#if snapshot && composer.ready}
       <Composer
         {snapshot}
@@ -166,17 +168,17 @@
       />
     {:else}
       <div class="composer">
-        <EmptyState icon="robot" iconSize={20} title="Lädt …" />
+        <EmptyState icon="robot" iconSize={20} title={text.loading} />
       </div>
     {/if}
   </section>
   <section class="dashboard-section" aria-labelledby="section-recent">
     <SectionHeader
       id="section-recent"
-      title="Workspaces"
+      title={text.recent.heading}
       icon="clock"
       count={snapshot?.recents.length}
-      unit={['Workspace', 'Workspaces']}
+      unit={[text.recent.one, text.recent.many]}
     />
     {#if snapshot}
       <RecentList

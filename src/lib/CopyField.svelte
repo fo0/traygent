@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
+  import { t } from './i18n';
 
   // A read-only command in monospace with a copy button; a failed copy
   // selects the text instead, ready for Ctrl+C.
@@ -15,6 +16,7 @@
     /** Tooltip, e.g. the docs address. */
     title?: string | undefined;
   } = $props();
+  const text = $derived(t().dashboard.copy);
   let input = $state<HTMLInputElement>();
   let copied = $state(false);
   let failed = $state(false);
@@ -49,14 +51,14 @@
   <button
     type="button"
     class="icon-button small"
-    aria-label={copied ? 'Kopiert' : `${label} kopieren`}
-    title={copied ? 'Kopiert' : failed ? 'Mit Strg+C kopieren' : 'Kopieren'}
+    aria-label={copied ? text.copied : text.label(label)}
+    title={copied ? text.copied : failed ? text.withKeys : text.copy}
     onclick={() => void copy()}
   >
     <Icon name={copied ? 'check' : 'copy'} size={14} />
   </button>
   <!-- Always present, so the result of a press is announced, not only shown. -->
   <span class="sr-only" role="status">
-    {copied ? 'Kopiert' : failed ? 'Nicht kopiert, mit Strg+C kopieren' : ''}
+    {copied ? text.copied : failed ? text.failed : ''}
   </span>
 </div>

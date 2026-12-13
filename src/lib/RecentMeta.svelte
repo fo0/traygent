@@ -4,6 +4,7 @@
   import ModelBadge from './ModelBadge.svelte';
   import { PERMISSION_ICONS, type EnvInfo } from './agents';
   import { relativeTime } from './format';
+  import { t } from './i18n';
   import { effortLevel } from './optionMarks';
   import type { PermissionChoice } from './types';
 
@@ -61,17 +62,14 @@
     /** „Profil wechseln“ (issue 119), where the row offers profiles. */
     profileSwitch?: Snippet | undefined;
   } = $props();
+  const text = $derived(t().dashboard.row);
 </script>
 
 <span class="recent-meta">
   <!-- The values stay in the start's tooltip and name; the mark only says
        that a one-click restart passes more than the chips show. -->
   {#if args || portsText}<span class="recent-lead">
-      {#if args}<span
-          class="recent-args"
-          role="img"
-          aria-label="Extra-Argumente"
-        >
+      {#if args}<span class="recent-args" role="img" aria-label={text.argsMark}>
           <Icon name="code" size={13} />
         </span>{/if}{#if portsText}<span
           class="chip chip-static recent-ports"
@@ -91,7 +89,7 @@
   {#if agentModel}<span
       class="recent-agent-model"
       role="img"
-      aria-label="Modell & Denken vom Agent"
+      aria-label={text.agentModel}
     >
       <Icon name="history" size={13} />
     </span>{:else if model !== 'default'}<ModelBadge
@@ -102,7 +100,7 @@
       class="recent-effort"
       data-level={effortLevel(effort)}
       role="img"
-      aria-label={`Denken: ${effortLabel}`}
+      aria-label={text.thinking(effortLabel)}
     >
       <Icon name="signal" size={14} level={effortLevel(effort)} />
     </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
@@ -117,8 +115,8 @@
       data-warn={permission.danger ? 'true' : undefined}
       data-start-through
       role="img"
-      aria-label={`Freigabe: ${permission.label}`}
-      title={`Freigabe: ${permission.label}`}
+      aria-label={text.permission(permission.label)}
+      title={text.permission(permission.label)}
     >
       <Icon name={PERMISSION_ICONS[permission.id]} size={13} />
     </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}

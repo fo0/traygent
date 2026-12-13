@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { t } from './i18n';
 
   // A confirmation in place of the action it guards (ported from RepoWatch).
   let {
@@ -7,7 +8,7 @@
     title,
     text,
     confirmLabel,
-    cancelLabel = 'Abbrechen',
+    cancelLabel,
     busyLabel,
     busy = false,
     onConfirm,
@@ -19,7 +20,8 @@
     text: string;
     /** The action asked for, styled as danger. */
     confirmLabel: string;
-    cancelLabel?: string;
+    /** Left out: „Abbrechen“ in the shown language. */
+    cancelLabel?: string | undefined;
     /** Confirm label while the action runs. */
     busyLabel?: string;
     busy?: boolean;
@@ -71,7 +73,7 @@
       aria-disabled={busy ? 'true' : undefined}
       onclick={unlessBusy(onCancel)}
     >
-      {cancelLabel}
+      {cancelLabel ?? t().common.cancel}
     </button>
     <button
       type="button"

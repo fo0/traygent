@@ -5,6 +5,7 @@
 import type { Segment } from './Segmented.svelte';
 import { ENVIRONMENTS, catalogEntry, envInfo } from './agents';
 import { shownEnvs } from './environments';
+import { t } from './i18n';
 import {
   DEFAULT_PROFILE,
   defaultProfile,
@@ -16,18 +17,14 @@ import type { AgentId, EnvId, RecentSession, Snapshot } from './types';
 
 export type ModelMode = 'traygent' | 'agent';
 
-export const MODEL_MODES: Segment<ModelMode>[] = [
-  {
-    id: 'traygent',
-    label: 'Traygent',
-    hint: 'Jeder Start setzt Modell und Denkstufe von hier',
-  },
-  {
-    id: 'agent',
-    label: 'Agent',
-    hint: 'Ohne Modell und Denkstufe: der Agent nimmt, was er zuletzt nutzte',
-  },
-];
+/** „Modell & Denken“: who picks model and thinking level, in the shown language. */
+export function modelModes(): Segment<ModelMode>[] {
+  const text = t().dashboard.edit;
+  return [
+    { id: 'traygent', label: 'Traygent', hint: text.modeTraygent },
+    { id: 'agent', label: 'Agent', hint: text.modeAgent },
+  ];
+}
 
 /** Selectable agents for `env`: shown agents (plus `current` if hidden) supporting `env`. */
 export function editAgentChoices(

@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
+  import { t } from './i18n';
 
   let {
     text,
@@ -123,15 +124,15 @@
       class="text-button"
       aria-keyshortcuts={keyshortcuts}
       title={keyshortcuts
-        ? `${actionLabel} (${keyshortcuts.replace('Control', 'Strg')})`
+        ? `${actionLabel} (${keyshortcuts.replace('Control', t().dashboard.ctrl)})`
         : undefined}
       onclick={act}
     >
       {actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}
     </button>{/if}<button
     class="icon-button small"
-    aria-label="Meldung schließen"
-    title="Meldung schließen"
+    aria-label={t().dashboard.notices.close}
+    title={t().dashboard.notices.close}
     onclick={close}
   >
     <Icon name="close" size={13} />

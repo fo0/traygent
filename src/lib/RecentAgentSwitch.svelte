@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import ProfileMark from './ProfileMark.svelte';
   import { AGENT_ICONS } from './agents';
+  import { t } from './i18n';
   import type { RowAgents } from './rowAgent';
   import type { AgentId } from './types';
 
@@ -56,6 +57,6 @@
       warn
     />{:else if profile}<ProfileMark
       text={mark}
-      name={`Profil ${profile}`}
+      name={t().dashboard.row.profileMark(profile)}
     />{/if}
 </span>

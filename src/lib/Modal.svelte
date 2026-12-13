@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import { trapFocus } from './focus';
+  import { t } from './i18n';
 
   let {
     title,
@@ -50,8 +51,8 @@
       </div>
       <button
         class="icon-button"
-        aria-label="Dialog schließen"
-        title="Dialog schließen"
+        aria-label={t().dashboard.closeDialog}
+        title={t().dashboard.closeDialog}
         aria-disabled={closeDisabled ? 'true' : undefined}
         onclick={() => onClose()}
       >

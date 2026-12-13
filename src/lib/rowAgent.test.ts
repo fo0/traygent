@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBridge, demoSnapshot } from './demo';
+import { setLang } from './i18n';
+import { modelModes } from './recentEdit';
 import { recentId } from './recents';
 import { agentSwitchEdit, rowAgents } from './rowAgent';
 import type { RecentSession } from './types';
@@ -81,5 +83,20 @@ describe('the row agent switch', () => {
     expect(edit[1]).toBe(agyRow.env);
     expect(edit[4]).toBe('team');
     expect(edit[6]).toBe(true);
+  });
+});
+
+describe('the row agent switch in English', () => {
+  it('names the action and the profile in English', () => {
+    setLang('en');
+    const snapshot = demoSnapshot();
+    const portal = find(snapshot.recents, 'kunden-portal');
+    expect(rowAgents(snapshot, portal, 'Test')?.name).toBe(
+      'Switch agent · Claude Code · Profile: Test',
+    );
+    expect(modelModes().map((mode) => mode.hint)).toEqual([
+      'Every start sets the model and thinking level from here',
+      'Without model and thinking level: the agent takes what it used last',
+    ]);
   });
 });

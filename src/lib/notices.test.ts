@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Notices, SUCCESS_TIMEOUT } from './notices.svelte';
+import { demoSnapshot } from './demoData';
+import { setLang } from './i18n';
+import { Notices, SUCCESS_TIMEOUT, startedNotice } from './notices.svelte';
 
 describe('Notices', () => {
   it('evicts the oldest success first and keeps warnings and errors', () => {
@@ -54,5 +56,18 @@ describe('Notices', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('the start notice', () => {
+  it('says the agent started, in German and in English', () => {
+    const snapshot = { ...demoSnapshot(), demo: false };
+    const recent = snapshot.recents[0]!;
+    const started = (demo: boolean) =>
+      startedNotice({ snapshot: { ...snapshot, demo }, recent }, 'codex').text;
+    expect(started(false)).toBe('Codex gestartet.');
+    setLang('en');
+    expect(started(false)).toBe('Codex started.');
+    expect(started(true)).toBe('Codex started (demo).');
   });
 });

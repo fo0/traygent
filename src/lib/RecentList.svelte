@@ -7,6 +7,7 @@
     profileMark,
     recentProfileRemoved,
   } from './profiles';
+  import { t } from './i18n';
   import { rowKeys } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
 
@@ -79,5 +80,5 @@
     {/each}
   </ul>
 {:else}
-  <p class="section-empty">Noch keine Workspaces</p>
+  <p class="section-empty">{t().dashboard.recent.empty}</p>
 {/if}

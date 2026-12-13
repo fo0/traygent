@@ -3,7 +3,7 @@ import type { NoticeTone } from './StatusBanners.svelte';
 import type { Bridge, ObserveSnapshots, RecentEdit } from './bridgeTypes';
 import { errorMessage } from './format';
 import { GithubActions } from './githubActions.svelte';
-import { setLang } from './i18n';
+import { setLang, t } from './i18n';
 import {
   LAUNCH_NOTICE,
   Notices,
@@ -32,8 +32,8 @@ export const UNDO_TIMEOUT = 8000;
 /** After an install the CLI is detected on demand: the install runs on. */
 export const installNote = (demo: boolean) =>
   demo
-    ? 'Demo: kein Terminal geöffnet.'
-    : 'Installation gestartet – danach aktualisieren (F5).';
+    ? t().dashboard.notices.installDemo
+    : t().dashboard.notices.installStarted;
 const REMOVED_PREFIX = 'recent:';
 const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
 /** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
@@ -123,7 +123,8 @@ export class Panel {
     if (after === null || !value || value.detecting || value.revision <= after)
       return;
     this.#announceAfter = null;
-    this.showNotice(value.demo ? 'Demo aktualisiert.' : 'Aktualisiert.');
+    const notices = t().dashboard.notices;
+    this.showNotice(value.demo ? notices.refreshedDemo : notices.refreshed);
   }
 
   /** Loads the first snapshot and follows pushed ones; returns the cleanup. */
@@ -217,11 +218,11 @@ export class Panel {
       this.accept(await this.#bridge.removeRecent(recent.id));
       this.notices.show({
         key: removedKey(recent.id),
-        text: 'Aus „Workspaces“ entfernt.',
+        text: t().dashboard.notices.removed,
         tone: 'subtle',
         timeout: UNDO_TIMEOUT,
         action: {
-          label: 'Rückgängig',
+          label: t().dashboard.notices.undo,
           run: () => void this.restoreRecent(recent),
         },
       });
@@ -250,14 +251,14 @@ export class Panel {
   }
 
   /**
-   * „Bearbeiten …“ of a „Workspaces“ row; rejects with the German message, so
+   * „Bearbeiten …“ of a „Workspaces“ row; rejects with the message in the app language, so
    * the dialog stays open and shows it.
    */
   async updateRecent(recent: RecentSession, ...edit: RecentEdit) {
     this.accept(await this.#bridge.updateRecent(recent.id, ...edit));
   }
 
-  /** Saves the whole settings object; rejects with the German message. */
+  /** Saves the whole settings object; rejects with the app-language message. */
   async saveSettings(settings: AppSettings) {
     const next = await this.#bridge.saveSettings(settings);
     this.accept(next);
@@ -266,7 +267,7 @@ export class Panel {
 
   /**
    * Starts an agent CLI update run; the results follow as pushed snapshots.
-   * Rejects with the German message (e.g. a run is in progress).
+   * Rejects with the app-language message (e.g. a run is in progress).
    */
   async updateAgents() {
     this.accept(await this.#bridge.updateAgents());
@@ -307,9 +308,9 @@ export class Panel {
   async copyFolder(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      this.showNotice('Pfad kopiert.');
+      this.showNotice(t().dashboard.notices.pathCopied);
     } catch {
-      this.showNotice('Pfad konnte nicht kopiert werden.', 'danger');
+      this.showNotice(t().dashboard.notices.pathFailed, 'danger');
     }
   }
 }
