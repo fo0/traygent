@@ -8,6 +8,7 @@ import { emptyCodexCloud } from './codexCloud';
 import { DEMO_CATALOG } from './demoCatalog';
 import { DEFAULT_QUOTA_REFRESH_MINUTES } from './quotaTypes';
 import { demoGithub } from './demoGithub';
+import { hostLang, resolveLang } from './i18n';
 import {
   demoProfileSettings,
   demoProfileShare,
@@ -98,6 +99,7 @@ export function demoSettings(): AppSettings {
     codexCloud: emptyCodexCloud(),
     agentUpdates: false,
     logLevel: 'info',
+    language: 'system',
     profiles: demoProfileSettings(),
     agentProfile: {
       claude: 'default',
@@ -153,6 +155,10 @@ const DEMO_AGENTS: AgentStatus[] = [
   },
 ];
 
+/** As natively: the setting resolved against the host — here the browser. */
+export const demoLanguage = (settings: AppSettings) =>
+  resolveLang(settings.language, hostLang());
+
 /**
  * The browser preview's snapshot: simulated, labelled `demo`, never read from
  * the machine. It starts as if the startup detection had just finished.
@@ -161,6 +167,7 @@ export function demoSnapshot(now: number = Date.now()): Snapshot {
   const settings = demoSettings();
   return {
     demo: true,
+    language: demoLanguage(settings),
     settings,
     catalog: structuredClone(DEMO_CATALOG),
     portPresets: structuredClone(DEMO_PORT_PRESETS),

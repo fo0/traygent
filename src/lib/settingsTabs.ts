@@ -32,6 +32,7 @@ const SETTING_TABS = {
   github: 'github',
   quotaRefreshMinutes: 'app',
   logLevel: 'app',
+  language: 'app',
   agentUpdates: 'updates',
 } as const satisfies Record<keyof AppSettings, SettingsTab>;
 

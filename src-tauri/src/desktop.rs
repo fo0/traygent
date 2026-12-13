@@ -1,7 +1,7 @@
 //! The desktop shell: tray icon, popup window, IPC commands and the plugins they use.
 use crate::desktop_ipc::logged;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use tauri::{menu::Menu, menu::MenuItem, tray::TrayIconBuilder, Manager};
+use tauri::{tray::TrayIconBuilder, Manager};
 use traygent_core::app_log;
 use traygent_core::service::Service;
 use traygent_core::Snapshot;
@@ -89,6 +89,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(crate::desktop_updates::UpdateState::default())
         .setup(move |app| {
+            // Before the service, which resolves the stored language against it (ADR-0019).
+            traygent_core::i18n::set_system(crate::desktop_lang::system());
             // The log starts before the service, which applies the stored level (#109).
             let mut service = match app.path().app_data_dir() {
                 Ok(dir) => {
@@ -100,6 +102,7 @@ pub fn run() {
             app_log::info(&app_log::lines::started(
                 &app.package_info().version.to_string(),
                 app_log::level(),
+                traygent_core::i18n::current(),
                 crate::desktop_log::os_version().as_ref(),
                 !show_panel,
             ));
@@ -117,18 +120,9 @@ pub fn run() {
             drop(service);
             crate::desktop_agent_updates::start_schedule(app.handle());
             crate::desktop_profiles::start_schedule(app.handle());
-            let show = MenuItem::with_id(
-                app,
-                "toggle",
-                "Traygent öffnen / ausblenden",
-                true,
-                None::<&str>,
-            )?;
-            let log_folder =
-                MenuItem::with_id(app, "log-folder", "Log-Ordner öffnen", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Traygent beenden", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &log_folder, &quit])?;
-            TrayIconBuilder::with_id("traygent")
+            // In the language the service just applied; a save that changes it rebuilds it.
+            let menu = crate::desktop_lang::tray_menu(app.handle())?;
+            TrayIconBuilder::with_id(crate::desktop_lang::TRAY_ID)
                 .icon(tauri::image::Image::from_bytes(include_bytes!(
                     "../icons/32x32.png"
                 ))?)
@@ -136,10 +130,10 @@ pub fn run() {
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "toggle" => crate::tray_popup::toggle(app),
-                    "quit" => app.exit(0),
+                    crate::desktop_lang::TOGGLE => crate::tray_popup::toggle(app),
+                    crate::desktop_lang::QUIT => app.exit(0),
                     // The tray has no surface of its own: a failure is logged only.
-                    "log-folder" => {
+                    crate::desktop_lang::LOG_FOLDER => {
                         let _ = crate::desktop_log::open_folder(app);
                     }
                     _ => {}

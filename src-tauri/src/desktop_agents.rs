@@ -88,7 +88,7 @@ pub async fn save_settings(
 ) -> Result<traygent_core::Snapshot, String> {
     let handle = app.clone();
     let saved = async move {
-        let (plan, changed, line) = work(app.clone(), move |service| {
+        let (plan, changed, line, language_changed) = work(app.clone(), move |service| {
             let saved = service.save_settings(settings)?;
             if saved.start_detection {
                 run_detection(&handle, service);
@@ -97,10 +97,14 @@ pub async fn save_settings(
                 service.profile_plan(),
                 saved.profiles_changed,
                 saved.changed,
+                saved.language_changed,
             ))
         })
         .await?;
         app_log::info(&line);
+        if language_changed {
+            crate::desktop_lang::refresh_tray(&app);
+        }
         // A changed profile list is synced at once; the statuses are read anew either way.
         // Without the service lock: the settings are saved, whatever the sync does.
         let outcome = crate::desktop_profiles::run_plan(plan, changed).await;

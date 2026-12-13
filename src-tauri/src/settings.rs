@@ -73,6 +73,7 @@ impl Default for AppSettings {
             agent_profile: PerAgent::from_fn(|_| crate::models::DEFAULT_PROFILE.to_string()),
             profile_share: PerAgent::default(),
             log_level: crate::app_log::Level::Info,
+            language: Default::default(),
         }
     }
 }

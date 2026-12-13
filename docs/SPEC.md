@@ -322,7 +322,10 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
   („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner
   durchsuchen“, in the native folder dialog) is staged like every setting.
-- **App**: theme (System/Hell/Dunkel), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
+- **App**: theme (System/Hell/Dunkel), „Sprache“ / “Language” (#194, ADR-0019): the staged radio group „System“ /
+  „English“ / „Deutsch“ (`settings.language`, `"system" | "en" | "de"`, default `system`; „System“ is German when
+  Windows reports German for the user, else English; the panel switches when the saved snapshot arrives with
+  `Snapshot.language`), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,
   default `info`; tooltip on „Debug“ „Ausführliches Protokoll; Profil-Anmeldung im sichtbaren
   Terminal“) and, natively only, the immediate button „Ordner öffnen“ (`open_log_folder`; a

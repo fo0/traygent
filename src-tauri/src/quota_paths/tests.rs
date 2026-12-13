@@ -128,12 +128,12 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
         for id in ["missing", "../other", r"C:\secrets", ""] {
             assert_eq!(
                 quota_source(AgentId::Claude, Some(id), env, &settings, &host),
-                Err(PROFILE_MISSING)
+                Err(PROFILE_MISSING.get())
             );
         }
         assert_eq!(
             quota_source(AgentId::Codex, Some("team"), env, &settings, &host),
-            Err(PROFILE_MISSING)
+            Err(PROFILE_MISSING.get())
         );
     }
     for agent in AgentId::ALL {
@@ -195,13 +195,13 @@ fn cloud_reads_the_local_source_of_the_same_agent_and_profile() {
                 &settings,
                 &host
             ),
-            Err(PROFILE_MISSING)
+            Err(PROFILE_MISSING.get())
         );
     }
     // Only Claude Code has profiles, under Cloud too.
     assert_eq!(
         quota_source(AgentId::Codex, Some("team"), EnvId::Cloud, &settings, &host),
-        Err(PROFILE_MISSING)
+        Err(PROFILE_MISSING.get())
     );
     // The sign-in variables that count are Lokal's, not Docker's.
     for (agent, var) in [

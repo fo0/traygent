@@ -165,6 +165,8 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
             defaults.quota_refresh_minutes,
         ),
         log_level: log_level(object),
+        // Absent (a file from before the setting) or a newer build's language: `system`.
+        language: field(object, "language", defaults.language),
         ..defaults.clone()
     };
     for agent in AgentId::ALL {

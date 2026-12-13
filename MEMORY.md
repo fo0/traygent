@@ -4,22 +4,9 @@ Stable project knowledge. **Read at session start.**
 
 ## Architecture Decisions
 
-### Built on the RepoWatch shell
+### Shell origin, unsigned releases, in-app updates
 
-- **Date:** 2026-11-03
-- **Context:** The owner wants a tray app that starts coding-agent sessions fast, on the exact stack and shell of RepoWatch (`fo0/repo-watch`), replacing the Batch starters of `fo0/agent-tools` (`claude/cli-starter.bat` and the OpenCode starter).
-- **Decision:** The shell (tray popup, single instance, autostart, in-app updates, theme, staged settings, IPC contract test, CI and release pipeline) was copied from RepoWatch and renamed; every GitHub-domain part was removed. The agent domain (catalog, detection, launch builder, `state.json`, composer, „Workspaces“, Settings „Agenten“ / „Umgebung“) follows `docs/SPEC.md`; decisions in ADR-0002 (JSON state), ADR-0003 (PowerShell argv), ADR-0004 (Docker volumes).
-- **Reason:** A proven, reviewed shell; both repositories were only read, never modified.
-
-### Unsigned Windows releases, versions from the run timestamp
-
-- **Date:** 2026-11-03 (inherited)
-- **Decision:** The manual _Desktop Release_ Action publishes an unsigned NSIS EXE (`createUpdaterArtifacts: false` in `src-tauri/tauri.release.conf.json`). The version is `YYYY.MMDD.HHmm` (UTC) from the run creation time, stamped only into the build workspace — Git keeps `0.1.0`. Detail: `docs/RELEASES.md`.
-
-### Unsigned builds update in the app
-
-- **Date:** 2026-11-03 (inherited)
-- **Decision:** Unsigned builds download the release EXE `Traygent_<version>_x64-setup.exe`, verify size + SHA-256 against GitHub's asset digest and run the NSIS installer, which restarts the app without `--autostart`. Never send the user to a web page to update (`agent_docs/ux_rules.md` rule 9).
+- Built on the RepoWatch shell; unsigned NSIS releases versioned `YYYY.MMDD.HHmm`; unsigned builds update in the app (2026-11-03) — moved: `agent_docs/memory_archive/memory-2026-12.md`.
 
 ### Start from a GitHub repository
 
@@ -51,6 +38,11 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-12-13
 - **Decision:** `EnvId::Cloud` (owner, #186; implemented by owner order before the spike, #188): a local start's plan in a GitHub clone with the host CLI's cloud flag (`claude [--model] [--effort] --cloud <prompt>` in the chosen profile — owner decision #189 —, `codex --cloud [--env] [-m] [<prompt>]`, `agy --remote-agent [-c]`); off by default, never the default env, never toward „one must stay on“. A plain folder needs a github.com `origin` (one hidden `git config --local --no-includes` read, outside the lock). „Environments abrufen“ reads the Codex Cloud environments only on click, gated in Rust. Every flag and the endpoint are UNVERIFIED — `docs/VALIDATION.md` items 26–42 are a release gate. Quota: Cloud reads Lokal's source. Detail: [ADR-0018](docs/adr/0018-cloud-as-a-fourth-session-environment.md).
 
+### English by default, German on a German system
+
+- **Date:** 2026-12-13
+- **Decision:** `settings.language` `system|en|de` (owner, #194); Rust alone resolves it (`i18n.rs`, system language from `desktop_lang.rs`) and sends `Snapshot.language`. Panel texts: typed catalogues `src/lib/i18n/{en,de}/<area>.ts` read through `t()`; Rust texts: `i18n::Text` / `tr!`; errors stay `String`. Detail: [ADR-0019](docs/adr/0019-app-language-english-by-default.md).
+
 ## Gotchas & Pitfalls
 
 - **Releases are manual only** — _Actions → Desktop Release → Run workflow_ on `main` runs `ci.yml` for that commit, then builds and publishes; merges never release. Never start one unprompted. (2026-11-03)
@@ -80,6 +72,8 @@ Stable project knowledge. **Read at session start.**
 - **Local log: `app_log::sanitise` is the single write point** (#109) — every line passes it (credential-looking words → `[redacted]`, control characters out, length capped). Never log tokens, headers, bodies, file contents, the CLI's sign-in output, account e-mails or logins, prompts, extra-argument values, folders, commands, repositories, cloud environments or profile names; ids, statuses, counts, durations, versions and the panel's German text only. A new line gets a pure builder in `app_log/lines.rs` with a test that feeds the forbidden values in (#193); a failure goes as `reason=<German error>` — the write point masks everything after the first `reason=` (`lines::mask_reason`: quoted value to the last “, a path to the end of the text, e-mails, the word after „gehört nicht zu“). An argv shape keeps only exact `lines::OWN_FLAGS` (a new builder flag fails `launch/tests/log_shape.rs` until listed); the user's extra arguments are always `<v>`. A repeating job's failure goes through `FailureLog` (once per new reason). `#` plus three digits in a CSS/Svelte comment reads as a hex colour to `tokens.test.ts`. (2026-11-27)
 
 - **The `/usage` text is no contract** (#110) — `quota/claude_usage.rs` counts only `Current <label>: <N>% used[ · resets <when>]` lines and skips everything else; the shapes are pinned by `fixtures/claude-usage/` (verbatim owner sample, names replaced). A changed CLI wording needs a new fixture first, then the parser. Never log the output: it lists skills, subagents and MCP servers. (2026-11-27)
+
+- **Tests run German, production defaults to English** (#194) — Rust: current and system language per thread under `cfg(test)`, German by default; vitest: `src/lib/i18n/testSetup.ts`; Playwright: `locale: 'de-DE'`. English: `i18n::testing::english(|| …)` / `setLang('en')` / `test.use({ locale: 'en-US' })`. `t()` stays plain TypeScript (Playwright's Node side imports `demoData.ts`). A user's value in a text is quoted „…“ / “…” only — the log mask relies on it. The golden fixture stays German (`language: "de"`) until the conversion's last package. Detail: `agent_docs/testing.md → Language in tests`. (2026-12-13)
 
 - **`store.rs → parse_settings` reads settings field by field** — a new `AppSettings` field needs its line there (plus `sanitize` when it reaches a path) or a saved value is dropped on load. (2026-11-10)
 

@@ -15,6 +15,13 @@ use std::time::Duration;
 
 /// What a masked value reads as.
 const VALUE: &str = "<v>";
+/// The quotes a text opens a user's value with: German „, English “.
+const OPENING: [char; 2] = ['„', '“'];
+/// And closes it with: German “, English ”.
+const CLOSING: [char; 2] = ['“', '”'];
+/// The three words before a login, lowercased: „gehört nicht zu <login>“ and “does not
+/// belong to <login>”.
+const OWNER_PHRASES: [[&str; 3]; 2] = [["gehört", "nicht", "zu"], ["not", "belong", "to"]];
 /// The longest version or build token kept.
 const MAX_TOKEN_CHARS: usize = 32;
 
@@ -30,18 +37,25 @@ pub struct StartFacts {
     pub flags: String,
 }
 
-/// A German error as `reason=` text. Masked as `<v>`, over-masking rather than leaking:
-/// - a quoted value: from the first „ to the last “ of the text (to its end without one), so
-///   a “ inside the value cannot end the mask early;
+/// An error in the app language (German or English, ADR-0019) as `reason=` text. Masked as
+/// `<v>`, over-masking rather than leaking:
+/// - a quoted value: from the first opening quote — German „ or English “ — to the last
+///   closing one of the text — “ or ” — (to its end without one), so a quote inside the
+///   value cannot end the mask early;
 /// - from the first word that holds `\` or `/` (a path with spaces, a UNC path, an
 ///   `owner/name`, a URL) to the end of the text, only its closing punctuation kept;
-/// - every word that holds an `@` (an e-mail) and the word after „gehört nicht zu“ (a login).
+/// - every word that holds an `@` (an e-mail) and the word after „gehört nicht zu“ /
+///   “not belong to” (a login).
 pub fn reason(error: &str) -> String {
-    let unquoted = match error.split_once('„') {
-        Some((head, rest)) => match rest.rfind('“') {
-            Some(close) => format!("{head}„{VALUE}{}", &rest[close..]),
-            None => format!("{head}„{VALUE}"),
-        },
+    let unquoted = match error.find(OPENING) {
+        Some(open) => {
+            let quote = error[open..].chars().next().map_or(0, char::len_utf8);
+            let (head, rest) = error.split_at(open + quote);
+            match rest.rfind(CLOSING) {
+                Some(close) => format!("{head}{VALUE}{}", &rest[close..]),
+                None => format!("{head}{VALUE}"),
+            }
+        }
         None => error.to_string(),
     };
     let mut words: Vec<String> = Vec::new();
@@ -51,11 +65,12 @@ pub fn reason(error: &str) -> String {
             words.push(masked(all[all.len() - 1]));
             break;
         }
-        let owner = at >= 3
-            && all[at - 3..at]
+        let owner = at >= 3 && {
+            let before = all[at - 3..at].iter().map(|word| word.to_lowercase());
+            OWNER_PHRASES
                 .iter()
-                .map(|word| word.to_lowercase())
-                .eq(["gehört", "nicht", "zu"]);
+                .any(|phrase| before.clone().eq(phrase.iter().copied()))
+        };
         words.push(match owner || word.contains('@') {
             true => masked(word),
             false => word.to_string(),
@@ -358,9 +373,16 @@ pub struct OsVersion {
     pub release: String,
 }
 
-/// The first line of a run: version, level, the Windows build and whether a login start
-/// (`--autostart`) launched it.
-pub fn started(version: &str, level: Level, os: Option<&OsVersion>, autostart: bool) -> String {
+/// The first line of a run: version, level, the app language — the one every `reason=` of
+/// the run is written in until a save changes it —, the Windows build and whether a login
+/// start (`--autostart`) launched it.
+pub fn started(
+    version: &str,
+    level: Level,
+    lang: crate::i18n::Lang,
+    os: Option<&OsVersion>,
+    autostart: bool,
+) -> String {
     let os = os.map_or_else(
         || "unknown".to_string(),
         |os| {
@@ -372,9 +394,10 @@ pub fn started(version: &str, level: Level, os: Option<&OsVersion>, autostart: b
         },
     );
     format!(
-        "traygent {} started, log level={} os={os} autostart={}",
+        "traygent {} started, log level={} lang={} os={os} autostart={}",
         token(Some(version)),
         level.label(),
+        lang.id(),
         yes(autostart)
     )
 }

@@ -5,6 +5,7 @@
   import EnvSettings from './EnvSettings.svelte';
   import GithubSettings from './GithubSettings.svelte';
   import Icon from './Icon.svelte';
+  import LanguageSetting from './LanguageSetting.svelte';
   import LogSetting from './LogSetting.svelte';
   import Modal from './Modal.svelte';
   import StartupSettings from './StartupSettings.svelte';
@@ -311,6 +312,7 @@
       <GithubSettings {snapshot} {draft} actions={github} {onPickFolder} />
     {:else if tab === 'app'}
       <ThemeSetting bind:value={theme} />
+      <LanguageSetting {draft} effective={snapshot.language} />
       <StartupSettings {native} {autostart} />
       <QuotaIntervalSetting {draft} />
       <LogSetting {draft} {native} onOpenFolder={onOpenLogFolder} />

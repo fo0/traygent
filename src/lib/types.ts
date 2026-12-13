@@ -11,7 +11,7 @@ import type { AgentUpdateStatus } from './agentUpdateTypes';
 import type { CloudStart } from './cloudTypes';
 import type { GithubState } from './githubTypes';
 import type { ProfileStatus } from './profileTypes';
-import type { AppSettings, PortPreset } from './settingsTypes';
+import type { AppSettings, Lang, PortPreset } from './settingsTypes';
 
 export type * from './agentUpdateTypes';
 export type * from './cloudTypes';
@@ -196,6 +196,12 @@ export interface EnvStatus {
 export interface Snapshot {
   /** Simulated browser-preview data; the native shell always sends false. */
   demo: boolean;
+  /**
+   * The effective language of `settings.language`, resolved in Rust
+   * (ADR-0019): the panel shows its texts in it, and every text in this
+   * snapshot is rendered in it.
+   */
+  language: Lang;
   settings: AppSettings;
   catalog: AgentCatalogEntry[];
   /** Port checkboxes for Docker sessions, in display order. */

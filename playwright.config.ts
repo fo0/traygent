@@ -18,6 +18,10 @@ export default defineConfig({
     // The suite runs in the dark theme, the default design; tests/theme.spec.ts
     // covers the light one and the override.
     colorScheme: 'dark',
+    // The suite runs German, the wording its specs pin: the demo resolves
+    // „System“ from the browser's language. tests/language.spec.ts covers
+    // the English default (ADR-0019).
+    locale: 'de-DE',
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
       : {},

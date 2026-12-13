@@ -55,6 +55,7 @@ describe('golden snapshot fixture', () => {
       {
         required: [
           'demo',
+          'language',
           'settings',
           'catalog',
           'portPresets',
@@ -73,6 +74,8 @@ describe('golden snapshot fixture', () => {
       'snapshot',
     );
     expect(fixture.demo).toBe(false);
+    // Written on the German system the Rust tests run as (ADR-0019).
+    expect(fixture.language).toBe('de');
     expect(fixture.detecting).toBeTypeOf('boolean');
     expect(Number.isSafeInteger(fixture.revision), 'revision').toBe(true);
     expect(fixture.revision as number).toBeGreaterThanOrEqual(0);
@@ -108,10 +111,12 @@ describe('golden snapshot fixture', () => {
           'agentProfile',
           'profileShare',
           'logLevel',
+          'language',
         ],
       },
       'settings',
     );
+    expect(settings.language).toBe('system');
     expect(settings.quotaRefreshMinutes).toBe(15);
     expect(settings.shownAgents).toEqual(AGENTS);
     // A fresh install has no extra profile and starts every agent with its own.

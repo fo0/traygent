@@ -11,7 +11,7 @@ import {
 } from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
-import { DEMO_PICKED_FOLDER, demoSnapshot } from './demoData';
+import { DEMO_PICKED_FOLDER, demoLanguage, demoSnapshot } from './demoData';
 import {
   DEMO_ACCOUNT,
   DEMO_LOGIN,
@@ -128,7 +128,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       saved.codexCloud = normalizeCodexCloud(saved.codexCloud);
       saved.shownAgents = normalizeAgents(saved.shownAgents);
       const profiles = demoProfiles(saved, data.catalog, data.profiles);
-      change({ settings: saved, profiles });
+      change({ settings: saved, profiles, language: demoLanguage(saved) });
       return copy();
     },
     async launchSession(request) {

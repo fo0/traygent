@@ -382,6 +382,10 @@ impl<T: Default> PerAgent<T> {
 pub struct Snapshot {
     /// `true` only for the browser preview's simulated data; the native shell sends `false`.
     pub demo: bool,
+    /// The effective language of `settings.language`, resolved here (ADR-0019): the panel
+    /// shows its texts in it, and every text in this snapshot is rendered in it.
+    #[serde(default)]
+    pub language: crate::i18n::Lang,
     pub settings: AppSettings,
     pub catalog: Vec<AgentCatalogEntry>,
     /// Port checkboxes for Docker sessions, in display order.

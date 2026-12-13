@@ -1,0 +1,18 @@
+/**
+ * Shared words and the language setting — the foundation's area. Other areas
+ * read it and never edit it; a word only one area uses lives in that area.
+ */
+export const common = {
+  cancel: 'Cancel',
+  save: 'Save',
+  /** A value that sends no flag: the CLI's or the account's own choice. */
+  standard: 'Default',
+  language: {
+    heading: 'Language',
+    system: 'System',
+    /** Tooltip of „System“. */
+    systemRule: 'German when Windows is German, otherwise English',
+    /** The same tooltip once the language Windows reports is known. */
+    followsSystem: (name: string) => `Follows Windows: ${name}`,
+  },
+};

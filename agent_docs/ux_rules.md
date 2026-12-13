@@ -2,6 +2,8 @@
 
 Carried over from RepoWatch, where the owner set them (#18 there), and adapted to Traygent's domain. They override every older UI statement in `README.md`, `docs/`, `docs/adr/` and `agent_docs/`. Read them before any UI change; the UI review checks each one (`agent_docs/review_process.md → UI Review`).
 
+The rules quote labels in German — the wording of the `de` catalogue. Each has its English counterpart in the `en` catalogue ([ADR-0019](../docs/adr/0019-app-language-english-by-default.md)); a rule that names a label binds both, and both stay as terse as rules 1–2 ask.
+
 1. **Compact first.** Single-line rows over cards. Smallest readable size. No decorative headings, badges or step lists. The „Neue Session“ composer and the „Workspaces“ list card (RepoWatch's list card, owner request #17; named „Zuletzt“ until #43) are the only cards.
 2. **Minimal text.** Labels, not sentences. At most one short help line per form. No explanatory paragraphs. Details go into tooltips. Never describe what the UI obviously does.
 3. **Identify items by what differs.** In „Workspaces“ the folder name is primary, its parent path secondary; agent, environment and options follow as icons and chips.

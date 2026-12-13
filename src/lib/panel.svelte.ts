@@ -3,6 +3,7 @@ import type { NoticeTone } from './StatusBanners.svelte';
 import type { Bridge, ObserveSnapshots, RecentEdit } from './bridgeTypes';
 import { errorMessage } from './format';
 import { GithubActions } from './githubActions.svelte';
+import { setLang } from './i18n';
 import {
   LAUNCH_NOTICE,
   Notices,
@@ -109,6 +110,8 @@ export class Panel {
   accept(value: Snapshot): boolean {
     if (this.snapshot && value.revision < this.snapshot.revision) return false;
     this.snapshot = value;
+    // Rust resolved the language; every text built through `t()` follows.
+    setLang(value.language);
     this.#announceIfDone();
     return true;
   }

@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod cloud_envs;
 pub mod detect;
 pub mod github;
+pub mod i18n;
 pub mod launch;
 pub mod models;
 pub mod popup;

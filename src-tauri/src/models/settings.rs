@@ -54,6 +54,18 @@ pub struct GithubSettings {
     pub clone_root: String,
 }
 
+/// „Sprache“ (ADR-0019): `system` follows the language Windows reports for the user —
+/// German there is German, anything else or unreadable English.
+/// [`crate::i18n::resolve`] turns it into the effective [`crate::i18n::Lang`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Language {
+    #[default]
+    System,
+    En,
+    De,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
@@ -103,4 +115,6 @@ pub struct AppSettings {
     /// The local log's level (#109). `debug` also opens a profile sign-in in the visible
     /// terminal instead of running it hidden (#41).
     pub log_level: crate::app_log::Level,
+    /// The app language; a file from before the setting reads as `system` (ADR-0019).
+    pub language: Language,
 }

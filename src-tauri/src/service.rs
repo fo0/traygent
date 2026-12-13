@@ -2,6 +2,7 @@
 //! detection, persists through [`store`] and builds every [`Snapshot`] the panel receives.
 //! Every state change bumps `revision`, so the panel can drop a snapshot that arrives late.
 use crate::detect::Detection;
+use crate::i18n::{self, Text};
 use crate::launch;
 use crate::models::{
     AgentId, AgentStatus, AgentUpdateStatus, AppSettings, CloudStart, EnvId, EnvStatus,
@@ -23,7 +24,10 @@ pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};
 
-pub const RECENT_GONE: &str = "Dieser Workspace steht nicht mehr in „Workspaces“.";
+pub const RECENT_GONE: Text = Text::new(
+    "This workspace is no longer in “Workspaces”.",
+    "Dieser Workspace steht nicht mehr in „Workspaces“.",
+);
 pub const SAVE_FAILED: &str = "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht geschrieben werden.";
 
 pub struct Service {
@@ -61,6 +65,9 @@ pub struct Saved {
     pub start_detection: bool,
     /// The profile lists changed: the caller syncs the profiles.
     pub profiles_changed: bool,
+    /// The effective language changed: the caller rebuilds what it rendered itself (the
+    /// tray menu).
+    pub language_changed: bool,
     /// The `settings saved` line; the caller writes it once the service lock is released.
     pub changed: String,
 }
@@ -93,6 +100,8 @@ impl Service {
     fn with(dir: PathBuf, state: Persisted, read_only: Option<String>) -> Self {
         // The stored level applies from the first line on (#109).
         crate::app_log::set_level(state.settings.log_level);
+        // And the stored language from the first text on (ADR-0019).
+        i18n::apply(state.settings.language);
         Self {
             dir,
             read_only,
@@ -227,17 +236,24 @@ impl Service {
             crate::app_log::set_level(level);
             crate::app_log::info(&format!("settings: log level={}", level.label()));
         }
+        // Every text rendered from here on, this save's snapshot included, is in the new
+        // language.
+        let language_changed =
+            i18n::resolve(self.state.settings.language) != i18n::apply(next.settings.language);
         let images_changed = next.settings.docker.images != self.state.settings.docker.images;
         let profiles_changed = next.settings.profiles != self.state.settings.profiles
             || next.settings.profile_share != self.state.settings.profile_share;
         self.state = next;
         self.touch();
         // The Docker statuses depend on the images; a detection with the old ones is stale.
-        let start_detection = images_changed && self.begin_or_rerun_detection();
+        // So do the statuses' notes, which a detection rendered in the language of its time.
+        let start_detection =
+            (images_changed || language_changed) && self.begin_or_rerun_detection();
         Ok(Saved {
             snapshot: self.snapshot(),
             start_detection,
             profiles_changed,
+            language_changed,
             changed,
         })
     }
@@ -332,8 +348,9 @@ impl Service {
             return Err(launch::WSL_SOON.into());
         }
         if !catalog::entry(agent).environments.contains(&env) {
-            return Err(format!(
-                "{} kann in dieser Umgebung nicht starten.",
+            return Err(crate::tr!(
+                en: "{} cannot start in this environment.",
+                de: "{} kann in dieser Umgebung nicht starten.",
                 agent.label()
             ));
         }
@@ -390,11 +407,11 @@ pub fn initial_statuses() -> (Vec<AgentStatus>, Vec<EnvStatus>) {
                 .map(|env| crate::detect::status(agent, env, ProbeState::Unknown))
         })
         .collect();
-    let env = |env, state, detail: Option<&str>| EnvStatus {
+    let env = |env, state, detail: Option<String>| EnvStatus {
         env,
         state,
         version: None,
-        detail: detail.map(Into::into),
+        detail,
     };
     let environments = vec![
         env(EnvId::Local, ProbeState::Ready, None),
@@ -402,7 +419,7 @@ pub fn initial_statuses() -> (Vec<AgentStatus>, Vec<EnvStatus>) {
         env(
             EnvId::Wsl,
             ProbeState::Unavailable,
-            Some(crate::detect::SOON),
+            Some(crate::detect::SOON.to_string()),
         ),
     ];
     (agents, environments)
@@ -420,6 +437,7 @@ pub fn build_snapshot(
     };
     Snapshot {
         demo: false,
+        language: i18n::resolve(settings.language),
         settings: settings.clone(),
         catalog: catalog::catalog_with(
             detection.and_then(|found| found.antigravity_models.as_deref()),

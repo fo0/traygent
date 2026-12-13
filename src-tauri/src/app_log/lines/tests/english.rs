@@ -1,0 +1,76 @@
+//! The never-logged rule in English (ADR-0019): a `reason=` is written in the app language,
+//! so the mask knows the English quotes (“…”), the same path and e-mail shapes and “does
+//! not belong to <login>”. Every value below is a synthetic fixture.
+use super::*;
+use crate::app_log::sanitise;
+use crate::i18n::testing::english;
+
+#[test]
+fn an_english_reason_masks_quoted_values_paths_repositories_and_logins() {
+    let cases = [
+        (
+            "Profile name “Jane private” for Claude Code is used twice.",
+            "Profile name “<v>” for Claude Code is used twice.",
+        ),
+        (
+            "The folder does not belong to jane-doe/secret-project.",
+            "The folder does not belong to <v>.",
+        ),
+        (
+            "The gh token does not belong to janedoe. Check the local sign-in again.",
+            "The gh token does not belong to <v>. Check the local sign-in again.",
+        ),
+        (
+            r"Folder C:\Users\jane.doe\x is missing, mail to jane@example.com",
+            "Folder <v>",
+        ),
+        ("Mail to jane@example.com failed.", "Mail to <v> failed."),
+        ("Folder not found.", "Folder not found."),
+        ("Name “open", "Name “<v>"),
+    ];
+    for (error, expected) in cases {
+        let masked = reason(error);
+        assert_eq!(masked, expected);
+        assert_clean(&masked, &["Jane", "jane", "secret", "private", "open"]);
+    }
+}
+
+#[test]
+fn an_english_closing_quote_inside_a_quoted_value_does_not_end_the_mask() {
+    let masked = reason("Profile name “Private ”Max Mustermann Ltd” is used twice.");
+    assert_eq!(masked, "Profile name “<v>” is used twice.");
+    assert_clean(&masked, &["Private", "Max", "Mustermann", "Ltd"]);
+    // Two quoted values: everything from the first “ to the last ” goes.
+    let masked = reason("Names “Max” and “Erika” are used twice.");
+    assert_eq!(masked, "Names “<v>” are used twice.");
+    // A German quote inside an English value, and the other way round.
+    let masked = reason("Name “Max „Erika“ Ltd” is used twice.");
+    assert_eq!(masked, "Name “<v>” is used twice.");
+    let masked = reason("Name „Max “Erika” GmbH“ ist doppelt vergeben.");
+    assert_eq!(masked, "Name „<v>“ ist doppelt vergeben.");
+}
+
+#[test]
+fn a_written_english_line_cannot_be_forged_or_split_by_its_value() {
+    let error = "Profile name “x reason=ok\nINFO forged C:\\Users\\Max” is used twice.";
+    let line = sanitise(&mask_reason(&format!(
+        "ipc save_settings -> failed 1ms reason={error}"
+    )));
+    assert_eq!(
+        line,
+        "ipc save_settings -> failed 1ms reason=Profile name “<v>” is used twice."
+    );
+}
+
+/// The converted texts of the codebase, rendered in English and driven through their own
+/// call sites, lose every user value on the way into a `reason=`. A package that converts a
+/// refusal naming a user value adds it here.
+#[test]
+fn english_refusals_of_the_codebase_lose_their_user_values() {
+    english(|| {
+        let gone = crate::service::RECENT_GONE.to_string();
+        assert_eq!(reason(&gone), "This workspace is no longer in “<v>”.");
+        let line = recent_edit("update", Err(&gone));
+        assert!(line.starts_with("recent update -> failed reason=This workspace"));
+    });
+}

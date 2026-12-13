@@ -2,6 +2,7 @@
 //! names in and proves they are absent from the line. Every value below is a synthetic fixture.
 use super::*;
 use crate::detect::Candidate;
+use crate::i18n::Lang;
 use crate::models::{
     AgentStatus, CloudStart, EnvStatus, LaunchOptions, PerAgent, PermissionId, RepoRef,
     SessionMode, TerminalId,
@@ -308,26 +309,27 @@ fn row_edits_and_listings_log_outcome_and_count_only() {
 }
 
 #[test]
-fn the_start_line_carries_the_windows_build_and_the_autostart_flag() {
+fn the_start_line_carries_the_language_the_windows_build_and_the_autostart_flag() {
     let os = OsVersion {
         build: "26100.2894".into(),
         release: "24H2".into(),
     };
     assert_eq!(
-        started("0.9.0", Level::Info, Some(&os), true),
-        "traygent 0.9.0 started, log level=info os=windows build=26100.2894 release=24H2 autostart=yes"
+        started("0.9.0", Level::Info, Lang::De, Some(&os), true),
+        "traygent 0.9.0 started, log level=info lang=de os=windows build=26100.2894 release=24H2 autostart=yes"
     );
     let odd = OsVersion {
         build: format!("{PATH} 1"),
         release: String::new(),
     };
-    let line = started("0.9.0", Level::Debug, Some(&odd), false);
+    let line = started("0.9.0", Level::Debug, Lang::En, Some(&odd), false);
     assert_clean(&line, &[PATH, r"\", "jane", " 1 "]);
     assert!(line.ends_with("release=? autostart=no"), "{line}");
     assert_eq!(
-        started("0.9.0", Level::Info, None, false),
-        "traygent 0.9.0 started, log level=info os=unknown autostart=no"
+        started("0.9.0", Level::Info, Lang::En, None, false),
+        "traygent 0.9.0 started, log level=info lang=en os=unknown autostart=no"
     );
 }
 
+mod english;
 mod masking;

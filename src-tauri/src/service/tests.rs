@@ -16,9 +16,13 @@ const DOCKER: &str = r"C:\Program Files\Docker\Docker\resources\bin\docker.exe";
 /// `TRAYGENT_UPDATE_FIXTURES=1` rewrites it; run prettier on it afterwards.
 #[test]
 fn the_default_native_snapshot_matches_the_golden_fixture() {
-    let snapshot = serde_json::to_value(Snapshot::native()).unwrap();
+    // Written as the tests run: on a German system. The conversion's final package wraps
+    // this in `crate::i18n::testing::english` — the production default — together with the
+    // demo catalog the panel test compares it with (ADR-0019).
+    let native = Snapshot::native();
+    let snapshot = serde_json::to_value(&native).unwrap();
     if std::env::var_os("TRAYGENT_UPDATE_FIXTURES").is_some() {
-        let mut text = serde_json::to_string_pretty(&Snapshot::native()).unwrap();
+        let mut text = serde_json::to_string_pretty(&native).unwrap();
         text.push('\n');
         std::fs::write(FIXTURE, text).unwrap();
     }
@@ -491,6 +495,7 @@ fn nonces_are_six_hex_digits() {
 mod cloud;
 
 mod docker_socket;
+mod language;
 
 mod ports;
 

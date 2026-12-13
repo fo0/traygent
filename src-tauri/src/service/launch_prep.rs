@@ -4,6 +4,7 @@
 //! clones first when that folder does not exist (docs/SPEC.md → Repositories).
 use super::Service;
 use crate::detect::{host, Detection, Fs, Host};
+use crate::i18n::Text;
 use crate::launch::{self, HiddenLogin, LaunchPlan, Resolved};
 use crate::models::{
     AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, TerminalId, DEFAULT_PROFILE,
@@ -15,7 +16,7 @@ pub(super) const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
 const NO_CLONE_ROOT: &str =
     "Kein Klon-Ordner verfügbar. Bitte in den Einstellungen unter GitHub einen Klon-Ordner wählen.";
 const CLONE_ROOT_FAILED: &str = "Der Klon-Ordner konnte nicht angelegt werden.";
-pub const PROFILE_MISSING: &str = "Profil nicht gefunden.";
+pub const PROFILE_MISSING: Text = Text::new("Profile not found.", "Profil nicht gefunden.");
 const NO_PROFILE_HOME: &str = "Der Profilordner ist nicht verfügbar: kein Benutzerordner gefunden.";
 pub(super) const PROFILE_DIR_FAILED: &str = "Der Profilordner konnte nicht angelegt werden.";
 const PROFILE_SIGNED_OUT: &str = "Dieses Profil ist noch nicht angemeldet.";

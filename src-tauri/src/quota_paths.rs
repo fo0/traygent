@@ -83,7 +83,7 @@ fn choose_source(
             && profiles::is_valid_id(id)
             && settings.profiles.get(agent).iter().any(|p| p.id == id))
     {
-        return Err(PROFILE_MISSING);
+        return Err(PROFILE_MISSING.get());
     }
     // Local sessions inherit credentials. Managed Claude containers clear them;
     // unmanaged ones forward only these two variables (launch/docker.rs). With such a

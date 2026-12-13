@@ -1,5 +1,6 @@
 {
   "demo": false,
+  "language": "de",
   "settings": {
     "defaultAgent": "claude",
     "defaultEnv": "local",
@@ -102,7 +103,8 @@
         "files": []
       }
     },
-    "logLevel": "info"
+    "logLevel": "info",
+    "language": "system"
   },
   "catalog": [
     {
