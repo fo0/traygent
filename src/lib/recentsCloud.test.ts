@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cloudInputs, storedCloud } from './cloudStart';
 import { editRecent, recentId, recordStart, restoreRecent } from './recents';
 import type { LaunchRequest, RecentSession } from './types';
 
@@ -78,6 +79,59 @@ describe('a cloud start’s record', () => {
     expect(recordStart([], bare).cloud).toEqual({ prompt: '' });
     for (const env of ['local', 'docker'] as const)
       expect(recordStart([], request({ env }))).not.toHaveProperty('cloud');
+  });
+
+  it('drops an over-long prompt and a malformed environment id, as natively', () => {
+    const longest = 'ä'.repeat(2000);
+    const stored = (prompt: string, environment: string) =>
+      storedCloud('codex', 'cloud', { prompt, environment });
+    expect(stored(longest, 'env-1')).toEqual({
+      prompt: longest,
+      environment: 'env-1',
+    });
+    expect(stored('ä'.repeat(2001), 'env-1')!.prompt).toBe('');
+    for (const id of ['-x', 'a b', 'a;b', 'ä', 'a'.repeat(65)])
+      expect(stored('x', id), id).toEqual({ prompt: 'x' });
+    // What a start sends keeps both, so the check refuses them.
+    expect(
+      cloudInputs('codex', 'cloud', { prompt: 'x', environment: ' -x ' }),
+    ).toEqual({ prompt: 'x', environment: '-x' });
+  });
+});
+
+describe('a resumed cloud session', () => {
+  const created = recordStart(
+    [],
+    request({ options: { ...options, model: 'gpt-5.5' } }),
+  );
+  const resume = (session: LaunchRequest['session']) =>
+    request({ session, cloud: { prompt: '' } });
+
+  it('keeps the row’s prompt, environment and model', () => {
+    for (const session of ['continue', 'resume'] as const) {
+      const again = recordStart([created], resume(session));
+      expect(again.cloud, session).toEqual({
+        prompt: 'Fix it',
+        environment: 'env_api',
+      });
+      expect(again.options.model, session).toBe('gpt-5.5');
+      expect(again.starts, session).toBe(2);
+    }
+  });
+
+  it('is replaced by a new session', () => {
+    const fresh = recordStart(
+      [created],
+      request({ cloud: { prompt: 'Next' } }),
+    );
+    expect(fresh.cloud).toEqual({ prompt: 'Next' });
+    expect(fresh.options.model).toBe('default');
+  });
+
+  it('stores what was sent without a row', () => {
+    const first = recordStart([], resume('continue'));
+    expect(first.cloud).toEqual({ prompt: '' });
+    expect(first.options.model).toBe('default');
   });
 });
 

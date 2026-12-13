@@ -12,6 +12,7 @@ import { cloudOptions, storedCloud } from './cloudStart';
 import { DEFAULT_PROFILE, defaultProfile, profilesApply } from './profiles';
 import { listedAgents, shownAgents } from './shownAgents';
 import type { AgentId, RecentSession, Snapshot } from './types';
+import { trimSpace } from './unicodeTrim';
 
 const SWITCH_AGENT = 'Agent wechseln';
 
@@ -45,7 +46,7 @@ export function rowAgents(
       (id) =>
         id === recent.agent ||
         promptMode(id, recent.env) !== 'required' ||
-        !!recent.cloud?.prompt.trim(),
+        !!trimSpace(recent.cloud?.prompt ?? ''),
     );
   if (candidates.length <= 1) return null;
   const items: ChoiceItem[] = candidates.map((id) => ({

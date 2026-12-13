@@ -5,6 +5,7 @@ import {
   cloudStart,
   defaultCloudEnv,
 } from './cloudStart';
+import { STANDARD_ENVIRONMENT } from './codexCloud';
 import { shownEnv, shownEnvs } from './environments';
 import { same } from './jsonValues';
 import {
@@ -65,7 +66,7 @@ export class Composer {
    * The Codex Cloud environment id, `''` for „Standard“; from the saved
    * default, back to it after every start and agent change, like `profile`.
    */
-  cloudEnvironment = $state('');
+  cloudEnvironment = $state(STANDARD_ENVIRONMENT);
   /** The snapshot the form follows; null until the first one. */
   #snapshot = $state.raw<Snapshot | null>(null);
 
@@ -112,12 +113,14 @@ export class Composer {
       !knownProfile(settings, this.agent, this.profile)
     )
       this.profile = defaultProfile(settings, this.agent);
-    // A changed default, or the chosen environment removed meanwhile.
+    // A changed default, or the chosen environment removed meanwhile;
+    // „Standard“ is never in the list and stays chosen.
     const { codexCloud } = settings;
     if (
-      codexCloud?.defaultEnvironment !==
-        previous.codexCloud?.defaultEnvironment ||
-      !codexCloud?.environments.some((e) => e.id === this.cloudEnvironment)
+      codexCloud.defaultEnvironment !==
+        previous.codexCloud.defaultEnvironment ||
+      (this.cloudEnvironment !== STANDARD_ENVIRONMENT &&
+        !codexCloud.environments.some((e) => e.id === this.cloudEnvironment))
     )
       this.cloudEnvironment = defaultCloudEnv(codexCloud);
   }
@@ -148,7 +151,9 @@ export class Composer {
     this.profile = settings
       ? defaultProfile(settings, this.agent)
       : DEFAULT_PROFILE;
-    this.cloudEnvironment = defaultCloudEnv(settings?.codexCloud);
+    this.cloudEnvironment = settings
+      ? defaultCloudEnv(settings.codexCloud)
+      : STANDARD_ENVIRONMENT;
     this.session = 'new';
   }
 

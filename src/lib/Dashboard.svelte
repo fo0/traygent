@@ -8,6 +8,7 @@
   import { quotaRefreshMinutes } from './quotaTypes';
   import { quotaContexts } from './quotaContexts';
   import { catalogEntry, sentOptions } from './agents';
+  import { cloudOptions } from './cloudStart';
   import { errorMessage } from './format';
   import { agentSwitchEdit } from './rowAgent';
   import { profileSwitchEdit } from './rowProfile';
@@ -63,7 +64,8 @@
    * clone that failed is tried again (#40). Its profile goes as stored; the row
    * blocks a start whose profile was removed since (#61), and Rust refuses one
    * that slips through with a German message — never another profile. A cloud
-   * row sends its stored prompt and environment (ADR-0018).
+   * row sends its stored prompt and environment and the options its row shows
+   * and checks (`cloudOptions`, ADR-0018).
    */
   function restart(recent: RecentSession) {
     const entry = snapshot ? catalogEntry(snapshot, recent.agent) : undefined;
@@ -73,7 +75,10 @@
         env: recent.env,
         folder: recent.folder,
         ...(recent.repo && { repo: { ...recent.repo } }),
-        options: sentOptions(entry, recent.options),
+        options:
+          recent.env === 'cloud'
+            ? cloudOptions(recent.agent, 'new', recent.options)
+            : sentOptions(entry, recent.options),
         session: 'new',
         ports: [...recent.ports],
         ...(recent.profile && { profile: recent.profile }),

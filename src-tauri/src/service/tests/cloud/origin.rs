@@ -167,19 +167,24 @@ fn a_named_repository_must_be_the_existing_folders_origin() {
         assert_eq!(read.run(&git), Ok(repo()), "{origin}");
         assert_eq!(*git.1.lock().unwrap(), 1);
     }
-    // Another repository, or no readable one, is refused.
+    // Another repository is refused naming the expected one, never the folder's origin; no
+    // readable one keeps the read's own refusal.
     for origin in [
         "https://github.com/someone/traygent.git\n",
         "https://github.com/fo0/other.git\n",
-        "../elsewhere\n",
     ] {
         let git = FakeGit(origin, Default::default());
         assert_eq!(
             read.run(&git),
-            Err("Cloud braucht ein GitHub-Repository.".into()),
+            Err("Der Ordner gehört nicht zu fo0/traygent.".into()),
             "{origin}"
         );
     }
+    let git = FakeGit("../elsewhere\n", Default::default());
+    assert_eq!(
+        read.run(&git),
+        Err("Cloud braucht ein GitHub-Repository.".into())
+    );
     // The repository form's clone folder is read once it exists.
     let cloned = FakeFs::with(&[CLAUDE_EXE, GIT]).dir(CLONE);
     let read = service
@@ -190,7 +195,7 @@ fn a_named_repository_must_be_the_existing_folders_origin() {
     let git = FakeGit("git@github.com:someone/else.git\n", Default::default());
     assert_eq!(
         read.run(&git),
-        Err("Cloud braucht ein GitHub-Repository.".into())
+        Err("Der Ordner gehört nicht zu fo0/traygent.".into())
     );
     // A network folder is refused before Git runs, as without a repository.
     assert_eq!(
@@ -241,7 +246,7 @@ fn a_stored_row_whose_folders_origin_changed_does_not_start() {
     let moved = FakeGit("https://github.com/someone/else.git\n", Default::default());
     assert_eq!(
         read.run(&moved),
-        Err("Cloud braucht ein GitHub-Repository.".into())
+        Err("Der Ordner gehört nicht zu fo0/traygent.".into())
     );
     let failed = FakeGit("", Default::default());
     assert_eq!(

@@ -111,6 +111,9 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
     'title',
     'Der Prompt darf keine doppelten Anführungszeichen enthalten.',
   );
+  await expect(prompt).toHaveAccessibleDescription(
+    'Der Prompt darf keine doppelten Anführungszeichen enthalten.',
+  );
   await prompt.fill('Flaky Test reparieren');
   // Every chip in one row beside „Starten“.
   const tops = await chips

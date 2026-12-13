@@ -27,7 +27,7 @@ export function shortPrompt(prompt: string) {
  */
 export function rowCloudParts(
   recent: Pick<RecentSession, 'agent' | 'env' | 'cloud'>,
-  codexCloud: Pick<CodexCloudSettings, 'environments'> | undefined,
+  codexCloud: Pick<CodexCloudSettings, 'environments'>,
 ): string[] {
   if (recent.env !== 'cloud') return [];
   const prompt = recent.cloud?.prompt ?? '';

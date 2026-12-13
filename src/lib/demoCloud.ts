@@ -7,7 +7,7 @@
  * folder counts as a clone of the demo account's repository of that name.
  */
 import { catalogEntry, shimStart } from './agents';
-import { cloudOptions, cloudStartProblem, storedCloud } from './cloudStart';
+import { cloudInputs, cloudOptions, cloudStartProblem } from './cloudStart';
 import { DEMO_LOGIN } from './demoGithub';
 import { folderName } from './folderPath';
 import { repoRef } from './target';
@@ -36,21 +36,39 @@ const NETWORK_PATH = /^(?:\\\\|\/\/)/;
 const demoOrigin = (folder: string): RepoRef | null =>
   repoRef(DEMO_LOGIN, folderName(folder));
 
-/** Why the preview refuses a cloud start's own inputs; empty when fine. */
+/**
+ * What the native origin read refuses before the start is prepared
+ * (src-tauri/src/service/cloud.rs → cloud_origin_read): a network folder,
+ * the prompt and the environment id, then a folder that is no clone.
+ */
+export function demoCloudReadProblem(request: LaunchRequest): string {
+  const folder = request.folder.trim();
+  if (folder && NETWORK_PATH.test(folder)) return CLOUD_NEEDS_LOCAL;
+  const cloud = cloudInputs(request.agent, 'cloud', request.cloud);
+  return (
+    cloudStartProblem(request.agent, cloud, 'default') ||
+    (!request.repo && !demoOrigin(folder) ? CLOUD_NEEDS_REPO : '')
+  );
+}
+
+/**
+ * Why the preview refuses a cloud start once it is prepared: the origin
+ * read's refusals, then the model and a prompt an npm shim would re-parse.
+ */
 export function demoCloudStartProblem(
   data: Snapshot,
   request: LaunchRequest,
 ): string {
   const entry = catalogEntry(data, request.agent);
-  const folder = request.folder.trim();
-  if (folder && NETWORK_PATH.test(folder)) return CLOUD_NEEDS_LOCAL;
-  if (!request.repo && !demoOrigin(folder)) return CLOUD_NEEDS_REPO;
-  const cloud = storedCloud(request.agent, 'cloud', request.cloud);
-  return cloudStartProblem(
-    request.agent,
-    cloud,
-    request.session === 'new' ? request.options.model : 'default',
-    shimStart(data, request.agent, 'cloud') ? (entry?.label ?? '') : '',
+  const cloud = cloudInputs(request.agent, 'cloud', request.cloud);
+  return (
+    demoCloudReadProblem(request) ||
+    cloudStartProblem(
+      request.agent,
+      cloud,
+      request.session === 'new' ? request.options.model : 'default',
+      shimStart(data, request.agent, 'cloud') ? (entry?.label ?? '') : '',
+    )
   );
 }
 
@@ -83,7 +101,7 @@ export function demoCloudEditProblem(
 ): string {
   return cloudStartProblem(
     agent,
-    storedCloud(agent, 'cloud', cloud),
+    cloudInputs(agent, 'cloud', cloud),
     options.model,
   );
 }
@@ -97,6 +115,37 @@ const DEMO_CLOUD_ENVIRONMENTS: readonly CodexCloudEnvironment[] = [
   { id: 'env_demo_api', name: 'Demo-API (Staging)' },
   { id: 'env_demo_docs', name: 'Demo-Dokumentation' },
 ];
+
+export const CLOUD_READ_BUSY =
+  'Die Cloud-Environments werden bereits abgerufen.';
+export const CLOUD_READ_TOO_SOON =
+  'Bitte kurz warten, bevor die Cloud-Environments erneut abgerufen werden.';
+/** Natively `cloud_envs/gate.rs → SPACING`. */
+export const CLOUD_READ_SPACING_MS = 10_000;
+
+/**
+ * Single flight and spacing of „Environments abrufen“, as natively
+ * (src-tauri/src/cloud_envs/gate.rs): one read at a time, none within
+ * `CLOUD_READ_SPACING_MS` of the last admitted read's start; a refused call
+ * does not move it, and a clock that went back counts as too soon.
+ */
+export class DemoCloudGate {
+  #running = false;
+  #lastStart: number | undefined;
+
+  /** Admits a read at `now` (ms) or throws the refusal; call the result when it ends. */
+  enter(now: number): () => void {
+    if (this.#running) throw new Error(CLOUD_READ_BUSY);
+    const last = this.#lastStart;
+    if (last !== undefined && now - last < CLOUD_READ_SPACING_MS)
+      throw new Error(CLOUD_READ_TOO_SOON);
+    this.#running = true;
+    this.#lastStart = now;
+    return () => {
+      this.#running = false;
+    };
+  }
+}
 
 /** The demo's answer to `codex_cloud_environments`; rejects in German. */
 export function demoCloudEnvironments(

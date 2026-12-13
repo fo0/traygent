@@ -21,7 +21,7 @@ const QUOTES = /["'`‘’‚‛“”„]/;
  * What cmd.exe re-parses when an npm `.cmd` shim forwards its arguments; `(`
  * `)` close the `IF EXIST … ( … %* )` block the shim forwards them in.
  */
-const SHIM_UNSAFE = /[&|<>^%!()]/;
+export const SHIM_UNSAFE = /[&|<>^%!()]/;
 const MAX_MODEL_CHARS = 128;
 const MAX_EXTRA_ARGS_CHARS = 1000;
 const MAX_IMAGE_CHARS = 255;

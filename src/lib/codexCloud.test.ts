@@ -33,7 +33,6 @@ describe('Codex Cloud environments', () => {
     expect(demoSettings().codexCloud).toEqual(emptyCodexCloud());
     expect(codexCloudProblem(emptyCodexCloud())).toBe('');
     // Settings from before the field read as the empty list.
-    expect(codexCloudProblem(undefined)).toBe('');
     expect(normalizeCodexCloud(undefined)).toEqual(emptyCodexCloud());
   });
 

@@ -17,7 +17,7 @@
     problem,
   }: {
     agent: AgentId;
-    codexCloud: CodexCloudSettings | undefined;
+    codexCloud: CodexCloudSettings;
     prompt: string;
     /** The Codex Cloud environment id, `''` for „Standard“. */
     environment: string;

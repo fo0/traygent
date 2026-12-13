@@ -6,8 +6,8 @@ use crate::launch;
 use crate::models::{AgentId, CloudStart, EnvId, LaunchRequest, RecentSession, RepoRef};
 use crate::{catalog, repo};
 
-pub const TO_CLOUD: &str = "Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.";
-pub const FROM_CLOUD: &str = "Ein Cloud-Workspace kann die Umgebung nicht wechseln.";
+const TO_CLOUD: &str = "Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.";
+pub(super) const FROM_CLOUD: &str = "Ein Cloud-Workspace kann die Umgebung nicht wechseln.";
 
 /// The one Git call a cloud start in an existing folder makes before it is prepared; the
 /// caller runs it off the UI thread and without the service lock.
@@ -26,13 +26,17 @@ impl OriginRead {
     /// The repository the folder is a clone of ([`repo::origin::read`]); production passes
     /// [`repo::origin::GitRunner`]. With an `expected` repository the read must name it —
     /// owner and name compared ASCII case-insensitively, as GitHub does — and `expected` is
-    /// returned; another repository is „no GitHub repository“.
+    /// returned; another repository is refused naming `expected` (validated, never the
+    /// folder's own origin); a failed read keeps the read's own refusal.
     pub fn run(&self, runner: &dyn Runner) -> Result<RepoRef, String> {
         let read = repo::origin::read(runner, &self.git, &self.folder)?;
         match &self.expected {
             None => Ok(read),
             Some(expected) if same_repo(expected, &read) => Ok(expected.clone()),
-            Some(_) => Err(launch::cloud::NEEDS_GITHUB_REPO.into()),
+            Some(expected) => Err(format!(
+                "Der Ordner gehört nicht zu {}/{}.",
+                expected.owner, expected.name
+            )),
         }
     }
 }

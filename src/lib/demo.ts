@@ -4,7 +4,11 @@ import {
   agentUpdateSteps,
   scheduleSteps,
 } from './demoAgentUpdates';
-import { demoCloudEnvironments } from './demoCloud';
+import {
+  CLOUD_NOT_ENABLED,
+  DemoCloudGate,
+  demoCloudEnvironments,
+} from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
 import { DEMO_PICKED_FOLDER, demoSnapshot } from './demoData';
@@ -49,6 +53,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
   const listeners = new Set<(snapshot: Snapshot) => void>();
   let detectionTimer: ReturnType<typeof setTimeout> | undefined;
   let listingTimer: ReturnType<typeof setTimeout> | undefined;
+  const cloudGate = new DemoCloudGate();
   const delay = () =>
     new Promise<void>((resolve) => setTimeout(resolve, latency));
   const copy = () => structuredClone(data);
@@ -150,9 +155,17 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       change({ recents: demoEdit(data, id, ...edit) });
       return copy();
     },
+    /** Gated as natively: Cloud saved, then single flight and spacing. */
     async codexCloudEnvironments() {
-      await delay();
-      return demoCloudEnvironments(data.settings);
+      if (!data.settings.environments.includes('cloud'))
+        throw new Error(CLOUD_NOT_ENABLED);
+      const done = cloudGate.enter(Date.now());
+      try {
+        await delay();
+        return demoCloudEnvironments(data.settings);
+      } finally {
+        done();
+      }
     },
     async pickFolder() {
       await delay();

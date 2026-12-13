@@ -6,6 +6,7 @@
  */
 import type { AgentId, CloudStart, EnvId } from './types';
 import { trimSpace } from './unicodeTrim';
+import { SHIM_UNSAFE } from './validation';
 
 export const MAX_PROMPT_CHARS = 2000;
 /** The field's tooltip: where the prompt ends up. */
@@ -30,8 +31,6 @@ const FORMAT = /\p{Cf}/u;
 const DOUBLE_QUOTES = /[\u030E"\u201C\u201D\u201E\uFF02\u02BA]/;
 /** `-` and the hyphens and minus sign read as one (native `LEADING_DASHES`). */
 const LEADING_DASH = /^[-\u2010\u2011\u2212]/;
-/** What cmd.exe re-parses behind an npm `.cmd` shim (`validation.ts`). */
-const SHIM_UNSAFE = /[&|<>^%!()]/;
 
 /** Whether a cloud start of `agent` takes a prompt, and whether it must. */
 export type PromptMode = 'required' | 'optional' | 'none';

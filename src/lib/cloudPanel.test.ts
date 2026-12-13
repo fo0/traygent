@@ -125,6 +125,19 @@ describe('the composer under Cloud', () => {
     expect(composer.cloudEnvironment).toBe('');
   });
 
+  it('keeps an explicit „Standard“ across an unrelated snapshot', () => {
+    const snapshot = withCloud();
+    const composer = loaded(snapshot);
+    composer.selectAgent('codex');
+    expect(composer.cloudEnvironment).toBe('env_web');
+    composer.cloudEnvironment = '';
+    const next = structuredClone(snapshot);
+    next.revision += 1;
+    next.recents = [];
+    composer.sync(next);
+    expect(composer.cloudEnvironment).toBe('');
+  });
+
   it('leaves Cloud when a saved settings dialog hides it', () => {
     const snapshot = withCloud();
     const composer = loaded(snapshot);

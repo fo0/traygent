@@ -18,7 +18,7 @@ mod github;
 mod launch_prep;
 mod profiles;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
-pub use cloud::{OriginRead, FROM_CLOUD, TO_CLOUD};
+pub use cloud::OriginRead;
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};

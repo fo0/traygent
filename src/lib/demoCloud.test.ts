@@ -150,7 +150,10 @@ describe('demo bridge under Cloud', () => {
     await expect(bridge.launchSession(inFolder('C:\\'))).rejects.toThrow(
       'Cloud braucht ein GitHub-Repository.',
     );
-    await refused({ agent: 'opencode' }, 'OpenCode läuft nicht in Cloud');
+    await refused(
+      { agent: 'opencode' },
+      'OpenCode kann in dieser Umgebung nicht starten.',
+    );
     expect(
       (await bridge.snapshot()).recents.some((r) => r.env === 'cloud'),
     ).toBe(false);

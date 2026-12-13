@@ -42,8 +42,7 @@ export function cloudEntryProblem(entry: CodexCloudEnvironment) {
 }
 
 /** Why the native side would refuse the list; empty when it takes it. */
-export function codexCloudProblem(cloud: CodexCloudSettings | undefined) {
-  if (!cloud) return '';
+export function codexCloudProblem(cloud: CodexCloudSettings) {
   const list = cloud.environments;
   if (list.length > MAX_CLOUD_ENVIRONMENTS)
     return `Höchstens ${MAX_CLOUD_ENVIRONMENTS} Cloud-Environments möglich.`;

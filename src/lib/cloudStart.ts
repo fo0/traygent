@@ -6,7 +6,12 @@
  */
 import type { ChoiceItem } from './ChoiceList.svelte';
 import { STANDARD_ENVIRONMENT, cloudIdValid } from './codexCloud';
-import { cloudPromptProblem, promptMode, type PromptMode } from './cloudPrompt';
+import {
+  MAX_PROMPT_CHARS,
+  cloudPromptProblem,
+  promptMode,
+  type PromptMode,
+} from './cloudPrompt';
 import { modelProblem } from './validation';
 import type {
   AgentId,
@@ -84,9 +89,9 @@ const key = (name: string) => trimSpace(name).toLocaleLowerCase('de-DE');
  * (names in a shared workspace are someone else's choice).
  */
 export function cloudEnvLabels(
-  cloud: Pick<CodexCloudSettings, 'environments'> | undefined,
+  cloud: Pick<CodexCloudSettings, 'environments'>,
 ): Map<string, string> {
-  const list = cloud?.environments ?? [];
+  const list = cloud.environments;
   const counts = new Map<string, number>();
   for (const entry of list)
     counts.set(key(entry.name), (counts.get(key(entry.name)) ?? 0) + 1);
@@ -105,7 +110,7 @@ export function cloudEnvLabels(
  * in the saved list, else the id itself.
  */
 export function cloudEnvLabel(
-  cloud: Pick<CodexCloudSettings, 'environments'> | undefined,
+  cloud: Pick<CodexCloudSettings, 'environments'>,
   id: string | undefined,
 ) {
   if (!id) return STANDARD_ENV_LABEL;
@@ -117,7 +122,7 @@ export function cloudEnvLabel(
  * `stored` id the list no longer has stays selectable as the id itself.
  */
 export function cloudEnvItems(
-  cloud: Pick<CodexCloudSettings, 'environments'> | undefined,
+  cloud: Pick<CodexCloudSettings, 'environments'>,
   stored: string = STANDARD_ENVIRONMENT,
 ): ChoiceItem[] {
   const items: ChoiceItem[] = [
@@ -131,9 +136,9 @@ export function cloudEnvItems(
 }
 
 /** The saved default while the list still has it, else „Standard“. */
-export function defaultCloudEnv(cloud: CodexCloudSettings | undefined) {
-  const chosen = cloud?.defaultEnvironment ?? STANDARD_ENVIRONMENT;
-  return cloud?.environments.some((entry) => entry.id === chosen)
+export function defaultCloudEnv(cloud: CodexCloudSettings) {
+  const chosen = cloud.defaultEnvironment;
+  return cloud.environments.some((entry) => entry.id === chosen)
     ? chosen
     : STANDARD_ENVIRONMENT;
 }
@@ -196,12 +201,12 @@ export function cloudStartProblem(
 }
 
 /**
- * What a row stores, as natively (src-tauri/src/recents.rs → stored_cloud):
- * `cloud` only on a Cloud row, the prompt trimmed and dropped for an agent
- * that takes none (Antigravity), the environment for Codex only. A Cloud row
- * always has it, `{ prompt: '' }` without inputs; undefined outside Cloud.
+ * The inputs a start or an edit sends and the native side validates, as
+ * natively (src-tauri/src/launch/cloud.rs → request_inputs): under Cloud only,
+ * the prompt trimmed and dropped for an agent that takes none (Antigravity),
+ * the environment trimmed, for Codex only; `{ prompt: '' }` without inputs.
  */
-export function storedCloud(
+export function cloudInputs(
   agent: AgentId,
   env: EnvId,
   cloud: CloudStart | undefined,
@@ -212,5 +217,24 @@ export function storedCloud(
     prompt:
       promptMode(agent, env) === 'none' ? '' : trimSpace(cloud?.prompt ?? ''),
     ...(agent === 'codex' && id && { environment: id }),
+  };
+}
+
+/**
+ * What a row stores, as natively (src-tauri/src/recents.rs → stored_cloud):
+ * `cloudInputs`, on every Cloud row, with a prompt over the length limit
+ * emptied and a malformed environment id dropped; undefined outside Cloud.
+ */
+export function storedCloud(
+  agent: AgentId,
+  env: EnvId,
+  cloud: CloudStart | undefined,
+): CloudStart | undefined {
+  const inputs = cloudInputs(agent, env, cloud);
+  if (!inputs) return undefined;
+  const { prompt, environment } = inputs;
+  return {
+    prompt: [...prompt].length > MAX_PROMPT_CHARS ? '' : prompt,
+    ...(environment && cloudIdValid(environment) && { environment }),
   };
 }

@@ -18,7 +18,7 @@
     shimStart,
   } from './agents';
   import type { RecentEdit } from './bridgeTypes';
-  import { cloudOptions, cloudStartProblem, storedCloud } from './cloudStart';
+  import { cloudInputs, cloudOptions, cloudStartProblem } from './cloudStart';
   import { errorMessage } from './format';
   import { normalizePorts } from './ports';
   import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
@@ -153,7 +153,7 @@
     shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
   );
   const sentCloud = $derived(
-    storedCloud(agent, env, { prompt, environment: cloudEnv }),
+    cloudInputs(agent, env, { prompt, environment: cloudEnv }),
   );
   /** As a cloud row's ▶ checks them; empty outside Cloud. */
   const cloudProblem = $derived(
@@ -186,7 +186,7 @@
         profile: recent.profile,
         keepAgentModel: !!recent.keepAgentModel,
         dockerSocket: !!recent.dockerSocket,
-        cloud: storedCloud(recent.agent, recent.env, recent.cloud),
+        cloud: cloudInputs(recent.agent, recent.env, recent.cloud),
       }),
   );
   const blocked = $derived(!dirty || saving || invalid);

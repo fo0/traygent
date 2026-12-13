@@ -232,7 +232,7 @@ fn no_edit_moves_a_row_into_or_out_of_cloud() {
                 env,
                 cloud.cloud.clone()
             ),
-            Err(crate::service::FROM_CLOUD.into())
+            Err(crate::service::cloud::FROM_CLOUD.into())
         );
     }
     for inputs in [None, Some(inputs("Fix it", None))] {

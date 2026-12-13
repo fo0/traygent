@@ -17,6 +17,7 @@
     startState,
   } from './agents';
   import { cloudControls, cloudStartProblem } from './cloudStart';
+  import { promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { tileProfiles } from './quotaContexts';
@@ -84,6 +85,8 @@
   );
   /** The agent's label when a cloud prompt passes an npm `.cmd` shim. */
   const shimLabel = $derived(shim ? (entry?.label ?? composer.agent) : '');
+  /** Why the prompt field is invalid, for assistive tech only. */
+  const promptReason = $derived(promptProblem(composer.prompt, shimLabel));
   /** What the start sends; under Cloud its prompt, environment and model. */
   const sent = $derived(composer.request());
   const inputs = $derived(
@@ -261,7 +264,10 @@
       bind:value={composer.prompt}
       required={prompt === 'required'}
       {shimLabel}
-    />{/if}
+      describedBy="composer-prompt-reason"
+    />{#if promptReason}<span id="composer-prompt-reason" class="sr-only">
+        {promptReason}
+      </span>{/if}{/if}
   <div class="composer-actions">
     {#if entry}<OptionChips
         {entry}

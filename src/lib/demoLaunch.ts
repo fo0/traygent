@@ -16,6 +16,7 @@ import {
   FROM_CLOUD,
   TO_CLOUD,
   demoCloudEditProblem,
+  demoCloudReadProblem,
   demoCloudRequest,
   demoCloudStartProblem,
 } from './demoCloud';
@@ -47,24 +48,33 @@ export function demoLaunch(
     (!cloud && envStatus(data, request.env)?.state !== 'ready')
   )
     throw new Error('Diese Umgebung ist nicht bereit.');
-  // The unsupported pair comes first, as natively (OpenCode has no cloud).
-  if (
-    cloud &&
-    !catalogEntry(data, request.agent)?.environments.includes('cloud')
-  )
-    throw new Error(`${label} läuft nicht in Cloud`);
+  const { repo } = request;
+  const given = request.folder.trim();
+  const folder =
+    (repo ? repoProblem(repo) : '') ||
+    (repo && !given ? '' : folderProblem(request.folder));
+  // As natively, a cloud start the agent supports reads the folder's origin
+  // first: its folder, prompt and environment id are refused before the
+  // update check; an unsupported pair is refused by the plan after it.
+  const supported = !!catalogEntry(data, request.agent)?.environments.includes(
+    request.env,
+  );
+  const read =
+    cloud && supported ? folder || demoCloudReadProblem(request) : '';
+  if (read) throw new Error(read);
   const updating = launchUpdateProblem(data, request);
   if (updating) throw new Error(updating);
+  if (cloud && !supported)
+    throw new Error(
+      folder || `${label} kann in dieser Umgebung nicht starten.`,
+    );
   if (
     (request.env === 'local' || cloud) &&
     agentStatus(data, request.agent, 'local')?.state !== 'ready'
   )
     throw new Error(`${label} ist lokal nicht installiert.`);
-  const { repo } = request;
-  const given = request.folder.trim();
   const problem =
-    (repo ? repoProblem(repo) : '') ||
-    (repo && !given ? '' : folderProblem(request.folder)) ||
+    folder ||
     (cloud
       ? demoCloudStartProblem(data, request)
       : optionsProblem(request) ||
@@ -83,16 +93,16 @@ export function demoLaunch(
   // else starts in its clone folder, as natively; nothing clones.
   const root =
     data.settings.github.cloneRoot.trim() || data.github.defaultCloneRoot;
-  const folder = repo && !given ? cloneFolder(root, repo) : request.folder;
+  const target = repo && !given ? cloneFolder(root, repo) : request.folder;
   if (cloud)
-    return recordStart(data.recents, demoCloudRequest(request, folder));
+    return recordStart(data.recents, demoCloudRequest(request, target));
   // Normalized like natively: the recent stores what the start published
   // and the selected profile („Standard“ is omitted).
   const { profile: wanted, ...rest } = request;
   const profile = editedProfile(data.settings, rest.agent, rest.env, wanted);
   return recordStart(data.recents, {
     ...rest,
-    folder,
+    folder: target,
     ports: normalizePorts(request.ports),
     ...(profile && { profile }),
   });
@@ -117,11 +127,11 @@ export function demoEdit(
   if (!recent)
     throw new Error('Dieser Workspace steht nicht mehr in „Workspaces“.');
   if (env === 'wsl') throw new Error('WSL ist noch nicht verfügbar.');
-  if ((recent.env === 'cloud') !== (env === 'cloud'))
-    throw new Error(env === 'cloud' ? TO_CLOUD : FROM_CLOUD);
   const entry = data.catalog.find((item) => item.id === agent);
   if (entry && !entry.environments.includes(env))
     throw new Error(`${entry.label} kann in dieser Umgebung nicht starten.`);
+  if ((recent.env === 'cloud') !== (env === 'cloud'))
+    throw new Error(env === 'cloud' ? TO_CLOUD : FROM_CLOUD);
   const problem =
     env === 'cloud'
       ? demoCloudEditProblem(agent, options, cloud ?? recent.cloud)

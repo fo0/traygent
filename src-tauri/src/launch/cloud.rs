@@ -10,7 +10,7 @@ use crate::settings;
 
 pub const MAX_PROMPT_CHARS: usize = 2000;
 /// Claude Code creates the session from its prompt; without one there is nothing to start.
-pub const PROMPT_MISSING: &str = "Prompt fehlt";
+const PROMPT_MISSING: &str = "Prompt fehlt";
 pub const NEEDS_LOCAL_FOLDER: &str = "Cloud braucht einen lokalen Ordner.";
 pub const NEEDS_GITHUB_REPO: &str = "Cloud braucht ein GitHub-Repository.";
 const PROMPT_TOO_LONG: &str = "Der Prompt ist zu lang (höchstens 2000 Zeichen).";
@@ -19,17 +19,17 @@ const PROMPT_FORMAT: &str = "Der Prompt darf keine unsichtbaren Formatzeichen en
 const PROMPT_QUOTES: &str = "Der Prompt darf keine doppelten Anführungszeichen enthalten.";
 const PROMPT_LEADING_DASH: &str = "Der Prompt darf nicht mit „-“ beginnen.";
 const PROMPT_TRAILING_BACKSLASH: &str = "Der Prompt darf nicht mit „\\“ enden.";
-pub const INVALID_ENVIRONMENT: &str = "Die ID des Cloud-Environments ist ungültig.";
+const INVALID_ENVIRONMENT: &str = "Die ID des Cloud-Environments ist ungültig.";
 /// Line and paragraph separator: no control characters (`Zl`, `Zp`), yet line breaks to
 /// PowerShell, so they fall under the control-character rule.
-pub const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
+const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
 /// `-` and the hyphen, non-breaking hyphen and minus sign a best-fit code page or a CLI's
 /// own parsing may read as one: none may start a prompt.
-pub const LEADING_DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2212}'];
+const LEADING_DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2212}'];
 
 /// Whether the agent's cloud start takes a prompt: required for Claude Code, optional for
 /// Codex, none for Antigravity (`agy --remote-agent` is not known to take one).
-pub fn takes_prompt(agent: AgentId) -> bool {
+fn takes_prompt(agent: AgentId) -> bool {
     matches!(agent, AgentId::Claude | AgentId::Codex)
 }
 

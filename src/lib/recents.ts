@@ -29,7 +29,8 @@ const newestFirst = (a: RecentSession, b: RecentSession) =>
  * (src-tauri/src/recents.rs → upsert), `keepAgentModel` stays the entry's,
  * a start that kept the agent's model keeps the stored model and effort, the
  * Docker socket is stored for a Docker start only and `cloud` for a Cloud
- * start only (`cloudStart.ts → storedCloud`).
+ * start only (`cloudStart.ts → storedCloud`). A resumed cloud session sends no
+ * prompt, environment or model, so an existing entry keeps its own.
  */
 export function recordStart(
   list: readonly RecentSession[],
@@ -39,7 +40,13 @@ export function recordStart(
   const id = recentId(request.folder, request.agent, request.env);
   const previous = list.find((recent) => recent.id === id);
   const kept = request.keepAgentModel ? previous?.options : undefined;
-  const cloud = storedCloud(request.agent, request.env, request.cloud);
+  const resumed =
+    request.env === 'cloud' && request.session !== 'new' ? previous : undefined;
+  const cloud = storedCloud(
+    request.agent,
+    request.env,
+    resumed ? resumed.cloud : request.cloud,
+  );
   return {
     id,
     agent: request.agent,
@@ -49,6 +56,7 @@ export function recordStart(
     options: {
       ...request.options,
       ...(kept && { model: kept.model, effort: kept.effort }),
+      ...(resumed && { model: resumed.options.model }),
     },
     ports: [...request.ports],
     lastStartedAt: now.toISOString(),

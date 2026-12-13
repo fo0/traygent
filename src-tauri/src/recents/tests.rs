@@ -348,7 +348,14 @@ fn cloud_inputs_are_kept_for_cloud_rows_only() {
         stored_cloud(AgentId::Codex, EnvId::Cloud, Some(&inputs)),
         Some(inputs.clone())
     );
-    assert_eq!(stored_cloud(AgentId::Codex, EnvId::Cloud, None), None);
+    // Every Cloud row has inputs, empty without any.
+    let empty = crate::models::CloudStart {
+        prompt: String::new(),
+        environment: None,
+    };
+    for agent in [AgentId::Claude, AgentId::Codex, AgentId::Antigravity] {
+        assert_eq!(stored_cloud(agent, EnvId::Cloud, None), Some(empty.clone()));
+    }
     for env in [EnvId::Local, EnvId::Docker, EnvId::Wsl] {
         assert_eq!(stored_cloud(AgentId::Codex, env, Some(&inputs)), None);
     }
@@ -432,4 +439,57 @@ fn stored_cloud_drops_an_over_long_prompt_and_a_malformed_environment_id() {
     });
     let loaded = tidy(vec![row]).remove(0).cloud.unwrap();
     assert_eq!((loaded.prompt.as_str(), loaded.environment), ("", None));
+}
+
+/// A resumed cloud session sends no prompt, environment or model: the row keeps those of the
+/// start that created it; a new session replaces them; without a row it stores what was sent.
+#[test]
+fn a_cloud_resume_keeps_the_rows_prompt_environment_and_model() {
+    let created = crate::models::CloudStart {
+        prompt: "Fix the failing test".into(),
+        environment: Some("env-demo-1".into()),
+    };
+    let start = |session, prompt: &str, model: &str| {
+        let mut request = request("C:\\a", AgentId::Codex, EnvId::Cloud);
+        request.session = session;
+        request.options.model = model.into();
+        request.cloud = Some(crate::models::CloudStart {
+            prompt: prompt.into(),
+            environment: None,
+        });
+        request
+    };
+    let sent = |row: &RecentSession| (row.cloud.clone().unwrap(), row.options.model.clone());
+    let mut first = start(SessionMode::New, "", "gpt-5.5");
+    first.cloud = Some(created.clone());
+    let mut list = Vec::new();
+    upsert(&mut list, &first, at(1));
+    for (minute, session) in [(2, SessionMode::Continue), (3, SessionMode::Resume)] {
+        let row = upsert(&mut list, &start(session, "", "default"), at(minute));
+        assert_eq!(
+            sent(&row),
+            (created.clone(), "gpt-5.5".into()),
+            "{session:?}"
+        );
+    }
+    let row = upsert(
+        &mut list,
+        &start(SessionMode::New, "Next", "default"),
+        at(4),
+    );
+    assert_eq!(
+        (sent(&row).0.prompt.as_str(), sent(&row).0.environment),
+        ("Next", None)
+    );
+    assert_eq!((row.options.model.as_str(), row.starts), ("default", 4));
+    // No row yet: what was sent.
+    let row = upsert(
+        &mut Vec::new(),
+        &start(SessionMode::Continue, "", "default"),
+        at(5),
+    );
+    assert_eq!(
+        sent(&row),
+        (crate::models::CloudStart::default(), "default".into())
+    );
 }

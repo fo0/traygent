@@ -45,7 +45,7 @@
     /** The port checkboxes of the Docker-only „Ports“ chip. */
     presets: readonly PortPreset[];
     /** The saved Codex Cloud environments of the „Environment“ chip. */
-    codexCloud: CodexCloudSettings | undefined;
+    codexCloud: CodexCloudSettings;
     /** Why the typed model is refused; marks the chip. */
     invalidModel?: string;
     /** Enter on a closed dropdown starts like everywhere else in the composer. */

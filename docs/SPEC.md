@@ -843,9 +843,11 @@ the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.g
   (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
   refused. The raw URL is never stored, logged or sent to the panel. A request that already names
   a repository (▶ of a row, the repository form) whose folder exists must name that folder's
-  `origin` (owner and name ignoring ASCII case); a folder still to be cloned is not read. A
-  network path, typed or derived, → „Cloud braucht einen lokalen Ordner.“; a missing Git → „Git
-  ist nicht installiert.“; anything else → „Cloud braucht ein GitHub-Repository.“.
+  `origin` (owner and name ignoring ASCII case), else „Der Ordner gehört nicht zu
+  <owner>/<name>.“ (the request's validated repository, never the folder's origin); a folder
+  still to be cloned is not read. A network path, typed or derived, → „Cloud braucht einen
+  lokalen Ordner.“; a missing Git → „Git ist nicht installiert.“; anything else → „Cloud braucht
+  ein GitHub-Repository.“.
 - **Prompt:** a single-line field „Prompt“ under Cloud — required for Claude Code („Prompt
   fehlt“), optional for Codex, hidden for Antigravity. Trimmed; at most 2000 characters (Unicode
   scalar values); no control characters, no U+2028 / U+2029, no format (Cf) characters, none of
@@ -893,9 +895,11 @@ the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.g
   sign-in lines of the Codex quota read verbatim (some name the „Kontingentabfrage“); without
   the `updates` feature „Dieses Build unterstützt kein Abrufen der Cloud-Environments.“.
 - **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
-  `RecentSession.cloud` = `{ prompt, environment? }`, keeping only what the agent takes (an
-  environment for Codex only, no prompt for Antigravity); on load a prompt over 2000 characters
-  is emptied and a malformed environment id dropped. ▶ starts a new cloud session with the
+  `RecentSession.cloud` = `{ prompt, environment? }`, on every cloud row (`{ prompt: '' }`
+  without inputs), keeping only what the agent takes (an environment for Codex only, no prompt
+  for Antigravity); a prompt over 2000 characters is emptied and a malformed environment id
+  dropped. A start records its inputs and model, except a resumed Codex session („Fortsetzen“,
+  „Auswahl“), which sends none: an existing row keeps its own. ▶ starts a new cloud session with the
   stored inputs, single-flight per row; prompt (cut to 300 characters) and environment name — the
   id when it is not in the list — sit in ▶'s tooltip as text. „Bearbeiten …“ edits the prompt
   (not for Antigravity) and, for Codex, environment and model; the agent switch offers Claude Code

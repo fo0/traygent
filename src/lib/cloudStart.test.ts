@@ -76,7 +76,9 @@ describe('the „Environment“ choices', () => {
       { id: 'env_api', label: 'API', title: 'env_api' },
       { id: 'env_web', label: 'Webshop', title: 'env_web' },
     ]);
-    expect(cloudEnvItems(undefined)).toEqual([{ id: '', label: 'Standard' }]);
+    expect(cloudEnvItems({ environments: [] })).toEqual([
+      { id: '', label: 'Standard' },
+    ]);
   });
 
   it('shows a duplicate name or „Standard“ as name (id)', () => {
@@ -111,7 +113,6 @@ describe('the „Environment“ choices', () => {
   it('starts at the saved default while the list has it', () => {
     expect(defaultCloudEnv(saved)).toBe('env_web');
     expect(defaultCloudEnv({ ...saved, defaultEnvironment: 'gone' })).toBe('');
-    expect(defaultCloudEnv(undefined)).toBe('');
   });
 });
 
