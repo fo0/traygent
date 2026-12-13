@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dropdown from './Dropdown.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
+  import { t } from './i18n';
   import { profileMarkText } from './profileMarks';
   import type { ProfileStatus } from './types';
 
@@ -21,7 +22,8 @@
     onEnter: () => void;
   } = $props();
 
-  const OUT = 'Nicht angemeldet';
+  const text = $derived(t().composer.profile);
+  const signedOut = $derived(text.signedOut);
   const chosen = $derived(profiles.find((profile) => profile.id === value));
   const label = $derived(chosen?.label ?? value);
   const out = $derived(!!chosen && !chosen.signedIn);
@@ -29,21 +31,21 @@
     profiles.map((profile) => ({
       id: profile.id,
       label: profile.label,
-      meta: profile.signedIn ? undefined : OUT,
-      title: profile.signedIn ? profile.account : OUT,
+      meta: profile.signedIn ? undefined : signedOut,
+      title: profile.signedIn ? profile.account : signedOut,
       mark: profileMarkText(profile),
     })),
   );
   const title = $derived(
-    `Profil: ${label}${out ? ` · ${OUT}` : chosen?.account ? ` · ${chosen.account}` : ''}`,
+    `${text.value(label)}${out ? ` · ${signedOut}` : chosen?.account ? ` · ${chosen.account}` : ''}`,
   );
 </script>
 
 <span class="profile-chip" data-warn={out ? 'true' : undefined}>
   <Dropdown
     id="composer-profile"
-    label="Profil"
-    glyph={`Profil: ${label}${out ? ` (${OUT})` : ''}`}
+    label={text.label}
+    glyph={`${text.value(label)}${out ? ` (${signedOut})` : ''}`}
     {items}
     {value}
     {onChange}

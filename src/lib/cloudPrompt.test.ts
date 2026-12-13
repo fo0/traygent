@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_PROMPT_CHARS,
-  PROMPT_MISSING,
   cloudPromptProblem,
+  promptMissing,
   promptMode,
   promptProblem,
 } from './cloudPrompt';
+import { setLang } from './i18n';
 
 describe('promptMode', () => {
   it('is required for Claude Code, optional for Codex, none otherwise', () => {
@@ -86,7 +87,7 @@ describe('promptProblem', () => {
 
 describe('cloudPromptProblem', () => {
   it('blocks Claude Code without a prompt', () => {
-    expect(cloudPromptProblem('claude', undefined)).toBe(PROMPT_MISSING);
+    expect(cloudPromptProblem('claude', undefined)).toBe(promptMissing());
     expect(cloudPromptProblem('claude', { prompt: '  ' })).toBe('Prompt fehlt');
     expect(cloudPromptProblem('claude', { prompt: 'Fix it' })).toBe('');
   });
@@ -100,6 +101,12 @@ describe('cloudPromptProblem', () => {
 
   it('never blocks Antigravity, which takes none', () => {
     expect(cloudPromptProblem('antigravity', { prompt: '"x"' })).toBe('');
+  });
+
+  it('says why in English', () => {
+    setLang('en');
+    expect(cloudPromptProblem('claude', { prompt: '' })).toBe('Prompt missing');
+    expect(promptProblem('-x')).toBe('The prompt must not start with “-”.');
   });
 });
 

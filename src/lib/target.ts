@@ -5,6 +5,7 @@
  * vectors: fixtures/targets.json.
  */
 import { folderName } from './agents';
+import { t } from './i18n';
 import type { GithubState, RepoRef, RepoSummary } from './types';
 import { WINDOWS_ABSOLUTE } from './validation';
 
@@ -82,7 +83,7 @@ export function pasteUnquoted(
 export function repoProblem(repo: RepoRef) {
   return repoRef(repo.owner, repo.name)?.name === repo.name
     ? ''
-    : 'Ungültiges Repository.';
+    : t().composer.repoInvalid;
 }
 
 /** `<clone root>\<owner>\<name>`, the folder a repository start uses. */
@@ -95,8 +96,8 @@ export const repoLabel = (repo: RepoRef) => `${repo.owner}/${repo.name}`;
 
 /** Why a start cannot use this field text yet; empty when it can. */
 export function targetProblem(target: Target) {
-  if (target.kind === 'empty') return 'Ordner wählen';
-  if (target.kind === 'search') return 'Ordner oder Repo wählen';
+  if (target.kind === 'empty') return t().composer.start.chooseFolder;
+  if (target.kind === 'search') return t().composer.start.chooseTarget;
   return '';
 }
 

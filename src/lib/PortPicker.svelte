@@ -1,9 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { t } from './i18n';
   import {
-    EXPOSED,
     addPorts,
     exposedIp,
+    exposedText,
     portListProblem,
     presetPort,
   } from './ports';
@@ -40,6 +41,7 @@
   const custom = $derived(value.filter((entry) => !presetEntries.has(entry)));
   const problem = $derived(typed || portListProblem(value));
   const errorId = $derived(`${id}-error`);
+  const words = $derived(t().composer.ports);
 
   function toggle(entry: string, on: boolean) {
     const rest = value.filter((item) => item !== entry);
@@ -65,12 +67,7 @@
   }
 </script>
 
-<div
-  class="port-picker"
-  role="group"
-  aria-label={label}
-  title="Dienst im Container auf 0.0.0.0 binden"
->
+<div class="port-picker" role="group" aria-label={label} title={words.bindHint}>
   <div class="port-presets">
     {#each presets as preset (preset.port)}
       {@const entry = presetPort(preset.port)}
@@ -87,21 +84,21 @@
     {/each}
   </div>
   {#if custom.length}
-    <ul class="port-custom" aria-label={`Eigene ${label}`} bind:this={list}>
+    <ul class="port-custom" aria-label={words.custom(label)} bind:this={list}>
       {#each custom as entry, index (entry)}
         {@const exposed = exposedIp(entry) !== null}
         <li
           class="chip chip-static port-chip"
           data-warn={exposed ? 'true' : undefined}
-          title={exposed ? `${entry} · ${EXPOSED}` : undefined}
+          title={exposed ? `${entry} · ${exposedText()}` : undefined}
         >
           <span class="mono">{entry}</span>{#if exposed}<span class="sr-only">
-              , {EXPOSED}
+              , {exposedText()}
             </span>{/if}<button
             type="button"
             class="port-remove"
-            aria-label={`${entry} entfernen`}
-            title="Entfernen"
+            aria-label={words.remove(entry)}
+            title={words.removeTitle}
             onclick={() => remove(entry, index)}
           >
             <Icon name="close" size={11} />
@@ -116,9 +113,9 @@
       bind:value={text}
       class="text-field mono"
       type="text"
-      aria-label="Eigener Port"
-      placeholder="Eigener Port"
-      title="PORT, HOST:CONTAINER oder IP:HOST:CONTAINER, Bereich A-B, optional /udp; mehrere durch Komma oder Leerzeichen getrennt"
+      aria-label={words.customPort}
+      placeholder={words.customPort}
+      title={words.customHint}
       spellcheck="false"
       autocomplete="off"
       aria-invalid={typed ? 'true' : undefined}
@@ -134,8 +131,8 @@
     /><button
       type="button"
       class="icon-button small"
-      aria-label="Port hinzufügen"
-      title="Hinzufügen (Enter)"
+      aria-label={words.add}
+      title={words.addTitle}
       onclick={add}
     >
       <Icon name="plus" size={14} />

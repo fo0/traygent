@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import ProfileMark from './ProfileMark.svelte';
   import { AGENT_ICONS } from './agents';
+  import { t } from './i18n';
   import type { AgentId } from './types';
 
   // The agent's product mark; its name is the accessible name. No tooltip:
@@ -36,6 +37,6 @@
       warn
     />{:else if profile}<ProfileMark
       text={mark}
-      name={`Profil ${profile}`}
+      name={t().composer.profile.mark(profile)}
     />{/if}
 </span>

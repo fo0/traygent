@@ -16,6 +16,8 @@ import {
   startState,
 } from './agents';
 import { DEMO_CATALOG, demoSnapshot } from './demoData';
+import { envsProblem } from './environments';
+import { setLang } from './i18n';
 import type { EnvStatus, LaunchOptions, ProbeState, Snapshot } from './types';
 
 const permissions = DEMO_CATALOG[0]!.permissions;
@@ -289,5 +291,19 @@ describe('effort and hints from the catalog', () => {
     expect(shimStart(shim, 'codex', 'local')).toBe(true);
     expect(shimStart(shim, 'codex', 'docker')).toBe(false);
     expect(shimStart(snapshot, 'claude', 'local')).toBe(false);
+  });
+  it('speaks English', () => {
+    setLang('en');
+    const folder = 'C:\\x';
+    expect(envInfo('local').label).toBe('Local');
+    expect(dockerLine({ env: 'docker', state: 'stopped' }).text).toBe(
+      'Docker not reachable',
+    );
+    expect(
+      startState(snapshot, { agent: 'claude', env: 'wsl', folder }),
+    ).toEqual({ kind: 'blocked', reason: 'Coming soon' });
+    expect(envsProblem({ environments: [], defaultEnv: 'local' })).toBe(
+      'At least one environment must be active.',
+    );
   });
 });

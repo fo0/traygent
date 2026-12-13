@@ -3,7 +3,8 @@
   import Icon from './Icon.svelte';
   import PortPicker from './PortPicker.svelte';
   import { popover } from './menu';
-  import { EXPOSED, exposedIp, portListProblem } from './ports';
+  import { t } from './i18n';
+  import { exposedIp, exposedText, portListProblem } from './ports';
   import type { PortPreset } from './types';
 
   // The composer's „Ports“ chip (Docker only): opens the picker in a popover;
@@ -37,7 +38,7 @@
   const problem = $derived(portListProblem(value));
   const title = $derived(
     problem ||
-      `Ports: ${value.length ? value.join(', ') : 'keine'}${exposed ? ` · ${EXPOSED}` : ''}`,
+      `Ports: ${value.length ? value.join(', ') : t().composer.ports.none}${exposed ? ` · ${exposedText()}` : ''}`,
   );
 
   /**
@@ -93,7 +94,7 @@
     class={['chip', 'chip-button', !short && 'chip-icon']}
     data-invalid={problem ? 'true' : undefined}
     data-warn={exposed && !problem ? 'true' : undefined}
-    aria-label={exposed ? `${text}, ${EXPOSED}` : text}
+    aria-label={exposed ? `${text}, ${exposedText()}` : text}
     aria-haspopup="dialog"
     aria-expanded={open}
     {title}

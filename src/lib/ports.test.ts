@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { setLang } from './i18n';
 import {
   MAX_PORTS,
-  TOO_MANY,
   addPort,
   addPorts,
   exposedIp,
@@ -13,6 +13,7 @@ import {
   portLabel,
   portListProblem,
   presetPort,
+  tooMany,
 } from './ports';
 
 /*
@@ -157,9 +158,9 @@ describe('port lists', () => {
     const list = (count: number) =>
       Array.from({ length: count }, (_, i) => presetPort(10000 + i));
     expect(portListProblem(list(MAX_PORTS))).toBe('');
-    expect(portListProblem(list(MAX_PORTS + 1))).toBe(TOO_MANY);
-    expect(portListProblem([...list(MAX_PORTS), 'x'])).toBe(TOO_MANY);
-    expect(TOO_MANY).toBe('Höchstens 20 Port-Angaben erlaubt.');
+    expect(portListProblem(list(MAX_PORTS + 1))).toBe(tooMany());
+    expect(portListProblem([...list(MAX_PORTS), 'x'])).toBe(tooMany());
+    expect(tooMany()).toBe('Höchstens 20 Port-Angaben erlaubt.');
   });
   it('adds a typed entry normalized, or says why not', () => {
     expect(addPort([], '8080:80')).toEqual({
@@ -177,7 +178,7 @@ describe('port lists', () => {
     const full = Array.from({ length: MAX_PORTS }, (_, i) =>
       presetPort(10000 + i),
     );
-    expect(addPort(full, '3000')).toEqual({ problem: TOO_MANY });
+    expect(addPort(full, '3000')).toEqual({ problem: tooMany() });
   });
   it('adds several entries separated by blanks, commas or semicolons', () => {
     expect(
@@ -207,11 +208,19 @@ describe('port lists', () => {
     const almost = Array.from({ length: MAX_PORTS - 1 }, (_, i) =>
       presetPort(10000 + i),
     );
-    expect(addPorts(almost, '3000 3001')).toEqual({ problem: TOO_MANY });
+    expect(addPorts(almost, '3000 3001')).toEqual({ problem: tooMany() });
   });
   it('treats a single entry exactly as addPort', () => {
     for (const text of ['  5173 ', '', '  ', '\uFEFF3000', 'abc'])
       expect(addPorts([], text)).toEqual(addPort([], text));
+  });
+  it('says why in English', () => {
+    setLang('en');
+    expect(addPort([], 'abc')).toEqual({ problem: 'Port “abc” is invalid.' });
+    expect(portListProblem(['3000', '3000:80'])).toBe(
+      'Host port 3000 is bound twice.',
+    );
+    expect(tooMany()).toBe('At most 20 port entries allowed.');
   });
   it('takes one entry with a stray separator (BUG-07)', () => {
     for (const text of ['3000,', '3000;', ',3000', ' ;3000, '])

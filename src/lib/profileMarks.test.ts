@@ -7,6 +7,7 @@ import {
   stageIcon,
   wideMark,
 } from './profileMarks';
+import { setLang } from './i18n';
 import { profilesProblem, renameProblem } from './profiles';
 import type { AgentProfile } from './types';
 
@@ -41,6 +42,9 @@ describe('a profile mark (#119)', () => {
     expect(iconProblem(' ab ')).toBe('');
     expect(iconProblem('')).toBe('');
     expect(iconProblem('abc')).toBe('Höchstens 2 Zeichen.');
+    setLang('en');
+    expect(iconProblem('abc')).toBe('At most 2 characters.');
+    setLang('de');
     expect(iconProblem('a\u0007')).toBe('Keine Steuerzeichen.');
     for (const invisible of ['\u200b', '\u202e', 'a\u00ad', '\u{e0041}'])
       expect(iconProblem(invisible)).toBe('Keine Steuerzeichen.');

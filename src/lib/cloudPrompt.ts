@@ -4,16 +4,16 @@
  * has the last word; these rules only keep an obviously refused prompt from
  * reaching it.
  */
+import { t } from './i18n';
 import type { AgentId, CloudStart, EnvId } from './types';
 import { trimSpace } from './unicodeTrim';
 import { SHIM_UNSAFE } from './validation';
 
 export const MAX_PROMPT_CHARS = 2000;
 /** The field's tooltip: where the prompt ends up. */
-export const PROMPT_HINT =
-  'Wird mit der Workspaces-Zeile im Klartext gespeichert – keine Zugangsdaten eintragen';
+export const promptHint = () => t().composer.prompt.hint;
 /** Why a start that needs a prompt is blocked without one. */
-export const PROMPT_MISSING = 'Prompt fehlt';
+export const promptMissing = () => t().composer.prompt.missing;
 
 /**
  * Control characters plus the line and paragraph separator (native
@@ -49,19 +49,15 @@ export function promptMode(agent: AgentId, env: EnvId): PromptMode {
  */
 export function promptProblem(text: string, shimLabel = '') {
   const prompt = trimSpace(text);
+  const words = t().composer.prompt;
   if ([...prompt].length > MAX_PROMPT_CHARS)
-    return `Der Prompt ist zu lang (höchstens ${MAX_PROMPT_CHARS} Zeichen).`;
-  if (CONTROL.test(prompt))
-    return 'Der Prompt darf keine Zeilenumbrüche oder Steuerzeichen enthalten.';
-  if (FORMAT.test(prompt))
-    return 'Der Prompt darf keine unsichtbaren Formatzeichen enthalten.';
-  if (DOUBLE_QUOTES.test(prompt))
-    return 'Der Prompt darf keine doppelten Anführungszeichen enthalten.';
-  if (LEADING_DASH.test(prompt))
-    return 'Der Prompt darf nicht mit „-“ beginnen.';
-  if (prompt.endsWith('\\')) return 'Der Prompt darf nicht mit „\\“ enden.';
-  if (shimLabel && SHIM_UNSAFE.test(prompt))
-    return `Der Prompt für ${shimLabel} darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.`;
+    return words.tooLong(MAX_PROMPT_CHARS);
+  if (CONTROL.test(prompt)) return words.control;
+  if (FORMAT.test(prompt)) return words.format;
+  if (DOUBLE_QUOTES.test(prompt)) return words.quotes;
+  if (LEADING_DASH.test(prompt)) return words.dash;
+  if (prompt.endsWith('\\')) return words.backslash;
+  if (shimLabel && SHIM_UNSAFE.test(prompt)) return words.shim(shimLabel);
   return '';
 }
 
@@ -80,6 +76,6 @@ export function cloudPromptProblem(
   const prompt = cloud?.prompt ?? '';
   return (
     promptProblem(prompt, shimLabel) ||
-    (mode === 'required' && !trimSpace(prompt) ? PROMPT_MISSING : '')
+    (mode === 'required' && !trimSpace(prompt) ? promptMissing() : '')
   );
 }

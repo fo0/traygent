@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { folderName, parentPath } from './agents';
+  import { t } from './i18n';
   import { repoLabel } from './target';
   import type { RepoSummary } from './types';
 
@@ -29,12 +30,19 @@
   } = $props();
 
   const keepFocus = (event: MouseEvent) => event.preventDefault();
+  const text = $derived(t().composer.folder);
   const title = (repo: RepoSummary) =>
-    [repo.private && 'Privat', repo.description].filter(Boolean).join(' · ') ||
-    undefined;
+    [repo.private && text.private, repo.description]
+      .filter(Boolean)
+      .join(' · ') || undefined;
 </script>
 
-<ul class="menu repo-suggestions" role="listbox" {id} aria-label="Vorschläge">
+<ul
+  class="menu repo-suggestions"
+  role="listbox"
+  {id}
+  aria-label={text.suggestions}
+>
   {#if connect}
     <li
       id={`${id}-0`}
@@ -46,7 +54,7 @@
       onclick={() => onPick(0)}
       onkeydown={() => {}}
     >
-      <Icon name="github" size={14} />GitHub verbinden …
+      <Icon name="github" size={14} />{text.connect}
     </li>
   {:else}
     {#each repos as repo, index (repoLabel(repo))}
@@ -56,7 +64,7 @@
         tabindex="-1"
         class="menu-item"
         aria-selected={active === index}
-        aria-label={`${repoLabel(repo)}${repo.private ? ' · privat' : ''}`}
+        aria-label={`${repoLabel(repo)}${repo.private ? text.privateSuffix : ''}`}
         title={title(repo)}
         onmousedown={keepFocus}
         onmousemove={() => onHover(index)}
