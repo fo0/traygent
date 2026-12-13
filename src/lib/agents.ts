@@ -20,6 +20,7 @@ import type {
   Snapshot,
 } from './types';
 import { envInfo } from './envInfo';
+import { t } from './i18n';
 
 import { dockerLine } from './probeLabels';
 
@@ -35,18 +36,35 @@ export const AGENT_ICONS: Record<AgentId, IconName> = {
   antigravity: 'antigravity',
 };
 
-/** Tooltip of the reserved environment (WSL only). */
+/**
+ * Tooltip of the reserved environment (WSL only), German. Kept for the
+ * settings until the final i18n package moves them to `soonText`.
+ */
 export const SOON = 'Bald verfügbar';
+/** Tooltip of the reserved environment (WSL only), in the app language. */
+export const soonText = () => t().composer.soon;
 
 export const SESSION_LABELS: Record<SessionMode, string> = {
-  new: 'Neu',
-  continue: 'Fortsetzen',
-  resume: 'Auswahl',
+  get new() {
+    return t().composer.session.labels.new;
+  },
+  get continue() {
+    return t().composer.session.labels.continue;
+  },
+  get resume() {
+    return t().composer.session.labels.resume;
+  },
 };
 export const SESSION_HINTS: Record<SessionMode, string> = {
-  new: 'Neue Session',
-  continue: 'Letzte Session dieses Ordners fortsetzen',
-  resume: 'Session aus der Liste des Agenten wählen',
+  get new() {
+    return t().composer.session.hints.new;
+  },
+  get continue() {
+    return t().composer.session.hints.continue;
+  },
+  get resume() {
+    return t().composer.session.hints.resume;
+  },
 };
 
 export const PERMISSION_ICONS: Record<PermissionId, IconName> = {
@@ -175,9 +193,10 @@ export function effortDisabledReason(
   model: string,
 ): string {
   if (!entry?.efforts.length || effortChoices(entry, model).length) return '';
+  const reason = t().composer.effortReason;
   return EFFORT_NEEDS_MODEL.has(entry.id) && model === 'default'
-    ? 'Denken: nur mit gewähltem Modell'
-    : 'Denken: von diesem Modell nicht unterstützt';
+    ? reason.needsModel
+    : reason.unsupported;
 }
 
 /** Whether the catalog lists efforts that the current model cannot use. */
@@ -224,7 +243,7 @@ export function effortProblem(
     (choice) => choice.id === sent,
   )
     ? ''
-    : `Unbekannte Denkstufe für ${entry.label}.`;
+    : t().composer.effortReason.unknown(entry.label);
 }
 
 /** The options a start sends and records: an inapplicable effort is `default`. */
@@ -264,11 +283,11 @@ export function startState(
   const entry = catalogEntry(snapshot, target.agent);
   const label = entry?.label ?? target.agent;
   const env = envStatus(snapshot, target.env);
-  if (target.env === 'wsl') return { kind: 'blocked', reason: SOON };
+  if (target.env === 'wsl') return { kind: 'blocked', reason: soonText() };
   if (entry && !entry.environments.includes(target.env))
     return {
       kind: 'blocked',
-      reason: `${label} läuft nicht in ${envInfo(target.env).label}`,
+      reason: t().composer.start.notIn(label, envInfo(target.env).label),
     };
   if (target.env === 'local' || target.env === 'cloud') {
     const local = agentStatus(snapshot, target.agent, 'local')?.state;
@@ -278,6 +297,6 @@ export function startState(
     return { kind: 'blocked', reason: env.detail || dockerLine(env).text };
   }
   if (!target.folder.trim())
-    return { kind: 'blocked', reason: 'Ordner wählen' };
+    return { kind: 'blocked', reason: t().composer.start.chooseFolder };
   return { kind: 'ready' };
 }

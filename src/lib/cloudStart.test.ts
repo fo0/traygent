@@ -11,6 +11,7 @@ import {
   providerHint,
   storedCloud,
 } from './cloudStart';
+import { setLang } from './i18n';
 import type { CodexCloudSettings, LaunchOptions } from './types';
 
 const ALL = ['new', 'continue', 'resume'] as const;
@@ -115,6 +116,15 @@ describe('the „Environment“ choices', () => {
     expect(cloudEnvLabel(saved, 'env_gone')).toBe('env_gone');
     expect(cloudEnvLabel(saved, 'env_api')).toBe('API');
     expect(cloudEnvLabel(saved, undefined)).toBe('Standard');
+  });
+
+  it('reads in English', () => {
+    setLang('en');
+    expect(cloudEnvLabel(saved, undefined)).toBe('Default');
+    expect(providerHint('codex')).toBe('The provider sets the permissions');
+    expect(
+      cloudStartProblem('codex', { prompt: '', environment: 'a b' }, 'default'),
+    ).toBe('The cloud environment ID is invalid.');
   });
 
   it('starts at the saved default while the list has it', () => {

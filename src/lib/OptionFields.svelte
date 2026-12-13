@@ -11,6 +11,7 @@
     modelChangedPatch,
   } from './agents';
   import { toItems } from './choices';
+  import { t } from './i18n';
   import type { AgentCatalogEntry, LaunchOptions, PermissionId } from './types';
 
   // One agent's options as form fields: Einstellungen → Agenten → Standards
@@ -50,6 +51,7 @@
     /** Further rows of the same grid, e.g. the ports of a Docker session. */
     children?: Snippet;
   } = $props();
+  const text = $derived(t().composer);
   const id = $derived(entry.id);
   const efforts = $derived(effortChoices(entry, options.model));
   /** Kept as stored, but off: without a model or when model has fixed effort. */
@@ -58,10 +60,10 @@
     modelOff ||
       (effortOff
         ? effortDisabledReason(entry, options.model)
-        : choiceTitle('Denken', efforts, options.effort)),
+        : choiceTitle(text.effort, efforts, options.effort)),
   );
   const modelTitle = $derived(
-    modelOff || choiceTitle('Modell', entry.models, options.model),
+    modelOff || choiceTitle(text.model, entry.models, options.model),
   );
   const permissions = $derived<Segment<PermissionId>[]>(
     entry.permissions.map((choice) => ({
@@ -76,7 +78,7 @@
 <div class="field-grid">
   {@render lead?.()}
   {#if parts !== 'none'}
-    <label for={`${prefix}-model`}>Modell</label>
+    <label for={`${prefix}-model`}>{text.model}</label>
     <div class="field-cell" title={modelOff || undefined}>
       {#if entry.freeModel}
         <ModelCombo
@@ -94,7 +96,7 @@
       {:else}
         <Dropdown
           id={`${prefix}-model`}
-          label="Modell"
+          label={text.model}
           items={toItems(entry.models, options.model)}
           value={options.model}
           onChange={(model) =>
@@ -111,12 +113,12 @@
   {/if}
   {#if parts === 'all' || parts === 'thinking'}
     {#if entry.efforts.length}
-      <label for={`${prefix}-effort`}>Denken</label>
+      <label for={`${prefix}-effort`}>{text.effort}</label>
       <!-- A disabled control shows no tooltip everywhere: its cell carries it too. -->
       <div class="field-cell" title={effortTitle}>
         <Dropdown
           id={`${prefix}-effort`}
-          label="Denken"
+          label={text.effort}
           items={toItems(
             efforts.length ? efforts : entry.efforts,
             options.effort,
@@ -131,24 +133,24 @@
     {/if}
   {/if}
   {#if parts === 'all'}
-    <span class="field-label" aria-hidden="true">Freigabe</span>
+    <span class="field-label" aria-hidden="true">{text.permission}</span>
     <Segmented
       name={`${prefix}-permission-${id}`}
-      label="Freigabe"
+      label={text.permission}
       items={permissions}
       value={options.permission}
       onChange={(value) => onChange({ permission: value })}
     />
-    <label for={`${prefix}-args`}>Extra-Argumente</label>
+    <label for={`${prefix}-args`}>{text.args.label}</label>
     <div class="field-cell">
       <input
         id={`${prefix}-args`}
         class="text-field mono"
         type="text"
-        placeholder="keine"
+        placeholder={text.args.none}
         spellcheck="false"
         autocomplete="off"
-        title="Durch Leerzeichen getrennt, ohne Anführungszeichen"
+        title={text.args.hint}
         aria-invalid={argsProblem ? 'true' : undefined}
         aria-describedby={argsProblem ? `${prefix}-args-error` : undefined}
         value={options.extraArgs}

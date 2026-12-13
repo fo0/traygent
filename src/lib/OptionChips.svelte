@@ -16,12 +16,12 @@
   import { toItems } from './choices';
   import {
     ENVIRONMENT_LABEL,
-    PROVIDER_LABEL,
     cloudControls,
     cloudEnvItems,
     providerHint,
   } from './cloudStart';
   import type { Composer } from './composerState.svelte';
+  import { t } from './i18n';
   import { effortLevel } from './optionMarks';
   import type {
     AgentCatalogEntry,
@@ -51,6 +51,7 @@
     /** Enter on a closed dropdown starts like everywhere else in the composer. */
     onEnter: () => void;
   } = $props();
+  const text = $derived(t().composer);
   const options = $derived(composer.options);
   const permission = $derived(permissionChoice(entry, options.permission));
   /** Hidden while the model cannot carry a thinking level (nothing is sent). */
@@ -76,13 +77,13 @@
   /** An agent with an extra profile in a supported environment. */
   const profiles = $derived(composer.profiles);
   const modelTitle = $derived(
-    invalidModel || choiceTitle('Modell', entry.models, options.model),
+    invalidModel || choiceTitle(text.model, entry.models, options.model),
   );
   const sessionTitle = (mode: SessionMode, env: EnvId) =>
-    `Session: ${SESSION_HINTS[mode]}${env === 'docker' && mode !== 'new' ? ' (im Container)' : ''}`;
+    text.session.title(SESSION_HINTS[mode], env === 'docker' && mode !== 'new');
 </script>
 
-<div class="option-chips" role="group" aria-label="Optionen">
+<div class="option-chips" role="group" aria-label={text.options}>
   {#if cloud && !cloud.model}<!-- No model is sent. -->{:else if entry.freeModel}
     <ModelCombo
       id={`composer-model-${entry.id}`}
@@ -100,7 +101,7 @@
   {:else}
     <Dropdown
       id={`composer-model-${entry.id}`}
-      label="Modell"
+      label={text.model}
       items={toItems(entry.models, options.model)}
       value={options.model}
       onChange={(model) =>
@@ -117,11 +118,11 @@
   {#if efforts.length && (!cloud || cloud.effort)}
     <Dropdown
       id="composer-effort"
-      label="Denken"
+      label={text.effort}
       items={toItems(efforts, options.effort)}
       value={options.effort}
       onChange={(effort) => (composer.options.effort = effort)}
-      title={choiceTitle('Denken', efforts, options.effort)}
+      title={choiceTitle(text.effort, efforts, options.effort)}
       {onEnter}
     >
       {#snippet lead()}<Icon
@@ -138,7 +139,7 @@
       type="button"
       class="chip chip-button chip-icon provider-chip"
       aria-disabled="true"
-      aria-label={PROVIDER_LABEL}
+      aria-label={text.provider.label}
       aria-describedby="composer-provider-hint"
       title={providerHint(entry.id)}
     >
@@ -152,8 +153,8 @@
       type="button"
       class="chip chip-button chip-icon"
       data-warn={permission.danger ? 'true' : undefined}
-      aria-label={`Freigabe: ${permission.label}`}
-      title={`Freigabe: ${permission.label}${permission.hint ? ` – ${permission.hint}` : ''} (klicken zum Wechseln)`}
+      aria-label={text.permissionChip.name(permission.label)}
+      title={text.permissionChip.title(permission.label, permission.hint)}
       onclick={() => composer.cyclePermission()}
     >
       <Icon name={PERMISSION_ICONS[permission.id]} size={14} />

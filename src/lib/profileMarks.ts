@@ -5,6 +5,7 @@
  * its label, always upper case. The native checks (settings/profiles.rs)
  * have the last word on what a saved mark may be.
  */
+import { t } from './i18n';
 import type { AgentProfile } from './profileTypes';
 
 /** Characters (code points, not bytes or UTF-16 units) a mark may have. */
@@ -37,8 +38,8 @@ export function profileMarkText(
 export function iconProblem(icon: string) {
   const text = icon.trim();
   if ([...text].length > MAX_ICON_CHARS)
-    return `Höchstens ${MAX_ICON_CHARS} Zeichen.`;
-  if (CONTROL.test(text)) return 'Keine Steuerzeichen.';
+    return t().composer.mark.tooLong(MAX_ICON_CHARS);
+  if (CONTROL.test(text)) return t().composer.mark.control;
   return '';
 }
 

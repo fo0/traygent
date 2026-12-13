@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { PROMPT_HINT, promptProblem } from './cloudPrompt';
+  import { promptHint, promptProblem } from './cloudPrompt';
+  import { t } from './i18n';
 
   // „Prompt“ of a cloud start (ADR-0018): one line, handed to the CLI as its
   // last argument. Its tooltip says where it is stored; why a start is
@@ -29,8 +30,8 @@
   class="text-field cloud-prompt"
   type="text"
   aria-label="Prompt"
-  placeholder={required ? 'Prompt' : 'Prompt (optional)'}
-  title={PROMPT_HINT}
+  placeholder={required ? 'Prompt' : t().composer.prompt.optional}
+  title={promptHint()}
   aria-required={required ? 'true' : undefined}
   aria-invalid={problem ? 'true' : undefined}
   aria-describedby={problem ? describedBy : undefined}

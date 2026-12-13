@@ -13,6 +13,7 @@ import {
   unquotedPaste,
   type Target,
 } from './target';
+import { setLang } from './i18n';
 import type { GithubState, RepoSummary } from './types';
 
 type Case = {
@@ -81,6 +82,16 @@ describe('classifyTarget', () => {
     expect(targetProblem(classifyTarget('fo0/traygent'))).toBe('');
     expect(targetProblem(classifyTarget('C:\\x'))).toBe('');
     expect(repoLabel({ owner: 'fo0', name: 'traygent' })).toBe('fo0/traygent');
+  });
+
+  it('names it in English', () => {
+    setLang('en');
+    expect(targetProblem(classifyTarget('tray'))).toBe(
+      'Choose a folder or repo',
+    );
+    expect(repoProblem({ owner: '_a', name: 'tool' })).toBe(
+      'Invalid repository.',
+    );
   });
 });
 

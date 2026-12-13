@@ -5,6 +5,7 @@
  * (ADR-0016): recents keep their agent and restart unchanged, and detection,
  * quota commands and CLI updates still cover every agent.
  */
+import { t } from './i18n';
 import type { AgentId, AppSettings } from './types';
 
 /** Catalog order (`AgentId::ALL`). */
@@ -14,8 +15,12 @@ const AGENT_ORDER: readonly AgentId[] = [
   'codex',
   'antigravity',
 ];
+/**
+ * German, kept for the settings until the final i18n package moves them to
+ * `noAgentText`.
+ */
 export const NO_AGENT = 'Mindestens ein Agent muss aktiv sein.';
-const DEFAULT_AGENT_OFF = 'Der Standard-Agent ist ausgeblendet.';
+export const noAgentText = () => t().composer.agents.noneActive;
 
 type Shown = Pick<AppSettings, 'shownAgents' | 'defaultAgent'>;
 
@@ -55,8 +60,9 @@ export function toggleAgent(settings: Shown, agent: AgentId, on: boolean) {
 /** Why the native side would refuse the list; empty when it takes it. */
 export function agentsProblem(settings: Shown) {
   const list = settings.shownAgents;
-  if (!list.length) return NO_AGENT;
-  if (!list.includes(settings.defaultAgent)) return DEFAULT_AGENT_OFF;
+  if (!list.length) return noAgentText();
+  if (!list.includes(settings.defaultAgent))
+    return t().composer.agents.defaultHidden;
   return '';
 }
 

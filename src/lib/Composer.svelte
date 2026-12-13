@@ -7,19 +7,20 @@
   import Segmented, { type Segment } from './Segmented.svelte';
   import {
     ENVIRONMENTS,
-    SOON,
     STATE_LABELS,
     agentStatus,
     catalogEntry,
     dockerLine,
     envStatus,
     shimStart,
+    soonText,
     startState,
   } from './agents';
   import { cloudControls, cloudStartProblem } from './cloudStart';
   import { promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
+  import { t } from './i18n';
   import { tileProfiles } from './quotaContexts';
   import { quotaView } from './quotaDisplay';
   import {
@@ -146,7 +147,7 @@
   );
   /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
   function envHint(env: EnvId, status: EnvStatus | undefined) {
-    if (env === 'wsl') return SOON;
+    if (env === 'wsl') return soonText();
     if (env !== 'docker') return undefined;
     const line = dockerLine(status).text;
     return status?.detail ? `${line} · ${status.detail}` : line;
@@ -163,10 +164,11 @@
       }),
     ),
   );
+  const text = $derived(t().composer.start);
   const startTitle = $derived(
     target.kind === 'install'
-      ? `${entry?.label ?? composer.agent} ist lokal nicht installiert`
-      : blocked || 'Starten (Enter)',
+      ? text.notInstalled(entry?.label ?? composer.agent)
+      : blocked || text.title,
   );
 
   /**
@@ -255,7 +257,7 @@
   />
   {#if environments.length > 1}<Segmented
       name="composer-env"
-      label="Umgebung"
+      label={t().composer.environment}
       items={environments}
       value={composer.env}
       onChange={(id) => composer.selectEnv(id)}
@@ -287,10 +289,10 @@
       aria-keyshortcuts="Enter"
       title={startTitle}
     >
-      {#if target.kind === 'install'}Installieren …{:else}<Icon
+      {#if target.kind === 'install'}{text.install}{:else}<Icon
           name="play"
           size={12}
-        />{launching ? 'Startet …' : 'Starten'}{/if}
+        />{launching ? text.running : text.action}{/if}
     </button>
   </div>
   {#if refused && blocked}<p class="field-error composer-error" role="alert">
