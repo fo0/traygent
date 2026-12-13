@@ -898,7 +898,7 @@ the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.g
   `RecentSession.cloud` = `{ prompt, environment? }`, on every cloud row (`{ prompt: '' }`
   without inputs), keeping only what the agent takes (an environment for Codex only, no prompt
   for Antigravity); a prompt over 2000 characters is emptied and a malformed environment id
-  dropped. A start records its inputs and model, except a resumed Codex session („Fortsetzen“,
+  dropped. A start records its inputs and model, except a resumed cloud session („Fortsetzen“,
   „Auswahl“), which sends none: an existing row keeps its own. ▶ starts a new cloud session with the
   stored inputs, single-flight per row; prompt (cut to 300 characters) and environment name — the
   id when it is not in the list — sit in ▶'s tooltip as text. „Bearbeiten …“ edits the prompt
