@@ -114,7 +114,8 @@ impl Service {
     /// True while a run works on this agent's CLI in `env`.
     pub fn agent_updating_in(&self, agent: AgentId, env: EnvId) -> bool {
         match env {
-            EnvId::Local => self.agent_updating(agent),
+            // A cloud session starts through the host CLI the update replaces.
+            EnvId::Local | EnvId::Cloud => self.agent_updating(agent),
             EnvId::Docker => self.agent_docker_updating(agent),
             EnvId::Wsl => false,
         }

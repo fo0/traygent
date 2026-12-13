@@ -37,6 +37,8 @@ export const ENVIRONMENTS: readonly EnvInfo[] = [
   { id: 'local', label: 'Lokal', icon: 'monitor' },
   { id: 'docker', label: 'Docker', icon: 'docker' },
   { id: 'wsl', label: 'WSL', icon: 'terminal' },
+  // The session leaves the machine: it runs at the agent's provider.
+  { id: 'cloud', label: 'Cloud', icon: 'external' },
 ];
 export const envInfo = (env: EnvId): EnvInfo =>
   ENVIRONMENTS.find((item) => item.id === env) ?? ENVIRONMENTS[0]!;
@@ -319,7 +321,8 @@ const DOWN: ReadonlySet<ProbeState> = new Set([
 /**
  * Only WSL is „bald“. A Docker that is down or unusable (e.g. Windows
  * containers) stays selectable and names its probe's reason; a local CLI that
- * is missing or cannot start offers the install.
+ * is missing or cannot start offers the install — also under Cloud, which
+ * starts through the local CLI.
  */
 export function startState(
   snapshot: Snapshot,
@@ -334,7 +337,7 @@ export function startState(
       kind: 'blocked',
       reason: `${label} läuft nicht in ${envInfo(target.env).label}`,
     };
-  if (target.env === 'local') {
+  if (target.env === 'local' || target.env === 'cloud') {
     const local = agentStatus(snapshot, target.agent, 'local')?.state;
     if (local === 'missing' || local === 'unavailable')
       return { kind: 'install' };

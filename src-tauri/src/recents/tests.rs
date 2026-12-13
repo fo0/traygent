@@ -18,6 +18,7 @@ fn request(folder: &str, agent: AgentId, env: EnvId) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         ports: Vec::new(),
+        cloud: None,
     }
 }
 
@@ -285,10 +286,9 @@ fn the_profile_follows_the_latest_start_and_the_id_ignores_it() {
             "{id}"
         );
     }
-    assert_eq!(
-        stored_profile(AgentId::Claude, EnvId::Wsl, Some("team")),
-        None
-    );
+    for env in [EnvId::Wsl, EnvId::Cloud] {
+        assert_eq!(stored_profile(AgentId::Claude, env, Some("team")), None);
+    }
     let mut tampered = team;
     tampered.profile = Some("..\\..\\evil".into());
     assert_eq!(tidy(vec![tampered]).remove(0).profile, None);
@@ -336,4 +336,30 @@ fn a_start_never_changes_the_agent_model_mode_and_a_kept_start_keeps_model_and_e
         (composed.options.model.as_str(), composed.starts),
         ("sonnet", 4)
     );
+}
+
+#[test]
+fn cloud_inputs_are_kept_for_cloud_rows_only() {
+    let inputs = crate::models::CloudStart {
+        prompt: "Fix the failing test".into(),
+        environment: Some("env-demo-1".into()),
+    };
+    assert_eq!(
+        stored_cloud(EnvId::Cloud, Some(&inputs)),
+        Some(inputs.clone())
+    );
+    assert_eq!(stored_cloud(EnvId::Cloud, None), None);
+    for env in [EnvId::Local, EnvId::Docker, EnvId::Wsl] {
+        assert_eq!(stored_cloud(env, Some(&inputs)), None);
+    }
+    // One row per (folder, agent, env): the cloud row sits beside the local one.
+    let mut list = Vec::new();
+    let mut cloud = request("C:\\a", AgentId::Claude, EnvId::Cloud);
+    cloud.cloud = Some(inputs.clone());
+    let plain = request("C:\\a", AgentId::Claude, EnvId::Local);
+    let local = upsert(&mut list, &plain, at(1));
+    let row = upsert(&mut list, &cloud, at(2));
+    assert_ne!(row.id, local.id);
+    assert_eq!((row.cloud, local.cloud), (Some(inputs), None));
+    assert_eq!(list.len(), 2);
 }

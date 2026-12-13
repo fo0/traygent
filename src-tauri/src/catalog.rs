@@ -123,7 +123,7 @@ fn claude() -> AgentCatalogEntry {
             ],
         ),
         sessions: vec![SessionMode::New, SessionMode::Continue, SessionMode::Resume],
-        environments: vec![EnvId::Local, EnvId::Docker],
+        environments: vec![EnvId::Local, EnvId::Docker, EnvId::Cloud],
         install: InstallInfo {
             command: "irm https://claude.ai/install.ps1 | iex".into(),
             docs_url: "https://code.claude.com/docs/en/setup".into(),
@@ -188,7 +188,7 @@ fn codex() -> AgentCatalogEntry {
             ],
         ),
         sessions: vec![SessionMode::New, SessionMode::Continue, SessionMode::Resume],
-        environments: vec![EnvId::Local, EnvId::Docker],
+        environments: vec![EnvId::Local, EnvId::Docker, EnvId::Cloud],
         install: InstallInfo {
             command: "irm https://chatgpt.com/codex/install.ps1 | iex".into(),
             docs_url: "https://github.com/openai/codex".into(),
@@ -367,7 +367,7 @@ fn antigravity_with(live_models: Option<&[Choice]>) -> AgentCatalogEntry {
         ),
         // The resume picker is the TUI's `/resume` only; no CLI flag opens it.
         sessions: vec![SessionMode::New, SessionMode::Continue],
-        environments: vec![EnvId::Local, EnvId::Docker],
+        environments: vec![EnvId::Local, EnvId::Docker, EnvId::Cloud],
         install: InstallInfo {
             command: "irm https://antigravity.google/cli/install.ps1 | iex".into(),
             docs_url: "https://antigravity.google/docs/cli/overview".into(),

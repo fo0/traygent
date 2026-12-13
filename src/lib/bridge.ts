@@ -37,6 +37,7 @@ const nativeBridge: Bridge = {
       keepAgentModel,
       dockerSocket,
     }),
+  codexCloudEnvironments: () => call('codex_cloud_environments'),
   pickFolder: (initial) => call('pick_folder', { initial }),
   installAgent: (agent) => call('install_agent', { agent }),
   openFolder: (path) => call('open_folder', { path }),

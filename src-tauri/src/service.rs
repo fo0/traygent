@@ -275,7 +275,9 @@ impl Service {
         let mut list = self.state.recents.clone();
         let profile = recents::stored_profile(recent.agent, recent.env, recent.profile.as_deref());
         let docker_socket = recents::stored_socket(recent.env, recent.docker_socket);
+        let cloud = recents::stored_cloud(recent.env, recent.cloud.as_ref());
         let recent = RecentSession {
+            cloud,
             folder,
             repo,
             options,
@@ -339,6 +341,8 @@ impl Service {
             recent.profile = profile;
             recent.keep_agent_model = keep_agent_model;
             recent.docker_socket = recents::stored_socket(env, docker_socket);
+            // An edit carries no cloud inputs: a cloud row keeps its own, any other has none.
+            recent.cloud = recents::stored_cloud(env, recent.cloud.as_ref());
         }
         if new_id != id {
             let mut pos = 0;

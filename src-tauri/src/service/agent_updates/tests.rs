@@ -62,6 +62,7 @@ fn request(agent: AgentId, env: EnvId) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         ports: Vec::new(),
+        cloud: None,
     }
 }
 

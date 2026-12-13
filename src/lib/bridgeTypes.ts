@@ -4,6 +4,7 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  CodexCloudEnvironment,
   LaunchOptions,
   LaunchOutcome,
   LaunchRequest,
@@ -48,6 +49,12 @@ export interface Bridge {
    * German message.
    */
   updateRecent(id: string, ...edit: RecentEdit): Promise<Snapshot>;
+  /**
+   * „Environments abrufen“: the Codex Cloud environments to merge into the
+   * staged `settings.codexCloud`; stores nothing, rejects with a German
+   * message.
+   */
+  codexCloudEnvironments(): Promise<CodexCloudEnvironment[]>;
   /** A folder dialog; `null` when cancelled. */
   pickFolder(initial: string | null): Promise<string | null>;
   installAgent(agent: AgentId): Promise<void>;

@@ -3,15 +3,18 @@
  * This file is the contract: the Rust side mirrors it field by field, the
  * golden fixture `fixtures/snapshot.default.json` (written by a Rust test)
  * must satisfy `Snapshot`. Product rules: docs/SPEC.md. The agent-update,
- * GitHub, profile, settings and desktop-shell groups live in sibling modules
+ * cloud, GitHub, profile, settings and desktop-shell groups live in sibling
+ * modules
  * and are re-exported here.
  */
 import type { AgentUpdateStatus } from './agentUpdateTypes';
+import type { CloudStart } from './cloudTypes';
 import type { GithubState } from './githubTypes';
 import type { ProfileStatus } from './profileTypes';
 import type { AppSettings, PortPreset } from './settingsTypes';
 
 export type * from './agentUpdateTypes';
+export type * from './cloudTypes';
 export type * from './githubTypes';
 export type * from './profileTypes';
 export type * from './quotaTypes';
@@ -20,8 +23,11 @@ export type * from './shellTypes';
 
 /** The coding agents Traygent starts. */
 export type AgentId = 'claude' | 'opencode' | 'codex' | 'antigravity';
-/** Where a session runs; `wsl` is reserved and never ready yet. */
-export type EnvId = 'local' | 'docker' | 'wsl';
+/**
+ * Where a session runs; `wsl` is reserved and never ready yet, `cloud` runs
+ * at the agent's provider through the host CLI (ADR-0018).
+ */
+export type EnvId = 'local' | 'docker' | 'wsl' | 'cloud';
 /** Unified permission mode; every agent maps it to its own flags. */
 export type PermissionId = 'ask' | 'auto' | 'bypass';
 /** Per start only, never a default. */
@@ -130,6 +136,11 @@ export interface LaunchRequest {
   dockerSocket?: boolean;
   /** The selected profile for local or Docker starts; omit for `default`. */
   profile?: string;
+  /**
+   * Prompt and Codex environment of a cloud start (ADR-0018); Cloud only,
+   * ignored elsewhere and omitted there.
+   */
+  cloud?: CloudStart;
 }
 
 export interface RecentSession {
@@ -156,6 +167,8 @@ export interface RecentSession {
   keepAgentModel?: boolean;
   /** The last start (or „Bearbeiten …“) passed the host Docker socket; Docker only. */
   dockerSocket?: boolean;
+  /** Prompt and Codex environment the last cloud start used; Cloud only. */
+  cloud?: CloudStart;
 }
 
 export interface AgentStatus {
@@ -186,7 +199,10 @@ export interface Snapshot {
   portPresets: PortPreset[];
   /** One per (agent, env) for `local` and `docker`. */
   agents: AgentStatus[];
-  /** `local` always ready, `docker` probed, `wsl` unavailable (soon). */
+  /**
+   * `local` always ready, `docker` probed, `wsl` unavailable (soon); none
+   * for `cloud`, whose readiness is the local CLI's.
+   */
   environments: EnvStatus[];
   /** Newest first, at most 20. */
   recents: RecentSession[];

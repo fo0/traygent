@@ -141,6 +141,13 @@ fn unknown_profiles_paths_and_unsupported_environments_never_choose_a_host_accou
             quota_source(agent, None, EnvId::Wsl, &settings, &host),
             Err(WSL)
         );
+        // A cloud session's quota is the provider's: nothing is read, with or without a profile.
+        for profile in [None, Some("team")] {
+            assert_eq!(
+                quota_source(agent, profile, EnvId::Cloud, &settings, &host),
+                Err("Für Cloud ist keine Kontingentabfrage verfügbar.")
+            );
+        }
     }
     assert_eq!(
         quota_source(AgentId::Antigravity, None, EnvId::Local, &settings, &host),

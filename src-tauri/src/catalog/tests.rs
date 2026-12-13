@@ -14,7 +14,13 @@ fn every_entry_starts_with_default_and_supports_new_sessions() {
         assert_eq!(entry.models[0].id, "default", "{:?}", entry.id);
         assert_eq!(entry.efforts[0].id, "default", "{:?}", entry.id);
         assert!(entry.sessions.contains(&SessionMode::New));
-        assert_eq!(entry.environments, [EnvId::Local, EnvId::Docker]);
+        // Cloud for every agent whose CLI has a cloud start (ADR-0018): all but OpenCode.
+        let cloud = entry.id != AgentId::Opencode;
+        assert_eq!(entry.environments[..2], [EnvId::Local, EnvId::Docker]);
+        assert_eq!(
+            entry.environments[2..],
+            [EnvId::Cloud][..usize::from(cloud)]
+        );
         assert!(entry.free_model);
         let efforts: Vec<_> = entry.efforts.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(

@@ -6,6 +6,7 @@ import {
   launchUpdateProblem,
   scheduleSteps,
 } from './demoAgentUpdates';
+import { demoCloudEnvironments } from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
 import { DEMO_PICKED_FOLDER, demoSnapshot } from './demoData';
@@ -36,6 +37,7 @@ import {
   optionsProblem,
   settingsProblems,
 } from './validation';
+import { normalizeCodexCloud } from './codexCloud';
 import { normalizeEnvs } from './environments';
 import { normalizeAgents } from './shownAgents';
 import { normalizePorts } from './ports';
@@ -136,6 +138,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       const saved = structuredClone(settings);
       saved.docker.ports = normalizePorts(saved.docker.ports);
       saved.environments = normalizeEnvs(saved.environments);
+      saved.codexCloud = normalizeCodexCloud(saved.codexCloud);
       saved.shownAgents = normalizeAgents(saved.shownAgents);
       const profiles = demoProfiles(saved, data.catalog, data.profiles);
       change({ settings: saved, profiles });
@@ -144,6 +147,9 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async launchSession(request) {
       await delay();
       const label = agentLabel(data, request.agent);
+      // P4: demo cloud start — the native planner refuses it likewise for now.
+      if (request.env === 'cloud')
+        throw new Error('Cloud ist noch nicht verfügbar.');
       const env = envStatus(data, request.env);
       if (request.env === 'wsl' || env?.state !== 'ready')
         throw new Error('Diese Umgebung ist nicht bereit.');
@@ -249,6 +255,10 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       );
       if (edited) change({ recents: edited });
       return copy();
+    },
+    async codexCloudEnvironments() {
+      await delay();
+      return demoCloudEnvironments(data.settings);
     },
     async pickFolder() {
       await delay();

@@ -1,5 +1,5 @@
 //! Recent sessions: one entry per (folder, agent, env), newest first, at most [`MAX_RECENTS`].
-use crate::models::{AgentId, EnvId, LaunchRequest, RecentSession, RepoRef};
+use crate::models::{AgentId, CloudStart, EnvId, LaunchRequest, RecentSession, RepoRef};
 use crate::ports;
 use chrono::{DateTime, SecondsFormat, Utc};
 use sha2::{Digest, Sha256};
@@ -73,6 +73,7 @@ pub fn upsert(
         profile: stored_profile(request.agent, request.env, request.profile.as_deref()),
         keep_agent_model,
         docker_socket: stored_socket(request.env, request.docker_socket),
+        cloud: stored_cloud(request.env, request.cloud.as_ref()),
         last_started_at: timestamp(now),
         starts: starts.saturating_add(1),
     };
@@ -118,6 +119,12 @@ pub fn stored_socket(env: EnvId, socket: bool) -> bool {
     socket && env == EnvId::Docker
 }
 
+/// The cloud inputs as a recent keeps them: Cloud only, none for any other environment. The
+/// launch plan validates prompt and environment id on every start.
+pub fn stored_cloud(env: EnvId, cloud: Option<&CloudStart>) -> Option<CloudStart> {
+    cloud.filter(|_| env == EnvId::Cloud).cloned()
+}
+
 /// The profile as a recent keeps it: an id of an extra profile of a supported agent; the
 /// default profile, another environment and a malformed id are stored as none. Whether the
 /// profile still exists is checked at the start.
@@ -133,13 +140,15 @@ pub fn stored_repo(repo: Option<&RepoRef>) -> Option<RepoRef> {
     repo.and_then(|repo| crate::repo::validate(repo).ok())
 }
 
-/// Loaded lists: ports ([`stored_ports`]), the Docker socket ([`stored_socket`]),
-/// repositories ([`stored_repo`]) and profiles ([`stored_profile`]) sanitized, duplicates dropped (first wins after sorting) and the cap kept.
+/// Loaded lists: ports ([`stored_ports`]), the Docker socket ([`stored_socket`]), cloud
+/// inputs ([`stored_cloud`]), repositories ([`stored_repo`]) and profiles
+/// ([`stored_profile`]) sanitized, duplicates dropped (first wins after sorting) and the cap kept.
 pub fn tidy(mut list: Vec<RecentSession>) -> Vec<RecentSession> {
     for recent in &mut list {
         recent.ports = stored_ports(recent.env, &recent.ports);
         recent.docker_socket = stored_socket(recent.env, recent.docker_socket);
         recent.repo = stored_repo(recent.repo.as_ref());
+        recent.cloud = stored_cloud(recent.env, recent.cloud.as_ref());
         recent.profile = stored_profile(recent.agent, recent.env, recent.profile.as_deref());
     }
     sort(&mut list);

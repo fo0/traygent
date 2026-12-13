@@ -4,6 +4,7 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  CodexCloudEnvironment,
   DownloadProgress,
   LaunchOptions,
   LaunchOutcome,
@@ -59,6 +60,15 @@ export interface Commands {
       dockerSocket: boolean;
     };
     result: Snapshot;
+  };
+  /**
+   * „Environments abrufen“ (ADR-0018): the Codex Cloud environments of the
+   * Codex CLI's sign-in, validated; writes nothing. Refused unless the saved
+   * `settings.environments` contain `cloud`; rejects with a German message.
+   */
+  codex_cloud_environments: {
+    args: undefined;
+    result: CodexCloudEnvironment[];
   };
   /** Native folder dialog; `null` when cancelled. */
   pick_folder: { args: { initial: string | null }; result: string | null };
@@ -149,6 +159,7 @@ const REGISTERED: Record<Command, true> = {
   remove_recent: true,
   restore_recent: true,
   update_recent: true,
+  codex_cloud_environments: true,
   pick_folder: true,
   install_agent: true,
   open_folder: true,

@@ -31,6 +31,7 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
       snapshot({ recents: snapshot().recents.filter((r) => r.id !== id) }),
     restoreRecent: async () => snapshot(),
     updateRecent: async () => snapshot(),
+    codexCloudEnvironments: async () => [],
     pickFolder: async () => null,
     installAgent: async () => {},
     openFolder: async () => {},

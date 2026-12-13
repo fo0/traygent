@@ -63,6 +63,7 @@ fn sample() -> Persisted {
         keep_agent_model: false,
         docker_socket: true,
         ports: vec!["3000".into(), "0.0.0.0:8080:80/udp".into()],
+        cloud: None,
     };
     recents::upsert(&mut recents, &request, chrono::Utc::now());
     let github = Some(GithubAccount {
@@ -272,13 +273,14 @@ fn unknown_or_invalid_fields_fall_back_per_field() {
     assert_eq!(loaded.state.recents[0].starts, 3);
 }
 
-/// A file from before the setting offers every environment; a newer id is dropped alone.
+/// A file from before the setting offers the default environments (Cloud stays off); a newer
+/// id is dropped alone.
 #[test]
 fn environments_load_with_their_default_and_drop_unknown_ids() {
     let dir = TempDir::new("environments");
     dir.write(r#"{"version":1,"settings":{"defaultEnv":"docker"}}"#);
     let settings = load(&dir.0).state.settings;
-    assert_eq!(settings.environments, EnvId::ALL.to_vec());
+    assert_eq!(settings.environments, settings::DEFAULT_ENVIRONMENTS);
     assert_eq!(settings.default_env, EnvId::Docker);
     // A file from before the shared window setting opens a new window per start.
     assert!(!settings.shared_window);
@@ -377,6 +379,7 @@ fn files_without_ports_load_empty_lists_and_invalid_ports_reset_only_themselves(
     );
 }
 
+mod cloud;
 mod github;
 mod log_level;
 mod profiles;

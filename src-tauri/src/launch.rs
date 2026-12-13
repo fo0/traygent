@@ -32,6 +32,7 @@ const MAX_ENCODED_CHARS: usize = 30_000;
 const COMMAND_TOO_LONG: &str =
     "Der Startbefehl ist zu lang. Bitte einen kürzeren Ordnerpfad oder weniger Zusatzargumente wählen.";
 pub const WSL_SOON: &str = "WSL ist noch nicht verfügbar.";
+pub const CLOUD_SOON: &str = "Cloud ist noch nicht verfügbar.";
 const DOCKER_MISSING: &str = "Docker ist nicht installiert.";
 pub const GIT_MISSING: &str = "Git ist nicht installiert.";
 const NO_REPO: &str = "Kein Repository angegeben.";
@@ -173,6 +174,8 @@ fn build(
         return Err(PROFILE_UNRESOLVED.into());
     }
     match request.env {
+        // P2: cloud launch — replace this arm with the cloud plan (ADR-0018 → Launch).
+        EnvId::Cloud => return Err(CLOUD_SOON.into()),
         EnvId::Local => {
             let cli = resolved
                 .cli

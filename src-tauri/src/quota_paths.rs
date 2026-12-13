@@ -14,6 +14,7 @@ pub const DOCKER_ANTIGRAVITY: &str =
 pub const DOCKER_ANTIGRAVITY_LOCAL_NOTE: &str =
     "Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).";
 const WSL: &str = "Für WSL ist keine Kontingentabfrage verfügbar.";
+const CLOUD: &str = "Für Cloud ist keine Kontingentabfrage verfügbar.";
 const ENV_LOGIN: &str =
     "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.";
 
@@ -59,6 +60,10 @@ fn choose_source(
 ) -> Result<QuotaSource, &'static str> {
     if env == EnvId::Wsl {
         return Err(WSL);
+    }
+    // A cloud session's quota is the provider's; nothing is read (ADR-0018).
+    if env == EnvId::Cloud {
+        return Err(CLOUD);
     }
     if agent == AgentId::Opencode && env == EnvId::Docker {
         return Err(DOCKER_OPENCODE);

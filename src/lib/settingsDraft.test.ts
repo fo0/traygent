@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
+import type { AppSettings } from './types';
 import { envsProblem, lastEnv, shownEnv, toggleEnv } from './environments';
 import { configuredQuotaBars, quotaReadOn } from './quotaTypes';
 import { SettingsDraft } from './settingsDraft.svelte';
@@ -196,6 +197,27 @@ describe('SettingsDraft', () => {
     expect(envsProblem({ ...settings, environments: ['docker'] })).toBe(
       'Die Standard-Umgebung ist deaktiviert.',
     );
+    // Cloud never counts toward „one must stay on“ and is never the default.
+    for (const environments of [['cloud'], ['wsl', 'cloud']] as const)
+      expect(
+        envsProblem({ ...settings, environments: [...environments] }),
+      ).toBe('Mindestens eine Umgebung muss aktiv sein.');
+    const all: AppSettings = {
+      ...settings,
+      environments: ['local', 'docker', 'wsl', 'cloud'],
+    };
+    expect(envsProblem(all)).toBe('');
+    expect(envsProblem({ ...all, defaultEnv: 'cloud' })).toBe(
+      'Cloud kann nicht die Standard-Umgebung sein.',
+    );
+    expect(lastEnv(['local', 'cloud'], 'local')).toBe(true);
+    expect(lastEnv(['local', 'cloud'], 'cloud')).toBe(false);
+    // Hiding the default never moves it to Cloud.
+    const hidden = { ...all, environments: [...all.environments] };
+    toggleEnv(hidden, 'local', false);
+    expect(hidden.defaultEnv).toBe('docker');
+    expect(shownEnv('cloud', ['local', 'cloud'])).toBe('cloud');
+    expect(shownEnv('cloud', ['cloud'])).toBe('local');
     const draft = new SettingsDraft(settings);
     draft.value.environments = [];
     expect(draft.invalidIn('environments')).toBe(true);

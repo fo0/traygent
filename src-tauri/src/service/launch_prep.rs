@@ -9,7 +9,7 @@ use crate::models::{
     AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, TerminalId, DEFAULT_PROFILE,
 };
 use crate::profiles::Homes;
-use crate::{repo, settings};
+use crate::{recents, repo, settings};
 
 const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
 const NO_CLONE_ROOT: &str =
@@ -79,6 +79,7 @@ impl Service {
             options: settings::normalize_options(request.options.clone()),
             ports: launch::request_ports(request)?,
             docker_socket: request.docker_socket && request.env == EnvId::Docker,
+            cloud: recents::stored_cloud(request.env, request.cloud.as_ref()),
             profile,
             ..request.clone()
         };
@@ -161,6 +162,7 @@ impl Service {
             .map(str::trim)
             .filter(|id| !id.is_empty() && *id != DEFAULT_PROFILE);
         let Some(id) =
+            // A cloud start sends no profile (ADR-0018): any wanted one is dropped.
             wanted.filter(|_| env == EnvId::Local || crate::profiles::supported(agent, env))
         else {
             return Ok(None);
@@ -372,7 +374,7 @@ impl Service {
         let settings = &self.state.settings;
         let detection = self.detection.as_ref();
         let exists = |path: &String| fs.is_file(path);
-        let cli = (env == EnvId::Local).then(|| {
+        let cli = env.uses_host_cli().then(|| {
             // A detection's choice (e.g. the V2 OpenCode among several) wins while it exists.
             let detected = detection.and_then(|found| found.clis.get(agent).clone());
             let rejected = detection

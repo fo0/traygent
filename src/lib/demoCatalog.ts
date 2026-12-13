@@ -58,7 +58,7 @@ export const DEMO_CATALOG: AgentCatalogEntry[] = [
     efforts: efforts('Ohne --effort: Standard des Modells'),
     permissions: permissions('Bypass'),
     sessions: ['new', 'continue', 'resume'],
-    environments: ['local', 'docker'],
+    environments: ['local', 'docker', 'cloud'],
     install: {
       command: 'irm https://claude.ai/install.ps1 | iex',
       docsUrl: 'https://code.claude.com/docs/en/setup',
@@ -107,7 +107,7 @@ export const DEMO_CATALOG: AgentCatalogEntry[] = [
     efforts: efforts('Ohne model_reasoning_effort: Standard des Modells'),
     permissions: permissions('YOLO'),
     sessions: ['new', 'continue', 'resume'],
-    environments: ['local', 'docker'],
+    environments: ['local', 'docker', 'cloud'],
     install: {
       command: 'irm https://chatgpt.com/codex/install.ps1 | iex',
       docsUrl: 'https://github.com/openai/codex',
@@ -174,7 +174,7 @@ export const DEMO_CATALOG: AgentCatalogEntry[] = [
       'Überspringt alle Rückfragen',
     ]),
     sessions: ['new', 'continue'],
-    environments: ['local', 'docker'],
+    environments: ['local', 'docker', 'cloud'],
     install: {
       command: 'irm https://antigravity.google/cli/install.ps1 | iex',
       docsUrl: 'https://antigravity.google/docs/cli/overview',
