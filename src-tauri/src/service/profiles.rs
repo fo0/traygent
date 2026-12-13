@@ -7,7 +7,7 @@ use crate::detect::{Fs, Host};
 use crate::launch::{HiddenLogin, LaunchPlan};
 use crate::models::{AgentId, LaunchRequest, ProfileStatus};
 use crate::profiles::status::{self, Facts, Key};
-use crate::profiles::{recipe, Homes, Linker, ProfileReport, SyncOutcome, SyncPlan};
+use crate::profiles::{recipe, share, Homes, Linker, ProfileReport, SyncOutcome, SyncPlan};
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -82,7 +82,14 @@ fn warning(reports: &[(AgentId, Vec<ProfileReport>)]) -> Option<String> {
 
 /// `claude/team`: how a profile appears in the log.
 fn scope(agent: AgentId, id: &str) -> String {
-    format!("{}/{id}", agent.id())
+    format!("{}/{}", agent.id(), crate::profiles::log_id(id))
+}
+
+/// A profile's sync problems for the log: the recipe's own file names stay, a name the user
+/// shares on top becomes `<v>` (#193).
+fn problems(agent: AgentId, error: &str) -> String {
+    let fixed = |name: &str| recipe(agent).is_some_and(|recipe| share::is_fixed_name(recipe, name));
+    app_log::lines::sync_problems(error, fixed)
 }
 
 /// One line per sync that created a link or wrote a file; a sync that changed nothing is
@@ -197,7 +204,8 @@ impl Service {
         state.errors.retain(|key, _| listed(key));
         if synced {
             let failing = state.errors.iter();
-            let current = failing.map(|((agent, id), error)| (scope(*agent, id), error.clone()));
+            let current =
+                failing.map(|((agent, id), error)| (scope(*agent, id), problems(*agent, error)));
             for line in state.failures.0.lines(current.collect()) {
                 app_log::info(&line);
             }

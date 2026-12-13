@@ -36,7 +36,7 @@ pub(crate) fn open_folder(app: &tauri::AppHandle) -> Result<(), String> {
 /// A popup that could not be shown or hidden: stderr for a development run, the log too.
 pub(crate) fn popup_failed(error: &str) {
     eprintln!("Traygent popup: {error}");
-    app_log::info(&format!("popup: {error}"));
+    app_log::info(&format!("popup failed: reason={error}"));
 }
 
 /// The panel shown or hidden at `debug`, with its cause (#193).

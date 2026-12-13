@@ -69,13 +69,16 @@ fn listing_thread(app: &AppHandle, listing: Listing) {
         github::list_repos(&listing.account, &KeyringVault::new(), &api)
     }))
     .unwrap_or_else(|_| Err(LISTING_FAILED.into()));
-    // The count or the reason only, never the login or a repository (#193).
-    let outcome = result.as_ref().map(Vec::len).map_err(String::as_str);
-    app_log::info(&app_log::lines::github_listing(outcome, started.elapsed()));
+    let outcome = result.as_ref().map(Vec::len).map_err(String::clone);
     let state = app.state::<NativeState>();
     let finished = state
         .lock()
         .finish_listing(listing, result, chrono::Utc::now());
+    // The count or the reason only, never the login or a repository (#193); written once
+    // the listing is known to be current, else `superseded`.
+    let outcome = outcome.as_ref().copied().map_err(String::as_str);
+    let line = app_log::lines::github_listing(outcome, finished.is_some(), started.elapsed());
+    app_log::info(&line);
     // `None`: the account changed meanwhile; its own listing reports.
     if let Some(snapshot) = finished {
         if let Err(error) = app.emit(SNAPSHOT_EVENT, &snapshot) {

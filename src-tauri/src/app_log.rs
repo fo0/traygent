@@ -103,7 +103,8 @@ const SECRET_NAMES: [&str; 10] = [
     "credentials",
 ];
 
-/// The one point every line passes before it is written: control and invisible format
+/// The one point every line passes before it is written (after [`lines::mask_reason`],
+/// which masks the values in its `reason=`): control and invisible format
 /// characters go first (so no zero-width or bidi mark hides a credential), then a word that
 /// looks like a credential — a mark, an API key, a JWT, the value of a secret name, the word
 /// after `bearer` / `basic` — is replaced, line breaks go, and the length is bounded.
@@ -245,7 +246,7 @@ impl Logger {
             "{} {} {}\n",
             chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
             level.label().to_ascii_uppercase(),
-            sanitise(message)
+            sanitise(&lines::mask_reason(message))
         );
         let _guard = self.write.lock().unwrap_or_else(PoisonError::into_inner);
         // Best effort: a full disk, a locked file or a missing directory loses the line only.
@@ -271,7 +272,8 @@ impl Logger {
 
 /// The failing scopes of a repeating job (the background profile sync). A scope that keeps
 /// failing would otherwise write its line on every run and rotate the useful history away,
-/// so a failure is only written when it is new or its reason changed.
+/// so a failure is only written when it is new or its reason changed. The reason passes
+/// [`lines::reason`].
 #[derive(Debug)]
 pub struct FailureLog {
     /// The job's name at the start of each line, e.g. `profile sync`.
@@ -293,7 +295,7 @@ impl FailureLog {
         let mut lines: Vec<String> = current
             .iter()
             .filter(|(scope, reason)| self.last.get(*scope) != Some(*reason))
-            .map(|(scope, reason)| format!("{job} failed: {scope} reason={reason}"))
+            .map(|(scope, why)| format!("{job} failed: {scope} reason={}", lines::reason(why)))
             .collect();
         if current.is_empty() && !self.last.is_empty() {
             lines.push(format!("{job} recovered"));

@@ -74,8 +74,9 @@ fn a_reason_masks_quoted_values_paths_repositories_and_logins() {
         ),
         (
             r"Ordner C:\Users\jane.doe\x fehlt, Mail an jane@example.com",
-            "Ordner <v> fehlt, Mail an <v>",
+            "Ordner <v>",
         ),
+        ("Mail an jane@example.com fehlt.", "Mail an <v> fehlt."),
         ("Ordner nicht gefunden.", "Ordner nicht gefunden."),
         ("Name „offen", "Name „<v>"),
     ];
@@ -85,7 +86,7 @@ fn a_reason_masks_quoted_values_paths_repositories_and_logins() {
 }
 
 #[test]
-fn an_argv_shape_keeps_plain_flags_and_masks_every_value() {
+fn an_argv_shape_keeps_only_traygents_own_flags_and_masks_every_value() {
     let argv: Vec<String> = [
         "--model",
         "sonnet",
@@ -105,13 +106,13 @@ fn an_argv_shape_keeps_plain_flags_and_masks_every_value() {
     .iter()
     .map(|arg| arg.to_string())
     .collect();
-    let shape = argv_shape(&argv);
+    let shape = argv_shape(&argv, 0);
     assert_eq!(
         shape,
-        "--model <v> --permission-mode <v> --add-dir <v> --api-key=<v> -c <v> --cloud <v> <v> <v> <v>"
+        "--model <v> --permission-mode <v> <v> <v> <v> -c <v> --cloud <v> <v> <v> <v>"
     );
-    assert_clean(&shape, &[PATH, TOKEN, PROMPT, "sonnet", "jane"]);
-    assert_eq!(argv_shape(&[]), "");
+    assert_clean(&shape, &[PATH, TOKEN, PROMPT, "sonnet", "jane", "add-dir"]);
+    assert_eq!(argv_shape(&[], 3), "");
 }
 
 #[test]
@@ -288,12 +289,16 @@ fn a_settings_save_names_the_changed_fields_without_their_values() {
 fn row_edits_and_listings_log_outcome_and_count_only() {
     assert_eq!(recent_edit("remove", Ok(())), "recent remove -> ok");
     let line = recent_edit("update", Err(r"Ordner C:\Users\jane.doe fehlt."));
-    assert_eq!(line, "recent update -> failed reason=Ordner <v> fehlt.");
+    assert_eq!(line, "recent update -> failed reason=Ordner <v>.");
     assert_eq!(
-        github_listing(Ok(12), MS),
+        github_listing(Ok(12), true, MS),
         "github repos -> ok count=12 42ms"
     );
-    let line = github_listing(Err("Das gh-Token gehört nicht zu janedoe."), MS);
+    assert_eq!(
+        github_listing(Ok(12), false, MS),
+        "github repos -> superseded 42ms"
+    );
+    let line = github_listing(Err("Das gh-Token gehört nicht zu janedoe."), true, MS);
     assert_eq!(
         line,
         "github repos -> failed 42ms reason=Das gh-Token gehört nicht zu <v>."
@@ -324,3 +329,5 @@ fn the_start_line_carries_the_windows_build_and_the_autostart_flag() {
         "traygent 0.9.0 started, log level=info os=unknown autostart=no"
     );
 }
+
+mod masking;

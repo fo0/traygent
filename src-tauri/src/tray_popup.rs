@@ -188,6 +188,7 @@ pub fn tray_event(app: &tauri::AppHandle, event: TrayIconEvent) {
     {
         // Explorer takes focus for the second click too. Keep the first click's
         // open state and restore focus instead of immediately dismissing it.
+        crate::desktop_log::popup(true, "double-click");
         if let Err(error) = show_at(app, clicked_anchor) {
             crate::desktop_log::popup_failed(&error);
         }

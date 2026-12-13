@@ -171,15 +171,15 @@ fn build(
     let config = (agent == AgentId::Opencode)
         .then(|| agents::opencode_config(&options))
         .flatten();
-    let argv = match &cloud {
-        Some(cloud) => cloud.args.clone(),
-        None => agents::args(agent, request.env, &options, request.session, extra),
+    // The user's extra arguments end a local or Docker argv; a cloud argv has none.
+    let (user, argv) = match &cloud {
+        Some(cloud) => (0, cloud.args.clone()),
+        None => (
+            extra.len(),
+            agents::args(agent, request.env, &options, request.session, extra),
+        ),
     };
-    let mut start = crate::app_log::lines::StartFacts {
-        clone: clone_root.is_some(),
-        shim: false,
-        flags: crate::app_log::lines::argv_shape(&argv),
-    };
+    let mut start = crate::app_log::lines::StartFacts::new(clone_root.is_some(), &argv, user);
     let wanted = request
         .profile
         .as_deref()

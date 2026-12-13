@@ -60,6 +60,16 @@ fn protected(recipe: &Recipe) -> [&'static str; 2] {
     [recipe.state_file, recipe.credentials]
 }
 
+/// Whether `name` is one of the recipe's own fixed names (a linked folder, a synced file,
+/// the state file, the sign-in, the sync marker) — the only names a sync problem may show in
+/// the log (#193); a name the user added to what the profiles share is never one.
+pub fn is_fixed_name(recipe: &Recipe, name: &str) -> bool {
+    handled(recipe)
+        .chain(protected(recipe))
+        .chain([super::marker::MARKER])
+        .any(|fixed| fixed == name)
+}
+
 /// What decides whether a name can be shared, as data: the panel checks its copy against
 /// `fixtures/profile-share-names.json`, which a test writes from this.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]

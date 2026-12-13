@@ -205,7 +205,8 @@ async fn sign_in(
 /// `profile_login` then rejects with „Anmeldung abgebrochen.“
 #[tauri::command]
 pub fn cancel_profile_login(agent: AgentId, profile: String) -> bool {
-    login::cancel(&(agent, profile))
+    let cancel = || Ok::<_, String>(login::cancel(&(agent, profile)));
+    crate::desktop_ipc::logged_sync("cancel_profile_login", cancel).unwrap_or(false)
 }
 
 /// The watch's thread; a watch that cannot start just does not run.

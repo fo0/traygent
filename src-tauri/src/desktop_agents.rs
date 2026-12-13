@@ -68,11 +68,15 @@ fn detection_thread(app: &AppHandle, mut images: PerAgent<String>) {
     }
 }
 
-/// Spawns the plan; a failed wt.exe start falls back to a console window.
-pub(crate) fn start(plan: &LaunchPlan, fallback: Option<&LaunchPlan>) -> Result<(), String> {
+/// Spawns the plan; a failed wt.exe start falls back to a console window. Returns the plan
+/// that ran.
+pub(crate) fn start<'a>(
+    plan: &'a LaunchPlan,
+    fallback: Option<&'a LaunchPlan>,
+) -> Result<&'a LaunchPlan, String> {
     match (spawn::spawn(plan), fallback) {
-        (Ok(()), _) => Ok(()),
-        (Err(_), Some(console)) => spawn::spawn(console),
+        (Ok(()), _) => Ok(plan),
+        (Err(_), Some(console)) => spawn::spawn(console).map(|()| console),
         (Err(error), None) => Err(error),
     }
 }
@@ -84,14 +88,19 @@ pub async fn save_settings(
 ) -> Result<traygent_core::Snapshot, String> {
     let handle = app.clone();
     let saved = async move {
-        let (plan, changed) = work(app.clone(), move |service| {
+        let (plan, changed, line) = work(app.clone(), move |service| {
             let saved = service.save_settings(settings)?;
             if saved.start_detection {
                 run_detection(&handle, service);
             }
-            Ok((service.profile_plan(), saved.profiles_changed))
+            Ok((
+                service.profile_plan(),
+                saved.profiles_changed,
+                saved.changed,
+            ))
         })
         .await?;
+        app_log::info(&line);
         // A changed profile list is synced at once; the statuses are read anew either way.
         // Without the service lock: the settings are saved, whatever the sync does.
         let outcome = crate::desktop_profiles::run_plan(plan, changed).await;
@@ -114,10 +123,16 @@ pub async fn launch_session(
     app: AppHandle,
     request: LaunchRequest,
 ) -> Result<LaunchOutcome, String> {
-    let shape = request.clone();
+    let mut shape = request.clone();
     let mut plan = None;
     let outcome = logged_own("launch_session", launch(app, request, &mut plan)).await;
     let result = outcome.as_ref().map(drop).map_err(String::as_str);
+    // Once built, the line describes the request that was launched (its `repo` filled from
+    // the folder's origin) and the terminal that ran (the console after a wt.exe fallback).
+    let plan = plan.map(|(launched, plan)| {
+        shape = launched;
+        plan
+    });
     app_log::info(&app_log::lines::session_start(
         &shape,
         plan.as_ref(),
@@ -154,11 +169,12 @@ async fn with_cloud_origin(
     })
 }
 
-/// The start itself; `built` receives the plan once it is built, for the log line.
+/// The start itself; `built` receives the prepared request and its plan once it is built,
+/// for the log line — after a fallback, with the console as its terminal.
 async fn launch(
     app: AppHandle,
     request: LaunchRequest,
-    built: &mut Option<LaunchPlan>,
+    built: &mut Option<(LaunchRequest, LaunchPlan)>,
 ) -> Result<LaunchOutcome, String> {
     let request = with_cloud_origin(&app, request).await?;
     let (prepared, plan) = work(app.clone(), move |service| {
@@ -170,7 +186,7 @@ async fn launch(
     .await?;
     let (agent, env) = (prepared.request.agent, prepared.request.env);
     app_log::debug(|| app_log::lines::session_argv(agent, env, &prepared.plan));
-    *built = Some(prepared.plan.clone());
+    *built = Some((prepared.request.clone(), prepared.plan.clone()));
     // Every profile of the agent is brought in line before its session starts — without
     // the service lock, so the panel stays responsive during a long first adoption.
     // A sync that broke down (its worker panicked) is a warning like any other sync
@@ -187,15 +203,20 @@ async fn launch(
             Some(Err(_)) => Some(service::SYNC_WARNING.to_string()),
             None => None,
         };
-        start(&prepared.plan, prepared.fallback.as_ref())?;
+        let ran = start(&prepared.plan, prepared.fallback.as_ref())?.terminal;
         let recent = service.record_launch(&prepared.request, chrono::Utc::now());
-        Ok(LaunchOutcome {
+        let outcome = LaunchOutcome {
             recent,
             snapshot: service.snapshot(),
             warning,
-        })
+        };
+        Ok((outcome, ran))
     })
     .await?;
+    let (outcome, ran) = outcome;
+    if let Some((_, plan)) = built.as_mut() {
+        plan.terminal = ran;
+    }
     // The new terminal should get the focus, not the popup.
     crate::desktop_log::popup(false, "session-start");
     if let Err(error) = crate::tray_popup::hide(&app) {
@@ -297,7 +318,7 @@ pub async fn pick_folder(
 pub async fn install_agent(app: AppHandle, agent: AgentId) -> Result<(), String> {
     let installing = work(app, move |service| {
         let (plan, fallback) = service.prepare_install(agent, &Host::current(), &RealFs)?;
-        start(&plan, fallback.as_ref())
+        start(&plan, fallback.as_ref()).map(drop)
     });
     logged("install_agent", installing).await
 }

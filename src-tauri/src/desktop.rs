@@ -56,14 +56,17 @@ async fn refresh_detection(app: tauri::AppHandle) -> Result<Snapshot, String> {
 
 #[tauri::command]
 fn hide_panel(app: tauri::AppHandle) -> Result<(), String> {
-    crate::desktop_ipc::logged_sync("hide_panel", || crate::tray_popup::hide(&app))
+    crate::desktop_ipc::logged_sync("hide_panel", || {
+        crate::desktop_log::popup(false, "panel");
+        crate::tray_popup::hide(&app)
+    })
 }
 
 /// A failed setup or build: under `windows_subsystem` a panic shows nothing, so the reason
 /// goes to the local log (#109) — when setup got that far — and stderr, then the app exits.
 fn startup_failed(error: &tauri::Error) -> ! {
     eprintln!("Traygent konnte nicht gestartet werden: {error}");
-    app_log::info(&format!("startup failed: {error}"));
+    app_log::info(&format!("startup failed: reason={error}"));
     std::process::exit(1);
 }
 
@@ -147,6 +150,7 @@ pub fn run() {
                 .build(app)?;
             // Keep visible:false throughout a login launch; there is no show/hide flash.
             if show_panel {
+                crate::desktop_log::popup(true, "startup");
                 crate::tray_popup::show(app.handle()).map_err(std::io::Error::other)?;
             }
             Ok(())

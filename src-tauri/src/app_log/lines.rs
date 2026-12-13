@@ -15,8 +15,6 @@ use std::time::Duration;
 
 /// What a masked value reads as.
 const VALUE: &str = "<v>";
-/// The longest flag name an argv shape keeps.
-const MAX_FLAG_CHARS: usize = 40;
 /// The longest version or build token kept.
 const MAX_TOKEN_CHARS: usize = 32;
 
@@ -28,69 +26,133 @@ pub struct StartFacts {
     pub clone: bool,
     /// The local CLI is an npm `.cmd` shim.
     pub shim: bool,
-    /// The agent's argv as [`argv_shape`]: flags only.
+    /// The agent's argv as [`argv_shape`]: Traygent's own flags only.
     pub flags: String,
 }
 
-/// A German error as `reason=` text: a quoted value („…“), every word that holds a path, an
-/// `owner/name`, a URL or an e-mail, and the word after „gehört nicht zu“ (a login or a
-/// repository) become `<v>`.
+/// A German error as `reason=` text. Masked as `<v>`, over-masking rather than leaking:
+/// - a quoted value: from the first „ to the last “ of the text (to its end without one), so
+///   a “ inside the value cannot end the mask early;
+/// - from the first word that holds `\` or `/` (a path with spaces, a UNC path, an
+///   `owner/name`, a URL) to the end of the text, only its closing punctuation kept;
+/// - every word that holds an `@` (an e-mail) and the word after „gehört nicht zu“ (a login).
 pub fn reason(error: &str) -> String {
-    let mut unquoted = String::with_capacity(error.len());
-    let mut rest = error;
-    while let Some(open) = rest.find('„') {
-        unquoted.push_str(&rest[..open + '„'.len_utf8()]);
-        unquoted.push_str(VALUE);
-        rest = &rest[open + '„'.len_utf8()..];
-        match rest.find('“') {
-            Some(close) => rest = &rest[close..],
-            None => rest = "",
-        }
-    }
-    unquoted.push_str(rest);
+    let unquoted = match error.split_once('„') {
+        Some((head, rest)) => match rest.rfind('“') {
+            Some(close) => format!("{head}„{VALUE}{}", &rest[close..]),
+            None => format!("{head}„{VALUE}"),
+        },
+        None => error.to_string(),
+    };
     let mut words: Vec<String> = Vec::new();
-    for word in unquoted.split_whitespace() {
-        let owner = words.len() >= 3
-            && words[words.len() - 3..]
+    let all: Vec<&str> = unquoted.split_whitespace().collect();
+    for (at, word) in all.iter().enumerate() {
+        if word.contains(['\\', '/']) {
+            words.push(masked(all[all.len() - 1]));
+            break;
+        }
+        let owner = at >= 3
+            && all[at - 3..at]
                 .iter()
                 .map(|word| word.to_lowercase())
                 .eq(["gehört", "nicht", "zu"]);
-        let masked = owner || word.contains(['\\', '/', '@']);
-        words.push(if masked {
-            let end = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
-            format!("{VALUE}{}", &word[end.len()..])
-        } else {
-            word.to_string()
+        words.push(match owner || word.contains('@') {
+            true => masked(word),
+            false => word.to_string(),
         });
     }
     words.join(" ")
 }
 
-/// The argv of a start as flags only: an element that is a plain flag (`-x`, `--name`, cut
-/// at `=`) stays, every other one — a value, a subcommand, a prompt — becomes `<v>`.
-pub fn argv_shape(argv: &[String]) -> String {
-    let shape: Vec<String> = argv.iter().map(|arg| flag(arg)).collect();
-    shape.join(" ")
+/// `<v>` plus the closing punctuation of `word`.
+fn masked(word: &str) -> String {
+    let end = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
+    format!("{VALUE}{}", &word[end.len()..])
 }
 
-fn flag(arg: &str) -> String {
-    let (name, valued) = match arg.split_once('=') {
-        Some((name, _)) => (name, true),
-        None => (arg, false),
-    };
-    let body = name.trim_start_matches('-');
-    let dashes = name.len() - body.len();
-    let plain = (1..=2).contains(&dashes)
-        && body.len() <= MAX_FLAG_CHARS
-        && body.starts_with(|c: char| c.is_ascii_alphabetic())
-        && body
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    match (plain, valued) {
-        (false, _) => VALUE.into(),
-        (true, true) => format!("{name}={VALUE}"),
-        (true, false) => name.into(),
+/// The masked `reason=` of a written line: everything after the line's first `reason=`
+/// passes [`reason`], so a call site that pastes a raw error still logs no value. The log's
+/// write point applies it to every line ([`super::Logger`]).
+pub fn mask_reason(line: &str) -> std::borrow::Cow<'_, str> {
+    const MARK: &str = "reason=";
+    match line.find(MARK) {
+        Some(at) => {
+            let (head, tail) = line.split_at(at + MARK.len());
+            format!("{head}{}", reason(tail)).into()
+        }
+        None => line.into(),
     }
+}
+
+/// The problems of a profile sync (`<name>: <problem> · …`) for the log: a name stays only
+/// when `fixed` knows it (the recipe's own files), a name the user added to what the
+/// profiles share becomes `<v>`; each problem passes [`reason`].
+pub fn sync_problems(problems: &str, fixed: impl Fn(&str) -> bool) -> String {
+    let entries: Vec<String> = problems
+        .split(" · ")
+        .map(|entry| match entry.split_once(": ") {
+            Some((name, what)) if fixed(name) => format!("{name}: {}", reason(what)),
+            Some((_, what)) => format!("{VALUE}: {}", reason(what)),
+            None => reason(entry),
+        })
+        .collect();
+    entries.join(" · ")
+}
+
+/// The flags Traygent itself puts into an agent's argv (`launch/agents.rs`,
+/// `launch/cloud.rs`; the Docker builder wraps that argv unchanged). Pinned by
+/// `launch/tests/log_shape.rs` against every argv the builders emit.
+pub const OWN_FLAGS: [&str; 20] = [
+    "--permission-mode",
+    "--allow-dangerously-skip-permissions",
+    "--dangerously-skip-permissions",
+    "--model",
+    "--effort",
+    "--continue",
+    "--resume",
+    "--standalone",
+    "--auto",
+    "--last",
+    "--sandbox",
+    "--ask-for-approval",
+    "--approve-for-me",
+    "-c",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-m",
+    "--mode",
+    "--cloud",
+    "--env",
+    "--remote-agent",
+];
+
+impl StartFacts {
+    /// The facts of an agent start whose argv ends in `user` elements of the user's extra
+    /// arguments.
+    pub fn new(clone: bool, argv: &[String], user: usize) -> Self {
+        Self {
+            clone,
+            shim: false,
+            flags: argv_shape(argv, user),
+        }
+    }
+}
+
+/// The argv of a start as Traygent's own flags only: the last `user` elements (the user's
+/// extra arguments) are `<v>` whatever they look like; of the rest an exact [`OWN_FLAGS`]
+/// entry stays and every other element — a value, a subcommand, a prompt — is `<v>`.
+pub fn argv_shape(argv: &[String], user: usize) -> String {
+    let own = argv.len().saturating_sub(user);
+    let shape: Vec<&str> = argv
+        .iter()
+        .enumerate()
+        .map(
+            |(at, arg)| match at < own && OWN_FLAGS.contains(&arg.as_str()) {
+                true => arg.as_str(),
+                false => VALUE,
+            },
+        )
+        .collect();
+    shape.join(" ")
 }
 
 /// The debug line of every IPC command and, at `info`, its failure with the German reason.
@@ -267,10 +329,13 @@ pub fn recent_edit(action: &str, outcome: Result<(), &str>) -> String {
     }
 }
 
-/// One read of the GitHub repository list: the count or the reason, never a name or login.
-pub fn github_listing(outcome: Result<usize, &str>, took: Duration) -> String {
+/// One read of the GitHub repository list: the count or the reason, never a name or login;
+/// `superseded` when the account changed meanwhile and the listing was dropped (`current`
+/// false).
+pub fn github_listing(outcome: Result<usize, &str>, current: bool, took: Duration) -> String {
     let ms = took.as_millis();
     match outcome {
+        _ if !current => format!("github repos -> superseded {ms}ms"),
         Ok(count) => format!("github repos -> ok count={count} {ms}ms"),
         Err(error) => format!("github repos -> failed {ms}ms reason={}", reason(error)),
     }

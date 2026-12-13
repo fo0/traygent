@@ -61,6 +61,8 @@ pub struct Saved {
     pub start_detection: bool,
     /// The profile lists changed: the caller syncs the profiles.
     pub profiles_changed: bool,
+    /// The `settings saved` line; the caller writes it once the service lock is released.
+    pub changed: String,
 }
 
 /// How a detection run ends.
@@ -220,7 +222,6 @@ impl Service {
         };
         self.persist(&next)?;
         let changed = crate::app_log::lines::settings_saved(&self.state.settings, &next.settings);
-        crate::app_log::info(&changed);
         let level = next.settings.log_level;
         if level != self.state.settings.log_level {
             crate::app_log::set_level(level);
@@ -237,6 +238,7 @@ impl Service {
             snapshot: self.snapshot(),
             start_detection,
             profiles_changed,
+            changed,
         })
     }
 
