@@ -33,7 +33,8 @@ pub(super) fn read(
     let login = quota::login(AgentId::Codex, &path)?;
     let client = quota::client()?;
     // Surfaces a sign-in whose account id is no header value before anything is sent.
-    quota::authorize(client.get(ENDPOINT), &login).map(drop)?;
+    // The token needs no such check: `quota::login` admits only 1–8 KiB of printable ASCII.
+    quota::check_account(&login)?;
     let mut backend = Https { client, login };
     pages::collect(&mut backend, &|| started.elapsed(), trace).map_err(Failure::reason)
 }

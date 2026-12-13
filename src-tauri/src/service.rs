@@ -274,6 +274,11 @@ impl Service {
             .as_ref()
             .map(crate::repo::validate)
             .transpose()?;
+        // A cloud row's prompt and environment id are checked like a start's.
+        if recent.env == EnvId::Cloud {
+            let inputs = launch::cloud::normalized(recent.agent, recent.cloud.as_ref());
+            launch::cloud::validate(recent.agent, &inputs)?;
+        }
         let mut list = self.state.recents.clone();
         let profile = recents::stored_profile(recent.agent, recent.env, recent.profile.as_deref());
         let docker_socket = recents::stored_socket(recent.env, recent.docker_socket);

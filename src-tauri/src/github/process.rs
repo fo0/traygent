@@ -45,8 +45,9 @@ impl Runner for ProcessRunner {
 }
 
 /// The variables a child keeps: the user's profile and config dirs, temp, proxy and CA
-/// trust. No GH_TOKEN/GITHUB_TOKEN, GH_HOST, GH_DEBUG, GIT_* or askpass settings.
-const KEPT: [&str; 16] = [
+/// trust. No GH_TOKEN/GITHUB_TOKEN, GH_HOST, GH_DEBUG, GIT_* or askpass settings. The one
+/// list for gh and for the `origin` read of `repo/origin.rs`.
+pub(crate) const KEPT: [&str; 16] = [
     "HOME",
     "USERPROFILE",
     "APPDATA",

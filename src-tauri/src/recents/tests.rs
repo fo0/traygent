@@ -401,3 +401,35 @@ fn stored_cloud_inputs_follow_the_agent() {
     assert_eq!((second.cloud, second.starts), (row.cloud, 2));
     assert_eq!(list.len(), 1);
 }
+
+/// A tampered `state.json` carries neither an over-long prompt nor a malformed environment
+/// id into a snapshot.
+#[test]
+fn stored_cloud_drops_an_over_long_prompt_and_a_malformed_environment_id() {
+    let stored = |prompt: &str, environment: &str| {
+        let inputs = crate::models::CloudStart {
+            prompt: prompt.into(),
+            environment: Some(environment.into()),
+        };
+        stored_cloud(AgentId::Codex, EnvId::Cloud, Some(&inputs)).unwrap()
+    };
+    let longest = "ä".repeat(2000);
+    assert_eq!(stored(&longest, "env-1").prompt, longest);
+    assert_eq!(stored(&"ä".repeat(2001), "env-1").prompt, "");
+    assert_eq!(stored("x", "env-1").environment.as_deref(), Some("env-1"));
+    for id in ["-x", "a b", "a;b", "ä", &"a".repeat(65)] {
+        assert_eq!(stored("x", id).environment, None, "{id}");
+        assert_eq!(stored("x", id).prompt, "x");
+    }
+    let mut row = upsert(
+        &mut Vec::new(),
+        &request("C:\\a", AgentId::Codex, EnvId::Cloud),
+        at(1),
+    );
+    row.cloud = Some(crate::models::CloudStart {
+        prompt: "x".repeat(2001),
+        environment: Some("-x".into()),
+    });
+    let loaded = tidy(vec![row]).remove(0).cloud.unwrap();
+    assert_eq!((loaded.prompt.as_str(), loaded.environment), ("", None));
+}

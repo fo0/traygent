@@ -277,6 +277,17 @@ pub(crate) fn authorize(
     Ok(request)
 }
 
+/// The account-id half of [`authorize`] alone: whether a sign-in's account id is a header
+/// value, without building the bearer header (no extra copy of the token).
+pub(crate) fn check_account(login: &Login) -> Result<(), &'static str> {
+    match &login.account_id {
+        Some(id) => HeaderValue::from_str(id.trim())
+            .map(drop)
+            .map_err(|_| UNREADABLE),
+        None => Ok(()),
+    }
+}
+
 fn codex_file_login(sections: &BTreeMap<String, &RawValue>) -> bool {
     // Current Codex records the active mode. Older files select API/other credentials
     // first when present, even if an old tokens section survived.

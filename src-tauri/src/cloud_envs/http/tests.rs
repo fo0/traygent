@@ -112,12 +112,19 @@ fn a_sign_in_without_an_account_id_sends_none_and_an_unusable_one_is_refused() {
     )
     .unwrap();
     assert!(!req.headers().contains_key("chatgpt-account-id"));
-    // An account id that is no header value: refused by the shared `authorize`, which
-    // `read` runs once before the first request.
+    // An account id that is no header value: refused by `check_account`, which `read` runs
+    // once before the first request without building the bearer header, as by the shared
+    // `authorize`.
     let broken = login(&dir, Some("line\nbreak")).unwrap();
+    assert_eq!(quota::check_account(&broken), Err(UNREADABLE_SIGN_IN));
     assert_eq!(
         quota::authorize(client.get(ENDPOINT), &broken).err(),
         Some(UNREADABLE_SIGN_IN)
+    );
+    assert_eq!(quota::check_account(&no_account), Ok(()));
+    assert_eq!(
+        quota::check_account(&login(&dir, Some(ACCOUNT)).unwrap()),
+        Ok(())
     );
     assert!(request(&client, &broken, Scope::User, None, Duration::from_secs(1)).is_err());
 }

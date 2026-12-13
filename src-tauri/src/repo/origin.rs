@@ -7,6 +7,7 @@
 //! cleared environment ([`GitRunner`]). Only the validated `{ owner, name }` leaves this
 //! module: the raw `origin` string is never stored, logged or put into an error.
 use crate::detect::{RunError, RunOutput, Runner};
+use crate::github::process::KEPT;
 use crate::launch::cloud::{NEEDS_GITHUB_REPO, NEEDS_LOCAL_FOLDER};
 use crate::launch::{is_network_path, is_windows_absolute, GIT_MISSING};
 use crate::models::RepoRef;
@@ -53,56 +54,58 @@ pub fn read(runner: &dyn Runner, git: &str, folder: &str) -> Result<RepoRef, Str
 /// An `origin` value as Git prints it (one line). Only the URL forms count —
 /// `https://github.com/<owner>/<name>[.git]`, `git@github.com:<owner>/<name>[.git]` and
 /// `ssh://git@github.com/<owner>/<name>[.git]` — never the `owner/name` slug or search form
-/// of the folder field, so a relative-path remote is not taken for a GitHub repository. A
-/// userinfo part (`user[:secret]@`) is dropped before the host is compared.
+/// of the folder field, so a relative-path remote is not taken for a GitHub repository. An
+/// HTTPS userinfo part (`user[:secret]@`) is dropped before the host is compared; the SSH
+/// forms take exactly the user `git`. A line with whitespace, a control character, `#`,
+/// `?` or `\` is refused outright, so no fragment, query or backslash can hide a host.
 pub fn classify(origin: &str) -> Option<RepoRef> {
     let line = origin
         .strip_suffix('\n')
         .map_or(origin, |line| line.strip_suffix('\r').unwrap_or(line));
-    if line.is_empty() || line.contains(|c: char| c.is_whitespace() || c.is_control()) {
+    let refused = |c: char| c.is_whitespace() || c.is_control() || matches!(c, '#' | '?' | '\\');
+    if line.is_empty() || line.contains(refused) {
         return None;
     }
-    let url =
-        super::strip_prefix_ci(line, "https://").or_else(|| super::strip_prefix_ci(line, "ssh://"));
-    let (authority, path) = match url {
-        Some(rest) => rest.split_once('/')?,
-        // The scp-like form `[user@]host:path`.
-        None if !line.contains("://") => line.split_once(':')?,
-        None => return None,
+    let path = if let Some(rest) = super::strip_prefix_ci(line, "https://") {
+        let (authority, path) = rest.split_once('/')?;
+        let host = authority.rsplit('@').next()?;
+        host.eq_ignore_ascii_case(HOST).then_some(path)?
+    } else {
+        let (authority, path) = match super::strip_prefix_ci(line, "ssh://") {
+            Some(rest) => rest.split_once('/')?,
+            // The scp-like form `git@host:path`.
+            None if !line.contains("://") => line.split_once(':')?,
+            None => return None,
+        };
+        let host = authority.strip_prefix("git@")?;
+        host.eq_ignore_ascii_case(HOST).then_some(path)?
     };
-    let host = authority.rsplit('@').next()?;
-    if !host.eq_ignore_ascii_case(HOST) {
-        return None;
-    }
     let (owner, name) = path.split_once('/')?;
     super::repo(owner, name)
 }
 
-/// The variables the child keeps — the kept list of `github/process.rs`: the user's profile
-/// and config dirs, temp, proxy and CA trust. No `GIT_*`, no token and no askpass variable.
-const KEPT: [&str; 16] = [
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "SystemRoot",
-    "WINDIR",
-    "TEMP",
-    "TMP",
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "NO_PROXY",
-    "http_proxy",
-    "https_proxy",
-    "no_proxy",
-    "SSL_CERT_FILE",
-    "SSL_CERT_DIR",
-];
+/// Where Git's repository search stops: the parent of the folder that follows a leading
+/// `-C`, none for a folder without a parent (a drive root).
+fn ceiling<'a>(args: &[&'a str]) -> Option<&'a str> {
+    let ["-C", folder, ..] = args else {
+        return None;
+    };
+    let trimmed = folder.trim_end_matches(['\\', '/']);
+    let index = trimmed.rfind(['\\', '/'])?;
+    let parent = &trimmed[..index];
+    // `C:\Code` and `/srv` have the root as parent, which keeps its separator.
+    if parent.is_empty() || parent.ends_with(':') {
+        Some(&trimmed[..=index])
+    } else {
+        Some(parent)
+    }
+}
 
-/// Runs the config read: Git by absolute path, the environment cleared to [`KEPT`] plus
-/// `GIT_TERMINAL_PROMPT=0`, stdin closed, stderr dropped, no console window, never started
-/// in the folder it reads, ended after `timeout`, and failed when stdout exceeds
-/// [`MAX_OUTPUT`].
+/// Runs the config read: Git by absolute path, the environment cleared to [`KEPT`] (shared
+/// with `github/process.rs`: no `GIT_*`, no token, no askpass variable) plus
+/// `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of the folder>`, stdin
+/// closed, stderr dropped, no console window, never started in the folder it reads, ended
+/// after `timeout`, and failed when stdout exceeds [`MAX_OUTPUT`].
 pub struct GitRunner {
     pub timeout: Duration,
 }
@@ -131,6 +134,9 @@ impl Runner for GitRunner {
             }
         }
         command.env("GIT_TERMINAL_PROMPT", "0");
+        if let Some(parent) = ceiling(args) {
+            command.env("GIT_CEILING_DIRECTORIES", parent);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;

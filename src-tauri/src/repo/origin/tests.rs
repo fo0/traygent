@@ -62,8 +62,30 @@ fn only_the_three_github_url_forms_classify() {
             demo.clone(),
         ),
         ("https://github.com@example.org/fo0/traygent.git", None),
-        ("https://max@example.org@github.com/fo0/traygent", demo),
+        (
+            "https://max@example.org@github.com/fo0/traygent",
+            demo.clone(),
+        ),
         ("git@github.com@example.org:fo0/traygent.git", None),
+        // The SSH forms take exactly the user `git`.
+        ("SSH://git@GitHub.com/fo0/traygent", demo),
+        ("github.com:fo0/traygent", None),
+        ("anyuser@github.com:fo0/traygent", None),
+        ("Git@github.com:fo0/traygent", None),
+        ("ssh://github.com/fo0/traygent", None),
+        ("ssh://anyuser@github.com/fo0/traygent", None),
+        ("max@example.org@github.com:fo0/traygent", None),
+        ("git@git@github.com:fo0/traygent", None),
+        ("ssh://max@example.org@github.com/fo0/traygent", None),
+        // A fragment, query or backslash cannot hide another host in front.
+        ("https://evil.tld#@github.com/fo0/traygent", None),
+        ("https://evil.tld?@github.com/fo0/traygent", None),
+        ("https://evil.tld\\@github.com/fo0/traygent", None),
+        ("git@github.com:fo0/traygent#x", None),
+        // Whitespace or a control character anywhere.
+        ("https://github.com/fo0/tray\tgent", None),
+        ("https://evil.tld @github.com/fo0/traygent", None),
+        ("git@github.com:fo0/traygent\u{7f}", None),
         // The folder field's slug and search forms are no origin.
         ("fo0/traygent", None),
         ("fo0/traygent.git", None),
@@ -113,8 +135,23 @@ fn only_the_three_github_url_forms_classify() {
     for (origin, expected) in cases {
         assert_eq!(classify(origin), expected, "{origin:?}");
     }
-    // The userinfo-free scp form names the same repository.
-    assert_eq!(classify("github.com:fo0/traygent"), repo("fo0", "traygent"));
+}
+
+#[test]
+fn the_search_stops_above_the_folders_parent() {
+    let args = |folder| ["-C", folder, "config"];
+    assert_eq!(ceiling(&args(r"C:\Code\demo")), Some(r"C:\Code"));
+    assert_eq!(ceiling(&args(r"C:\Code\demo\")), Some(r"C:\Code"));
+    assert_eq!(ceiling(&args(r"C:\Code")), Some(r"C:\"));
+    assert_eq!(ceiling(&args("/srv/demo")), Some("/srv"));
+    assert_eq!(ceiling(&args("/srv")), Some("/"));
+    // A drive root has no parent: no ceiling.
+    assert_eq!(ceiling(&args(r"C:\")), None);
+    assert_eq!(ceiling(&args("C:")), None);
+    assert_eq!(ceiling(&args("/")), None);
+    // Only a leading `-C` names the folder.
+    assert_eq!(ceiling(&["config", "-C", r"C:\Code\demo"]), None);
+    assert_eq!(ceiling(&["-C"]), None);
 }
 
 #[test]
@@ -193,12 +230,30 @@ mod process {
         std::env::set_var("GIT_ASKPASS", "/synthetic/inherited");
         std::env::set_var("TRAYGENT_SYNTHETIC", "inherited");
         let script = "test -z \"$GIT_DIR$GIT_CONFIG_GLOBAL$GIT_ASKPASS$TRAYGENT_SYNTHETIC\" \
+                      && test -z \"${GIT_CEILING_DIRECTORIES+set}\" \
                       && test \"$GIT_TERMINAL_PROMPT\" = 0 && test \"$PWD\" = / \
                       && ! read -r line && printf fixture-output && printf diagnostic >&2";
         let output = sh(script, TIMEOUT).unwrap();
         assert!(output.success);
         assert_eq!(output.stdout, "fixture-output");
         assert!(!sh("exit 3", TIMEOUT).unwrap().success);
+    }
+
+    /// GNU `env -C <dir>` stands in for `git -C <folder>`: the runner sets the ceiling from
+    /// the arguments of every run it makes.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_child_gets_the_folders_parent_as_ceiling() {
+        let ceiling = |folder: &str| {
+            let script = "printf %s \"${GIT_CEILING_DIRECTORIES-unset}\"";
+            GitRunner::default()
+                .run("/usr/bin/env", &["-C", folder, "/bin/sh", "-c", script])
+                .unwrap()
+                .stdout
+        };
+        assert_eq!(ceiling("/usr/bin"), "/usr");
+        assert_eq!(ceiling("/usr"), "/");
+        assert_eq!(ceiling("/"), "unset");
     }
 
     #[test]

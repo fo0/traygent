@@ -33,9 +33,9 @@ pub struct Prepared {
 }
 
 /// Where a start runs: the folder, and the clone root when the folder must be cloned first.
-struct Target {
-    folder: String,
-    clone_root: Option<String>,
+pub(super) struct Target {
+    pub(super) folder: String,
+    pub(super) clone_root: Option<String>,
 }
 
 impl Service {
@@ -118,8 +118,9 @@ impl Service {
 
     /// The given folder while it exists, so a recent's clone stays in use after the clone
     /// root changed (#40); else `<clone root>\<owner>\<name>`, reused when it is a folder,
-    /// else cloned into.
-    fn repo_target(
+    /// else cloned into. A cloud start checks the folder's `origin` against `repo` whenever
+    /// this folder exists ([`Service::cloud_origin_read`]).
+    pub(super) fn repo_target(
         &self,
         repo: &crate::models::RepoRef,
         folder: &str,

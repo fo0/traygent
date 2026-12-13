@@ -20,6 +20,12 @@ const PROMPT_QUOTES: &str = "Der Prompt darf keine doppelten Anführungszeichen 
 const PROMPT_LEADING_DASH: &str = "Der Prompt darf nicht mit „-“ beginnen.";
 const PROMPT_TRAILING_BACKSLASH: &str = "Der Prompt darf nicht mit „\\“ enden.";
 pub const INVALID_ENVIRONMENT: &str = "Die ID des Cloud-Environments ist ungültig.";
+/// Line and paragraph separator: no control characters (`Zl`, `Zp`), yet line breaks to
+/// PowerShell, so they fall under the control-character rule.
+pub const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
+/// `-` and the hyphen, non-breaking hyphen and minus sign a best-fit code page or a CLI's
+/// own parsing may read as one: none may start a prompt.
+pub const LEADING_DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2212}'];
 
 /// Whether the agent's cloud start takes a prompt: required for Claude Code, optional for
 /// Codex, none for Antigravity (`agy --remote-agent` is not known to take one).
@@ -58,14 +64,18 @@ pub fn request_inputs(request: &LaunchRequest) -> Option<CloudStart> {
 }
 
 /// A prompt, already trimmed; `''` is none and passes. It becomes one single-quoted argv
-/// literal: no `"` (ADR-0003) and none of the typographic double quotes, nothing that reads
-/// as a flag, and no trailing `\`, which PowerShell 5.1 does not double before the closing
-/// quote of a native argument.
+/// literal: no control character or [`LINE_BREAKS`], no `"` (ADR-0003) and none of the other
+/// [`settings::DOUBLE_QUOTES`], nothing that reads as a flag ([`LEADING_DASHES`]), and no
+/// trailing `\`, which PowerShell 5.1 does not double before the closing quote of a native
+/// argument.
 pub fn validate_prompt(prompt: &str) -> Result<(), String> {
     if prompt.chars().count() > MAX_PROMPT_CHARS {
         return Err(PROMPT_TOO_LONG.into());
     }
-    if prompt.chars().any(char::is_control) {
+    if prompt
+        .chars()
+        .any(|c| c.is_control() || LINE_BREAKS.contains(&c))
+    {
         return Err(PROMPT_CONTROL.into());
     }
     if prompt.chars().any(settings::profiles::is_format) {
@@ -74,7 +84,7 @@ pub fn validate_prompt(prompt: &str) -> Result<(), String> {
     if prompt.contains(settings::DOUBLE_QUOTES) {
         return Err(PROMPT_QUOTES.into());
     }
-    if prompt.starts_with('-') {
+    if prompt.starts_with(LEADING_DASHES) {
         return Err(PROMPT_LEADING_DASH.into());
     }
     if prompt.ends_with('\\') {

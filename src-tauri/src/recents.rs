@@ -121,12 +121,20 @@ pub fn stored_socket(env: EnvId, socket: bool) -> bool {
 
 /// The cloud inputs as a recent keeps them: Cloud only, none for any other environment, and
 /// only what the agent takes ([`crate::launch::cloud::normalized`]) — no environment unless
-/// the agent is Codex, no prompt for Antigravity. The launch plan validates prompt and
-/// environment id on every start.
+/// the agent is Codex, no prompt for Antigravity. A prompt over the length limit becomes
+/// empty and an environment id of the wrong format is dropped, so a tampered `state.json`
+/// never carries either into a snapshot. The launch plan validates prompt and environment id
+/// on every start.
 pub fn stored_cloud(agent: AgentId, env: EnvId, cloud: Option<&CloudStart>) -> Option<CloudStart> {
-    cloud
-        .filter(|_| env == EnvId::Cloud)
-        .map(|cloud| crate::launch::cloud::normalized(agent, Some(cloud)))
+    use crate::launch::cloud::{normalized, MAX_PROMPT_CHARS};
+    let mut cloud = normalized(agent, Some(cloud.filter(|_| env == EnvId::Cloud)?));
+    if cloud.prompt.chars().count() > MAX_PROMPT_CHARS {
+        cloud.prompt.clear();
+    }
+    cloud.environment = cloud
+        .environment
+        .filter(|id| crate::settings::codex_cloud::is_valid_id(id));
+    Some(cloud)
 }
 
 /// The profile as a recent keeps it: an id of an extra profile of a supported agent; the

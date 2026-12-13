@@ -128,9 +128,11 @@ pub async fn launch_session(
     outcome
 }
 
-/// A cloud start in a plain folder first reads the folder's `origin` (ADR-0018): the
-/// validated repository becomes the request's `repo`, which the launch then requires. The
-/// Git call runs on a blocking worker without the service lock.
+/// A cloud start in an existing folder first reads the folder's `origin` (ADR-0018): the
+/// validated repository becomes the request's `repo`, which the launch then requires; a
+/// request that already names one (▶ of a stored row, the repository form) must name the
+/// folder's own, else it is refused. A folder still to be cloned is not read. The Git call
+/// runs on a blocking worker without the service lock.
 async fn with_cloud_origin(
     app: &AppHandle,
     request: LaunchRequest,

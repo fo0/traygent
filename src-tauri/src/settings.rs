@@ -31,10 +31,13 @@ const QUOTES: [char; 10] = [
     '"', '\'', '`', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}', '\u{201C}', '\u{201D}',
     '\u{201E}',
 ];
-/// The double quotes among [`QUOTES`]: the one character no native argv element may hold
-/// (ADR-0003) and the typographic ones a non-1252 ANSI code page may map to it. A cloud
-/// prompt refuses exactly these; single quotes are doubled inside its literal.
-pub(crate) const DOUBLE_QUOTES: [char; 4] = ['"', '\u{201C}', '\u{201D}', '\u{201E}'];
+/// The double quotes a cloud prompt refuses (its only user): the one character no native
+/// argv element may hold (ADR-0003), the typographic ones among [`QUOTES`] and the fullwidth
+/// quote, double prime modifier and combining double vertical line a best-fit ANSI code page
+/// may map to it. Single quotes are doubled inside the prompt's literal.
+pub(crate) const DOUBLE_QUOTES: [char; 7] = [
+    '"', '\u{201C}', '\u{201D}', '\u{201E}', '\u{FF02}', '\u{02BA}', '\u{030E}',
+];
 
 impl Default for DockerSettings {
     fn default() -> Self {

@@ -1,4 +1,4 @@
-//! Cloud through the service (docs/adr/0018): the `origin` read a cloud start in a plain
+//! Cloud through the service (docs/adr/0018): the `origin` read a cloud start in an existing
 //! folder needs before it is prepared, and what „Bearbeiten …“ may change on a cloud row.
 use super::Service;
 use crate::detect::{host, Fs, Host, Runner};
@@ -9,29 +9,44 @@ use crate::{catalog, repo};
 pub const TO_CLOUD: &str = "Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.";
 pub const FROM_CLOUD: &str = "Ein Cloud-Workspace kann die Umgebung nicht wechseln.";
 
-/// The one Git call a cloud start in a plain folder makes before it is prepared; the caller
-/// runs it off the UI thread and without the service lock.
+/// The one Git call a cloud start in an existing folder makes before it is prepared; the
+/// caller runs it off the UI thread and without the service lock.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OriginRead {
     /// git.exe by absolute path, as a clone resolves it.
     pub git: String,
     /// The normalized folder, an existing local one.
     pub folder: String,
+    /// The repository the request names (a ▶ of a stored row, the repository form): the
+    /// folder's `origin` must be this one.
+    pub expected: Option<RepoRef>,
 }
 
 impl OriginRead {
     /// The repository the folder is a clone of ([`repo::origin::read`]); production passes
-    /// [`repo::origin::GitRunner`].
+    /// [`repo::origin::GitRunner`]. With an `expected` repository the read must name it —
+    /// owner and name compared ASCII case-insensitively, as GitHub does — and `expected` is
+    /// returned; another repository is „no GitHub repository“.
     pub fn run(&self, runner: &dyn Runner) -> Result<RepoRef, String> {
-        repo::origin::read(runner, &self.git, &self.folder)
+        let read = repo::origin::read(runner, &self.git, &self.folder)?;
+        match &self.expected {
+            None => Ok(read),
+            Some(expected) if same_repo(expected, &read) => Ok(expected.clone()),
+            Some(_) => Err(launch::cloud::NEEDS_GITHUB_REPO.into()),
+        }
     }
 }
 
+fn same_repo(a: &RepoRef, b: &RepoRef) -> bool {
+    a.owner.eq_ignore_ascii_case(&b.owner) && a.name.eq_ignore_ascii_case(&b.name)
+}
+
 impl Service {
-    /// What a cloud start must read first: `None` for any other start — another environment,
-    /// the repository form, or a pair the launch refuses anyway — else the Git call whose
-    /// result becomes the request's `repo`. Everything that needs no Git is refused here,
-    /// before Git runs: a network path, a missing folder, broken cloud inputs, no Git.
+    /// What a cloud start must read first: `None` for any other start — another environment
+    /// or a pair the launch refuses anyway — and for a repository start whose folder does not
+    /// exist yet (the session's clone creates it); else the Git call whose result becomes the
+    /// request's `repo` or must equal it. Everything that needs no Git is refused here, before
+    /// Git runs: a network path, a missing folder, broken cloud inputs, no Git.
     pub fn cloud_origin_read(
         &self,
         request: &LaunchRequest,
@@ -41,20 +56,47 @@ impl Service {
         let supported = catalog::entry(request.agent)
             .environments
             .contains(&EnvId::Cloud);
-        if request.env != EnvId::Cloud || request.repo.is_some() || !supported {
+        if request.env != EnvId::Cloud || !supported {
             return Ok(None);
         }
-        let folder = launch::normalize_folder(&request.folder)?;
-        if launch::is_network_path(&folder) {
-            return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
-        }
-        if !fs.is_dir(&folder) {
-            return Err(super::launch_prep::FOLDER_MISSING.into());
-        }
+        let expected = request.repo.as_ref().map(repo::validate).transpose()?;
+        let folder = match &expected {
+            Some(expected) => {
+                if !request.folder.trim().is_empty() {
+                    let given = launch::normalize_folder(&request.folder)?;
+                    if launch::is_network_path(&given) {
+                        return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
+                    }
+                }
+                // The folder the start would use; one still to be cloned is not read.
+                let target = self.repo_target(expected, &request.folder, host, fs)?;
+                if target.clone_root.is_some() {
+                    return Ok(None);
+                }
+                if launch::is_network_path(&target.folder) {
+                    return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
+                }
+                target.folder
+            }
+            None => {
+                let folder = launch::normalize_folder(&request.folder)?;
+                if launch::is_network_path(&folder) {
+                    return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
+                }
+                if !fs.is_dir(&folder) {
+                    return Err(super::launch_prep::FOLDER_MISSING.into());
+                }
+                folder
+            }
+        };
         let inputs = launch::cloud::normalized(request.agent, request.cloud.as_ref());
         launch::cloud::validate(request.agent, &inputs)?;
         let git = host::first(fs, host::git_candidates(host)).ok_or(launch::GIT_MISSING)?;
-        Ok(Some(OriginRead { git, folder }))
+        Ok(Some(OriginRead {
+            git,
+            folder,
+            expected,
+        }))
     }
 }
 

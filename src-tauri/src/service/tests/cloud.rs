@@ -17,29 +17,10 @@ fn cloud_request(agent: AgentId, folder: &str) -> LaunchRequest {
     }
 }
 
-const GIT: &str = r"C:\Program Files\Git\cmd\git.exe";
-
 fn repo() -> crate::models::RepoRef {
     crate::models::RepoRef {
         owner: "fo0".into(),
         name: "traygent".into(),
-    }
-}
-
-/// Git answering the one config read with `origin`; counts its calls.
-struct FakeGit(&'static str, std::sync::Mutex<usize>);
-
-impl crate::detect::Runner for FakeGit {
-    fn run(
-        &self,
-        _: &str,
-        _: &[&str],
-    ) -> Result<crate::detect::RunOutput, crate::detect::RunError> {
-        *self.1.lock().unwrap() += 1;
-        Ok(crate::detect::RunOutput {
-            success: true,
-            stdout: self.0.into(),
-        })
     }
 }
 
@@ -88,112 +69,6 @@ fn a_cloud_start_is_prepared_with_the_host_cli_and_normalized_inputs() {
         prepare(&broken).map(drop),
         Err("Der Prompt darf keine doppelten Anführungszeichen enthalten.".into())
     );
-}
-
-#[test]
-fn a_plain_folder_gets_its_repository_from_the_origin_read() {
-    let dir = TempDir::new("service-cloud-origin");
-    let mut service = Service::open(&dir.0);
-    let host = windows_host();
-    let fs = FakeFs::with(&[CLAUDE_EXE, GIT]).dir(r"C:\Code\demo");
-    let request = cloud_request(AgentId::Claude, r"C:\Code\demo\");
-    let read = service
-        .cloud_origin_read(&request, &host, &fs)
-        .unwrap()
-        .expect("a plain folder under Cloud is read");
-    assert_eq!(
-        (read.git.as_str(), read.folder.as_str()),
-        (GIT, r"C:\Code\demo")
-    );
-    let git = FakeGit("git@github.com:fo0/traygent.git\n", Default::default());
-    let started = LaunchRequest {
-        repo: Some(read.run(&git).unwrap()),
-        ..request.clone()
-    };
-    let prepared = service.prepare_launch(&started, &host, &fs, "abc").unwrap();
-    assert_eq!(
-        prepared.request.folder, r"C:\Code\demo",
-        "the folder itself, no clone"
-    );
-    assert!(fs.created().is_empty());
-    // The row keeps the validated repository and the inputs; ▶ sends both back.
-    let recent = service.record_launch(&prepared.request, Utc::now());
-    assert_eq!(recent.repo, Some(repo()));
-    assert_eq!(recent.cloud, Some(inputs("Fix the failing test", None)));
-    let restart = LaunchRequest {
-        repo: recent.repo.clone(),
-        cloud: recent.cloud.clone(),
-        ..cloud_request(AgentId::Claude, &recent.folder)
-    };
-    assert_eq!(service.cloud_origin_read(&restart, &host, &fs), Ok(None));
-    let again = service.prepare_launch(&restart, &host, &fs, "abc").unwrap();
-    assert_eq!(again.plan, prepared.plan);
-    let second = service.record_launch(&again.request, Utc::now());
-    assert_eq!((second.id, second.starts), (recent.id, 2));
-    // A stored row whose prompt broke on disk does not start.
-    let mut tampered = restart.clone();
-    tampered.cloud = Some(inputs("-rf", None));
-    assert_eq!(
-        service
-            .prepare_launch(&tampered, &host, &fs, "abc")
-            .map(drop),
-        Err("Der Prompt darf nicht mit „-“ beginnen.".into())
-    );
-}
-
-#[test]
-fn the_origin_read_is_refused_before_git_wherever_git_cannot_help() {
-    let service = Service::read_only("nur lesen");
-    let host = windows_host();
-    let fs = FakeFs::with(&[GIT])
-        .dir(r"C:\Code\demo")
-        .dir(r"\\nas\share\demo");
-    let read = |request: &LaunchRequest| service.cloud_origin_read(request, &host, &fs);
-    let plain = |agent| cloud_request(agent, r"C:\Code\demo");
-    // No read for another environment, the repository form or a pair the launch refuses.
-    assert_eq!(
-        read(&request(AgentId::Claude, EnvId::Local, r"C:\Code\demo")),
-        Ok(None)
-    );
-    assert_eq!(read(&plain(AgentId::Opencode)), Ok(None));
-    let mut form = plain(AgentId::Claude);
-    form.repo = Some(repo());
-    form.folder = String::new();
-    assert_eq!(read(&form), Ok(None));
-    assert_eq!(
-        read(&cloud_request(AgentId::Claude, r"\\nas\share\demo")),
-        Err("Cloud braucht einen lokalen Ordner.".into())
-    );
-    assert_eq!(
-        read(&cloud_request(AgentId::Claude, r"C:\Code\gone")),
-        Err("Ordner nicht gefunden.".into())
-    );
-    assert_eq!(
-        read(&cloud_request(AgentId::Claude, "demo")),
-        Err("Bitte einen absoluten Ordnerpfad wählen.".into())
-    );
-    let mut empty = plain(AgentId::Claude);
-    empty.cloud = None;
-    assert_eq!(read(&empty), Err("Prompt fehlt".into()));
-    let mut id = plain(AgentId::Codex);
-    id.cloud = Some(inputs("", Some("-x")));
-    assert_eq!(
-        read(&id),
-        Err("Die ID des Cloud-Environments ist ungültig.".into())
-    );
-    let no_git = FakeFs::default().dir(r"C:\Code\demo");
-    assert_eq!(
-        service.cloud_origin_read(&plain(AgentId::Claude), &host, &no_git),
-        Err("Git ist nicht installiert.".into())
-    );
-    // A folder that is no GitHub clone is refused by the read itself, in one call.
-    let git = FakeGit("../elsewhere\n", Default::default());
-    let read = read(&plain(AgentId::Claude)).unwrap().unwrap();
-    assert_eq!(
-        read.run(&git),
-        Err("Cloud braucht ein GitHub-Repository.".into())
-    );
-    assert_eq!(*git.1.lock().unwrap(), 1);
 }
 
 #[test]
@@ -273,6 +148,39 @@ fn a_restored_row_keeps_cloud_inputs_on_cloud_rows_only() {
         .iter()
         .find(|row| row.agent == AgentId::Antigravity);
     assert_eq!(row.unwrap().cloud, Some(inputs("", None)));
+}
+
+#[test]
+fn a_restored_cloud_row_is_validated_like_a_start() {
+    let dir = TempDir::new("service-cloud-restore-check");
+    let mut service = Service::open(&dir.0);
+    let recent = service.record_launch(&cloud_request(AgentId::Codex, r"C:\a"), Utc::now());
+    service.remove_recent(&recent.id).unwrap();
+    let before = service.snapshot().recents;
+    for (broken, error) in [
+        (
+            inputs("say \"hi\"", None),
+            "Der Prompt darf keine doppelten Anführungszeichen enthalten.",
+        ),
+        (
+            inputs(&"x".repeat(2001), None),
+            "Der Prompt ist zu lang (höchstens 2000 Zeichen).",
+        ),
+        (
+            inputs("x", Some("-x")),
+            "Die ID des Cloud-Environments ist ungültig.",
+        ),
+    ] {
+        let mut tampered = recent.clone();
+        tampered.cloud = Some(broken);
+        assert_eq!(service.restore_recent(tampered), Err(error.into()));
+    }
+    let mut claude = recent.clone();
+    claude.agent = AgentId::Claude;
+    claude.cloud = None;
+    assert_eq!(service.restore_recent(claude), Err("Prompt fehlt".into()));
+    assert_eq!(service.snapshot().recents, before, "nothing was restored");
+    assert!(service.restore_recent(recent).is_ok());
 }
 
 /// „Bearbeiten …“ of the row `id` with everything but agent, environment and cloud inputs
@@ -455,3 +363,5 @@ fn an_agent_switch_on_a_cloud_row_keeps_what_the_agent_takes() {
     );
     assert_eq!(back.unwrap().cloud, Some(inputs("Fix it", None)));
 }
+
+mod origin;

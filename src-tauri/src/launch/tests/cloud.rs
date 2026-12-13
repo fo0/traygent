@@ -196,6 +196,8 @@ fn every_prompt_rule_is_refused_by_the_builder() {
         "a\u{0}b",
         "a\u{1b}[0m",
         "a\u{85}b",
+        "a\u{2028}b",
+        "a\u{2029}b",
     ] {
         assert_eq!(
             refused(control),
@@ -210,7 +212,15 @@ fn every_prompt_rule_is_refused_by_the_builder() {
             "{format:?}"
         );
     }
-    for quote in ["say \"hi\"", "a\u{201C}b", "a\u{201D}b", "a\u{201E}b"] {
+    for quote in [
+        "say \"hi\"",
+        "a\u{201C}b",
+        "a\u{201D}b",
+        "a\u{201E}b",
+        "a\u{FF02}b",
+        "a\u{02BA}b",
+        "a\u{030E}b",
+    ] {
         assert_eq!(
             refused(quote),
             "Der Prompt darf keine doppelten Anführungszeichen enthalten.",
@@ -219,6 +229,13 @@ fn every_prompt_rule_is_refused_by_the_builder() {
     }
     assert_eq!(refused("--help"), "Der Prompt darf nicht mit „-“ beginnen.");
     assert_eq!(refused("  -x"), "Der Prompt darf nicht mit „-“ beginnen.");
+    for dash in ["\u{2010}x", "\u{2011}x", " \u{2212}x"] {
+        assert_eq!(
+            refused(dash),
+            "Der Prompt darf nicht mit „-“ beginnen.",
+            "{dash:?}"
+        );
+    }
     assert_eq!(
         refused(r"path C:\"),
         "Der Prompt darf nicht mit „\\“ enden."
@@ -229,8 +246,14 @@ fn every_prompt_rule_is_refused_by_the_builder() {
     assert!(built(&resume).is_err());
     // Single quotes and a dash or backslash inside are fine.
     assert!(built(&cloud(AgentId::Codex, r"it's a\b - done", None)).is_ok());
-    // Every refused double quote is one of the quotes extra arguments refuse.
-    assert!(settings::DOUBLE_QUOTES
+    assert!(built(&cloud(
+        AgentId::Codex,
+        "a \u{2010} \u{2011} \u{2212} b",
+        None
+    ))
+    .is_ok());
+    // The ASCII and typographic double quotes are among the quotes extra arguments refuse.
+    assert!(settings::DOUBLE_QUOTES[..4]
         .iter()
         .all(|quote| settings::extra_args(AgentId::Codex, &quote.to_string()).is_err()));
 }
