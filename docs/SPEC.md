@@ -838,25 +838,28 @@ Codex's and the endpoint from the `openai/codex` source at `6837a0f`; none ran o
   Always the last argv literal; the npm-shim argument rule covers the whole argv. Stored in plain
   text with the row (the field's tooltip says so), never logged.
 - **Chips under Cloud:** Modell for Codex only; Denken, Profil and „Ports“ hidden; in place of
-  „Freigabe“ a disabled chip „Anbieter“ (tooltip „Freigaben legt der Anbieter fest“);
-  Session „Neu“ for Claude Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last]
---cloud`, without `--env`, `-m` and prompt), „Neu“ / „Fortsetzen“ for Antigravity. For Codex an
-  „Environment“ dropdown: „Standard“ (no `--env`) and the saved environments by name.
+  „Freigabe“ a disabled chip „Anbieter“ (tooltip „Freigaben legt der Anbieter fest“, for
+  Antigravity „Remote-Agent läuft ohne Rückfragen (always-proceed)“); Session „Neu“ for Claude
+  Code, „Neu“ / „Fortsetzen“ / „Auswahl“ for Codex (`resume [--last] --cloud`, without `--env`,
+  `-m` and prompt), „Neu“ / „Fortsetzen“ (`-c`) for Antigravity. For Codex an „Environment“
+  dropdown: „Standard“ (no `--env`) and the saved environments by name.
 - **Settings:** `settings.codexCloud: { environments: { id, name }[], defaultEnvironment }`
-  (`''` = „Standard“; id 1–64 of `A-Za-z0-9_-` starting with a letter or digit, name 1–60
-  characters without control or format characters, at most 50 entries) under Einstellungen → Agenten → Codex → „Cloud-Environments“,
-  staged, with manual add and remove; unticking Cloud resets an invalid staged entry.
+  (`''` = „Standard“; unique ids 1–64 of `A-Za-z0-9_-` starting with a letter or digit, names
+  trimmed, 1–60 characters without control or format characters, at most 50 entries) under
+  Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove;
+  unticking Cloud resets an invalid staged entry.
   „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
   `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
   Codex CLI's ChatGPT sign-in from `auth.json`, through the Codex quota read's source and client
   (ADR-0014): pinned host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s for the whole read,
-  1 MiB per page and 2 MiB in all, nothing logged but status, duration and count; never
-  scheduled. Rust refuses it unless the saved `settings.environments` contains `cloud`, runs one
-  read at a time and none within 10 s of the last; the button is disabled until Cloud is saved.
+  1 MiB per page and 2 MiB in all, nothing logged but status, duration, count and the German
+  reason; never scheduled. Rust refuses it unless the saved `settings.environments` contains
+  `cloud`, runs one read at a time and none within 10 s of the last; the button is disabled until
+  Cloud is saved.
   Its tooltip: „Sendet das Zugriffstoken der Codex-CLI-Anmeldung an
   codex-cloud-backend.chatgpt.com (nicht offiziell dokumentierte Schnittstelle)“. Rust validates
-  and caps the answer; the panel merges into the staged list — new ids added up to 50 (the notice
-  counts the rest), known ids renamed and marked, nothing removed, the default kept. A duplicate
+  the answer; the panel merges into the staged list — new ids added up to 50 (a warning counts
+  the rest), known ids renamed and marked, nothing removed, the default kept. A duplicate
   name or „Standard“ shows as `<name> (<id>)`. Failure → a German error line, list unchanged.
 - **Workspaces:** one row per (folder, agent, `cloud`); `LaunchRequest.cloud` /
   `RecentSession.cloud` = `{ prompt, environment? }`. ▶ starts a new cloud session with the
