@@ -4,8 +4,8 @@
   import Icon from './Icon.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
   import { dateTime } from './format';
+  import { t } from './i18n';
   import {
-    SIGNED_OUT,
     planLabel,
     rowAccount,
     tileFixed,
@@ -19,7 +19,7 @@
     stageIcon,
   } from './profileMarks';
   import { repeatClick, repeatKey } from './rowStart';
-  import { STANDARD_LABEL, profileFolder, renameProblem } from './profiles';
+  import { profileFolder, renameProblem, standardLabel } from './profiles';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, ProfileStatus } from './types';
 
@@ -69,6 +69,8 @@
     onTile?: (show: boolean) => void;
   } = $props();
 
+  const text = $derived(t().agentSettings.profileRow);
+  const shared = $derived(t().agentSettings);
   /** Staged: one more read per shown profile, the start profile always. */
   const tileTitle = $derived(tile ? tileHint(tile) : '');
   const tileLocked = $derived(!!tile && tileFixed(tile));
@@ -76,7 +78,7 @@
   const list = $derived(draft.value.profiles[agent] ?? []);
   /** Its place in the staged list; -1 for „Standard“. */
   const index = $derived(list.findIndex((item) => item.id === id));
-  const label = $derived(list[index]?.label ?? STANDARD_LABEL);
+  const label = $derived(list[index]?.label ?? standardLabel());
   const shown = $derived(label || status?.label || id);
   const problem = $derived(index < 0 ? '' : renameProblem(list, index));
   /** Name and mark each show their own problem under their field. */
@@ -86,7 +88,7 @@
   const row = $derived(rowAccount(status, statuses));
   /** The detail shows the account itself, never the organization. */
   const account = $derived(
-    status?.signedIn ? (status.account ?? 'Angemeldet') : row.text,
+    status?.signedIn ? (status.account ?? text.signedIn) : row.text,
   );
   const blocked = $derived(!status || busy);
   /** „Anmelden“ while signed out, its cancel while a sign-in is pending. */
@@ -119,7 +121,7 @@
   });
   const detail = $derived(`profile-detail-${agent}-${id}`);
   /** What was typed; the staged label and mark are trimmed copies. */
-  let text = $state(untrack(() => label));
+  let typedName = $state(untrack(() => label));
   let iconText = $state(untrack(() => list[index]?.icon ?? ''));
 
   /**
@@ -137,7 +139,7 @@
   }
 
   function rename(value: string) {
-    text = value;
+    typedName = value;
     const item = list[index];
     if (item) item.label = value.trim();
   }
@@ -155,9 +157,9 @@
       class="profile-toggle"
       aria-expanded={open}
       aria-controls={open ? detail : undefined}
-      aria-label={`${shown} Details`}
+      aria-label={text.detailsOf(shown)}
       aria-describedby={problem ? `${detail}-why` : undefined}
-      title={problem || (open ? 'Details schließen' : 'Details')}
+      title={problem || (open ? text.closeDetails : text.details)}
       bind:this={toggle}
       onclick={onToggle}
     >
@@ -176,9 +178,9 @@
         class="profile-dot"
         data-in={status.signedIn ? 'true' : undefined}
         role={status.signedIn ? 'img' : undefined}
-        aria-label={status.signedIn ? 'Angemeldet' : undefined}
+        aria-label={status.signedIn ? text.signedIn : undefined}
         aria-hidden={status.signedIn ? undefined : 'true'}
-        title={status.signedIn ? 'Angemeldet' : SIGNED_OUT}
+        title={status.signedIn ? text.signedIn : text.signedOut}
       ></span>{/if}
     <span
       class="profile-account"
@@ -190,7 +192,7 @@
     {#if status?.syncError}<span
         class="profile-warn"
         role="img"
-        aria-label={`Abgleich fehlgeschlagen: ${status.syncError}`}
+        aria-label={text.syncFailed(status.syncError)}
         title={status.syncError}
       >
         <Icon name="warning" size={13} />
@@ -200,24 +202,22 @@
         class={running
           ? 'icon-button small spinning profile-login'
           : 'text-button profile-login'}
-        aria-label={cancel
-          ? `${shown}: Anmeldung abbrechen`
-          : `${shown} anmelden`}
+        aria-label={cancel ? text.cancelSignIn(shown) : text.signInNamed(shown)}
         aria-busy={running ? 'true' : undefined}
         aria-disabled={(running && !cancel) || (!running && blocked)
           ? 'true'
           : undefined}
-        title={cancel ? 'Anmeldung läuft · Abbrechen' : 'Im Browser anmelden'}
+        title={cancel ? text.signingIn : text.inBrowser}
         bind:this={action}
         onclick={press}
         onkeydown={(event) => repeatKey(event) && event.preventDefault()}
       >
-        {#if running}<Icon name="refresh" size={14} />{:else}Anmelden{/if}
+        {#if running}<Icon name="refresh" size={14} />{:else}{text.signIn}{/if}
       </button>{/if}
     {#if tile}<button
         type="button"
         class="icon-button small profile-tile"
-        aria-label={`${shown} im Tile zeigen`}
+        aria-label={text.showInTile(shown)}
         aria-pressed={tile.on}
         aria-disabled={tileLocked ? 'true' : undefined}
         title={tileTitle}
@@ -229,19 +229,19 @@
       ></span>{:else}<button
         type="button"
         class="icon-button small profile-remove"
-        aria-label={`${shown} entfernen`}
-        title="Entfernen"
+        aria-label={shared.removeNamed(shown)}
+        title={shared.remove}
         onclick={remove}
       >
         <Icon name="trash" size={14} />
       </button>{/if}
   </div>
   {#if open}<div id={detail} class="field-grid profile-detail">
-      {#if index < 0}<span class="field-label">Name</span><span
+      {#if index < 0}<span class="field-label">{text.name}</span><span
           class="profile-value"
         >
           {label}
-        </span>{:else}<label for={`${detail}-name`}>Name</label>
+        </span>{:else}<label for={`${detail}-name`}>{text.name}</label>
         <div class="field-cell">
           <input
             id={`${detail}-name`}
@@ -249,17 +249,17 @@
             type="text"
             spellcheck="false"
             autocomplete="off"
-            title="Ordner und Kennung bleiben"
+            title={text.keepsFolder}
             aria-invalid={nameError ? 'true' : undefined}
             aria-describedby={nameError ? `${detail}-error` : undefined}
-            value={text}
+            value={typedName}
             oninput={(event) => rename(event.currentTarget.value)}
           />
           {#if nameError}<p id={`${detail}-error`} class="field-error">
               {nameError}
             </p>{/if}
         </div>
-        <label for={`${detail}-icon`}>Kürzel</label>
+        <label for={`${detail}-icon`}>{text.mark}</label>
         <div class="field-cell">
           <input
             id={`${detail}-icon`}
@@ -268,7 +268,7 @@
             spellcheck="false"
             autocomplete="off"
             placeholder={profileInitial(label)}
-            title="Leer: erster Buchstabe des Namens"
+            title={text.markHint}
             aria-invalid={iconError ? 'true' : undefined}
             aria-describedby={iconError ? `${detail}-icon-error` : undefined}
             value={iconText}
@@ -278,37 +278,37 @@
               {iconError}
             </p>{/if}
         </div>{/if}
-      <span class="field-label">Konto</span><span
+      <span class="field-label">{text.account}</span><span
         class="profile-value profile-account-value"
         data-out={status?.signedIn ? undefined : 'true'}
       >
         <span>{account}</span>{#if status?.signedIn}<button
             type="button"
             class="text-button"
-            aria-label={`${shown} neu anmelden`}
+            aria-label={text.signInAgainNamed(shown)}
             aria-disabled={blocked || running ? 'true' : undefined}
-            title="Im Browser anmelden"
+            title={text.inBrowser}
             onclick={() => !blocked && !running && onLogin()}
           >
-            Neu anmelden
+            {text.signInAgain}
           </button>{/if}
       </span>
       {#if status?.organization}<span class="field-label">
-          Organisation
+          {text.organization}
         </span><span class="profile-value">{status.organization}</span>{/if}
       {#if status?.signedIn && status.plan}<span class="field-label">
-          Abo
+          {text.plan}
         </span><span class="profile-value">{planLabel(status.plan)}</span>{/if}
-      <span class="field-label">Ordner</span><CopyField
+      <span class="field-label">{text.folder}</span><CopyField
         value={status?.dir || profileFolder(agent, id)}
-        label={`Ordner von ${shown}`}
+        label={text.folderOf(shown)}
       />
-      {#if status?.syncedAt}<span class="field-label">Abgeglichen</span><span
-          class="profile-value"
-        >
+      {#if status?.syncedAt}<span class="field-label">
+          {text.syncedAt}
+        </span><span class="profile-value">
           {dateTime(status.syncedAt)}
         </span>{/if}
-      {#if status?.syncError}<span class="field-label">Abgleich</span><span
+      {#if status?.syncError}<span class="field-label">{text.sync}</span><span
           class="profile-value"
           data-warn="true"
         >

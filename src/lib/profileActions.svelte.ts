@@ -1,5 +1,6 @@
 import type { Bridge } from './bridgeTypes';
 import { errorMessage } from './format';
+import { t } from './i18n';
 import { visibleSignIn } from './logLevel';
 import type { AgentId, AppSettings, Snapshot } from './types';
 
@@ -29,9 +30,9 @@ export interface LoginFailure {
  * The tooltip of a failed hidden sign-in (#41); never visible prose. It names
  * the level „Debug“ of Settings → App → „Protokoll“ (#109).
  */
-export const DEBUG_HINT = 'Mit Debug erneut versuchen';
+export const debugHint = () => t().agentSettings.profileSettings.debugHint;
 /** Natively too: exit code 0 without a sign-in on disk. */
-const LOGIN_FAILED = 'Anmeldung fehlgeschlagen.';
+const loginFailed = () => t().agentSettings.profileSettings.loginFailed;
 
 const keyOf = (agent: AgentId, profile: string) => `${agent}:${profile}`;
 
@@ -39,7 +40,7 @@ const keyOf = (agent: AgentId, profile: string) => `${agent}:${profile}`;
  * The immediate profile actions of Settings → Agenten (#33, #37, #41):
  * „Jetzt synchronisieren“, „Anmelden“ with its cancel and the save of a new
  * profile. They live in the panel, so a closed dialog never drops a result
- * or a running sign-in; each rejects with the German message, which the
+ * or a running sign-in; each rejects with the message in the app language, which the
  * dialog shows inline.
  */
 export class ProfileActions {
@@ -121,7 +122,7 @@ export class ProfileActions {
       const status = answer.profiles.find(
         (p) => p.agent === agent && p.id === profile,
       );
-      return status?.signedIn ? 'signedIn' : fail(LOGIN_FAILED, true);
+      return status?.signedIn ? 'signedIn' : fail(loginFailed(), true);
     } catch (cause) {
       if (this.#cancelled.has(key)) return 'cancelled';
       return fail(errorMessage(cause), hidden);

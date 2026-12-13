@@ -5,6 +5,7 @@
  * up to the cap, and what did not fit is counted, never cut silently.
  */
 import { MAX_CLOUD_ENVIRONMENTS } from './codexCloud';
+import { t } from './i18n';
 import type { CodexCloudEnvironment } from './types';
 
 export interface CloudMerge {
@@ -49,13 +50,12 @@ export function mergeCloudEnvironments(
 /** The warning that stays while entries were left out; empty when none were. */
 export function skippedNotice(skipped: number, max = MAX_CLOUD_ENVIRONMENTS) {
   if (skipped <= 0) return '';
-  return skipped === 1
-    ? `1 Environment ausgelassen (höchstens ${max}).`
-    : `${skipped} Environments ausgelassen (höchstens ${max}).`;
+  return t().agentSettings.cloud.skipped(skipped, max);
 }
 
 /** The line after a good read: what it found, or that the provider listed nothing usable. */
 export function fetchedNotice(found: number, demo = false) {
-  if (found <= 0) return 'Keine Environments gefunden.';
-  return demo ? 'Environments abgerufen (Demo).' : 'Environments abgerufen.';
+  const text = t().agentSettings.cloud;
+  if (found <= 0) return text.noneFound;
+  return demo ? text.fetchedDemo : text.fetched;
 }

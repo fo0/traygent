@@ -6,15 +6,16 @@
   import ProfileRow from './ProfileRow.svelte';
   import ProfileShareFields from './ProfileShareFields.svelte';
   import { errorMessage } from './format';
-  import { DEBUG_HINT, type ProfileActions } from './profileActions.svelte';
+  import { t } from './i18n';
+  import { debugHint, type ProfileActions } from './profileActions.svelte';
   import { profileMarkText } from './profileMarks';
   import {
     DEFAULT_PROFILE,
-    STANDARD_LABEL,
     agentProfiles,
     profileFolder,
     profileId,
     renameProblem,
+    standardLabel,
   } from './profiles';
   import type { TileChoice } from './profileRow';
   import { MAX_QUOTA_PROFILES, quotaReadOn } from './quotaTypes';
@@ -39,13 +40,12 @@
     actions: ProfileActions;
   } = $props();
 
-  const HELP =
-    'Eigene Anmeldung je Profil, alles andere wird abgeglichen. Weitere Ordner und Dateien werden wie die eingebauten abgeglichen.';
+  const text = $derived(t().agentSettings.profileSettings);
   const agent = $derived(entry.id);
   const statuses = $derived(agentProfiles(snapshot, agent));
   const extra = $derived(draft.value.profiles[agent] ?? []);
   const rows = $derived([
-    { id: DEFAULT_PROFILE, label: STANDARD_LABEL },
+    { id: DEFAULT_PROFILE, label: standardLabel() },
     ...extra,
   ]);
   /** The quota tile's profiles (#94): a choice only while read and with two. */
@@ -130,10 +130,9 @@
   async function login(id: string) {
     note = failure = '';
     const result = await actions.login(agent, id);
-    if (result === 'signedIn')
-      done(demo ? 'Angemeldet (Demo).' : 'Angemeldet.');
+    if (result === 'signedIn') done(demo ? text.signedInDemo : text.signedIn);
     else if (result === 'opened')
-      done(demo ? 'Demo: kein Terminal geöffnet.' : 'Anmeldung geöffnet.');
+      done(demo ? text.demoNoTerminal : text.loginOpened);
   }
   /** Saves the typed profile at once; a refusal keeps the name typed. */
   async function add() {
@@ -150,29 +149,31 @@
   <!-- The immediate sync sits level with the heading, not in a row of its own. -->
   <div class="profiles-head">
     <h3 id="profiles-heading">
-      Profile<span class="info-tip" role="img" aria-label={HELP} title={HELP}>
+      {text.heading}<span
+        class="info-tip"
+        role="img"
+        aria-label={text.help}
+        title={text.help}
+      >
         <Icon name="info" size={13} />
       </span>
     </h3>
     <!-- Off via aria-disabled: it keeps focus while the sync runs. --><button
       type="button"
       class="text-button profile-sync"
-      title="Automatisch alle 15 Minuten"
+      title={text.syncAuto}
       aria-disabled={busy || actions.syncing ? 'true' : undefined}
       onclick={() =>
-        void act(
-          () => actions.sync(),
-          demo ? 'Profile synchronisiert (Demo).' : 'Profile synchronisiert.',
-        )}
+        void act(() => actions.sync(), demo ? text.syncedDemo : text.synced)}
     >
-      <Icon name="refresh" size={13} />Jetzt synchronisieren
+      <Icon name="refresh" size={13} />{text.syncNow}
     </button>
   </div>
   <div class="field-grid">
-    <label for="profile-default">Standard-Profil</label>
+    <label for="profile-default">{text.defaultProfile}</label>
     <Dropdown
       id="profile-default"
-      label="Standard-Profil"
+      label={text.defaultProfile}
       variant="field"
       items={rows.map(({ id, label, icon }) => ({
         id,
@@ -188,7 +189,7 @@
         />{/snippet}
     </Dropdown>
   </div>
-  <ul class="profile-list" aria-label="Profile">
+  <ul class="profile-list" aria-label={text.heading}>
     {#each rows as row (row.id)}
       <ProfileRow
         {agent}
@@ -213,11 +214,11 @@
       bind:value={name}
       class="text-field"
       type="text"
-      aria-label="Neues Profil"
-      placeholder="Neues Profil"
+      aria-label={text.newProfile}
+      placeholder={text.newProfile}
       title={name.trim()
         ? profileFolder(agent, profileId(name))
-        : 'Name, z. B. Team'}
+        : text.nameExample}
       spellcheck="false"
       autocomplete="off"
       readonly={draft.adding}
@@ -235,11 +236,9 @@
       type="button"
       class="icon-button small"
       class:spinning={draft.adding}
-      aria-label={draft.adding
-        ? 'Profil wird hinzugefügt'
-        : 'Profil hinzufügen'}
+      aria-label={draft.adding ? text.adding : text.add}
       aria-disabled={draft.busy ? 'true' : undefined}
-      title={draft.adding ? 'Wird hinzugefügt …' : 'Hinzufügen (Enter)'}
+      title={draft.adding ? text.addingTitle : t().agentSettings.addEnter}
       onclick={() => void add()}
     >
       <Icon name={draft.adding ? 'refresh' : 'plus'} size={14} />
@@ -261,7 +260,7 @@
     </div>{:else if loginFailure}<div
       class="alert danger"
       role="alert"
-      title={loginFailure.hint ? DEBUG_HINT : undefined}
+      title={loginFailure.hint ? debugHint() : undefined}
     >
       <Icon name="warning" size={16} /><span>{loginText}</span>
     </div>{/if}
