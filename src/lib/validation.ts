@@ -5,6 +5,7 @@
  * value from reaching it.
  */
 import { codexCloudProblem } from './codexCloud';
+import { t } from './i18n';
 import { envsProblem } from './environments';
 import { DOCKER_ONLY, portListProblem } from './ports';
 import { agentShare, shareProblems } from './profileShare';
@@ -44,17 +45,16 @@ const chars = (text: string) => [...text].length;
 /** Extra CLI arguments: split on whitespace, no quotes, no control characters. */
 export function argsProblem(text: string) {
   const value = text.trim();
-  if (chars(value) > MAX_EXTRA_ARGS_CHARS) return 'Zu lang.';
-  if (CONTROL.test(value)) return 'Keine Steuerzeichen.';
-  if (QUOTES.test(value)) return 'Keine Anführungszeichen.';
+  const messages = t().appSettings.validation;
+  if (chars(value) > MAX_EXTRA_ARGS_CHARS) return messages.tooLong;
+  if (CONTROL.test(value)) return messages.noControl;
+  if (QUOTES.test(value)) return messages.noQuotes;
   return '';
 }
 
 /** Extra arguments for a CLI found as an npm `.cmd` shim, which cmd.exe re-parses. */
 export function shimArgsProblem(text: string) {
-  return SHIM_UNSAFE.test(text)
-    ? 'Bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( )'
-    : '';
+  return SHIM_UNSAFE.test(text) ? t().appSettings.validation.shimUnsafe : '';
 }
 
 /**
@@ -64,22 +64,24 @@ export function shimArgsProblem(text: string) {
 export function modelProblem(text: string, agent?: AgentId) {
   const value = text.trim();
   if (!value || value === 'default') return '';
-  if (chars(value) > MAX_MODEL_CHARS) return 'Modell zu lang.';
+  const messages = t().appSettings.validation;
+  if (chars(value) > MAX_MODEL_CHARS) return messages.modelTooLong;
   // A leading `-` would turn the value into a flag of its own.
-  if (value.startsWith('-') || !MODEL.test(value)) return 'Ungültiges Modell.';
+  if (value.startsWith('-') || !MODEL.test(value)) return messages.modelInvalid;
   if (agent && NEEDS_PROVIDER.has(agent) && !PROVIDER_MODEL.test(value))
-    return 'Modell als provider/model angeben.';
+    return messages.modelProvider;
   if (agent && NEEDS_SLUG.has(agent) && !SLUG.test(value))
-    return 'Modell als Slug angeben (agy models).';
+    return messages.modelSlug;
   return '';
 }
 
 /** A Docker image reference such as `node:22-trixie`. */
 export function imageProblem(text: string) {
   const value = text.trim();
-  if (!value) return 'Image fehlt.';
+  const messages = t().appSettings.validation;
+  if (!value) return messages.imageMissing;
   if (value.length > MAX_IMAGE_CHARS || !IMAGE.test(value))
-    return 'Ungültiges Image.';
+    return messages.imageInvalid;
   return '';
 }
 
@@ -92,10 +94,10 @@ export const WINDOWS_ABSOLUTE = /^(?:[A-Za-z]:[\\/]|(?:\\\\|\/\/)[\s\S])/;
 /** A Windows folder the native core can check: absolute drive or UNC path. */
 export function folderProblem(text: string) {
   const value = text.trim();
-  if (!value) return 'Ordner fehlt.';
-  if (CONTROL.test(value)) return 'Keine Steuerzeichen.';
-  if (!WINDOWS_ABSOLUTE.test(value))
-    return 'Ordner muss ein absoluter Windows-Pfad sein.';
+  const messages = t().appSettings.validation;
+  if (!value) return messages.folderMissing;
+  if (CONTROL.test(value)) return messages.noControl;
+  if (!WINDOWS_ABSOLUTE.test(value)) return messages.folderAbsolute;
   return '';
 }
 
@@ -113,7 +115,7 @@ export function optionsProblem(
     (shim ? shimArgsProblem(options.extraArgs) : '');
   return (
     modelProblem(options.model, agent) ||
-    (args ? `Extra-Argumente: ${args}` : '')
+    (args ? t().appSettings.validation.extraArgs(args) : '')
   );
 }
 
@@ -143,7 +145,7 @@ export type SettingsField =
   | 'github.cloneRoot';
 
 /**
- * Every invalid field of the settings, with its German message; `labels`
+ * Every invalid field of the settings, with its message in the app language; `labels`
  * name the agents in the messages that name one, as natively.
  */
 export function settingsProblems(
@@ -155,8 +157,7 @@ export function settingsProblems(
     settings.quotaRefreshMinutes !== undefined &&
     !validQuotaRefresh(settings.quotaRefreshMinutes)
   )
-    problems['app.quotaRefreshMinutes'] =
-      'Eine ganze Zahl von 1 bis 60 eingeben.';
+    problems['app.quotaRefreshMinutes'] = t().appSettings.quota.invalid;
   const environments = envsProblem(settings);
   if (environments) problems.environments = environments;
   const cloud = codexCloudProblem(settings.codexCloud);

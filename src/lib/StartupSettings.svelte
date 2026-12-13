@@ -2,11 +2,13 @@
   import { onMount, tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { startupNote, type Autostart } from './autostart.svelte';
+  import { t } from './i18n';
 
   // The switch stages a choice; the dialog's „Speichern“ writes it.
   let { native, autostart }: { native: boolean; autostart: Autostart } =
     $props();
   const note = $derived(startupNote(autostart.current, autostart.busy));
+  const text = $derived(t().appSettings.startup);
   const status = $derived(autostart.current?.status);
   /** Windows itself blocks or hides Traygent's entry. */
   const vetoed = $derived(
@@ -53,11 +55,9 @@
   aria-labelledby="startup-heading"
   aria-busy={autostart.busy}
 >
-  <h3 id="startup-heading">Autostart</h3>
+  <h3 id="startup-heading">{text.heading}</h3>
   {#if !native}
-    <p class="field-help">
-      Die Browser-Demo ändert keine Windows-Einstellungen.
-    </p>
+    <p class="field-help">{text.demo}</p>
   {:else if status === 'unsupported'}
     <p class="field-help">{note}</p>
   {:else}
@@ -78,8 +78,8 @@
         }}
       />
       <span>
-        <strong>Mit Windows starten</strong>
-        <span>Startet nach der Anmeldung im Tray.</span>
+        <strong>{text.option}</strong>
+        <span>{text.optionHint}</span>
       </span>
     </label>
     {#if note}<p id="startup-status" class="startup-status" role="status">
@@ -93,7 +93,7 @@
           aria-disabled={autostart.busy ? 'true' : undefined}
           onclick={() => void autostart.read()}
         >
-          <Icon name="refresh" size={14} />Status prüfen
+          <Icon name="refresh" size={14} />{text.check}
         </button>
         {#if vetoed}
           <button
@@ -103,7 +103,7 @@
             onclick={() =>
               !autostart.busy && void autostart.openWindowsSettings()}
           >
-            Windows-Autostart öffnen
+            {text.openWindows}
           </button>
           {#if autostart.current?.registered}<button
               type="button"
@@ -111,7 +111,7 @@
               aria-disabled={autostart.busy ? 'true' : undefined}
               onclick={() => !autostart.busy && void autostart.remove()}
             >
-              Autostarteintrag entfernen
+              {text.remove}
             </button>{/if}
         {/if}
       </div>

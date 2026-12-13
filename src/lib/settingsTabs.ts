@@ -1,14 +1,48 @@
 import type { IconName } from './Icon.svelte';
+import { t } from './i18n';
 import { same } from './jsonValues';
 import type { AppSettings } from './settingsTypes';
 
-/** The settings dialog's tabs, in order; the gear opens the first one. */
+/**
+ * The settings dialog's tabs, in order; the gear opens the first one. Each
+ * label is read in the language shown right now.
+ */
 export const SETTINGS_TABS = [
-  { id: 'agents', label: 'Agenten', icon: 'robot' },
-  { id: 'environment', label: 'Umgebung', icon: 'monitor' },
-  { id: 'github', label: 'GitHub', icon: 'github' },
-  { id: 'app', label: 'App', icon: 'settings' },
-  { id: 'updates', label: 'Updates', icon: 'refresh' },
+  {
+    id: 'agents',
+    get label() {
+      return t().appSettings.tabs.agents;
+    },
+    icon: 'robot',
+  },
+  {
+    id: 'environment',
+    get label() {
+      return t().appSettings.tabs.environment;
+    },
+    icon: 'monitor',
+  },
+  {
+    id: 'github',
+    get label() {
+      return t().appSettings.tabs.github;
+    },
+    icon: 'github',
+  },
+  {
+    id: 'app',
+    get label() {
+      return t().appSettings.tabs.app;
+    },
+    icon: 'settings',
+  },
+  {
+    id: 'updates',
+    get label() {
+      return t().appSettings.tabs.updates;
+    },
+    icon: 'refresh',
+  },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
 
@@ -62,10 +96,11 @@ export function tabBadge(state: {
   update: boolean;
   staged: boolean;
 }): TabBadge | null {
-  if (state.invalid) return { text: 'Ungültige Eingabe', tone: 'danger' };
+  const text = t().appSettings.badge;
+  if (state.invalid) return { text: text.invalid, tone: 'danger' };
   if (state.update && state.staged)
-    return { text: 'Update verfügbar · Nicht gespeichert' };
-  if (state.update) return { text: 'Update verfügbar' };
-  if (state.staged) return { text: 'Nicht gespeichert', tone: 'staged' };
+    return { text: `${text.update} · ${text.staged}` };
+  if (state.update) return { text: text.update };
+  if (state.staged) return { text: text.staged, tone: 'staged' };
   return null;
 }

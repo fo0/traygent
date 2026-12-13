@@ -4,6 +4,7 @@
   import { agentUpdateText } from './agentUpdates';
   import { minuteClock } from './clock';
   import { dateTime, errorMessage, relativeTime } from './format';
+  import { t } from './i18n';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { Snapshot } from './types';
 
@@ -15,11 +16,12 @@
   }: {
     snapshot: Snapshot;
     draft: SettingsDraft;
-    /** Starts a run now; rejects with the German message. */
+    /** Starts a run now; rejects with the app-language message. */
     onUpdate: () => Promise<void>;
   } = $props();
   let starting = $state(false);
   let error = $state('');
+  const text = $derived(t().appSettings.agentUpdates);
   // A run is refused while a detection runs, and one follows every run.
   const busy = $derived(
     starting || snapshot.agentUpdatesRunning || snapshot.detecting,
@@ -41,13 +43,13 @@
 
 <!-- No aria-busy here: it would hold back the status rows it contains. -->
 <section class="agent-updates" aria-labelledby="agent-updates-heading">
-  <h3 id="agent-updates-heading">Agenten</h3>
+  <h3 id="agent-updates-heading">{text.heading}</h3>
   <div class="agent-updates-row">
     <label class="agent-updates-option">
       <input type="checkbox" bind:checked={draft.value.agentUpdates} />
       <span>
-        <strong>Automatisch aktualisieren</strong>
-        <span>Alle 4 Stunden, nur ohne offene Session.</span>
+        <strong>{text.auto}</strong>
+        <span>{text.autoHint}</span>
       </span>
     </label>
     <!-- Off via aria-disabled: it keeps focus while the run goes on. -->
@@ -57,14 +59,14 @@
       aria-disabled={busy ? 'true' : undefined}
       onclick={() => void update()}
     >
-      Jetzt aktualisieren
+      {text.now}
     </button>
   </div>
   <!-- Announces each state a row reaches, that row only: the row is rebuilt
        per state and time (an addition), the minute clock only changes text. -->
   <div role="status" aria-atomic="false" aria-relevant="additions">
     {#if snapshot.agentUpdates.length}
-      <ul class="agent-update-list" aria-label="Agenten-Updates">
+      <ul class="agent-update-list" aria-label={text.list}>
         {#each snapshot.agentUpdates as status (status.agent)}
           {@const state = agentUpdateText(status)}
           {@const id = `agent-update-${status.agent}`}

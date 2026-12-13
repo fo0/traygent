@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { DEBUG_TOOLTIP, LOG_LEVELS } from './logLevel';
+  import { debugTooltip, LOG_LEVELS } from './logLevel';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import type { SettingsDraft } from './settingsDraft.svelte';
 
   // „Protokoll“: the level is staged like every setting; „Ordner
@@ -16,6 +17,7 @@
     onOpenFolder: () => Promise<void>;
   } = $props();
   let error = $state('');
+  const text = $derived(t().appSettings.log);
 
   async function open() {
     error = '';
@@ -28,13 +30,13 @@
 </script>
 
 <section class="log-setting" aria-labelledby="log-heading">
-  <h3 id="log-heading">Protokoll</h3>
+  <h3 id="log-heading">{text.heading}</h3>
   <div class="log-row">
     <div class="theme-options" role="radiogroup" aria-labelledby="log-heading">
       {#each LOG_LEVELS as level (level.value)}
         <label
           class="theme-option"
-          title={level.value === 'debug' ? DEBUG_TOOLTIP : undefined}
+          title={level.value === 'debug' ? debugTooltip() : undefined}
         >
           <input
             type="radio"
@@ -51,7 +53,7 @@
         class="secondary-button"
         onclick={() => void open()}
       >
-        Ordner öffnen
+        {text.openFolder}
       </button>{/if}
   </div>
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}

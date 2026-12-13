@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoSettings } from './demoData';
+import { setLang } from './i18n';
 import { stageIcon } from './profileMarks';
 import { renameProblem } from './profiles';
 import { SettingsDraft } from './settingsDraft.svelte';
@@ -319,5 +320,19 @@ describe('SettingsDraft quota profiles', () => {
     draft.setQuotaProfile('claude', 'team', false);
     expect(draft.current().quotaProfiles).toBeUndefined();
     expect(draft.dirty).toBe(false);
+  });
+});
+
+describe('a clashing new profile in English', () => {
+  it('asks to save first in the app language', async () => {
+    const settings = demoSettingsTeam();
+    settings.profiles.claude = [{ id: 'x1', label: 'Kunde' }];
+    const draft = new SettingsDraft(settings);
+    draft.value.profiles.claude[0]!.label = 'Alt';
+    setLang('en');
+    const save = vi.fn(async (value: AppSettings) => value);
+    expect(await draft.addProfile('claude', 'Kunde', save)).toMatch(
+      / Save first\.$/,
+    );
   });
 });

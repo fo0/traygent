@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
-import { DEBUG_TOOLTIP, LOG_LEVELS, visibleSignIn } from './logLevel';
+import { setLang } from './i18n';
+import { debugTooltip, LOG_LEVELS, visibleSignIn } from './logLevel';
 import { SettingsDraft } from './settingsDraft.svelte';
 
 describe('„Protokoll“ (#109)', () => {
@@ -11,7 +12,9 @@ describe('„Protokoll“ (#109)', () => {
     ]);
     expect(demoSettings().logLevel).toBe('info');
     // The tooltip says what „Debug“ changes besides the log.
-    expect(DEBUG_TOOLTIP).toContain('sichtbaren Terminal');
+    expect(debugTooltip()).toContain('sichtbaren Terminal');
+    setLang('en');
+    expect(debugTooltip()).toContain('visible terminal');
   });
 
   it('opens a sign-in visibly only at the saved level „Debug“', () => {

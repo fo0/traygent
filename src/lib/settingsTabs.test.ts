@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
-import { changedTabs, tabBadge } from './settingsTabs';
+import { setLang } from './i18n';
+import { changedTabs, SETTINGS_TABS, tabBadge } from './settingsTabs';
 
 describe('changedTabs', () => {
   it('names no tab while nothing is staged', () => {
@@ -44,6 +45,33 @@ describe('tabBadge', () => {
     });
     expect(tabBadge({ invalid: false, update: true, staged: true })).toEqual({
       text: 'Update verfügbar · Nicht gespeichert',
+    });
+  });
+});
+
+describe('the tabs in English', () => {
+  it('read their names and dots in the language shown', () => {
+    expect(SETTINGS_TABS.map((tab) => tab.label)).toEqual([
+      'Agenten',
+      'Umgebung',
+      'GitHub',
+      'App',
+      'Updates',
+    ]);
+    setLang('en');
+    expect(SETTINGS_TABS.map((tab) => tab.label)).toEqual([
+      'Agents',
+      'Environment',
+      'GitHub',
+      'App',
+      'Updates',
+    ]);
+    expect(tabBadge({ invalid: false, update: true, staged: true })).toEqual({
+      text: 'Update available · Not saved',
+    });
+    expect(tabBadge({ invalid: true, update: false, staged: false })).toEqual({
+      text: 'Invalid input',
+      tone: 'danger',
     });
   });
 });
