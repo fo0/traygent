@@ -6,7 +6,7 @@ use crate::desktop::work;
 use crate::desktop_updates::{self, Candidate, DownloadProgress, UpdateState};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
-    Mutex,
+    Mutex, PoisonError,
 };
 use std::time::Instant;
 use tauri::{ipc::Channel, Manager};
@@ -50,9 +50,11 @@ impl Drop for InFlight<'_> {
     fn drop(&mut self) {
         if self.launch {
             // The start script runs from here on; `auto::LAUNCH_GRACE` counts from now.
-            if let Ok(mut last) = self.state.last_launch.lock() {
-                *last = Some(Instant::now());
-            }
+            *self
+                .state
+                .last_launch
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
             self.state.launches.fetch_sub(1, Ordering::SeqCst);
         } else {
             self.state.dialogs.fetch_sub(1, Ordering::SeqCst);
@@ -154,15 +156,18 @@ async fn install(
 async fn activity(app: &tauri::AppHandle, dialog_open: bool) -> Result<Activity, String> {
     let agent_updates = work(app.clone(), |service| Ok(service.agent_updates_running())).await?;
     let own = app.state::<ActivityState>();
+    // The count first: a start that ends in between has written its time before it left
+    // the count (`InFlight::drop`), so it is seen either running or just ended.
+    let launching = own.launches.load(Ordering::SeqCst) > 0;
     let since_launch = own
         .last_launch
         .lock()
-        .ok()
-        .and_then(|last| last.map(|at| at.elapsed()));
+        .unwrap_or_else(PoisonError::into_inner)
+        .map(|at| at.elapsed());
     Ok(Activity {
         popup_visible: crate::tray_popup::visible(app),
         dialog_open: dialog_open || own.dialogs.load(Ordering::SeqCst) > 0,
-        launching: own.launches.load(Ordering::SeqCst) > 0,
+        launching,
         since_launch,
         agent_updates,
         profile_sync: sync::busy(),
