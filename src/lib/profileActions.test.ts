@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { demoSnapshot } from './demo';
 import { signedIn } from './demoProfiles';
-import { DEBUG_HINT, ProfileActions } from './profileActions.svelte';
+import { ProfileActions, debugHint } from './profileActions.svelte';
+import { setLang } from './i18n';
 import type { LogLevel, Snapshot } from './types';
 
 /** A sign-in the test ends by hand, against a labelled stand-in bridge. */
@@ -94,7 +95,7 @@ describe('ProfileActions sign-in (#41)', () => {
       text: 'Anmeldung abgelaufen.',
       hint: true,
     });
-    expect(DEBUG_HINT).toBe('Mit Debug erneut versuchen');
+    expect(debugHint()).toBe('Mit Debug erneut versuchen');
     expect(actions.running('claude', 'team')).toBe(false);
     // Another profile's sign-in keeps it; that profile's next one clears it.
     void actions.login('claude', 'default');
@@ -148,5 +149,20 @@ describe('ProfileActions sign-in (#41)', () => {
     fail('Claude Code ist nicht installiert.');
     expect(await refused).toBe('failed');
     expect(actions.failure?.hint).toBe(false);
+  });
+});
+
+describe('ProfileActions texts in English (ADR-0019)', () => {
+  it('name a failed hidden sign-in in the app language', async () => {
+    setLang('en');
+    const { actions, base, finish } = setup();
+    const result = actions.login('claude', 'team');
+    finish(base(false));
+    expect(await result).toBe('failed');
+    expect(actions.failure?.text).toBe('Sign-in failed.');
+    expect(debugHint()).toBe('Retry with Debug');
+    // The panel's own text follows a language switch in place.
+    setLang('de');
+    expect(actions.failure?.text).toBe('Anmeldung fehlgeschlagen.');
   });
 });

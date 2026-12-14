@@ -151,7 +151,7 @@ fn a_failed_listing_keeps_the_account_and_the_last_repositories() {
         .finish_listing(listing, result, now())
         .unwrap()
         .github;
-    assert_eq!(github.error.as_deref(), Some(TOKEN_INVALID));
+    assert_eq!(github.error, Some(TOKEN_INVALID.to_string()));
     assert_eq!(github.account, Some(account(42, "octo-cat")));
     assert_eq!(github.repos, [repo("kept")]);
     assert_eq!(github.listed_at, listed_at);
@@ -163,7 +163,7 @@ fn a_failed_listing_keeps_the_account_and_the_last_repositories() {
         .finish_listing(listing, result, now())
         .unwrap()
         .github;
-    assert_eq!(github.error.as_deref(), Some(TOKEN_MISSING));
+    assert_eq!(github.error, Some(TOKEN_MISSING.to_string()));
     assert_eq!(github.repos, [repo("kept")]);
 
     let listing = service.begin_listing().unwrap();

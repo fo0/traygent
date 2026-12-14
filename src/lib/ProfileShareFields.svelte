@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
+  import { t } from './i18n';
   import {
     BUILT_IN_SHARE,
     agentShare,
@@ -16,17 +17,26 @@
   // them, collapsed, the names the sync handles itself (#37).
   let { agent, draft }: { agent: AgentId; draft: SettingsDraft } = $props();
 
+  const words = $derived(t().agentSettings.share);
   const FIELDS = [
     {
       kind: 'dirs',
-      label: 'Weitere Ordner',
-      noun: 'Ordner',
+      get label() {
+        return t().agentSettings.share.dirsLabel;
+      },
+      get noun() {
+        return t().agentSettings.share.dirs;
+      },
       example: '.caveman-sessions',
     },
     {
       kind: 'files',
-      label: 'Weitere Dateien',
-      noun: 'Dateien',
+      get label() {
+        return t().agentSettings.share.filesLabel;
+      },
+      get noun() {
+        return t().agentSettings.share.files;
+      },
       example: 'orca-state.json',
     },
   ] as const;
@@ -68,7 +78,7 @@
         placeholder={field.example}
         spellcheck="false"
         autocomplete="off"
-        title="Durch Komma oder Leerzeichen getrennt"
+        title={words.separated}
         aria-invalid={problem ? 'true' : undefined}
         aria-describedby={problem ? `${id}-error` : undefined}
         value={text[field.kind]}
@@ -81,7 +91,7 @@
   {/each}
   <details class="profile-builtin">
     <summary>
-      <Icon name="down" size={12} />Bereits abgeglichen
+      <Icon name="down" size={12} />{words.builtIn}
     </summary>
     <dl>
       {#each FIELDS as field (field.kind)}

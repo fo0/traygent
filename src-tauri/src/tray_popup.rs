@@ -4,6 +4,7 @@ use std::{sync::Mutex, time::Duration};
 #[cfg(not(windows))]
 use tauri::PhysicalPosition;
 use tauri::{tray::TrayIconEvent, Manager, WindowEvent};
+use traygent_core::i18n::Text;
 use traygent_core::popup::{DismissAction, Dismissal, Rect, TrayGesture};
 
 #[cfg(windows)]
@@ -48,12 +49,18 @@ fn anchor(app: &tauri::AppHandle) -> Option<Rect> {
         .filter(|rect| rect.width > 0 && rect.height > 0)
 }
 
+const PANEL_MISSING: Text = Text::new("Panel missing.", "Panel fehlt.");
+const HIDE_FAILED: Text = Text::new(
+    "The panel could not be hidden.",
+    "Panel konnte nicht ausgeblendet werden.",
+);
+
 pub fn hide(app: &tauri::AppHandle) -> Result<(), String> {
     invalidate(app);
     app.get_webview_window("main")
-        .ok_or("Panel fehlt.")?
+        .ok_or(PANEL_MISSING)?
         .hide()
-        .map_err(|_| "Panel konnte nicht ausgeblendet werden.".into())
+        .map_err(|_| HIDE_FAILED.into())
 }
 
 fn position(window: &tauri::WebviewWindow, icon: Option<Rect>) -> tauri::Result<()> {
@@ -116,7 +123,7 @@ pub fn show(app: &tauri::AppHandle) -> Result<(), String> {
 
 fn show_at(app: &tauri::AppHandle, icon: Option<Rect>) -> Result<(), String> {
     invalidate(app);
-    let window = app.get_webview_window("main").ok_or("Panel fehlt.")?;
+    let window = app.get_webview_window("main").ok_or(PANEL_MISSING)?;
     // Position while hidden, before restoring focus. Every open re-queries the
     // icon and its monitor; a remembered desktop position is never authoritative.
     if window.is_minimized().unwrap_or(false) {

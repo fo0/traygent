@@ -15,6 +15,7 @@ import {
 } from './cloudStart';
 import { DEMO_LOGIN } from './demoGithub';
 import { folderName } from './folderPath';
+import { t } from './i18n';
 import { repoRef } from './target';
 import type {
   AgentId,
@@ -28,12 +29,8 @@ import type {
 } from './types';
 
 /** A row never changes sides, as `update_recent` refuses it natively. */
-export const TO_CLOUD =
-  'Ein Workspace kann nicht nachträglich auf Cloud umgestellt werden.';
-export const FROM_CLOUD =
-  'Ein Cloud-Workspace kann die Umgebung nicht wechseln.';
-export const CLOUD_NEEDS_LOCAL = 'Cloud braucht einen lokalen Ordner.';
-export const CLOUD_NEEDS_REPO = 'Cloud braucht ein GitHub-Repository.';
+export const toCloud = () => t().demo.cloud.toCloud;
+export const fromCloud = () => t().demo.cloud.fromCloud;
 /** A UNC path, as `launch::is_network_path` decides it. */
 const NETWORK_PATH = /^(?:\\\\|\/\/)/;
 
@@ -48,11 +45,11 @@ const demoOrigin = (folder: string): RepoRef | null =>
  */
 export function demoCloudReadProblem(request: LaunchRequest): string {
   const folder = request.folder.trim();
-  if (folder && NETWORK_PATH.test(folder)) return CLOUD_NEEDS_LOCAL;
+  if (folder && NETWORK_PATH.test(folder)) return t().demo.cloud.needsLocal;
   const cloud = cloudInputs(request.agent, 'cloud', request.cloud);
   return (
     cloudStartProblem(request.agent, cloud, 'default') ||
-    (!request.repo && !demoOrigin(folder) ? CLOUD_NEEDS_REPO : '')
+    (!request.repo && !demoOrigin(folder) ? t().demo.cloud.needsRepo : '')
   );
 }
 
@@ -120,7 +117,7 @@ export function demoCloudEditProblem(
 }
 
 /** What the native side answers until Cloud is saved as shown. */
-export const CLOUD_NOT_ENABLED = 'Erst Cloud aktivieren und speichern.';
+export const cloudNotEnabled = () => t().demo.cloud.notEnabled;
 
 /** Synthetic entries in the shape the provider's ids are assumed to have. */
 const DEMO_CLOUD_ENVIRONMENTS: readonly CodexCloudEnvironment[] = [
@@ -129,10 +126,6 @@ const DEMO_CLOUD_ENVIRONMENTS: readonly CodexCloudEnvironment[] = [
   { id: 'env_demo_docs', name: 'Demo-Dokumentation' },
 ];
 
-export const CLOUD_READ_BUSY =
-  'Die Cloud-Environments werden bereits abgerufen.';
-export const CLOUD_READ_TOO_SOON =
-  'Bitte kurz warten, bevor die Cloud-Environments erneut abgerufen werden.';
 /** Natively `cloud_envs/gate.rs → SPACING`. */
 export const CLOUD_READ_SPACING_MS = 10_000;
 
@@ -148,10 +141,10 @@ export class DemoCloudGate {
 
   /** Admits a read at `now` (ms) or throws the refusal; call the result when it ends. */
   enter(now: number): () => void {
-    if (this.#running) throw new Error(CLOUD_READ_BUSY);
+    if (this.#running) throw new Error(t().demo.cloud.busy);
     const last = this.#lastStart;
     if (last !== undefined && now - last < CLOUD_READ_SPACING_MS)
-      throw new Error(CLOUD_READ_TOO_SOON);
+      throw new Error(t().demo.cloud.tooSoon);
     this.#running = true;
     this.#lastStart = now;
     return () => {
@@ -160,11 +153,11 @@ export class DemoCloudGate {
   }
 }
 
-/** The demo's answer to `codex_cloud_environments`; rejects in German. */
+/** The demo's answer to `codex_cloud_environments`; rejects in the app language. */
 export function demoCloudEnvironments(
   settings: Pick<AppSettings, 'environments'>,
 ): CodexCloudEnvironment[] {
   if (!settings.environments.includes('cloud'))
-    throw new Error(CLOUD_NOT_ENABLED);
+    throw new Error(cloudNotEnabled());
   return structuredClone([...DEMO_CLOUD_ENVIRONMENTS]);
 }

@@ -15,11 +15,12 @@ import {
   clockTime,
   dateTime,
   errorMessage,
-  FALLBACK_ERROR,
+  fallbackError,
   ipcErrorMessage,
   plural,
   relativeTime,
 } from './format';
+import { setLang } from './i18n';
 
 describe('errorMessage', () => {
   it('prefers an Error message, then an IPC string', () => {
@@ -27,7 +28,7 @@ describe('errorMessage', () => {
     expect(errorMessage('IPC-Fehler.')).toBe('IPC-Fehler.');
   });
   it('falls back for anything else', () => {
-    expect(errorMessage({ code: 1 })).toBe(FALLBACK_ERROR);
+    expect(errorMessage({ code: 1 })).toBe(fallbackError());
     expect(errorMessage(undefined, 'Eigener Text.')).toBe('Eigener Text.');
   });
 });
@@ -43,8 +44,8 @@ describe('ipcErrorMessage', () => {
       ipcErrorMessage(new TypeError('x is undefined'), 'Eigener Text.'),
     ).toBe('Eigener Text.');
     expect(ipcErrorMessage('  ', 'Eigener Text.')).toBe('Eigener Text.');
-    expect(ipcErrorMessage({ code: 1 })).toBe(FALLBACK_ERROR);
-    expect(ipcErrorMessage(undefined)).toBe(FALLBACK_ERROR);
+    expect(ipcErrorMessage({ code: 1 })).toBe(fallbackError());
+    expect(ipcErrorMessage(undefined)).toBe(fallbackError());
   });
 });
 
@@ -218,5 +219,32 @@ describe('relative times across a daylight-saving switch', () => {
     const autumn = Date.parse('2026-10-31T22:30:00Z');
     expect(relativeTime('2026-10-24T22:10:00Z', autumn)).toBe('vor 6 Tagen');
     expect(relativeTime('2026-10-24T21:50:00Z', autumn)).toBe('24.10.2026');
+  });
+});
+
+describe('in English', () => {
+  const noon = new Date(2026, 5, 17, 12, 0).getTime();
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 5, day, hour, minute).toISOString();
+  beforeEach(() => setLang('en'));
+
+  it('writes the fallback, times and dates in English', () => {
+    expect(errorMessage(undefined)).toBe(
+      'The operation could not be completed. Try again.',
+    );
+    expect(clockTime(new Date(2026, 4, 1, 21, 40))).toBe('21:40');
+    expect(atTime(new Date(2026, 5, 17, 23, 59), noon)).toBe('at 23:59');
+    expect(atTime(new Date(2026, 5, 18, 0, 5), noon)).toBe(
+      'on 18 Jun at 00:05',
+    );
+    expect(dateTime(new Date(2026, 5, 17, 9, 5))).toBe('17 Jun 2026, 09:05');
+  });
+  it('counts relative times in English', () => {
+    expect(relativeTime(noon - 30_000, noon)).toBe('just now');
+    expect(relativeTime(at(17, 11, 57), noon)).toBe('3 min ago');
+    expect(relativeTime(at(17, 10), noon)).toBe('2 h ago');
+    expect(relativeTime(at(16, 11), noon)).toBe('yesterday');
+    expect(relativeTime(at(14, 12), noon)).toBe('3 days ago');
+    expect(relativeTime(at(10, 23, 59), noon)).toBe('10 Jun 2026');
   });
 });

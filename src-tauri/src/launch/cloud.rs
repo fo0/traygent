@@ -7,21 +7,54 @@
 //! cloud argv; the prompt, when sent, is its last element, with no `--` before it
 //! (unconfirmed for every CLI).
 use super::agents;
+use crate::i18n::Text;
 use crate::models::{AgentId, CloudStart, EnvId, LaunchOptions, LaunchRequest, SessionMode};
 use crate::settings;
 
 pub const MAX_PROMPT_CHARS: usize = 2000;
 /// Claude Code creates the session from its prompt; without one there is nothing to start.
-const PROMPT_MISSING: &str = "Prompt fehlt";
-pub const NEEDS_LOCAL_FOLDER: &str = "Cloud braucht einen lokalen Ordner.";
-pub const NEEDS_GITHUB_REPO: &str = "Cloud braucht ein GitHub-Repository.";
-const PROMPT_TOO_LONG: &str = "Der Prompt ist zu lang (höchstens 2000 Zeichen).";
-const PROMPT_CONTROL: &str = "Der Prompt darf keine Zeilenumbrüche oder Steuerzeichen enthalten.";
-const PROMPT_FORMAT: &str = "Der Prompt darf keine unsichtbaren Formatzeichen enthalten.";
-const PROMPT_QUOTES: &str = "Der Prompt darf keine doppelten Anführungszeichen enthalten.";
-const PROMPT_LEADING_DASH: &str = "Der Prompt darf nicht mit „-“ beginnen.";
-const PROMPT_TRAILING_BACKSLASH: &str = "Der Prompt darf nicht mit „\\“ enden.";
-const INVALID_ENVIRONMENT: &str = "Die ID des Cloud-Environments ist ungültig.";
+const PROMPT_MISSING: Text = Text::new("Prompt missing", "Prompt fehlt");
+pub const NEEDS_LOCAL_FOLDER: Text = Text::new(
+    "Cloud needs a local folder.",
+    "Cloud braucht einen lokalen Ordner.",
+);
+pub const NEEDS_GITHUB_REPO: Text = Text::new(
+    "Cloud needs a GitHub repository.",
+    "Cloud braucht ein GitHub-Repository.",
+);
+const PROMPT_TOO_LONG: Text = Text::new(
+    "The prompt is too long (at most 2000 characters).",
+    "Der Prompt ist zu lang (höchstens 2000 Zeichen).",
+);
+const PROMPT_CONTROL: Text = Text::new(
+    "The prompt must not contain line breaks or control characters.",
+    "Der Prompt darf keine Zeilenumbrüche oder Steuerzeichen enthalten.",
+);
+const PROMPT_FORMAT: Text = Text::new(
+    "The prompt must not contain invisible format characters.",
+    "Der Prompt darf keine unsichtbaren Formatzeichen enthalten.",
+);
+const PROMPT_QUOTES: Text = Text::new(
+    "The prompt must not contain double quotes.",
+    "Der Prompt darf keine doppelten Anführungszeichen enthalten.",
+);
+const PROMPT_LEADING_DASH: Text = Text::new(
+    "The prompt must not start with “-”.",
+    "Der Prompt darf nicht mit „-“ beginnen.",
+);
+const PROMPT_TRAILING_BACKSLASH: Text = Text::new(
+    "The prompt must not end with “\\”.",
+    "Der Prompt darf nicht mit „\\“ enden.",
+);
+const INVALID_ENVIRONMENT: Text = Text::new(
+    "The cloud environment ID is invalid.",
+    "Die ID des Cloud-Environments ist ungültig.",
+);
+/// What [`open_created`] prints once the session opened in the browser.
+const OPENED: Text = Text::new(
+    "[traygent] Cloud session opened in the browser.",
+    "[traygent] Cloud-Session im Browser geöffnet.",
+);
 /// Line and paragraph separator: no control characters (`Zl`, `Zp`), yet line breaks to
 /// PowerShell, so they fall under the control-character rule.
 const LINE_BREAKS: [char; 2] = ['\u{2028}', '\u{2029}'];
@@ -85,6 +118,7 @@ pub fn returns(agent: AgentId) -> bool {
 /// start, a missing address or a host without a readable buffer opens nothing; only the
 /// last 200 rows above the cursor are read, so a long console buffer costs no time.
 pub fn open_created() -> String {
+    let opened = format!("Write-Host {} }}", super::quote::ps_literal(OPENED.get()));
     [
         "if ($? -and $LASTEXITCODE -eq 0) { try {",
         "$tgRaw=$Host.UI.RawUI;",
@@ -94,7 +128,7 @@ pub fn open_created() -> String {
         "$tgUrl=[regex]::Matches($tgText,'https://claude\\.ai/code/session_[A-Za-z0-9]+')",
         "| Select-Object -Last 1;",
         "if ($tgUrl) { Start-Process $tgUrl.Value; Write-Host '';",
-        "Write-Host '[traygent] Cloud-Session im Browser geöffnet.' }",
+        &opened,
         "} catch { } }",
     ]
     .join(" ")
@@ -188,8 +222,9 @@ impl Argv {
     pub fn check_shim(&self, agent: AgentId) -> Result<(), String> {
         let prompt = self.args.last().filter(|_| self.prompt);
         if prompt.is_some_and(|prompt| settings::is_shim_unsafe(prompt)) {
-            return Err(format!(
-                "Der Prompt für {} darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
+            return Err(crate::tr!(
+                en: "With an npm installation, the prompt for {} must not contain any of the characters & | < > ^ % ! ( ).",
+                de: "Der Prompt für {} darf bei einer npm-Installation keines der Zeichen & | < > ^ % ! ( ) enthalten.",
                 agent.label()
             ));
         }
@@ -215,7 +250,7 @@ pub fn argv(
     let label = agent.label();
     let cloud = normalized(agent, cloud);
     validate(agent, &cloud)?;
-    let unsupported = || format!("{label} unterstützt diesen Session-Modus nicht.");
+    let unsupported = || super::texts::unsupported_session(label);
     match (agent, session) {
         (AgentId::Claude, SessionMode::New) => {
             let mut args = agents::claude_model(options);
@@ -241,7 +276,7 @@ pub fn argv(
         (AgentId::Antigravity, SessionMode::New) => Ok(Argv::of(&["--remote-agent"])),
         (AgentId::Antigravity, SessionMode::Continue) => Ok(Argv::of(&["--remote-agent", "-c"])),
         (AgentId::Claude | AgentId::Antigravity, _) => Err(unsupported()),
-        (AgentId::Opencode, _) => Err(format!("{label} kann in dieser Umgebung nicht starten.")),
+        (AgentId::Opencode, _) => Err(super::texts::wrong_environment(label)),
     }
 }
 

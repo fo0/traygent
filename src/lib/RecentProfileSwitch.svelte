@@ -2,6 +2,7 @@
   import Dropdown from './Dropdown.svelte';
   import Icon from './Icon.svelte';
   import ProfileGlyph from './ProfileGlyph.svelte';
+  import { t } from './i18n';
   import type { RowProfiles } from './rowProfile';
 
   // „Profil wechseln“ on a „Workspaces“ row (issue 119), right before the
@@ -31,7 +32,7 @@
   <Dropdown
     {id}
     variant="icon"
-    label="Profil"
+    label={t().dashboard.row.profileLabel}
     glyph={profiles.name}
     title={profiles.name}
     items={profiles.items}

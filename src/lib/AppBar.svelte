@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { t } from './i18n';
 
   let {
     native,
@@ -26,6 +27,7 @@
     onRefresh: () => void;
     onSettings: () => void;
   } = $props();
+  const text = $derived(t().dashboard);
 </script>
 
 <!-- Natively the bar drags the window from its free space; its controls,
@@ -36,7 +38,7 @@
     <button
       type="button"
       class="brand-home"
-      title="Zur Übersicht"
+      title={text.appBar.home}
       onclick={() => onHome()}
     >
       <span class="brand-icon"><Icon name="robot" size={16} /></span><span
@@ -50,12 +52,12 @@
     <button
       class:spinning={refreshing || detecting}
       class="icon-button"
-      aria-label="Aktualisieren"
+      aria-label={text.detection.refresh}
       aria-keyshortcuts="F5 Control+R"
       aria-busy={detecting ? 'true' : undefined}
       title={detecting
-        ? 'Erkennung läuft …'
-        : `${demo ? 'Demo' : 'Agenten und Docker'} neu erkennen (F5)`}
+        ? text.detection.running
+        : `${demo ? text.detection.demo : text.detection.agents} (F5)`}
       onclick={() => !refreshing && onRefresh()}
       disabled={!canRefresh}
       aria-disabled={refreshing ? 'true' : undefined}
@@ -63,9 +65,9 @@
       <Icon name="refresh" size={17} />
     </button><button
       class="icon-button"
-      aria-label="Einstellungen"
+      aria-label={text.appBar.settings}
       aria-keyshortcuts="Control+,"
-      title="Einstellungen (Strg+,)"
+      title={`${text.appBar.settings} (${text.ctrl}+,)`}
       onclick={() => onSettings()}
       disabled={!ready}
     >

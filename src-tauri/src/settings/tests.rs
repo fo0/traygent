@@ -459,3 +459,5 @@ fn the_clone_root_is_empty_or_a_normalized_folder() {
     );
     assert_eq!(sanitize(settings).github.clone_root, "");
 }
+
+mod english;

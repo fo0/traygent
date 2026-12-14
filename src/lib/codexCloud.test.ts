@@ -9,6 +9,7 @@ import {
   normalizeCodexCloud,
 } from './codexCloud';
 import { demoSettings } from './demoData';
+import { setLang } from './i18n';
 import { SettingsDraft } from './settingsDraft.svelte';
 import type { CodexCloudEnvironment, CodexCloudSettings } from './types';
 import { trimSpace } from './unicodeTrim';
@@ -157,5 +158,23 @@ describe('Codex Cloud environments', () => {
       'Das Standard-Cloud-Environment steht nicht in der Liste.',
     );
     expect(draft.invalid).toBe(true);
+  });
+});
+
+describe('cloud environment problems in English (ADR-0019)', () => {
+  it('follow the app language', () => {
+    setLang('en');
+    expect(cloudNameProblem(' ')).toBe(
+      'The name of a cloud environment is missing.',
+    );
+    expect(cloudNameProblem('x'.repeat(61))).toBe(
+      'The name of a cloud environment is too long (at most 60 characters).',
+    );
+    expect(cloudEntryProblem({ id: '-a', name: 'A' })).toBe(
+      'The ID of a cloud environment is invalid.',
+    );
+    expect(
+      codexCloudProblem({ environments: [], defaultEnvironment: 'gone' }),
+    ).toBe('The default cloud environment is not in the list.');
   });
 });

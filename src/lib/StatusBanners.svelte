@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
   import { focusAfterNotice, neighbourNotice } from './focus';
+  import { t } from './i18n';
   import type { Notice } from './notices.svelte';
   import { undoNotice } from './panel.svelte';
   import type { UpdateInfo } from './types';
@@ -35,6 +36,7 @@
     onShowUpdate: () => void;
     onDismissNotice: (id: number) => void;
   } = $props();
+  const text = $derived(t().dashboard.notices);
   /** The „Rückgängig“ that Ctrl+Z runs names the shortcut. */
   const undo = $derived(undoNotice(notices));
   /** The version whose banner was closed this session; a newer one shows again. */
@@ -55,13 +57,13 @@
     role="status"
   >
     <Icon name="refresh" size={16} /><span>
-      Update {update.version} verfügbar
+      {text.update(update.version)}
     </span><button class="text-button" onclick={() => onShowUpdate()}>
-      Ansehen
+      {text.view}
     </button><button
       class="icon-button small"
-      aria-label="Hinweis schließen"
-      title="Hinweis schließen"
+      aria-label={text.closeHint}
+      title={text.closeHint}
       onclick={(event) => dismissUpdate(event, update.version)}
     >
       <Icon name="close" size={13} />

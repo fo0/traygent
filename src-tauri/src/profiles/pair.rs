@@ -8,11 +8,15 @@ use super::files::{
     CHANGED_MEANWHILE, MAX_FILE_BYTES,
 };
 use super::node::{same_object, to_file, Entries, Node};
+use crate::i18n::Text;
 use std::path::Path;
 use std::time::SystemTime;
 
 pub const BASE_DIR: &str = ".traygent-base";
-const BASE_FAILED: &str = "Abgleichsstand konnte nicht gespeichert werden";
+const BASE_FAILED: Text = Text::new(
+    "sync base could not be saved",
+    "Abgleichsstand konnte nicht gespeichert werden",
+);
 
 /// How a merged rule went for one pair.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -111,7 +115,7 @@ pub(super) fn commit(
     for out in outs.iter().filter(|out| out.new.is_some()) {
         writable(out.path)?;
         if !unchanged(out.path, out.seen.as_ref()) {
-            return Err(CHANGED_MEANWHILE);
+            return Err(CHANGED_MEANWHILE.get());
         }
     }
     let slots = [&mut *backups.default, &mut *backups.profile];
@@ -128,12 +132,12 @@ pub(super) fn commit(
             continue;
         };
         if !unchanged(out.path, out.seen.as_ref()) {
-            return Err(CHANGED_MEANWHILE);
+            return Err(CHANGED_MEANWHILE.get());
         }
         write_stamped(out.path, bytes, time)?;
         *written = true;
     }
-    write_base(profile_dir, name, shared).map_err(|()| BASE_FAILED)
+    write_base(profile_dir, name, shared).map_err(|()| BASE_FAILED.get())
 }
 
 /// A side's file time; the epoch for a side without a file.

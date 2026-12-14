@@ -38,7 +38,7 @@ pub fn read(runner: &dyn Runner, git: &str, folder: &str) -> Result<RepoRef, Str
         return Err(NEEDS_LOCAL_FOLDER.into());
     }
     if !is_windows_absolute(git) {
-        return Err("Der Pfad zu Git ist kein absoluter Windows-Pfad.".into());
+        return Err(crate::launch::texts::not_absolute("Git"));
     }
     let mut args = vec!["-C", folder];
     args.extend(CONFIG_ARGS);

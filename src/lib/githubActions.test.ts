@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoBridge } from './demo';
 import { GITHUB_NOTICE } from './githubActions.svelte';
+import { setHostLang } from './i18n';
 import { Panel } from './panel.svelte';
 import { LISTING_MAX_AGE } from './target';
 import type { Snapshot } from './types';
@@ -80,5 +81,18 @@ describe('GitHub actions', () => {
     const spy = vi.spyOn(panel.github, 'refresh');
     panel.github.refreshIfStale(Date.now() + 10 * LISTING_MAX_AGE);
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('GitHub actions in English', () => {
+  it('confirms a connection in the app language', async () => {
+    // „System“ on an English host: the demo's snapshots say English.
+    setHostLang('en');
+    const { panel } = await loadedPanel();
+    await panel.github.disconnect();
+    await panel.github.connectToken('ghp_demo1234');
+    expect(panel.notices.get(GITHUB_NOTICE)?.text).toBe(
+      'Account demo-user connected.',
+    );
   });
 });

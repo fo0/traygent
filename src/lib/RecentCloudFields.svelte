@@ -2,7 +2,7 @@
   import CloudPrompt from './CloudPrompt.svelte';
   import Dropdown from './Dropdown.svelte';
   import { promptMode } from './cloudPrompt';
-  import { ENVIRONMENT_LABEL, cloudEnvItems } from './cloudStart';
+  import { environmentLabel, cloudEnvItems } from './cloudStart';
   import type { AgentId, CodexCloudSettings } from './types';
 
   // The cloud rows of „Bearbeiten …“ (ADR-0018), inside its field grid: the
@@ -48,11 +48,11 @@
   </div>
 {/if}
 {#if codex}
-  <label for="recent-cloud-env">{ENVIRONMENT_LABEL}</label>
+  <label for="recent-cloud-env">{environmentLabel()}</label>
   <div class="field-cell">
     <Dropdown
       id="recent-cloud-env"
-      label={ENVIRONMENT_LABEL}
+      label={environmentLabel()}
       items={cloudEnvItems(codexCloud, environment)}
       value={environment}
       onChange={(id) => (environment = id)}

@@ -15,8 +15,6 @@ use traygent_core::github::{self, GhCli, HttpTransport, KeyringVault, SecretToke
 use traygent_core::service::{Listing, Service};
 use traygent_core::{GithubAccount, LocalAccounts, Snapshot};
 
-const LISTING_FAILED: &str = "Repositories konnten nicht geladen werden.";
-
 /// Runs `operation` on a blocking worker thread without the service lock.
 async fn blocking<T: Send + 'static>(
     operation: impl FnOnce() -> Result<T, String> + Send + 'static,
@@ -68,7 +66,7 @@ fn listing_thread(app: &AppHandle, listing: Listing) {
         let api = HttpTransport::new()?;
         github::list_repos(&listing.account, &KeyringVault::new(), &api)
     }))
-    .unwrap_or_else(|_| Err(LISTING_FAILED.into()));
+    .unwrap_or_else(|_| Err(github::LISTING_FAILED.into()));
     let outcome = result.as_ref().map(Vec::len).map_err(String::clone);
     let state = app.state::<NativeState>();
     let finished = state

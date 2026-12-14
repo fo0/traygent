@@ -2,6 +2,7 @@
 //! A name becomes part of a path inside a profile directory, so it is checked here — by the
 //! settings before they are saved and again by the sync before anything is joined.
 use super::Recipe;
+use crate::i18n::Text;
 use crate::models::ProfileShare;
 
 /// Extra directories, and extra files, per agent.
@@ -144,7 +145,7 @@ pub struct Sharing<'a> {
     pub dirs: Vec<&'a str>,
     /// Files copied whole, the newest winning.
     pub files: Vec<&'a str>,
-    /// German, one entry per extra that was skipped; it never became part of a path.
+    /// In the app language, one entry per extra that was skipped; it never became part of a path.
     pub skipped: Vec<String>,
 }
 
@@ -185,4 +186,7 @@ impl<'a> Sharing<'a> {
     }
 }
 
-pub const SKIPPED: &str = "ungültiger Name, wird nicht abgeglichen";
+pub const SKIPPED: Text = Text::new(
+    "invalid name, not synced",
+    "ungültiger Name, wird nicht abgeglichen",
+);

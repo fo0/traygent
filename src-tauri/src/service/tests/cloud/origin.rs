@@ -80,7 +80,7 @@ fn a_plain_folder_gets_its_repository_from_the_origin_read() {
 
 #[test]
 fn the_origin_read_is_refused_before_git_wherever_git_cannot_help() {
-    let service = Service::read_only("nur lesen");
+    let service = Service::read_only(crate::store::NO_APP_DATA);
     let host = windows_host();
     let fs = FakeFs::with(&[GIT])
         .dir(r"C:\Code\demo")
@@ -146,7 +146,7 @@ fn named(folder: &str) -> LaunchRequest {
 
 #[test]
 fn a_named_repository_must_be_the_existing_folders_origin() {
-    let service = Service::read_only("nur lesen");
+    let service = Service::read_only(crate::store::NO_APP_DATA);
     let host = windows_host();
     let fs = FakeFs::with(&[CLAUDE_EXE, GIT]).dir(r"C:\Code\demo");
     let read = service
@@ -206,7 +206,7 @@ fn a_named_repository_must_be_the_existing_folders_origin() {
 
 #[test]
 fn a_named_repository_without_its_folder_is_cloned_without_a_read() {
-    let service = Service::read_only("nur lesen");
+    let service = Service::read_only(crate::store::NO_APP_DATA);
     let host = windows_host();
     let fs = FakeFs::with(&[CLAUDE_EXE, GIT]);
     for folder in [r"C:\Code\gone", ""] {

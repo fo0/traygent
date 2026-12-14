@@ -3,6 +3,7 @@
  * need no cache: what counts as figures, when an unselected reading is too
  * old to keep, and the limits both share.
  */
+import { t } from './i18n';
 import type { QuotaContext } from './quotaContexts';
 import { rateLimited } from './quotaSchedule';
 import { quotaSourceEnv } from './quotaSource';
@@ -19,10 +20,11 @@ export const MIN_INTERVAL = 30_000;
 // was not shown when its next read fell due (another environment or agent selected)
 // counts as unconfirmed from then on: the same limit bounds how long it is kept.
 export const STALE_LIMIT = 15 * 60_000;
-export const unavailable: AgentQuota = {
+/** A read that failed without a reading, in the shown language. */
+export const unavailable = (): AgentQuota => ({
   windows: {},
-  detail: 'Kontingent konnte nicht geladen werden.',
-};
+  detail: t().dashboard.quota.unavailable,
+});
 
 export const hasWindows = (quota?: AgentQuota) =>
   Object.keys(quota?.windows ?? {}).length > 0;

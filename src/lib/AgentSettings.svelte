@@ -17,6 +17,7 @@
     envStatus,
   } from './agents';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import { installNote } from './panel.svelte';
   import { hasQuota } from './quotaTypes';
   import type { ProfileActions } from './profileActions.svelte';
@@ -55,10 +56,11 @@
      * dialog closes with it (the composer's install flow), so no note is due.
      */
     onInstall: (agent: AgentId) => Promise<boolean>;
-    /** „Environments abrufen“: an immediate read; rejects in German. */
+    /** „Environments abrufen“: an immediate read; rejects in the app language. */
     onFetchCloud: () => Promise<CodexCloudEnvironment[]>;
   } = $props();
 
+  const text = $derived(t().agentSettings.agent);
   const entry = $derived(catalogEntry(snapshot, agent));
   const local = $derived(agentStatus(snapshot, agent, 'local'));
   const docker = $derived.by(() => {
@@ -71,9 +73,9 @@
   });
   const localText = $derived(
     local?.state === 'ready'
-      ? (local.version ?? 'bereit')
+      ? (local.version ?? text.ready)
       : local?.state === 'missing'
-        ? 'Nicht installiert'
+        ? text.notInstalled
         : STATE_LABELS[local?.state ?? 'unknown'],
   );
   /** One line each; the tooltip holds everything, also what is cut off. */
@@ -82,7 +84,7 @@
       localText,
       local?.detail,
       local?.path,
-      entry?.install.update && `Update: ${entry.install.update}`,
+      entry?.install.update && text.update(entry.install.update),
     ]
       .filter(Boolean)
       .join(' · '),
@@ -100,25 +102,28 @@
           label: item.label,
           icon: AGENT_ICONS[item.id],
           dot: state ?? 'unknown',
-          hint: `Lokal ${STATE_LABELS[state ?? 'unknown']}`,
+          hint: text.localState(STATE_LABELS[state ?? 'unknown']),
         };
       }),
   );
 
   let installing = $state(false);
-  let note = $state('');
+  /** An install was started: its note, built when shown, follows a language switch. */
+  let installed = $state(false);
+  const note = $derived(installed ? installNote(demo) : '');
   let failure = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(timer));
   async function install() {
     if (installing) return;
     installing = true;
-    note = failure = '';
+    installed = false;
+    failure = '';
     clearTimeout(timer);
     try {
       if (await onInstall(agent)) return;
-      note = installNote(demo);
-      timer = setTimeout(() => (note = ''), 3000);
+      installed = true;
+      timer = setTimeout(() => (installed = false), 3000);
     } catch (cause) {
       failure = errorMessage(cause);
     } finally {
@@ -129,12 +134,13 @@
 
 <Segmented
   name="settings-agent"
-  label="Agent"
+  label={text.picker}
   items={agents}
   value={agent}
   onChange={(id) => {
     agent = id;
-    note = failure = '';
+    installed = false;
+    failure = '';
   }}
 />
 {#if entry}
@@ -143,7 +149,7 @@
   <section class="settings-group" aria-label={entry.label}>
     <dl class="status-lines">
       <div>
-        <dt><Icon name="monitor" size={13} />Lokal</dt>
+        <dt><Icon name="monitor" size={13} />{text.local}</dt>
         <dd data-state={local?.state ?? 'unknown'} title={localTitle}>
           {localText}{#if local?.detail}<span class="status-detail">
               {` · ${local.detail}`}
@@ -162,25 +168,29 @@
   </section>
   <section class="settings-group" aria-labelledby="install-heading">
     <h3 id="install-heading">
-      Installation<span
+      {text.install.heading}<span
         class="info-tip"
         role="img"
-        aria-label={`Doku: ${entry.install.docsUrl}`}
+        aria-label={text.install.docs(entry.install.docsUrl)}
         title={entry.install.docsUrl}
       >
         <Icon name="info" size={13} />
       </span>
     </h3>
     <div class="install-row">
-      <CopyField value={entry.install.command} label="Installationsbefehl" />
+      <CopyField
+        value={entry.install.command}
+        label={text.install.command}
+        copyLabel={text.install.copyCommand}
+      />
       <button
         type="button"
         class="secondary-button compact"
         aria-disabled={installing ? 'true' : undefined}
-        title="Öffnet ein Terminal mit dem Befehl"
+        title={text.install.opensTerminal}
         onclick={() => void install()}
       >
-        {installing ? 'Öffnet …' : 'Installieren'}
+        {installing ? text.install.opening : text.install.install}
       </button>
     </div>
     {#if entry.install.requires}<p class="field-help">

@@ -21,7 +21,7 @@ import type {
  * Every command the native shell registers in `generate_handler!`
  * (src-tauri/src/desktop.rs), with its camelCase arguments and its result.
  * `args: undefined` means the command takes none; a Rust `Result<(), String>`
- * resolves as `void` and every `Err` rejects with its German message.
+ * resolves as `void` and every `Err` rejects with its message in the app language.
  * A new command goes here, into `REGISTERED` and into `generate_handler!`;
  * the contract test keeps the three in step.
  */
@@ -36,7 +36,7 @@ export interface Commands {
    * finished snapshot follows as the `traygent:snapshot` event.
    */
   refresh_detection: { args: undefined; result: Snapshot };
-  /** Validates and stores the whole settings object; invalid → German `Err`. */
+  /** Validates and stores the whole settings object; invalid → `Err` in the app language. */
   save_settings: { args: { settings: AppSettings }; result: Snapshot };
   /** Validates, opens the terminal and records the recent session. */
   launch_session: { args: { request: LaunchRequest }; result: LaunchOutcome };
@@ -68,7 +68,7 @@ export interface Commands {
   /**
    * „Environments abrufen“ (ADR-0018): the Codex Cloud environments of the
    * Codex CLI's sign-in, validated; writes nothing. Refused unless the saved
-   * `settings.environments` contain `cloud`; rejects with a German message.
+   * `settings.environments` contain `cloud`; rejects with a message in the app language.
    */
   codex_cloud_environments: {
     args: undefined;
@@ -98,7 +98,7 @@ export interface Commands {
    * setting; resolves at once with `agentUpdatesRunning: true` and no agent
    * `running` yet. The agents follow one after the other (`running`, then
    * the result), each change a `traygent:snapshot` event. Rejects with a
-   * German message while a run is in progress, while the agents are still
+   * message in the app language while a run is in progress, while the agents are still
    * being detected, or without a ready local CLI.
    */
   update_agents: { args: undefined; result: Snapshot };

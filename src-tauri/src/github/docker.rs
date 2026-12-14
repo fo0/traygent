@@ -1,11 +1,18 @@
 //! Account checks for the Docker session's short-lived vault helper.
 use super::{SecretToken, Vault, TOKEN_MISSING};
+use crate::i18n::Text;
 use crate::store;
 use std::path::Path;
 
 pub const HELPER_ARG: &str = "--docker-github-token";
-pub const NO_ACCOUNT: &str = "Für die Token-Weitergabe bitte unter GitHub ein Konto verbinden oder „GitHub-Token weitergeben“ ausschalten.";
-pub const UNAVAILABLE: &str = "GitHub-Token für das gewählte Konto nicht verfügbar. Bitte das Konto und die Token-Weitergabe in Traygent prüfen.";
+pub const NO_ACCOUNT: Text = Text::new(
+    "To pass the token on, connect an account under GitHub or turn off “Pass on GitHub token”.",
+    "Für die Token-Weitergabe bitte unter GitHub ein Konto verbinden oder „GitHub-Token weitergeben“ ausschalten.",
+);
+pub const UNAVAILABLE: Text = Text::new(
+    "GitHub token for the chosen account not available. Check the account and the token passing in Traygent.",
+    "GitHub-Token für das gewählte Konto nicht verfügbar. Bitte das Konto und die Token-Weitergabe in Traygent prüfen.",
+);
 
 /// The terminal may open after a long clone. Recheck the selection and switch on disk
 /// immediately before reading the vault. Never fall back to ambient tokens or host gh.

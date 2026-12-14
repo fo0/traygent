@@ -201,7 +201,7 @@ fn a_newer_version_is_read_but_refuses_writes() {
     .to_string();
     dir.write(&text);
     let loaded = load(&dir.0);
-    assert_eq!(loaded.read_only.as_deref(), Some(NEWER_VERSION));
+    assert_eq!(loaded.read_only, Some(NEWER_VERSION));
     assert_eq!(loaded.state.settings.terminal, TerminalId::Console);
     assert!(loaded.backup.is_none());
     assert_eq!(std::fs::read_to_string(path(&dir.0)).unwrap(), text);
@@ -381,6 +381,7 @@ fn files_without_ports_load_empty_lists_and_invalid_ports_reset_only_themselves(
 
 mod cloud;
 mod github;
+mod language;
 mod log_level;
 mod profiles;
 mod quota;

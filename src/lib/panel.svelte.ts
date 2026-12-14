@@ -3,12 +3,16 @@ import type { NoticeTone } from './StatusBanners.svelte';
 import type { Bridge, ObserveSnapshots, RecentEdit } from './bridgeTypes';
 import { errorMessage } from './format';
 import { GithubActions } from './githubActions.svelte';
+import { setLang, t } from './i18n';
 import {
+  installNote,
   LAUNCH_NOTICE,
   Notices,
-  type Notice,
+  type NoticeText,
   PANEL_NOTICE,
+  removedKey,
   startedNotice,
+  undoNotice,
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
 import type {
@@ -25,19 +29,12 @@ export interface PanelDeps {
   observe: ObserveSnapshots;
 }
 
-export { LAUNCH_NOTICE } from './notices.svelte';
-/** An undo offer stays this long (`agent_docs/ux_rules.md` rule 7). */
-export const UNDO_TIMEOUT = 8000;
-/** After an install the CLI is detected on demand: the install runs on. */
-export const installNote = (demo: boolean) =>
-  demo
-    ? 'Demo: kein Terminal geöffnet.'
-    : 'Installation gestartet – danach aktualisieren (F5).';
-const REMOVED_PREFIX = 'recent:';
-const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
-/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
-export const undoNotice = (items: readonly Notice[]) =>
-  [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
+export {
+  installNote,
+  LAUNCH_NOTICE,
+  UNDO_TIMEOUT,
+  undoNotice,
+} from './notices.svelte';
 
 /**
  * Panel data and every mutation. Dialogs keep only their form state, so
@@ -96,9 +93,12 @@ export class Panel {
     return !!this.snapshot?.detecting;
   }
 
-  /** The one general notice; operations with results of their own use own keys. */
-  showNotice(text: string, tone: NoticeTone = 'subtle') {
-    this.notices.show({ key: PANEL_NOTICE, text, tone });
+  /**
+   * The one general notice; operations with results of their own use own keys.
+   * A panel text is passed as a function, so it follows a language switch.
+   */
+  showNotice(text: NoticeText, tone: NoticeTone = 'subtle') {
+    this.notices.say(PANEL_NOTICE, text, tone);
   }
 
   /**
@@ -109,6 +109,8 @@ export class Panel {
   accept(value: Snapshot): boolean {
     if (this.snapshot && value.revision < this.snapshot.revision) return false;
     this.snapshot = value;
+    // Rust resolved the language; every text built through `t()` follows.
+    setLang(value.language);
     this.#announceIfDone();
     return true;
   }
@@ -120,7 +122,12 @@ export class Panel {
     if (after === null || !value || value.detecting || value.revision <= after)
       return;
     this.#announceAfter = null;
-    this.showNotice(value.demo ? 'Demo aktualisiert.' : 'Aktualisiert.');
+    const { demo } = value;
+    this.showNotice(() =>
+      demo
+        ? t().dashboard.notices.refreshedDemo
+        : t().dashboard.notices.refreshed,
+    );
   }
 
   /** Loads the first snapshot and follows pushed ones; returns the cleanup. */
@@ -212,16 +219,7 @@ export class Panel {
   async removeRecent(recent: RecentSession) {
     try {
       this.accept(await this.#bridge.removeRecent(recent.id));
-      this.notices.show({
-        key: removedKey(recent.id),
-        text: 'Aus „Workspaces“ entfernt.',
-        tone: 'subtle',
-        timeout: UNDO_TIMEOUT,
-        action: {
-          label: 'Rückgängig',
-          run: () => void this.restoreRecent(recent),
-        },
-      });
+      this.notices.removed(recent.id, () => void this.restoreRecent(recent));
     } catch (cause) {
       this.showNotice(errorMessage(cause), 'danger');
     }
@@ -247,14 +245,14 @@ export class Panel {
   }
 
   /**
-   * „Bearbeiten …“ of a „Workspaces“ row; rejects with the German message, so
+   * „Bearbeiten …“ of a „Workspaces“ row; rejects with the message in the app language, so
    * the dialog stays open and shows it.
    */
   async updateRecent(recent: RecentSession, ...edit: RecentEdit) {
     this.accept(await this.#bridge.updateRecent(recent.id, ...edit));
   }
 
-  /** Saves the whole settings object; rejects with the German message. */
+  /** Saves the whole settings object; rejects with the app-language message. */
   async saveSettings(settings: AppSettings) {
     const next = await this.#bridge.saveSettings(settings);
     this.accept(next);
@@ -263,7 +261,7 @@ export class Panel {
 
   /**
    * Starts an agent CLI update run; the results follow as pushed snapshots.
-   * Rejects with the German message (e.g. a run is in progress).
+   * Rejects with the app-language message (e.g. a run is in progress).
    */
   async updateAgents() {
     this.accept(await this.#bridge.updateAgents());
@@ -289,7 +287,8 @@ export class Panel {
 
   /** The short notice after an install flow closed its dialog. */
   announceInstall() {
-    this.showNotice(installNote(this.demo));
+    const { demo } = this;
+    this.showNotice(() => installNote(demo));
   }
 
   async openFolder(path: string) {
@@ -304,9 +303,9 @@ export class Panel {
   async copyFolder(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      this.showNotice('Pfad kopiert.');
+      this.showNotice(() => t().dashboard.notices.pathCopied);
     } catch {
-      this.showNotice('Pfad konnte nicht kopiert werden.', 'danger');
+      this.showNotice(() => t().dashboard.notices.pathFailed, 'danger');
     }
   }
 }

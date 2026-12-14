@@ -5,6 +5,7 @@ use crate::desktop_ipc::{logged, logged_own};
 use tauri::{AppHandle, Emitter, Manager};
 use traygent_core::app_log;
 use traygent_core::detect::{self, Host, RealFs, SystemRunner};
+use traygent_core::i18n::Text;
 use traygent_core::launch::{self, LaunchPlan};
 use traygent_core::service::{self, DetectionEnd, Service};
 use traygent_core::{
@@ -14,7 +15,17 @@ use traygent_core::{
 
 /// Panel event carrying the snapshot of a finished detection.
 pub const SNAPSHOT_EVENT: &str = "traygent:snapshot";
-const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
+const FOLDER_MISSING: Text = Text::new("Folder not found.", "Ordner nicht gefunden.");
+const PICK_TITLE: Text = Text::new("Choose a folder", "Ordner wählen");
+const PICKED_UNUSABLE: Text = Text::new(
+    "The chosen folder cannot be used.",
+    "Der gewählte Ordner kann nicht verwendet werden.",
+);
+const PICK_FAILED: Text = Text::new("Folder selection failed.", "Ordnerauswahl fehlgeschlagen.");
+const OPEN_FAILED: Text = Text::new(
+    "The folder could not be opened.",
+    "Ordner konnte nicht geöffnet werden.",
+);
 
 /// Starts a detection on its own thread unless one runs; the finished snapshot is emitted.
 pub(crate) fn start_detection(app: &AppHandle, service: &mut Service) {
@@ -88,7 +99,7 @@ pub async fn save_settings(
 ) -> Result<traygent_core::Snapshot, String> {
     let handle = app.clone();
     let saved = async move {
-        let (plan, changed, line) = work(app.clone(), move |service| {
+        let (plan, changed, line, language_changed) = work(app.clone(), move |service| {
             let saved = service.save_settings(settings)?;
             if saved.start_detection {
                 run_detection(&handle, service);
@@ -97,10 +108,14 @@ pub async fn save_settings(
                 service.profile_plan(),
                 saved.profiles_changed,
                 saved.changed,
+                saved.language_changed,
             ))
         })
         .await?;
         app_log::info(&line);
+        if language_changed {
+            crate::desktop_lang::refresh_tray(&app);
+        }
         // A changed profile list is synced at once; the statuses are read anew either way.
         // Without the service lock: the settings are saved, whatever the sync does.
         let outcome = crate::desktop_profiles::run_plan(plan, changed).await;
@@ -116,8 +131,8 @@ pub async fn save_settings(
 }
 
 /// Starts a session; its outcome is one log line (#109, #193): its shape as ids, booleans and
-/// counts (`app_log::lines::session_start`), then `ok` or the German error — never the
-/// folder, the prompt, the repository or an argument's value.
+/// counts (`app_log::lines::session_start`), then `ok` or the error in the app language —
+/// never the folder, the prompt, the repository or an argument's value.
 #[tauri::command]
 pub async fn launch_session(
     app: AppHandle,
@@ -231,7 +246,7 @@ pub async fn remove_recent(app: AppHandle, id: String) -> Result<traygent_core::
     row_edit("remove", logged_own("remove_recent", removed).await)
 }
 
-/// A row edit's outcome in the log (#193): action and `ok` or the German reason.
+/// A row edit's outcome in the log (#193): action and `ok` or the reason in the app language.
 fn row_edit<T>(action: &str, result: Result<T, String>) -> Result<T, String> {
     let outcome = result.as_ref().map(drop).map_err(String::as_str);
     app_log::info(&app_log::lines::recent_edit(action, outcome));
@@ -285,7 +300,7 @@ pub async fn pick_folder(
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let mut dialog = app.dialog().file().set_title("Ordner wählen");
+        let mut dialog = app.dialog().file().set_title(PICK_TITLE.get());
         // Only a folder `normalize_folder` accepts (no device, stream or reserved names).
         let initial = initial.and_then(|dir| launch::normalize_folder(&dir).ok());
         if let Some(dir) = initial.filter(|dir| std::path::Path::new(dir).is_dir()) {
@@ -301,15 +316,11 @@ pub async fn pick_folder(
                     .simplified()
                     .into_path()
                     .map(|path| path.to_string_lossy().into_owned())
-                    .map_err(|_| "Der gewählte Ordner kann nicht verwendet werden.".to_string())
+                    .map_err(|_| PICKED_UNUSABLE.to_string())
             })
             .transpose()
     });
-    let picked = async move {
-        picked
-            .await
-            .map_err(|_| "Ordnerauswahl fehlgeschlagen.".to_string())?
-    };
+    let picked = async move { picked.await.map_err(|_| PICK_FAILED.to_string())? };
     logged("pick_folder", picked).await
 }
 
@@ -335,12 +346,8 @@ pub async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
         }
         app.opener()
             .open_path(folder, None::<&str>)
-            .map_err(|_| "Ordner konnte nicht geöffnet werden.".to_string())
+            .map_err(|_| OPEN_FAILED.to_string())
     });
-    let opened = async move {
-        opened
-            .await
-            .map_err(|_| "Ordner konnte nicht geöffnet werden.".to_string())?
-    };
+    let opened = async move { opened.await.map_err(|_| OPEN_FAILED.to_string())? };
     logged("open_folder", opened).await
 }

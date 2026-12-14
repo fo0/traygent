@@ -5,6 +5,7 @@
 //! and the SHA-256 digest GitHub publishes for the asset (`installer`).
 use crate::github::api::API_VERSION;
 use crate::github::http::read_within;
+use crate::i18n::Text;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -18,18 +19,32 @@ pub use installer::Installer;
 pub const ENDPOINT: &str = "https://github.com/fo0/traygent/releases/latest/download/latest.json";
 /// Shown when the signed feed above yields no manifest. The updater plugin reports every
 /// non-success status (404, 403, 429, 5xx) as `ReleaseNotFound`, so the text stays neutral.
-pub const NO_SIGNED_FEED: &str =
-    "Kein Update-Feed für signierte Updates erreichbar oder veröffentlicht.";
+pub const NO_SIGNED_FEED: Text = Text::new(
+    "No update feed for signed updates is reachable or published.",
+    "Kein Update-Feed für signierte Updates erreichbar oder veröffentlicht.",
+);
 /// Public release metadata, read without a token.
 pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/fo0/traygent/releases/latest";
 const MAX_RELEASE_BYTES: usize = 1024 * 1024;
 const MAX_NOTES_CHARS: usize = 4000;
 const MAX_VERSION_CHARS: usize = 48;
 /// Shown for a failed check, here and by the desktop shell.
-pub const CHECK_FAILED: &str = "Update-Prüfung fehlgeschlagen – Verbindung prüfen.";
-const RATE_LIMITED: &str = "GitHub begrenzt gerade die Update-Prüfung. Versuche es später erneut.";
-const INVALID_RELEASE: &str = "Die Angaben zur neuesten Version konnten nicht gelesen werden.";
-const NO_INSTALLER: &str = "Für diese Version fehlt ein prüfbarer Windows-Installer.";
+pub const CHECK_FAILED: Text = Text::new(
+    "Update check failed – check the connection.",
+    "Update-Prüfung fehlgeschlagen – Verbindung prüfen.",
+);
+const RATE_LIMITED: Text = Text::new(
+    "GitHub is limiting the update check right now. Try again later.",
+    "GitHub begrenzt gerade die Update-Prüfung. Versuche es später erneut.",
+);
+const INVALID_RELEASE: Text = Text::new(
+    "The details of the latest version could not be read.",
+    "Die Angaben zur neuesten Version konnten nicht gelesen werden.",
+);
+const NO_INSTALLER: Text = Text::new(
+    "This version has no verifiable Windows installer.",
+    "Für diese Version fehlt ein prüfbarer Windows-Installer.",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,7 +73,8 @@ fn stable_version(value: &str) -> Option<semver::Version> {
 }
 
 fn newer_than(version: &semver::Version, current: &str) -> Result<bool, String> {
-    let current = semver::Version::parse(current).map_err(|_| "App-Version ungültig.")?;
+    let current = semver::Version::parse(current)
+        .map_err(|_| Text::new("Invalid app version.", "App-Version ungültig."))?;
     Ok(*version > current)
 }
 
@@ -69,11 +85,20 @@ pub fn validate_download_url(url: &str, version: &str) -> bool {
 
 pub fn validate_update(url: &str, version: &str, current: &str) -> Result<(), String> {
     if !validate_download_url(url, version) {
-        return Err("Das Update gehört nicht zu einem stabilen Traygent-Release.".into());
+        return Err(Text::new(
+            "The update is not part of a stable Traygent release.",
+            "Das Update gehört nicht zu einem stabilen Traygent-Release.",
+        )
+        .into());
     }
-    let version = semver::Version::parse(version).map_err(|_| "Update-Version ungültig.")?;
+    let version = semver::Version::parse(version)
+        .map_err(|_| Text::new("Invalid update version.", "Update-Version ungültig."))?;
     if !newer_than(&version, current)? {
-        return Err("Das Update ist nicht neuer als die installierte Version.".into());
+        return Err(Text::new(
+            "The update is not newer than the installed version.",
+            "Das Update ist nicht neuer als die installierte Version.",
+        )
+        .into());
     }
     Ok(())
 }

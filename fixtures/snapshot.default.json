@@ -1,5 +1,6 @@
 {
   "demo": false,
+  "language": "en",
   "settings": {
     "defaultAgent": "claude",
     "defaultEnv": "local",
@@ -102,7 +103,8 @@
         "files": []
       }
     },
-    "logLevel": "info"
+    "logLevel": "info",
+    "language": "system"
   },
   "catalog": [
     {
@@ -111,13 +113,13 @@
       "models": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne --model: Standard des Kontos"
+          "label": "Default",
+          "hint": "Without --model: the account default"
         },
         {
           "id": "fable",
           "label": "Fable 5.2",
-          "hint": "Für die schwersten, längsten Aufgaben"
+          "hint": "For the hardest, longest tasks"
         },
         {
           "id": "opus",
@@ -130,59 +132,59 @@
         {
           "id": "haiku",
           "label": "Haiku 5.5",
-          "hint": "Schnell und günstig"
+          "hint": "Fast and low-cost"
         },
         {
           "id": "opusplan",
           "label": "Opus Plan",
-          "hint": "Opus beim Planen, sonst Sonnet"
+          "hint": "Opus while planning, Sonnet otherwise"
         }
       ],
       "freeModel": true,
       "efforts": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne --effort: Standard des Modells"
+          "label": "Default",
+          "hint": "Without --effort: the model default"
         },
         {
           "id": "low",
-          "label": "Niedrig"
+          "label": "Low"
         },
         {
           "id": "medium",
-          "label": "Mittel"
+          "label": "Medium"
         },
         {
           "id": "high",
-          "label": "Hoch"
+          "label": "High"
         },
         {
           "id": "xhigh",
-          "label": "Sehr hoch"
+          "label": "Very high"
         },
         {
           "id": "max",
-          "label": "Maximal"
+          "label": "Maximum"
         }
       ],
       "permissions": [
         {
           "id": "ask",
-          "label": "Nachfragen",
-          "hint": "Fragt vor Änderungen und Befehlen",
+          "label": "Ask",
+          "hint": "Asks before changes and commands",
           "danger": false
         },
         {
           "id": "auto",
           "label": "Auto",
-          "hint": "Auto-Modus: sichere Schritte ohne Rückfrage",
+          "hint": "Auto mode: safe steps without asking",
           "danger": false
         },
         {
           "id": "bypass",
           "label": "Bypass",
-          "hint": "Überspringt alle Rückfragen",
+          "hint": "Skips every prompt",
           "danger": true
         }
       ],
@@ -192,7 +194,7 @@
         "command": "irm https://claude.ai/install.ps1 | iex",
         "docsUrl": "https://code.claude.com/docs/en/setup",
         "update": "claude update",
-        "requires": "Git for Windows empfohlen"
+        "requires": "Git for Windows recommended"
       },
       "profiles": true
     },
@@ -202,55 +204,55 @@
       "models": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Aus der OpenCode-Konfiguration; eigenes Modell als provider/model (opencode models)"
+          "label": "Default",
+          "hint": "From the OpenCode configuration; your own model as provider/model (opencode models)"
         }
       ],
       "freeModel": true,
       "efforts": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Nur mit gewähltem Modell (Modell-Variante)"
+          "label": "Default",
+          "hint": "Only with a chosen model (model variant)"
         },
         {
           "id": "low",
-          "label": "Niedrig"
+          "label": "Low"
         },
         {
           "id": "medium",
-          "label": "Mittel"
+          "label": "Medium"
         },
         {
           "id": "high",
-          "label": "Hoch"
+          "label": "High"
         },
         {
           "id": "xhigh",
-          "label": "Sehr hoch"
+          "label": "Very high"
         },
         {
           "id": "max",
-          "label": "Maximal"
+          "label": "Maximum"
         }
       ],
       "permissions": [
         {
           "id": "ask",
-          "label": "Nachfragen",
-          "hint": "Regeln aus der OpenCode-Konfiguration",
+          "label": "Ask",
+          "hint": "Rules from the OpenCode configuration",
           "danger": false
         },
         {
           "id": "auto",
           "label": "Auto",
-          "hint": "Genehmigt alles, was nicht ausdrücklich verboten ist",
+          "hint": "Approves everything not explicitly denied",
           "danger": false
         },
         {
           "id": "bypass",
           "label": "YOLO",
-          "hint": "Erlaubt jede Aktion ohne Rückfrage",
+          "hint": "Allows every action without asking",
           "danger": true
         }
       ],
@@ -270,8 +272,8 @@
       "models": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne -m: Standard aus Konto und Konfiguration"
+          "label": "Default",
+          "hint": "Without -m: the default of account and configuration"
         },
         {
           "id": "gpt-6.2-sol",
@@ -322,47 +324,47 @@
       "efforts": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne model_reasoning_effort: Standard des Modells"
+          "label": "Default",
+          "hint": "Without model_reasoning_effort: the model default"
         },
         {
           "id": "low",
-          "label": "Niedrig"
+          "label": "Low"
         },
         {
           "id": "medium",
-          "label": "Mittel"
+          "label": "Medium"
         },
         {
           "id": "high",
-          "label": "Hoch"
+          "label": "High"
         },
         {
           "id": "xhigh",
-          "label": "Sehr hoch"
+          "label": "Very high"
         },
         {
           "id": "max",
-          "label": "Maximal"
+          "label": "Maximum"
         }
       ],
       "permissions": [
         {
           "id": "ask",
-          "label": "Nachfragen",
-          "hint": "Lokal nur lesen, Änderungen nach Rückfrage; in Docker fragt Codex nur bei Bedarf",
+          "label": "Ask",
+          "hint": "Read-only locally, changes after asking; in Docker Codex asks only when needed",
           "danger": false
         },
         {
           "id": "auto",
           "label": "Auto",
-          "hint": "Automatische Prüfung, schreibt im Arbeitsordner",
+          "hint": "Automatic review, writes in the working folder",
           "danger": false
         },
         {
           "id": "bypass",
           "label": "YOLO",
-          "hint": "Ohne Rückfragen und ohne Sandbox",
+          "hint": "No prompts and no sandbox",
           "danger": true
         }
       ],
@@ -372,7 +374,7 @@
         "command": "irm https://chatgpt.com/codex/install.ps1 | iex",
         "docsUrl": "https://github.com/openai/codex",
         "update": "codex update",
-        "requires": "Windows 10 1809+ mit winget"
+        "requires": "Windows 10 1809+ with winget"
       },
       "profiles": false
     },
@@ -382,8 +384,8 @@
       "models": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne --model: Standard aus Konto und Einstellungen; eigenes Modell als Slug (agy models)"
+          "label": "Default",
+          "hint": "Without --model: the default of account and settings; your own model as a slug (agy models)"
         },
         {
           "id": "gemini-4-neon",
@@ -430,47 +432,47 @@
       "efforts": [
         {
           "id": "default",
-          "label": "Standard",
-          "hint": "Ohne --effort: Standard des Modells"
+          "label": "Default",
+          "hint": "Without --effort: the model default"
         },
         {
           "id": "low",
-          "label": "Niedrig"
+          "label": "Low"
         },
         {
           "id": "medium",
-          "label": "Mittel"
+          "label": "Medium"
         },
         {
           "id": "high",
-          "label": "Hoch"
+          "label": "High"
         },
         {
           "id": "xhigh",
-          "label": "Sehr hoch"
+          "label": "Very high"
         },
         {
           "id": "max",
-          "label": "Maximal"
+          "label": "Maximum"
         }
       ],
       "permissions": [
         {
           "id": "ask",
-          "label": "Nachfragen",
-          "hint": "Standardmodus: fragt vor Änderungen und Befehlen",
+          "label": "Ask",
+          "hint": "Default mode: asks before changes and commands",
           "danger": false
         },
         {
           "id": "auto",
           "label": "Auto",
-          "hint": "Übernimmt Dateiänderungen ohne Rückfrage, fragt vor Befehlen",
+          "hint": "Accepts file changes without asking, asks before commands",
           "danger": false
         },
         {
           "id": "bypass",
           "label": "Bypass",
-          "hint": "Überspringt alle Rückfragen",
+          "hint": "Skips every prompt",
           "danger": true
         }
       ],
@@ -480,7 +482,7 @@
         "command": "irm https://antigravity.google/cli/install.ps1 | iex",
         "docsUrl": "https://antigravity.google/docs/cli/overview",
         "update": "agy update",
-        "requires": "Google-AI-Abo (Free, Plus, Pro, Ultra), kein Workspace-Konto"
+        "requires": "Google AI plan (Free, Plus, Pro, Ultra), no Workspace account"
       },
       "profiles": false
     }
@@ -573,7 +575,7 @@
     {
       "env": "wsl",
       "state": "unavailable",
-      "detail": "Bald verfügbar"
+      "detail": "Coming soon"
     }
   ],
   "recents": [],
@@ -588,7 +590,7 @@
     {
       "agent": "claude",
       "id": "default",
-      "label": "Standard",
+      "label": "Default",
       "dir": "",
       "signedIn": false
     }

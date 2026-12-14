@@ -2,6 +2,7 @@
 //!
 //! Pure orchestration over [`Fs`] and [`Runner`]; every probe runs on its own thread, so a
 //! full detection takes about one probe timeout (two when Docker is ready).
+use crate::i18n::Text;
 use crate::launch::docker::tools_volume;
 use crate::models::{AgentId, AgentStatus, Choice, EnvId, EnvStatus, PerAgent, ProbeState};
 use crate::settings;
@@ -15,21 +16,44 @@ pub use runner::{RunError, RunOutput, Runner, SystemRunner, NO_BACKGROUND_UPDATE
 
 /// At most this many existing candidates get a `--version` probe (OpenCode V1 collisions).
 const MAX_PROBES: usize = 3;
-pub const SOON: &str = "Bald verfügbar";
-const NO_VERSION: &str = "Version nicht ermittelbar";
-const OPENCODE_V1_NPM: &str =
-    "OpenCode 1 gefunden – zuerst „npm uninstall -g opencode-ai“ ausführen, dann V2 installieren";
-const OPENCODE_V1: &str = "OpenCode 1 gefunden – alte Installation entfernen, dann V2 installieren";
-const NOT_STARTABLE: &str = "CLI lässt sich nicht starten";
-const GIT_RECOMMENDED: &str = "Git for Windows empfohlen";
-const DOCKER_MISSING: &str = "Docker nicht gefunden";
-const DOCKER_STOPPED: &str = "Docker läuft nicht";
-const DOCKER_SILENT: &str = "Docker antwortet nicht";
-const DOCKER_WINDOWS: &str = "Docker nutzt Windows-Container – auf Linux-Container umschalten";
-const IMAGE_INVALID: &str = "Docker-Image ist ungültig";
-const FIRST_INSTALL: &str = "CLI wird beim ersten Start installiert";
-const FIRST_PULL: &str = "Image wird beim ersten Start geladen";
-const FIRST_BOTH: &str = "Image und CLI werden beim ersten Start geladen";
+pub const SOON: Text = Text::new("Coming soon", "Bald verfügbar");
+const NO_VERSION: Text = Text::new("Version unknown", "Version nicht ermittelbar");
+const OPENCODE_V1_NPM: Text = Text::new(
+    "OpenCode 1 found – run “npm uninstall -g opencode-ai” first, then install V2",
+    "OpenCode 1 gefunden – zuerst „npm uninstall -g opencode-ai“ ausführen, dann V2 installieren",
+);
+const OPENCODE_V1: Text = Text::new(
+    "OpenCode 1 found – remove the old installation, then install V2",
+    "OpenCode 1 gefunden – alte Installation entfernen, dann V2 installieren",
+);
+const NOT_STARTABLE: Text = Text::new("CLI cannot be started", "CLI lässt sich nicht starten");
+const GIT_RECOMMENDED: Text = Text::new("Git for Windows recommended", "Git for Windows empfohlen");
+const DOCKER_MISSING: Text = Text::new("Docker not found", "Docker nicht gefunden");
+const DOCKER_STOPPED: Text = Text::new("Docker is not running", "Docker läuft nicht");
+const DOCKER_SILENT: Text = Text::new("Docker does not respond", "Docker antwortet nicht");
+const DOCKER_WINDOWS: Text = Text::new(
+    "Docker uses Windows containers – switch to Linux containers",
+    "Docker nutzt Windows-Container – auf Linux-Container umschalten",
+);
+const IMAGE_INVALID: Text = Text::new("Docker image is invalid", "Docker-Image ist ungültig");
+const FIRST_INSTALL: Text = Text::new(
+    "CLI is installed on the first start",
+    "CLI wird beim ersten Start installiert",
+);
+const FIRST_PULL: Text = Text::new(
+    "Image is pulled on the first start",
+    "Image wird beim ersten Start geladen",
+);
+const FIRST_BOTH: Text = Text::new(
+    "Image and CLI are loaded on the first start",
+    "Image und CLI werden beim ersten Start geladen",
+);
+
+/// Whether a stored note is `text` in either language — a note keeps the language of the
+/// detection that wrote it.
+fn is_note(detail: &str, text: Text) -> bool {
+    text.matches(detail)
+}
 
 /// One finished detection: the panel's statuses plus the resolved executables for launching.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,7 +85,10 @@ impl Detection {
             status.agent == agent
                 && status.env == EnvId::Docker
                 && status.state == ProbeState::Ready
-                && !matches!(status.detail.as_deref(), Some(FIRST_INSTALL | FIRST_BOTH))
+                && !status
+                    .detail
+                    .as_deref()
+                    .is_some_and(|note| is_note(note, FIRST_INSTALL) || is_note(note, FIRST_BOTH))
         })
     }
 }
@@ -112,7 +139,7 @@ pub fn status(agent: AgentId, env: EnvId, state: ProbeState) -> AgentStatus {
     }
 }
 
-fn with_detail(mut status: AgentStatus, detail: Option<&str>) -> AgentStatus {
+fn with_detail(mut status: AgentStatus, detail: Option<Text>) -> AgentStatus {
     status.detail = detail.map(Into::into);
     status
 }
@@ -181,7 +208,7 @@ pub fn probe_local(
     (state, None)
 }
 
-fn env_status(env: EnvId, state: ProbeState, detail: Option<&str>) -> EnvStatus {
+fn env_status(env: EnvId, state: ProbeState, detail: Option<Text>) -> EnvStatus {
     EnvStatus {
         env,
         state,
@@ -244,8 +271,9 @@ pub fn probe_docker_agents(
         return AgentId::ALL
             .into_iter()
             .map(|agent| {
-                let state = status(agent, EnvId::Docker, engine.state);
-                with_detail(state, engine.detail.as_deref())
+                let mut state = status(agent, EnvId::Docker, engine.state);
+                state.detail.clone_from(&engine.detail);
+                state
             })
             .collect();
     };

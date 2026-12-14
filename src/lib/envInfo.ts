@@ -4,6 +4,7 @@
  * re-exports it.
  */
 import type { IconName } from './Icon.svelte';
+import { t } from './i18n';
 import type { EnvId } from './types';
 
 export interface EnvInfo {
@@ -11,8 +12,15 @@ export interface EnvInfo {
   label: string;
   icon: IconName;
 }
+/** „Lokal“ follows the app language; the other names are products. */
 export const ENVIRONMENTS: readonly EnvInfo[] = [
-  { id: 'local', label: 'Lokal', icon: 'monitor' },
+  {
+    id: 'local',
+    get label() {
+      return t().composer.local;
+    },
+    icon: 'monitor',
+  },
   { id: 'docker', label: 'Docker', icon: 'docker' },
   { id: 'wsl', label: 'WSL', icon: 'terminal' },
   // The session leaves the machine: it runs at the agent's provider.

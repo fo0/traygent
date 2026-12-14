@@ -103,7 +103,11 @@ pub fn remove(list: &mut Vec<RecentSession>, id: &str) -> Option<RecentSession> 
 /// removal is newer and wins.
 pub fn restore(list: &mut Vec<RecentSession>, recent: RecentSession) -> Result<(), String> {
     if started(&recent).is_none() || recent.starts == 0 {
-        return Err("Eintrag kann nicht wiederhergestellt werden.".into());
+        return Err(crate::i18n::Text::new(
+            "The entry cannot be restored.",
+            "Eintrag kann nicht wiederhergestellt werden.",
+        )
+        .into());
     }
     let recent = RecentSession {
         id: recent_id(&recent.folder, recent.agent, recent.env),

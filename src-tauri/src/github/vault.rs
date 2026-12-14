@@ -3,11 +3,15 @@
 #[cfg(feature = "vault")]
 use super::secret::wipe;
 use super::secret::SecretToken;
+use crate::i18n::Text;
 #[cfg(any(feature = "vault", test))]
 use std::sync::Mutex;
 
 pub const SERVICE: &str = "traygent";
-pub const VAULT_UNAVAILABLE: &str = "Windows-Tresor nicht verfügbar.";
+pub const VAULT_UNAVAILABLE: Text = Text::new(
+    "Windows Credential Manager not available.",
+    "Windows-Tresor nicht verfügbar.",
+);
 
 /// The vault entry's user name for a GitHub user id.
 pub fn vault_user(id: u64) -> String {

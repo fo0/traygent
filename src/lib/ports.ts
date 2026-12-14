@@ -11,13 +11,14 @@
  * the IP (`127.0.0.1` unless one was typed), drops the default `/tcp` and
  * writes a one-port range as the port.
  */
+import { t } from './i18n';
 
 export const MAX_PORTS = 20;
 /** The bind address of every entry typed without an IP: never the LAN. */
 const LOOPBACK = '127.0.0.1';
-export const TOO_MANY = `Höchstens ${MAX_PORTS} Port-Angaben erlaubt.`;
-export const DOCKER_ONLY =
-  'Ports lassen sich nur für Docker-Sessions freigeben.';
+export const tooMany = () => t().composer.ports.tooMany(MAX_PORTS);
+/** Ports outside Docker, as natively (`ports::DOCKER_ONLY`). */
+export const dockerOnlyText = () => t().composer.ports.dockerOnly;
 /** A range covers at most this many ports. */
 const MAX_SPAN = 100;
 /** Longer input is never a valid spec. */
@@ -55,7 +56,7 @@ function shown(spec: string) {
   return clean.length > SHOWN_CHARS ? `${clean.slice(0, SHOWN_CHARS)}…` : clean;
 }
 const invalidPort = (spec: string) =>
-  `Port „${shown(trimPort(spec))}“ ist ungültig.`;
+  t().composer.ports.invalid(shown(trimPort(spec)));
 
 class PortError extends Error {}
 
@@ -64,7 +65,7 @@ function port(text: string, spec: string): number {
   // More than five digits is out of range whatever the value.
   const value = text.length <= 5 ? Number(text) : 0;
   if (value < 1 || value > 65535)
-    throw new PortError(`Port „${shown(spec)}“ liegt außerhalb von 1–65535.`);
+    throw new PortError(t().composer.ports.outOfRange(shown(spec)));
   return value;
 }
 
@@ -98,25 +99,19 @@ function parse(spec: string): PortSpec {
   if (parts.length === 3) {
     ip = parts[0] ?? '';
     if (!ipv4(ip))
-      throw new PortError(
-        `IP-Adresse in „${shown(spec)}“ ist ungültig (nur IPv4).`,
-      );
+      throw new PortError(t().composer.ports.invalidIp(shown(spec)));
   }
   const host = range(parts.length === 1 ? address : (parts.at(-2) ?? ''), spec);
   const container = range(parts.at(-1) ?? '', spec);
   if (host.to - host.from !== container.to - container.from)
-    throw new PortError(
-      `Host- und Container-Bereich in „${shown(spec)}“ müssen gleich lang sein.`,
-    );
+    throw new PortError(t().composer.ports.unequal(shown(spec)));
   // Spans are equal by now, as natively; Docker starts one proxy per port.
   if (host.to - host.from + 1 > MAX_SPAN)
-    throw new PortError(
-      `Bereich in „${shown(spec)}“ umfasst mehr als ${MAX_SPAN} Ports.`,
-    );
+    throw new PortError(t().composer.ports.tooWide(shown(spec), MAX_SPAN));
   return { ip, host, container, udp: protocol === 'udp' };
 }
 
-/** The parts of one entry, or the German reason it breaks the grammar. */
+/** The parts of one entry, or the reason it breaks the grammar. */
 export function parsePort(
   text: string,
 ): { spec: PortSpec; problem: '' } | { spec?: undefined; problem: string } {
@@ -169,7 +164,7 @@ function sharedHostPort(a: PortSpec, b: PortSpec): number | null {
  */
 export function portListProblem(list: readonly string[]): string {
   const entries = list.map(trimPort).filter(Boolean);
-  if (entries.length > MAX_PORTS) return TOO_MANY;
+  if (entries.length > MAX_PORTS) return tooMany();
   const specs: PortSpec[] = [];
   for (const entry of entries) {
     const { spec, problem } = parsePort(entry);
@@ -177,15 +172,18 @@ export function portListProblem(list: readonly string[]): string {
     for (const other of specs) {
       const shared = sharedHostPort(other, spec);
       if (shared !== null)
-        return `Host-Port ${shared}${spec.udp ? '/udp' : ''} ist doppelt belegt.`;
+        return t().composer.ports.doubled(`${shared}${spec.udp ? '/udp' : ''}`);
     }
     specs.push(spec);
   }
   return '';
 }
 
-/** Accessible name and tooltip part of an entry bound to another IP than 127.0.0.1. */
-export const EXPOSED = 'im Netzwerk erreichbar';
+/**
+ * Accessible name and tooltip part of an entry bound to another IP than
+ * 127.0.0.1.
+ */
+export const exposedText = () => t().composer.ports.exposed;
 
 /** The bind address of an entry that does not bind to 127.0.0.1, else null. */
 export function exposedIp(entry: string): string | null {
@@ -206,7 +204,7 @@ export function portLabel(entry: string): string {
 
 /**
  * Adds a typed entry to `list`: its normalized form at the end, or the
- * German reason it cannot be added. An entry already listed is no change.
+ * reason it cannot be added. An entry already listed is no change.
  */
 export function addPort(
   list: readonly string[],
@@ -230,7 +228,7 @@ const SEPARATORS = /[\t\n\r ,;]+/;
 /**
  * Adds every entry of a typed or pasted text, separated by spaces, commas or
  * semicolons (`3000, 5173 8080:80`): all of them, normalized, or none and the
- * German reason of the first one that cannot be added. One entry behaves as
+ * reason of the first one that cannot be added. One entry behaves as
  * `addPort`, a stray separator (`3000,`) dropped; separators alone as typed.
  */
 export function addPorts(

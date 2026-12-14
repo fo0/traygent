@@ -6,6 +6,7 @@
 //! (`quota_paths::quota_source`, `quota::login`), the paged request (`pages.rs` over
 //! `http.rs`), one log line (`log.rs`). Without the `updates` feature there is no network
 //! client and the read ends after the gate.
+use crate::i18n::Text;
 use crate::models::{AppSettings, CodexCloudEnvironment, EnvId};
 use gate::Gate;
 use std::time::Instant;
@@ -19,14 +20,25 @@ mod log;
 mod pages;
 
 /// The saved settings do not list Cloud: the consent for this read is missing.
-pub const CLOUD_OFF: &str = "Erst Cloud aktivieren und speichern.";
+pub const CLOUD_OFF: Text = Text::new(
+    "Turn on Cloud and save first.",
+    "Erst Cloud aktivieren und speichern.",
+);
 /// A read is still running.
-pub const BUSY: &str = "Die Cloud-Environments werden bereits abgerufen.";
+pub const BUSY: Text = Text::new(
+    "The cloud environments are already being fetched.",
+    "Die Cloud-Environments werden bereits abgerufen.",
+);
 /// The previous read started less than ten seconds ago.
-pub const TOO_SOON: &str =
-    "Bitte kurz warten, bevor die Cloud-Environments erneut abgerufen werden.";
+pub const TOO_SOON: Text = Text::new(
+    "Please wait a moment before fetching the cloud environments again.",
+    "Bitte kurz warten, bevor die Cloud-Environments erneut abgerufen werden.",
+);
 #[cfg(not(feature = "updates"))]
-const UNSUPPORTED: &str = "Dieses Build unterstützt kein Abrufen der Cloud-Environments.";
+const UNSUPPORTED: Text = Text::new(
+    "This build does not support fetching the cloud environments.",
+    "Dieses Build unterstützt kein Abrufen der Cloud-Environments.",
+);
 
 /// One gate for the process: the command has no other entry point.
 static GATE: Gate = Gate::new();

@@ -3,6 +3,7 @@
  * lists the two fields hold, and the rules they follow, mirroring the native
  * checks in src-tauri/src/profiles/share.rs, which have the last word.
  */
+import { t } from './i18n';
 import type { AgentId, AppSettings, ProfileShare } from './types';
 
 export type ShareKind = keyof ProfileShare;
@@ -66,7 +67,6 @@ export const NEVER_SHARED = new Set([
 ]);
 /** The names the sync handles itself, as the native side lists them. */
 export const HANDLED_NAMES: ReadonlySet<string> = HANDLED;
-const NOUNS: Record<ShareKind, string> = { dirs: 'Ordner', files: 'Dateien' };
 
 export const emptyShare = (): ProfileShare => ({ dirs: [], files: [] });
 
@@ -107,21 +107,22 @@ export function shareProblems(
   share: ProfileShare,
   label: string,
 ): Partial<Record<ShareKind, string>> {
+  const text = t().agentSettings.share;
+  const tooMany = { dirs: text.dirsTooMany, files: text.filesTooMany };
   const problems: Partial<Record<ShareKind, string>> = {};
   const seen = new Set<string>();
   for (const kind of ['dirs', 'files'] as const) {
     const list = share[kind];
     if (list.length > MAX_SHARED)
-      problems[kind] =
-        `Höchstens ${MAX_SHARED} weitere ${NOUNS[kind]} für ${label} möglich.`;
+      problems[kind] = tooMany[kind](MAX_SHARED, label);
     for (const name of list) {
       const lower = name.toLowerCase();
       const problem =
-        (invalidName(name) && 'ist ungültig') ||
-        (HANDLED.has(lower) && 'wird bereits abgeglichen') ||
-        (seen.has(lower) && 'ist doppelt vergeben');
+        (invalidName(name) && text.invalid) ||
+        (HANDLED.has(lower) && text.handled) ||
+        (seen.has(lower) && text.duplicate);
       seen.add(lower);
-      if (problem) problems[kind] ??= `Name „${name}“ für ${label} ${problem}.`;
+      if (problem) problems[kind] ??= problem(name, label);
     }
   }
   return problems;

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoBridge, demoSnapshot } from './demo';
 import { profileSwitchEdit, rowProfiles } from './rowProfile';
-import { startThrough } from './rowStart';
-import { rowDetails } from './rowTitle';
+import { setLang } from './i18n';
+import { startRunning, startThrough } from './rowStart';
+import { rowDetails, rowPorts } from './rowTitle';
 import type { RecentSession } from './types';
 
 const find = (recents: RecentSession[], folder: string) =>
@@ -147,5 +148,36 @@ describe('the permission over the start (#119)', () => {
     expect(details).toContain('Freigabe: Alles erlauben');
     expect(details).toContain('Ports: 127.0.0.1:3000:3000');
     expect(details).not.toContain('Denken');
+  });
+});
+
+describe('a row in English', () => {
+  it('names the switch, the start tooltip and the ports in English', () => {
+    expect(startRunning()).toBe('Nicht während eines Starts');
+    setLang('en');
+    const snapshot = demoSnapshot();
+    const docker = find(snapshot.recents, 'kunden-portal');
+    expect(rowProfiles(snapshot, docker)?.name).toBe('Switch profile · Test');
+    const details = rowDetails({
+      recent: {
+        folder: 'C:\\Code\\app',
+        lastStartedAt: '2026-06-17T10:00:00.000Z',
+        ports: ['3000:3000'],
+        dockerSocket: true,
+      },
+      options: { model: 'opus', effort: 'high' },
+      repo: '',
+      envLabel: 'Docker',
+      profile: 'Team',
+      modelLabel: 'Opus',
+      effortLabel: 'High',
+      permissionLabel: 'Ask',
+      portsTitle: rowPorts(['3000:3000']).title,
+      args: '--verbose',
+    });
+    expect(details).toContain(
+      'Profile: Team · Model: Opus · Thinking: High · Permission: Ask · Ports: 3000:3000 · Docker socket passed through · Extra arguments: --verbose',
+    );
+    expect(startRunning()).toBe('Not while a start runs');
   });
 });

@@ -105,12 +105,12 @@ Cargo features and cloud-container setup: `agent_docs/testing.md`.
 ## Key Patterns
 
 - **IPC contract** — camelCase JSON; change both sides + demo; only `src/lib/ipc.ts` calls the shell; a command lives in `Commands`, `REGISTERED` and `generate_handler!` (contract test) — `src/lib/types.ts` ↔ `src-tauri/src/models.rs`, `bridge.ts`, `demo.ts`
-- **Native work** — blocking work runs through `desktop.rs → work` off the UI thread; German `Err` strings reach the panel verbatim
+- **Native work** — blocking work runs through `desktop.rs → work` off the UI thread; `Err` strings reach the panel verbatim, in the app language
 - **Tray popup** — blur hides it, generation-guarded — `src-tauri/src/tray_popup.rs`, `popup.rs`
 
 ## Coding Conventions
 
-- **UI:** labels German; owner UX rules in `agent_docs/ux_rules.md` are binding — read before any UI change; they override older UI docs and ADRs.
+- **UI texts:** English and German, never a literal in a component or an `Err` — panel catalogues `src/lib/i18n/` (English is the source), Rust `i18n::Text` / `tr!` ([ADR-0019](docs/adr/0019-app-language-english-by-default.md), recipe: `agent_docs/coding_conventions.md`); owner UX rules in `agent_docs/ux_rules.md` are binding — read before any UI change; they override older UI docs and ADRs.
 - Max file length: ~300 lines TS/Svelte, ~500 Rust (house threshold)
 
 Launch argv, panel boundary, Docker mounts, test data: `agent_docs/coding_conventions.md`.

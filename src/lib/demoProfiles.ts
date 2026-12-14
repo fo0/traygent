@@ -8,12 +8,15 @@
  * read from the machine.
  */
 import { DEMO_HOME } from './demoRecents';
-import { DEFAULT_PROFILE, PROFILE_MISSING, STANDARD_LABEL } from './profiles';
+import { textsIn } from './demoText';
+import { t } from './i18n';
+import { DEFAULT_PROFILE, profileMissing } from './profiles';
 import type {
   AgentCatalogEntry,
   AgentId,
   AgentProfile,
   AppSettings,
+  Lang,
   ProfileShare,
   ProfileStatus,
   Snapshot,
@@ -46,24 +49,29 @@ export function demoProfileShare(): Record<AgentId, ProfileShare> {
 /** The invented account every demo sign-in reports. */
 const DEMO_PROFILE_ACCOUNT = 'demo@example.com';
 
-/** The invented organization a demo sign-in of a profile reports. */
-const demoOrganization = (id: string, label: string) =>
-  id === DEFAULT_PROFILE ? 'Beispiel GmbH' : `Beispiel ${label}`;
+/** The invented organization a demo sign-in of a profile reports, in `names`. */
+const demoOrganization = (
+  id: string,
+  label: string,
+  names: { standard: string; of: (label: string) => string },
+) => (id === DEFAULT_PROFILE ? names.standard : names.of(label));
 
 /**
- * The statuses of the saved profiles, „Standard“ first; a profile already
- * listed keeps its sign-in and sync, a new one starts signed out.
+ * The statuses of the saved profiles, „Standard“ first (labelled in `lang`);
+ * a profile already listed keeps its sign-in and sync, a new one starts
+ * signed out.
  */
 export function demoProfiles(
   settings: Pick<AppSettings, 'profiles'>,
   catalog: readonly AgentCatalogEntry[],
   previous: readonly ProfileStatus[],
+  lang: Lang,
 ): ProfileStatus[] {
   return catalog
     .filter((entry) => entry.profiles)
     .flatMap(({ id: agent }) =>
       [
-        { id: DEFAULT_PROFILE, label: STANDARD_LABEL },
+        { id: DEFAULT_PROFILE, label: textsIn(lang).common.standard },
         ...(settings.profiles[agent] ?? []),
       ].map(({ id, label, icon }: AgentProfile) => {
         const known = previous.find((p) => p.agent === agent && p.id === id);
@@ -83,14 +91,19 @@ export function demoProfileStatuses(
   settings: Pick<AppSettings, 'profiles'>,
   catalog: readonly AgentCatalogEntry[],
   now: number,
+  lang: Lang,
 ): ProfileStatus[] {
-  return demoProfiles(settings, catalog, []).map((status) =>
+  return demoProfiles(settings, catalog, [], lang).map((status) =>
     status.id === DEFAULT_PROFILE
       ? {
           ...status,
           signedIn: true,
           account: DEMO_PROFILE_ACCOUNT,
-          organization: demoOrganization(status.id, status.label),
+          organization: demoOrganization(
+            status.id,
+            status.label,
+            textsIn(lang).demo.organization,
+          ),
           plan: 'max',
         }
       : { ...status, syncedAt: new Date(now - 20 * 60_000).toISOString() },
@@ -122,7 +135,12 @@ export function signedIn(
           ...status,
           signedIn: true,
           account: DEMO_PROFILE_ACCOUNT,
-          organization: demoOrganization(id, status.label),
+          // In the language of the moment, as the demo's texts are.
+          organization: demoOrganization(
+            id,
+            status.label,
+            t().demo.organization,
+          ),
           plan: 'team',
         }
       : status,
@@ -155,10 +173,10 @@ export function demoSignIns(host: DemoSignInHost, wait: number) {
   return {
     login(agent: AgentId, id: string): Promise<Snapshot> {
       if (!host.profiles().some((p) => p.agent === agent && p.id === id))
-        return Promise.reject(new Error(PROFILE_MISSING));
+        return Promise.reject(new Error(profileMissing()));
       const key = `${agent}:${id}`;
       if (running.has(key))
-        return Promise.reject(new Error('Die Anmeldung läuft bereits.'));
+        return Promise.reject(new Error(t().demo.signIn.running));
       if (host.visible()) {
         setTimeout(() => {
           finish(agent, id);
@@ -175,7 +193,7 @@ export function demoSignIns(host: DemoSignInHost, wait: number) {
         running.set(key, () => {
           clearTimeout(timer);
           running.delete(key);
-          reject(new Error('Anmeldung abgebrochen.'));
+          reject(new Error(t().demo.signIn.cancelled));
         });
       });
     },

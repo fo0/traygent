@@ -1,11 +1,16 @@
 //! The agent-profile part of the IPC data model (#33), mirrored from `src/lib/types.ts`.
 use super::AgentId;
+use crate::i18n::Text;
 use serde::{Deserialize, Serialize};
 
 /// The id of the profile every agent has: the CLI's own home.
 pub const DEFAULT_PROFILE: &str = "default";
-/// The label of the default profile; reserved, no extra profile may carry it.
-pub const DEFAULT_PROFILE_LABEL: &str = "Standard";
+/// The label of the default profile, in the app language.
+pub const DEFAULT_PROFILE_LABEL: Text = Text::new("Default", "Standard");
+/// The name no extra profile may carry, whatever the language: the default profile's German
+/// label, reserved since before English (ADR-0019) — so no saved profile is dropped when the
+/// language changes; the panel reserves the same (`profiles.ts → RESERVED_LABEL`).
+pub const RESERVED_PROFILE_LABEL: &str = "Standard";
 
 /// An extra profile of an agent: its own sign-in, everything else kept in sync.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -62,7 +67,7 @@ pub struct ProfileStatus {
     /// RFC 3339 time of the last sync without an error.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub synced_at: Option<String>,
-    /// German: what the last sync could not do.
+    /// In the app language: what the last sync could not do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_error: Option<String>,
 }

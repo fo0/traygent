@@ -1,5 +1,6 @@
 //! Reads the one OpenCode Go credential selected by OpenCode v2. No SQL supplied by the UI.
 use crate::github::secret::SecretToken;
+use crate::i18n::Text;
 use reqwest::Url;
 use serde::Deserialize;
 use std::{
@@ -11,8 +12,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-const UNAVAILABLE: &str = "Die OpenCode-Anmeldedatenbank konnte nicht gelesen werden.";
-const LOGIN: &str = "Bitte in OpenCode mit OpenCode Go anmelden.";
+const UNAVAILABLE: Text = Text::new(
+    "The OpenCode sign-in database could not be read.",
+    "Die OpenCode-Anmeldedatenbank konnte nicht gelesen werden.",
+);
+const LOGIN: Text = Text::new(
+    "Please sign in to OpenCode with OpenCode Go.",
+    "Bitte in OpenCode mit OpenCode Go anmelden.",
+);
 const MAX_ROW: c_int = 64 * 1024;
 const READONLY: c_int = 0x01;
 const URI: c_int = 0x40;
@@ -98,23 +105,23 @@ fn regular_file(path: &Path) -> Result<Option<Metadata>, &'static str> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_file() => Ok(Some(meta)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        _ => Err(UNAVAILABLE),
+        _ => Err(UNAVAILABLE.get()),
     }
 }
 
 pub(super) fn go_key(path: &Path) -> Result<SecretToken, &'static str> {
-    let before = regular_file(path)?.ok_or(LOGIN)?;
+    let before = regular_file(path)?.ok_or(LOGIN.get())?;
     let wal = sidecar(path, "-wal");
     let shm = sidecar(path, "-shm");
     let journal = sidecar(path, "-journal");
     if regular_file(&journal)?.is_some() {
-        return Err(UNAVAILABLE);
+        return Err(UNAVAILABLE.get());
     }
     let live = regular_file(&wal)?.is_some();
     if live != regular_file(&shm)?.is_some() {
-        return Err(UNAVAILABLE);
+        return Err(UNAVAILABLE.get());
     }
-    let mut url = Url::from_file_path(path).map_err(|()| UNAVAILABLE)?;
+    let mut url = Url::from_file_path(path).map_err(|()| UNAVAILABLE.get())?;
     // Plain mode=ro can create empty sidecars for a checkpointed, closed WAL database.
     // For a live WAL, SQLite's read transaction sees committed frames and locks normally.
     url.set_query(Some(if live {
@@ -122,18 +129,18 @@ pub(super) fn go_key(path: &Path) -> Result<SecretToken, &'static str> {
     } else {
         "mode=ro&immutable=1"
     }));
-    let uri = CString::new(url.as_str()).map_err(|_| UNAVAILABLE)?;
+    let uri = CString::new(url.as_str()).map_err(|_| UNAVAILABLE.get())?;
     let token = query(&uri)?;
     if !live {
-        let after = regular_file(path)?.ok_or(UNAVAILABLE)?;
+        let after = regular_file(path)?.ok_or(UNAVAILABLE.get())?;
         if regular_file(&wal)?.is_some()
             || regular_file(&shm)?.is_some()
             || regular_file(&journal)?.is_some()
             || before.len() != after.len()
-            || before.modified().map_err(|_| UNAVAILABLE)?
-                != after.modified().map_err(|_| UNAVAILABLE)?
+            || before.modified().map_err(|_| UNAVAILABLE.get())?
+                != after.modified().map_err(|_| UNAVAILABLE.get())?
         {
-            return Err(UNAVAILABLE);
+            return Err(UNAVAILABLE.get());
         }
     }
     Ok(token)
@@ -154,7 +161,7 @@ fn query(uri: &CStr) -> Result<SecretToken, &'static str> {
     // only between SQLITE_ROW and finalize, never across another step or column conversion.
     unsafe {
         if sqlite3_open_v2(uri.as_ptr(), &mut db.0, READONLY | URI, ptr::null()) != 0 {
-            return Err(UNAVAILABLE);
+            return Err(UNAVAILABLE.get());
         }
         sqlite3_busy_timeout(db.0, 250);
         sqlite3_limit(db.0, 0 /* SQLITE_LIMIT_LENGTH */, MAX_ROW);
@@ -170,21 +177,21 @@ fn query(uri: &CStr) -> Result<SecretToken, &'static str> {
         ) != 0
             || sqlite3_step(pragma.0) != DONE
         {
-            return Err(UNAVAILABLE);
+            return Err(UNAVAILABLE.get());
         }
         let mut stmt = Statement(ptr::null_mut());
         if sqlite3_prepare_v2(db.0, GO_ROW.as_ptr(), -1, &mut stmt.0, ptr::null_mut()) != 0 {
-            return Err(UNAVAILABLE);
+            return Err(UNAVAILABLE.get());
         }
         match sqlite3_step(stmt.0) {
-            DONE => return Err(LOGIN),
+            DONE => return Err(LOGIN.get()),
             ROW if sqlite3_column_type(stmt.0, 0) == 3 /* SQLITE_TEXT */ => {}
-            _ => return Err(UNAVAILABLE),
+            _ => return Err(UNAVAILABLE.get()),
         }
         let value = sqlite3_column_text(stmt.0, 0);
         let len = sqlite3_column_bytes(stmt.0, 0);
         if value.is_null() || !(1..=MAX_ROW).contains(&len) {
-            return Err(UNAVAILABLE);
+            return Err(UNAVAILABLE.get());
         }
         parse_value(slice::from_raw_parts(value, len as usize))
     }
@@ -197,13 +204,13 @@ fn parse_value(json: &[u8]) -> Result<SecretToken, &'static str> {
         kind: &'a str,
         key: String,
     }
-    let value: Value = serde_json::from_slice(json).map_err(|_| LOGIN)?;
+    let value: Value = serde_json::from_slice(json).map_err(|_| LOGIN.get())?;
     let token = SecretToken::new(value.key);
     if value.kind != "key"
         || !token.is_well_formed()
         || !token.with_secret(|s| s.bytes().all(|b| b.is_ascii_graphic()))
     {
-        return Err(LOGIN);
+        return Err(LOGIN.get());
     }
     Ok(token)
 }
@@ -320,7 +327,7 @@ mod tests {
         sql(&db, "CREATE VIEW credential AS WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT n AS id, 'opencode-go' AS integration_id, '{}' AS value, 1 AS active, n AS time_created FROM r WHERE n < 0");
         drop(db);
         let started = Instant::now();
-        assert_eq!(go_key(&path).err(), Some(UNAVAILABLE));
+        assert_eq!(go_key(&path).err(), Some(UNAVAILABLE.get()));
         assert!(started.elapsed() < QUERY_LIMIT * 3);
     }
 

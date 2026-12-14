@@ -18,6 +18,7 @@ pub mod docker;
 pub mod folder;
 mod login;
 pub mod quote;
+pub(crate) mod texts;
 
 pub(crate) use folder::is_windows_absolute;
 pub use folder::{is_network_path, normalize_folder};
@@ -27,20 +28,14 @@ pub use login::{
 };
 
 use quote::{encode_command, invoke, ps_literal, set_env_base64};
+pub use texts::{CLONE_FAILED, GIT_MISSING, INSTALL_DONE, INSTALL_FAILED, WSL_SOON};
+use texts::{
+    COMMAND_TOO_LONG, DOCKER_MISSING, DOCKER_NETWORK_PATH, NO_REPO, PROFILE_NOT_ABSOLUTE,
+    PROFILE_UNRESOLVED,
+};
 
 /// Windows caps a command line at 32767 characters; the program and wt options need room too.
 const MAX_ENCODED_CHARS: usize = 30_000;
-const COMMAND_TOO_LONG: &str =
-    "Der Startbefehl ist zu lang. Bitte einen kürzeren Ordnerpfad oder weniger Zusatzargumente wählen.";
-pub const WSL_SOON: &str = "WSL ist noch nicht verfügbar.";
-const DOCKER_MISSING: &str = "Docker ist nicht installiert.";
-pub const GIT_MISSING: &str = "Git ist nicht installiert.";
-const NO_REPO: &str = "Kein Repository angegeben.";
-const PROFILE_UNRESOLVED: &str = "Der Profilordner wurde nicht ermittelt.";
-pub const CLONE_FAILED: &str =
-    "[traygent] Das Repository konnte nicht geklont werden. Bitte die Meldungen oben prüfen.";
-const DOCKER_NETWORK_PATH: &str =
-    "Docker kann keine Netzwerk- oder WSL-Pfade einbinden. Bitte einen lokalen Ordner wählen.";
 /// The Windows Terminal window every tab opens in when `sharedWindow` is on.
 pub const SHARED_WINDOW: &str = "traygent";
 /// Exit codes of a normal end: success, SIGINT (128 + 2) and STATUS_CONTROL_C_EXIT
@@ -135,10 +130,10 @@ fn build(
         return Err(WSL_SOON.into());
     }
     if !entry.environments.contains(&request.env) {
-        return Err(format!("{label} kann in dieser Umgebung nicht starten."));
+        return Err(texts::wrong_environment(label));
     }
     if !entry.sessions.contains(&request.session) {
-        return Err(format!("{label} unterstützt diesen Session-Modus nicht."));
+        return Err(texts::unsupported_session(label));
     }
     let folder = normalize_folder(&request.folder)?;
     let options = settings::normalize_options(request.options.clone());
@@ -192,11 +187,9 @@ fn build(
             let cli = resolved
                 .cli
                 .as_ref()
-                .ok_or_else(|| format!("{label} ist nicht installiert."))?;
+                .ok_or_else(|| texts::not_installed(label))?;
             if !is_windows_absolute(&cli.path) {
-                return Err(format!(
-                    "Der Pfad zu {label} ist kein absoluter Windows-Pfad."
-                ));
+                return Err(texts::not_absolute(label));
             }
             start.shim = cli.shim;
             if cli.shim {
@@ -228,7 +221,7 @@ fn build(
             }
             let docker = resolved.docker.as_deref().ok_or(DOCKER_MISSING)?;
             if !is_windows_absolute(docker) {
-                return Err("Der Pfad zu Docker ist kein absoluter Windows-Pfad.".into());
+                return Err(texts::not_absolute("Docker"));
             }
             let run = docker::run(
                 agent,
@@ -298,7 +291,7 @@ fn build(
 /// runs `cleanup`, then closes the terminal after a normal end: one of [`NORMAL_EXIT`], or no
 /// code because Ctrl+C stopped the script (statements after the call never run then, a
 /// `finally` does). A terminating error of the call (e.g. the CLI cannot start) is rethrown
-/// and stays visible; any other code leaves the terminal open with a German line naming it.
+/// and stays visible; any other code leaves the terminal open with a line naming it.
 fn run_agent(label: &str, call: &[String], cleanup: &[String]) -> String {
     let mut finally = cleanup.to_vec();
     finally.push(format!(
@@ -311,8 +304,8 @@ fn run_agent(label: &str, call: &[String], cleanup: &[String]) -> String {
          Write-Host ''; Write-Host ({} + $tgCode + {})",
         call.join("; "),
         finally.join("; "),
-        ps_literal(&format!("[traygent] {label} wurde mit Code ")),
-        ps_literal(" beendet."),
+        ps_literal(&texts::exit_head(label)),
+        ps_literal(texts::EXIT_TAIL.get()),
     )
 }
 
@@ -326,9 +319,7 @@ fn profile_env(agent: AgentId, resolved: &Resolved, clear: bool) -> Result<Optio
     };
     let name = recipe.env_var;
     match &resolved.profile_dir {
-        Some(dir) if !is_windows_absolute(dir) => {
-            Err("Der Profilordner ist kein absoluter Windows-Pfad.".into())
-        }
+        Some(dir) if !is_windows_absolute(dir) => Err(PROFILE_NOT_ABSOLUTE.into()),
         Some(dir) => Ok(Some(format!("$env:{name}={}", ps_literal(dir)))),
         None if clear => Ok(Some(format!(
             "Remove-Item Env:{name} -ErrorAction SilentlyContinue"
@@ -349,14 +340,14 @@ fn clone(
     let repo = crate::repo::validate(repo)?;
     let git = resolved.git.as_deref().ok_or(GIT_MISSING)?;
     if !is_windows_absolute(git) {
-        return Err("Der Pfad zu Git ist kein absoluter Windows-Pfad.".into());
+        return Err(texts::not_absolute("Git"));
     }
     let args = ["clone", "--", &crate::repo::clone_url(&repo), folder].map(String::from);
     Ok([
         invoke(git, &args),
         format!(
             "if ($LASTEXITCODE -ne 0) {{ throw {} }}",
-            ps_literal(CLONE_FAILED)
+            ps_literal(CLONE_FAILED.get())
         ),
     ])
 }
@@ -378,7 +369,7 @@ pub fn install_plan(
     resolved: &Resolved,
     home: &str,
 ) -> Result<LaunchPlan, String> {
-    let title = format!("{} installieren", agent.label());
+    let title = texts::install_title(agent.label());
     // `$?` is the install command's own result: false after an error, a failed script or a
     // non-zero exit code, which `$LASTEXITCODE` also catches for a native installer.
     let script = [
@@ -387,8 +378,8 @@ pub fn install_plan(
         catalog::entry(agent).install.command,
         format!(
             "if ($? -and $LASTEXITCODE -eq 0) {{ Write-Host ''; Write-Host {} }} else {{ Write-Host ''; Write-Host {} }}",
-            ps_literal(INSTALL_DONE),
-            ps_literal(INSTALL_FAILED)
+            ps_literal(INSTALL_DONE.get()),
+            ps_literal(INSTALL_FAILED.get())
         ),
     ]
     .join("; ");
@@ -402,10 +393,6 @@ pub fn install_plan(
         true,
     )
 }
-
-pub const INSTALL_DONE: &str = "[traygent] Fertig. Danach in Traygent die Erkennung aktualisieren.";
-pub const INSTALL_FAILED: &str =
-    "[traygent] Installation fehlgeschlagen. Bitte die Meldungen oben prüfen.";
 
 /// wt.exe splits its arguments at `;` and may expand `%VAR%`; the tab title gets neither.
 /// No native argv element holds `"` (ADR-0003): a profile label may, so it becomes `＂`.

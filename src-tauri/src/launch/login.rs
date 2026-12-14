@@ -2,6 +2,7 @@
 //! „Debug“ on. Both run the same call: the profile's environment, then the CLI by absolute
 //! path with the recipe's login arguments (docs/SPEC.md → Profiles).
 use super::quote::{encode_command, invoke, ps_literal};
+use super::texts;
 use super::{
     is_windows_absolute, profile_env, tab, wrap, LaunchPlan, Resolved, COMMAND_TOO_LONG,
     MAX_ENCODED_CHARS,
@@ -19,7 +20,11 @@ pub fn login_plan(
     resolved: &Resolved,
     home: &str,
 ) -> Result<LaunchPlan, String> {
-    let title = format!("{} · {profile_label} anmelden", agent.label());
+    let label = agent.label();
+    let title = crate::tr!(
+        en: "Sign in {label} · {profile_label}",
+        de: "{label} · {profile_label} anmelden"
+    );
     let mut script = vec![format!("$Host.UI.RawUI.WindowTitle={}", ps_literal(&title))];
     script.extend(login_call(agent, resolved)?);
     wrap(
@@ -135,7 +140,7 @@ fn hidden(
     call: impl FnOnce() -> Result<Vec<String>, String>,
 ) -> Result<HiddenLogin, String> {
     if !is_windows_absolute(&resolved.powershell) {
-        return Err("Der Pfad zu PowerShell ist kein absoluter Windows-Pfad.".into());
+        return Err(texts::not_absolute("PowerShell"));
     }
     let mut script = vec!["$LASTEXITCODE=$null".to_string()];
     script.extend(call()?);
@@ -168,11 +173,9 @@ fn cli_path(agent: AgentId, resolved: &Resolved) -> Result<&Candidate, String> {
     let cli = resolved
         .cli
         .as_ref()
-        .ok_or_else(|| format!("{label} ist nicht installiert."))?;
+        .ok_or_else(|| texts::not_installed(label))?;
     if !is_windows_absolute(&cli.path) {
-        return Err(format!(
-            "Der Pfad zu {label} ist kein absoluter Windows-Pfad."
-        ));
+        return Err(texts::not_absolute(label));
     }
     Ok(cli)
 }
@@ -180,8 +183,12 @@ fn cli_path(agent: AgentId, resolved: &Resolved) -> Result<&Candidate, String> {
 /// The profile's environment and the CLI's login call, shared by both sign-ins.
 fn login_call(agent: AgentId, resolved: &Resolved) -> Result<Vec<String>, String> {
     let label = agent.label();
-    let recipe = crate::profiles::recipe(agent)
-        .ok_or_else(|| format!("{label} unterstützt keine Profile."))?;
+    let recipe = crate::profiles::recipe(agent).ok_or_else(|| {
+        crate::tr!(
+            en: "{label} does not support profiles.",
+            de: "{label} unterstützt keine Profile."
+        )
+    })?;
     let cli = cli_path(agent, resolved)?;
     let args: Vec<String> = recipe
         .login_args

@@ -3,6 +3,7 @@
 //! The bytes are held in memory until their size and SHA-256 match the release asset; only
 //! then are they written to disk. No request carries credentials.
 use super::validate_download_url;
+use crate::i18n::Text;
 use sha2::{Digest, Sha256};
 use std::{
     io::{self, Read},
@@ -28,9 +29,18 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 const DOWNLOAD_DEADLINE: Duration = Duration::from_secs(10 * 60);
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
-const DOWNLOAD_FAILED: &str = "Download fehlgeschlagen – nichts installiert.";
-const VERIFY_FAILED: &str = "Datei passt nicht zum Release – nichts installiert.";
-const STAGE_FAILED: &str = "Installer konnte nicht gespeichert werden.";
+const DOWNLOAD_FAILED: Text = Text::new(
+    "Download failed – nothing installed.",
+    "Download fehlgeschlagen – nichts installiert.",
+);
+const VERIFY_FAILED: Text = Text::new(
+    "File does not match the release – nothing installed.",
+    "Datei passt nicht zum Release – nichts installiert.",
+);
+const STAGE_FAILED: Text = Text::new(
+    "Installer could not be saved.",
+    "Installer konnte nicht gespeichert werden.",
+);
 /// Staged update folders under the temp directory: `Traygent-update-<version>`.
 const STAGE_PREFIX: &str = "Traygent-update-";
 

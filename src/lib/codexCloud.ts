@@ -3,6 +3,7 @@
  * mirroring src-tauri/src/settings/codex_cloud.rs, which validates again and
  * has the last word: ids, names, the cap and the default.
  */
+import { t } from './i18n';
 import type { CodexCloudEnvironment, CodexCloudSettings } from './types';
 import { trimSpace } from './unicodeTrim';
 
@@ -25,39 +26,39 @@ export const cloudIdValid = (id: string) => ID.test(id);
 
 /** Why a name is refused; empty when fine. Checked trimmed, as Rust stores it. */
 export function cloudNameProblem(text: string) {
+  const problem = t().agentSettings.cloud.problem;
   const name = trimSpace(text);
-  if (!name) return 'Der Name eines Cloud-Environments fehlt.';
+  if (!name) return problem.nameMissing;
   if ([...name].length > MAX_NAME_CHARS)
-    return `Der Name eines Cloud-Environments ist zu lang (höchstens ${MAX_NAME_CHARS} Zeichen).`;
-  if (UNSAFE.test(name))
-    return 'Der Name eines Cloud-Environments enthält unzulässige Zeichen.';
+    return problem.nameTooLong(MAX_NAME_CHARS);
+  if (UNSAFE.test(name)) return problem.nameInvalid;
   return '';
 }
 
 /** Why one entry is refused on its own; empty when fine. */
 export function cloudEntryProblem(entry: CodexCloudEnvironment) {
   if (!cloudIdValid(trimSpace(entry.id)))
-    return 'Die ID eines Cloud-Environments ist ungültig.';
+    return t().agentSettings.cloud.problem.idInvalid;
   return cloudNameProblem(entry.name);
 }
 
 /** Why the native side would refuse the list; empty when it takes it. */
 export function codexCloudProblem(cloud: CodexCloudSettings) {
+  const text = t().agentSettings.cloud.problem;
   const list = cloud.environments;
   if (list.length > MAX_CLOUD_ENVIRONMENTS)
-    return `Höchstens ${MAX_CLOUD_ENVIRONMENTS} Cloud-Environments möglich.`;
+    return text.tooMany(MAX_CLOUD_ENVIRONMENTS);
   const seen = new Set<string>();
   for (const entry of list) {
     const problem = cloudEntryProblem(entry);
     if (problem) return problem;
     const id = trimSpace(entry.id);
-    if (seen.has(id))
-      return `Cloud-Environment-ID „${id}“ ist doppelt vergeben.`;
+    if (seen.has(id)) return text.duplicate(id);
     seen.add(id);
   }
   const chosen = trimSpace(cloud.defaultEnvironment);
   if (chosen !== STANDARD_ENVIRONMENT && !seen.has(chosen))
-    return 'Das Standard-Cloud-Environment steht nicht in der Liste.';
+    return text.defaultMissing;
   return '';
 }
 

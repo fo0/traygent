@@ -9,12 +9,11 @@ import { catalogEntry, sentOptions } from './agents';
 import type { RecentEdit } from './bridgeTypes';
 import { promptMode } from './cloudPrompt';
 import { cloudOptions, storedCloud } from './cloudStart';
+import { t } from './i18n';
 import { DEFAULT_PROFILE, defaultProfile, profilesApply } from './profiles';
 import { listedAgents, shownAgents } from './shownAgents';
 import type { AgentId, RecentSession, Snapshot } from './types';
 import { trimSpace } from './unicodeTrim';
-
-const SWITCH_AGENT = 'Agent wechseln';
 
 /** The row's agent switch; `null` when no other agent can run in `recent.env`. */
 export interface RowAgents {
@@ -55,11 +54,12 @@ export function rowAgents(
   }));
   const current =
     items.find((item) => item.id === recent.agent)?.label ?? recent.agent;
-  const suffix = profile ? ` · Profil: ${profile}` : '';
+  const text = t().dashboard.row;
+  const suffix = profile ? ` · ${text.profile(profile)}` : '';
   return {
     items,
     value: recent.agent,
-    name: `${SWITCH_AGENT} · ${current}${suffix}`,
+    name: `${text.switchAgent} · ${current}${suffix}`,
   };
 }
 

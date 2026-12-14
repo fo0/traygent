@@ -1,12 +1,16 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
+  import { t } from './i18n';
   import { applyTheme, type ThemePreference } from './theme';
 
-  const OPTIONS: { value: ThemePreference; label: string; icon: IconName }[] = [
-    { value: 'system', label: 'System', icon: 'monitor' },
-    { value: 'light', label: 'Hell', icon: 'sun' },
-    { value: 'dark', label: 'Dunkel', icon: 'moon' },
-  ];
+  const text = $derived(t().appSettings.theme);
+  const options = $derived<
+    { value: ThemePreference; label: string; icon: IconName }[]
+  >([
+    { value: 'system', label: text.system, icon: 'monitor' },
+    { value: 'light', label: text.light, icon: 'sun' },
+    { value: 'dark', label: text.dark, icon: 'moon' },
+  ]);
 
   // A choice previews at once; the dialog's „Speichern“ keeps it and
   // „Abbrechen“ restores the saved one.
@@ -19,9 +23,9 @@
 </script>
 
 <section class="theme-setting" aria-labelledby="theme-heading">
-  <h3 id="theme-heading">Darstellung</h3>
+  <h3 id="theme-heading">{text.heading}</h3>
   <div class="theme-options" role="radiogroup" aria-labelledby="theme-heading">
-    {#each OPTIONS as option (option.value)}
+    {#each options as option (option.value)}
       <label class="theme-option">
         <input
           type="radio"

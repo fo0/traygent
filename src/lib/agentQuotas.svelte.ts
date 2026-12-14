@@ -1,6 +1,7 @@
 import type { Bridge } from './bridgeTypes';
 import { MINUTE, minuteClock } from './clock';
 import { atTime } from './format';
+import { t } from './i18n';
 import type { QuotaContext } from './quotaContexts';
 import {
   MIN_INTERVAL,
@@ -190,9 +191,9 @@ export class AgentQuotas {
     this.#queue.start(agent, startedAt);
     let result: AgentQuota;
     try {
-      result = (await this.#read(agent, profile, env)) ?? unavailable;
+      result = (await this.#read(agent, profile, env)) ?? unavailable();
     } catch {
-      result = unavailable;
+      result = unavailable();
     }
     const now = Date.now();
     this.#queue.finish(agent, now);
@@ -253,7 +254,7 @@ export class AgentQuotas {
     if (rateLimited(entry.result))
       entry.result = {
         ...entry.result,
-        detail: `Zu viele Abfragen. Nächster Versuch ${atTime(entry.nextRead)}.`,
+        detail: t().dashboard.quota.tooMany(atTime(entry.nextRead)),
       };
   }
 

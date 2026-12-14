@@ -2,6 +2,7 @@
 //! detection, persists through [`store`] and builds every [`Snapshot`] the panel receives.
 //! Every state change bumps `revision`, so the panel can drop a snapshot that arrives late.
 use crate::detect::Detection;
+use crate::i18n::{self, Text};
 use crate::launch;
 use crate::models::{
     AgentId, AgentStatus, AgentUpdateStatus, AppSettings, CloudStart, EnvId, EnvStatus,
@@ -17,22 +18,22 @@ mod cloud;
 mod github;
 mod launch_prep;
 mod profiles;
+mod texts;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
 pub use cloud::OriginRead;
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};
-
-pub const RECENT_GONE: &str = "Dieser Workspace steht nicht mehr in „Workspaces“.";
-pub const SAVE_FAILED: &str = "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht geschrieben werden.";
+pub use texts::{RECENT_GONE, SAVE_FAILED};
 
 pub struct Service {
     dir: PathBuf,
     state: Persisted,
-    /// German notice when `state.json` must not be written.
-    read_only: Option<String>,
-    /// German notice after a failed write behind a start; the next successful write clears it.
-    save_failed: Option<String>,
+    /// The notice when `state.json` must not be written; a `Text`, so it is shown in the
+    /// language of the moment (ADR-0019).
+    read_only: Option<Text>,
+    /// The notice after a failed write behind a start; the next successful write clears it.
+    save_failed: Option<Text>,
     detection: Option<Detection>,
     detecting: bool,
     /// The running detection probes Docker images that changed since; it runs again.
@@ -59,8 +60,12 @@ pub struct Service {
 pub struct Saved {
     pub snapshot: Snapshot,
     pub start_detection: bool,
-    /// The profile lists changed: the caller syncs the profiles.
+    /// The profile lists changed, or the language did while a profile shows a sync problem
+    /// (rendered in the old one): the caller syncs the profiles.
     pub profiles_changed: bool,
+    /// The effective language changed: the caller rebuilds what it rendered itself (the
+    /// tray menu).
+    pub language_changed: bool,
     /// The `settings saved` line; the caller writes it once the service lock is released.
     pub changed: String,
 }
@@ -86,13 +91,15 @@ impl Service {
     }
 
     /// Defaults that are never written, e.g. when no app data dir exists.
-    pub fn read_only(notice: &str) -> Self {
-        Self::with(PathBuf::new(), Persisted::default(), Some(notice.into()))
+    pub fn read_only(notice: Text) -> Self {
+        Self::with(PathBuf::new(), Persisted::default(), Some(notice))
     }
 
-    fn with(dir: PathBuf, state: Persisted, read_only: Option<String>) -> Self {
+    fn with(dir: PathBuf, state: Persisted, read_only: Option<Text>) -> Self {
         // The stored level applies from the first line on (#109).
         crate::app_log::set_level(state.settings.log_level);
+        // And the stored language from the first text on (ADR-0019).
+        i18n::apply(state.settings.language);
         Self {
             dir,
             read_only,
@@ -130,8 +137,8 @@ impl Service {
     }
 
     /// The persistent warning the panel shows: read-only state, or the last write failed.
-    pub fn notice(&self) -> Option<&str> {
-        self.read_only.as_deref().or(self.save_failed.as_deref())
+    pub fn notice(&self) -> Option<Text> {
+        self.read_only.or(self.save_failed)
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -143,6 +150,9 @@ impl Service {
         );
         snapshot.revision = self.revision;
         snapshot.github = self.github.clone();
+        // A stored listing error keeps the language of its listing; shown in today's.
+        snapshot.github.error =
+            (self.github.error.as_deref()).map(crate::github::rerender_listing_error);
         snapshot.agent_updates = self.agent_update_statuses();
         snapshot.agent_updates_running = self.updating;
         snapshot.profiles = self.profile_statuses();
@@ -194,8 +204,8 @@ impl Service {
     }
 
     fn persist(&mut self, next: &Persisted) -> Result<(), String> {
-        if let Some(notice) = &self.read_only {
-            return Err(notice.clone());
+        if let Some(notice) = self.read_only {
+            return Err(notice.into());
         }
         store::save(&self.dir, next)?;
         self.save_failed = None;
@@ -208,7 +218,7 @@ impl Service {
         if let Err(error) = self.persist(next) {
             eprintln!("Traygent: {error}");
             if self.read_only.is_none() {
-                self.save_failed = Some(SAVE_FAILED.into());
+                self.save_failed = Some(SAVE_FAILED);
             }
         }
     }
@@ -227,17 +237,25 @@ impl Service {
             crate::app_log::set_level(level);
             crate::app_log::info(&format!("settings: log level={}", level.label()));
         }
+        // Every text rendered from here on, this save's snapshot included, is in the new
+        // language.
+        let language_changed =
+            i18n::resolve(self.state.settings.language) != i18n::apply(next.settings.language);
         let images_changed = next.settings.docker.images != self.state.settings.docker.images;
         let profiles_changed = next.settings.profiles != self.state.settings.profiles
-            || next.settings.profile_share != self.state.settings.profile_share;
+            || next.settings.profile_share != self.state.settings.profile_share
+            || (language_changed && self.has_profile_errors());
         self.state = next;
         self.touch();
         // The Docker statuses depend on the images; a detection with the old ones is stale.
-        let start_detection = images_changed && self.begin_or_rerun_detection();
+        // So do the statuses' notes, which a detection rendered in the language of its time.
+        let start_detection =
+            (images_changed || language_changed) && self.begin_or_rerun_detection();
         Ok(Saved {
             snapshot: self.snapshot(),
             start_detection,
             profiles_changed,
+            language_changed,
             changed,
         })
     }
@@ -332,10 +350,7 @@ impl Service {
             return Err(launch::WSL_SOON.into());
         }
         if !catalog::entry(agent).environments.contains(&env) {
-            return Err(format!(
-                "{} kann in dieser Umgebung nicht starten.",
-                agent.label()
-            ));
+            return Err(texts::wrong_environment(agent));
         }
         let cloud = cloud::edited(&list[index], agent, env, cloud)?;
         let options = settings::normalize_options(options);
@@ -390,11 +405,11 @@ pub fn initial_statuses() -> (Vec<AgentStatus>, Vec<EnvStatus>) {
                 .map(|env| crate::detect::status(agent, env, ProbeState::Unknown))
         })
         .collect();
-    let env = |env, state, detail: Option<&str>| EnvStatus {
+    let env = |env, state, detail: Option<String>| EnvStatus {
         env,
         state,
         version: None,
-        detail: detail.map(Into::into),
+        detail,
     };
     let environments = vec![
         env(EnvId::Local, ProbeState::Ready, None),
@@ -402,7 +417,7 @@ pub fn initial_statuses() -> (Vec<AgentStatus>, Vec<EnvStatus>) {
         env(
             EnvId::Wsl,
             ProbeState::Unavailable,
-            Some(crate::detect::SOON),
+            Some(crate::detect::SOON.to_string()),
         ),
     ];
     (agents, environments)
@@ -420,6 +435,7 @@ pub fn build_snapshot(
     };
     Snapshot {
         demo: false,
+        language: i18n::resolve(settings.language),
         settings: settings.clone(),
         catalog: catalog::catalog_with(
             detection.and_then(|found| found.antigravity_models.as_deref()),

@@ -11,7 +11,7 @@ import type { AgentUpdateStatus } from './agentUpdateTypes';
 import type { CloudStart } from './cloudTypes';
 import type { GithubState } from './githubTypes';
 import type { ProfileStatus } from './profileTypes';
-import type { AppSettings, PortPreset } from './settingsTypes';
+import type { AppSettings, Lang, PortPreset } from './settingsTypes';
 
 export type * from './agentUpdateTypes';
 export type * from './cloudTypes';
@@ -181,7 +181,7 @@ export interface AgentStatus {
   version?: string;
   /** Resolved CLI path (local only), for the tooltip. */
   path?: string;
-  /** Short German note, e.g. „CLI wird beim ersten Start installiert“. */
+  /** Short note in the app language, e.g. “CLI is installed on the first start”. */
   detail?: string;
 }
 
@@ -196,6 +196,12 @@ export interface EnvStatus {
 export interface Snapshot {
   /** Simulated browser-preview data; the native shell always sends false. */
   demo: boolean;
+  /**
+   * The effective language of `settings.language`, resolved in Rust
+   * (ADR-0019): the panel shows its texts in it, and every text in this
+   * snapshot is rendered in it.
+   */
+  language: Lang;
   settings: AppSettings;
   catalog: AgentCatalogEntry[];
   /** Port checkboxes for Docker sessions, in display order. */
@@ -236,7 +242,7 @@ export interface Snapshot {
    */
   revision: number;
   /**
-   * Persistent German warning, e.g. the state file is read-only (newer
+   * Persistent warning in the app language, e.g. the state file is read-only (newer
    * version, unreadable) so settings and recent sessions are not saved.
    */
   notice?: string;
@@ -247,6 +253,6 @@ export interface Snapshot {
 export interface LaunchOutcome {
   recent: RecentSession;
   snapshot: Snapshot;
-  /** German, not fatal: the session did start. */
+  /** In the app language, not fatal: the session did start. */
   warning?: string;
 }

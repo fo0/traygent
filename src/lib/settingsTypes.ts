@@ -101,7 +101,19 @@ export interface AppSettings {
    * sign-in in the visible terminal (#41).
    */
   logLevel: LogLevel;
+  /**
+   * „Sprache“ (ADR-0019): `system` follows the language Windows reports —
+   * German there is German, anything else English. Rust resolves it and
+   * sends the result as `Snapshot.language`.
+   */
+  language: LanguageSetting;
 }
+
+/** Mirrors `Language` in src-tauri/src/models/settings.rs. */
+export type LanguageSetting = 'system' | Lang;
+
+/** A language the texts exist in; mirrors `Lang` in src-tauri/src/i18n.rs. */
+export type Lang = 'en' | 'de';
 
 /** Mirrors `Level` in src-tauri/src/app_log.rs. */
 export type LogLevel = 'info' | 'debug';

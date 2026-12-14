@@ -2,11 +2,12 @@
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
   import {
-    PROFILE_REMOVED,
     profileLabel,
     profileMark,
+    profileRemoved as removedLabel,
     recentProfileRemoved,
   } from './profiles';
+  import { t } from './i18n';
   import { rowKeys } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
 
@@ -58,7 +59,7 @@
         {snapshot}
         now={$minuteClock}
         profile={profileRemoved
-          ? PROFILE_REMOVED
+          ? removedLabel()
           : recent.profile
             ? profileLabel(snapshot, recent.agent, recent.profile)
             : ''}
@@ -79,5 +80,5 @@
     {/each}
   </ul>
 {:else}
-  <p class="section-empty">Noch keine Workspaces</p>
+  <p class="section-empty">{t().dashboard.recent.empty}</p>
 {/if}

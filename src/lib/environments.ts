@@ -6,12 +6,13 @@
  * environment and restart unchanged.
  */
 import { ENVIRONMENTS } from './agents';
+import { t } from './i18n';
 import type { AppSettings, EnvId } from './types';
 
 const ORDER: readonly EnvId[] = ENVIRONMENTS.map((env) => env.id);
-export const NO_ENVIRONMENT = 'Mindestens eine Umgebung muss aktiv sein.';
-
-export const CLOUD_DEFAULT = 'Cloud kann nicht die Standard-Umgebung sein.';
+/** Why the last usable environment stays on, and why Cloud cannot be the default. */
+export const noEnvironmentText = () => t().composer.envs.noneActive;
+export const cloudDefaultText = () => t().composer.envs.cloudDefault;
 /** What a fresh install offers: every environment but Cloud. */
 export const DEFAULT_ENVS: readonly EnvId[] = ['local', 'docker', 'wsl'];
 
@@ -63,12 +64,12 @@ export function envsProblem(
   settings: Pick<AppSettings, 'environments' | 'defaultEnv'>,
 ) {
   const list = settings.environments;
-  if (settings.defaultEnv === 'cloud') return CLOUD_DEFAULT;
+  const text = t().composer.envs;
+  if (settings.defaultEnv === 'cloud') return text.cloudDefault;
   if (!list.some(canStart))
     return list.length === 1 && list[0] === 'wsl'
-      ? 'WSL ist noch nicht verfügbar.'
-      : NO_ENVIRONMENT;
-  if (!list.includes(settings.defaultEnv))
-    return 'Die Standard-Umgebung ist deaktiviert.';
+      ? text.wslSoon
+      : text.noneActive;
+  if (!list.includes(settings.defaultEnv)) return text.defaultOff;
   return '';
 }

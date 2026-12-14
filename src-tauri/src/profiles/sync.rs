@@ -21,17 +21,33 @@ use super::share::Sharing;
 use super::state::{sync_state, Fallback};
 use super::status::{self, Facts, Key};
 use super::{recipe, Homes, SettingsRule};
+use crate::i18n::Text;
 use crate::models::{AgentId, AgentProfile, AppSettings, PerAgent, ProfileShare, DEFAULT_PROFILE};
 use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError, TryLockError};
 
-pub const NO_HOME: &str = "Benutzerordner nicht verfügbar";
-pub const PROFILE_DIR_FAILED: &str = "Profilordner konnte nicht angelegt werden";
-const DEFAULT_DIR_FAILED: &str = "Ordner des Standard-Profils konnte nicht angelegt werden";
-const IS_DEFAULT_HOME: &str = "Profilordner ist der Ordner des Standard-Profils";
-const DIR_UNCHECKED: &str = "Profilordner konnte nicht geprüft werden";
+pub const NO_HOME: Text = Text::new(
+    "user folder not available",
+    "Benutzerordner nicht verfügbar",
+);
+pub const PROFILE_DIR_FAILED: Text = Text::new(
+    "profile folder could not be created",
+    "Profilordner konnte nicht angelegt werden",
+);
+const DEFAULT_DIR_FAILED: Text = Text::new(
+    "folder of the default profile could not be created",
+    "Ordner des Standard-Profils konnte nicht angelegt werden",
+);
+const IS_DEFAULT_HOME: Text = Text::new(
+    "profile folder is the folder of the default profile",
+    "Profilordner ist der Ordner des Standard-Profils",
+);
+const DIR_UNCHECKED: Text = Text::new(
+    "profile folder could not be checked",
+    "Profilordner konnte nicht geprüft werden",
+);
 
 static RUNNING: Mutex<()> = Mutex::new(());
 
@@ -46,7 +62,7 @@ pub fn busy() -> bool {
 pub struct ProfileReport {
     pub id: String,
     pub label: String,
-    /// German, one entry per thing that could not be done; empty = in sync.
+    /// In the app language, one entry per thing that could not be done; empty = in sync.
     pub errors: Vec<String>,
     /// The profile's directory cannot be used: a session cannot start in it.
     pub dir_failed: bool,
@@ -116,7 +132,7 @@ impl SyncPlan {
                         let share = self.share.get(*agent);
                         sync_agent(homes, *agent, profiles, share, linker, now)
                     }
-                    None => failed(profiles, NO_HOME, false),
+                    None => failed(profiles, NO_HOME.get(), false),
                 };
                 (*agent, reports)
             })
@@ -377,7 +393,9 @@ impl Pair {
             return;
         }
         if write_marker(&self.dir, &marker).is_err() {
-            self.report.errors.push(problem(MARKER, ACCESS_FAILED));
+            self.report
+                .errors
+                .push(problem(MARKER, ACCESS_FAILED.get()));
         }
     }
 }
@@ -401,12 +419,12 @@ pub fn sync_agent(
         .dir(agent, DEFAULT_PROFILE)
         .zip(homes.state_file(agent, DEFAULT_PROFILE));
     let Some((default_dir, default_state)) = default else {
-        return failed(profiles, NO_HOME, false);
+        return failed(profiles, NO_HOME.get(), false);
     };
     let (default_dir, default_state) = (PathBuf::from(default_dir), PathBuf::from(default_state));
     let _running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
     if std::fs::create_dir_all(&default_dir).is_err() {
-        return failed(profiles, DEFAULT_DIR_FAILED, false);
+        return failed(profiles, DEFAULT_DIR_FAILED.get(), false);
     }
     let mut default_backup = Backup::new(&default_dir, now);
     let mut pairs: Vec<Pair> = profiles

@@ -7,6 +7,7 @@
 //! the default `/tcp` and writes a one-port range as the port: `3000` → `127.0.0.1:3000:3000`,
 //! `0.0.0.0:8080:80/udp` stays. It is rebuilt from the parsed numbers, so no typed character
 //! other than digits, `.`, `:`, `-` and `/udp` reaches the argv.
+use crate::i18n::Text;
 use crate::models::PortPreset;
 use std::net::Ipv4Addr;
 
@@ -18,8 +19,14 @@ pub const MAX_RANGE_PORTS: u16 = 100;
 const MAX_SPEC_CHARS: usize = 64;
 /// How much of a refused spec the error repeats.
 const SHOWN_CHARS: usize = 32;
-pub const TOO_MANY: &str = "Höchstens 20 Port-Angaben erlaubt.";
-pub const DOCKER_ONLY: &str = "Ports lassen sich nur für Docker-Sessions freigeben.";
+pub const TOO_MANY: Text = Text::new(
+    "At most 20 port entries allowed.",
+    "Höchstens 20 Port-Angaben erlaubt.",
+);
+pub const DOCKER_ONLY: Text = Text::new(
+    "Ports can only be published for Docker sessions.",
+    "Ports lassen sich nur für Docker-Sessions freigeben.",
+);
 
 /// The dev-server ports the composer offers, in display order.
 pub const PRESETS: [(u16, &str); 8] = [
@@ -91,7 +98,8 @@ fn shown(spec: &str) -> String {
 }
 
 fn invalid(spec: &str) -> String {
-    format!("Port „{}“ ist ungültig.", shown(spec))
+    let shown = shown(spec);
+    crate::tr!(en: "Port “{shown}” is invalid.", de: "Port „{shown}“ ist ungültig.")
 }
 
 enum PortError {
@@ -127,7 +135,13 @@ fn range(text: &str) -> Result<(u16, u16), PortError> {
 fn parse(spec: &str) -> Result<Spec, String> {
     let fail = |error: PortError| match error {
         PortError::Invalid => invalid(spec),
-        PortError::OutOfRange => format!("Port „{}“ liegt außerhalb von 1–65535.", shown(spec)),
+        PortError::OutOfRange => {
+            let shown = shown(spec);
+            crate::tr!(
+                en: "Port “{shown}” is outside 1–65535.",
+                de: "Port „{shown}“ liegt außerhalb von 1–65535."
+            )
+        }
     };
     if spec.chars().count() > MAX_SPEC_CHARS {
         return Err(invalid(spec));
@@ -154,9 +168,13 @@ fn parse(spec: &str) -> Result<Spec, String> {
             range(container).map_err(fail)?,
         ),
         [ip, host, container] => {
-            let ip = ip
-                .parse::<Ipv4Addr>()
-                .map_err(|_| format!("IP-Adresse in „{}“ ist ungültig (nur IPv4).", shown(spec)))?;
+            let ip = ip.parse::<Ipv4Addr>().map_err(|_| {
+                let shown = shown(spec);
+                crate::tr!(
+                    en: "IP address in “{shown}” is invalid (IPv4 only).",
+                    de: "IP-Adresse in „{shown}“ ist ungültig (nur IPv4)."
+                )
+            })?;
             (
                 ip,
                 range(host).map_err(fail)?,
@@ -166,16 +184,18 @@ fn parse(spec: &str) -> Result<Spec, String> {
         _ => return Err(invalid(spec)),
     };
     if host.1 - host.0 != container.1 - container.0 {
-        return Err(format!(
-            "Host- und Container-Bereich in „{}“ müssen gleich lang sein.",
-            shown(spec)
+        let shown = shown(spec);
+        return Err(crate::tr!(
+            en: "Host and container range in “{shown}” must be the same length.",
+            de: "Host- und Container-Bereich in „{shown}“ müssen gleich lang sein."
         ));
     }
     // Spans are equal by now; Docker starts one proxy per published port.
     if host.1 - host.0 >= MAX_RANGE_PORTS {
-        return Err(format!(
-            "Bereich in „{}“ umfasst mehr als 100 Ports.",
-            shown(spec)
+        let shown = shown(spec);
+        return Err(crate::tr!(
+            en: "Range in “{shown}” spans more than 100 ports.",
+            de: "Bereich in „{shown}“ umfasst mehr als 100 Ports."
         ));
     }
     Ok(Spec {
@@ -186,7 +206,7 @@ fn parse(spec: &str) -> Result<Spec, String> {
     })
 }
 
-/// One spec in canonical form (trimmed first); German error when it is not Docker's grammar.
+/// One spec in canonical form (trimmed first); an error when it is not Docker's grammar.
 pub fn normalize_port(spec: &str) -> Result<String, String> {
     parse(spec.trim()).map(|spec| spec.canonical())
 }
@@ -207,7 +227,10 @@ pub fn normalize_ports(list: &[String]) -> Result<Vec<String>, String> {
         let spec = parse(entry)?;
         if let Some(port) = parsed.iter().find_map(|earlier| earlier.overlap(&spec)) {
             let protocol = if spec.udp { "/udp" } else { "" };
-            return Err(format!("Host-Port {port}{protocol} ist doppelt belegt."));
+            return Err(crate::tr!(
+                en: "Host port {port}{protocol} is used twice.",
+                de: "Host-Port {port}{protocol} ist doppelt belegt."
+            ));
         }
         parsed.push(spec);
     }

@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import RepoSuggestions from './RepoSuggestions.svelte';
   import { folderName, parentPath } from './agents';
+  import { t } from './i18n';
   import { menu, openingFocus, pressClosedPopup, type MenuFocus } from './menu';
   import {
     classifyTarget,
@@ -11,10 +12,6 @@
     repoLabel,
   } from './target';
   import type { RepoSummary } from './types';
-
-  /** The empty field's tooltip: every kind of text it takes. */
-  const FIELD_HINT =
-    'Lokaler Ordner, GitHub-URL, owner/name oder Suchtext über die eigenen Repos und letzten Ordner';
 
   // The composer's target: a folder (typed, picked in the native dialog or
   // chosen from the recent folders) or a GitHub repository (pasted, typed as
@@ -41,6 +38,7 @@
     onFocus: () => void;
   } = $props();
   const LIST = 'folder-suggestions';
+  const text = $derived(t().composer.folder);
   /** Repositories the GitHub menu lists: the newest pushes. */
   const RECENT_REPOS = 8;
   /** The open menu: recent folders or recent repositories. */
@@ -142,8 +140,8 @@
   {#if target.kind === 'repo'}<span
       class="folder-kind"
       role="img"
-      aria-label={`GitHub-Repository ${repoLabel(target.repo)}`}
-      title={`GitHub-Repository ${repoLabel(target.repo)}`}
+      aria-label={text.repo(repoLabel(target.repo))}
+      title={text.repo(repoLabel(target.repo))}
     >
       <Icon name="github" size={14} />
     </span>{/if}
@@ -153,13 +151,13 @@
     class="folder-input"
     type="text"
     role="combobox"
-    aria-label="Ordner oder Repo"
+    aria-label={text.name}
     aria-autocomplete="list"
     aria-expanded={expanded}
     aria-controls={expanded ? LIST : undefined}
     aria-activedescendant={expanded ? `${LIST}-${current}` : undefined}
-    placeholder="C:\Projekte\app oder owner/repo"
-    title={value || `${FIELD_HINT} (Strg+L)`}
+    placeholder={text.placeholder}
+    title={value || text.shortcut(text.hint)}
     aria-keyshortcuts="Control+L"
     spellcheck="false"
     autocomplete="off"
@@ -180,8 +178,8 @@
       bind:this={trigger}
       type="button"
       class="icon-button small"
-      aria-label="Zuletzt verwendete Ordner"
-      title="Zuletzt verwendete Ordner"
+      aria-label={text.recent}
+      title={text.recent}
       aria-haspopup="menu"
       aria-expanded={open === 'folders'}
       {...menuButton('folders')}
@@ -191,8 +189,8 @@
     bind:this={repoTrigger}
     type="button"
     class="icon-button small"
-    aria-label="GitHub-Repositories"
-    title="GitHub-Repositories"
+    aria-label={text.repos}
+    title={text.repos}
     aria-haspopup="menu"
     aria-expanded={open === 'repos'}
     {...menuButton('repos')}
@@ -201,8 +199,8 @@
   </button><button
     type="button"
     class="icon-button small"
-    aria-label="Ordner durchsuchen"
-    title="Ordner durchsuchen"
+    aria-label={text.browse}
+    title={text.browse}
     onclick={() => onBrowse()}
   >
     <Icon name="folder" size={15} />
@@ -222,7 +220,7 @@
     <div
       class="menu folder-menu"
       role="menu"
-      aria-label="Zuletzt verwendete Ordner"
+      aria-label={text.recent}
       use:menu={{ trigger, initial, onClose: () => (open = null) }}
     >
       {#each recents as folder (folder)}
@@ -246,7 +244,7 @@
     <div
       class="menu folder-menu"
       role="menu"
-      aria-label="GitHub-Repositories"
+      aria-label={text.repos}
       use:menu={{
         trigger: repoTrigger,
         initial,
@@ -260,7 +258,7 @@
           class="menu-item"
           onclick={connectFromMenu}
         >
-          <Icon name="github" size={14} />GitHub verbinden …
+          <Icon name="github" size={14} />{text.connect}
         </button>
       {:else if recentRepos.length}
         {#each recentRepos as repo (repoLabel(repo))}
@@ -268,7 +266,7 @@
             type="button"
             role="menuitem"
             class="menu-item"
-            aria-label={`${repoLabel(repo)}${repo.private ? ' · privat' : ''}`}
+            aria-label={`${repoLabel(repo)}${repo.private ? text.privateSuffix : ''}`}
             title={repo.description || undefined}
             onclick={() => choose(repoLabel(repo))}
           >
@@ -285,10 +283,10 @@
           type="button"
           role="menuitem"
           class="menu-item"
-          title="Keine Repositories geladen"
+          title={text.noRepos}
           onclick={connectFromMenu}
         >
-          <Icon name="github" size={14} />GitHub-Einstellungen …
+          <Icon name="github" size={14} />{text.settings}
         </button>
       {/if}
     </div>

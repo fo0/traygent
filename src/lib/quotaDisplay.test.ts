@@ -5,7 +5,8 @@ import {
   quotaView,
   type ProfileReading,
 } from './quotaDisplay';
-import { QUOTA_OFF_HINT, type AgentQuota } from './quotaTypes';
+import { setLang } from './i18n';
+import { quotaOffHint, type AgentQuota } from './quotaTypes';
 
 const now = Date.parse('2026-11-22T12:00:00Z');
 const inDays = (days: number) =>
@@ -138,7 +139,7 @@ describe('quota view', () => {
     );
     expect(view).toMatchObject({
       profiles: [],
-      hint: QUOTA_OFF_HINT,
+      hint: quotaOffHint(),
       off: true,
     });
   });
@@ -146,5 +147,43 @@ describe('quota view', () => {
   it('names each metric colour token after the metric', () => {
     expect(quotaColorToken('week')).toBe('--quota-week');
     expect(quotaColorToken('sparkWeek')).toBe('--quota-spark-week');
+  });
+});
+
+describe('quota view in English', () => {
+  it('writes figures, countdowns and descriptions in English', () => {
+    setLang('en');
+    const view = quotaView(
+      [
+        reading(
+          'default',
+          quota({
+            week: { used: 69.9, resetAt: inDays(3) },
+            session: { used: 12, resetAt: inDays(0.5) },
+            sparkWeek: { used: 5, resetAt: inDays(-1) },
+          }),
+          { updatedAt: now },
+        ),
+      ],
+      ['week', 'session', 'sparkWeek'],
+      now,
+      true,
+      15,
+    );
+    const rows = view.profiles[0]!.rows;
+    expect(rows.map((row) => [row.label, row.value, row.countdown])).toEqual([
+      ['Week', '69.9%', '3 days'],
+      ['Session', '12%', '12 h'],
+      ['Spark week', '–', ''],
+    ]);
+    expect(view.hint).toMatch(
+      /^Week · 69\.9% used · 30\.1% free · Reset on \d{1,2} [A-Z][a-z]{2,3} 2026, /,
+    );
+    expect(view.hint).toContain('Spark week · Window expired');
+    expect(view.updated).toBe(`As of ${clockTime(now)}`);
+    expect(view.refreshHint).toMatch(
+      /^Last updated on .* · Every 15 min while the panel is open$/,
+    );
+    expect(quotaView([], ['week'], now, false).hint).toBe('Quota reading off');
   });
 });

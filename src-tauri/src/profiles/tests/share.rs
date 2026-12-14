@@ -162,7 +162,7 @@ fn the_sync_checks_every_extra_name_again_and_skips_what_fails() {
     assert!(reports[0]
         .errors
         .iter()
-        .all(|error| error.ends_with(SKIPPED)));
+        .all(|error| error.ends_with(SKIPPED.get())));
     assert_eq!(tree(&outside), before);
     let team = world.dir("team");
     assert!(is_link(&team.join("notes")));

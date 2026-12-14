@@ -1,4 +1,5 @@
 import { focusLost, landing } from './focus';
+import { t } from './i18n';
 
 /*
  * One start per press for a „Workspaces“ row. The whole row starts its session
@@ -15,7 +16,7 @@ export const RESTART_COOLDOWN = 1500;
  * start records its row when it settles (`record_launch`), which would undo
  * the edit or bring the removed row back.
  */
-export const START_RUNNING = 'Nicht während eines Starts';
+export const startRunning = () => t().dashboard.row.startRunning;
 
 /** The second and later click of a multi-click; a key press reports 0. */
 export const repeatClick = (event: { detail: number }) => event.detail > 1;

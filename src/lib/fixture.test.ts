@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { startState } from './agents';
 import { codexCloudProblem, emptyCodexCloud } from './codexCloud';
 import { Composer } from './composerState.svelte';
-import { DEMO_CATALOG } from './demoData';
+import { demoCatalog } from './demoData';
 import { envsProblem } from './environments';
+import { setLang } from './i18n';
 import { portListProblem } from './ports';
 import type { Snapshot } from './types';
 
@@ -13,7 +14,9 @@ import type { Snapshot } from './types';
  * The golden fixture a Rust test writes (fixtures/snapshot.default.json) must
  * satisfy `Snapshot` in src/lib/types.ts. JSON carries no types, so each
  * object is checked against the contract's required and optional keys and
- * every union against its values.
+ * every union against its values. It is the snapshot of a fresh install on
+ * an English system — the production default (ADR-0019) — so its texts are
+ * compared with the English demo catalog and English panel texts.
  */
 const fixture: Record<string, unknown> = JSON.parse(
   readFileSync(join(process.cwd(), 'fixtures/snapshot.default.json'), 'utf8'),
@@ -55,6 +58,7 @@ describe('golden snapshot fixture', () => {
       {
         required: [
           'demo',
+          'language',
           'settings',
           'catalog',
           'portPresets',
@@ -73,6 +77,8 @@ describe('golden snapshot fixture', () => {
       'snapshot',
     );
     expect(fixture.demo).toBe(false);
+    // Written on an English system, the production default (ADR-0019).
+    expect(fixture.language).toBe('en');
     expect(fixture.detecting).toBeTypeOf('boolean');
     expect(Number.isSafeInteger(fixture.revision), 'revision').toBe(true);
     expect(fixture.revision as number).toBeGreaterThanOrEqual(0);
@@ -108,10 +114,12 @@ describe('golden snapshot fixture', () => {
           'agentProfile',
           'profileShare',
           'logLevel',
+          'language',
         ],
       },
       'settings',
     );
+    expect(settings.language).toBe('system');
     expect(settings.quotaRefreshMinutes).toBe(15);
     expect(settings.shownAgents).toEqual(AGENTS);
     // A fresh install has no extra profile and starts every agent with its own.
@@ -179,6 +187,7 @@ describe('golden snapshot fixture', () => {
 
   it('lists a renderable catalog entry per agent', () => {
     const catalog = (fixture as unknown as Snapshot).catalog;
+    const demo = demoCatalog('en');
     expect(catalog.map((entry) => entry.id)).toEqual(AGENTS);
     for (const entry of catalog) {
       expectShape(
@@ -204,15 +213,13 @@ describe('golden snapshot fixture', () => {
       );
       expect(entry.models[0]?.id, `${entry.id}: first model`).toBe('default');
       if (entry.id === 'codex') {
-        expect(
-          DEMO_CATALOG.find((demo) => demo.id === 'codex')?.models,
-        ).toEqual(entry.models);
+        expect(demo.find((item) => item.id === 'codex')?.models).toEqual(
+          entry.models,
+        );
       }
       // The demo's Antigravity entry is the native one, field by field.
       if (entry.id === 'antigravity')
-        expect(DEMO_CATALOG.find((demo) => demo.id === 'antigravity')).toEqual(
-          entry,
-        );
+        expect(demo.find((item) => item.id === 'antigravity')).toEqual(entry);
       for (const choice of [...entry.models, ...entry.efforts])
         expectShape(choice, CHOICE, `${entry.id} choice`);
       expect(entry.permissions.map((p) => p.id)).toEqual(PERMISSIONS);
@@ -230,9 +237,9 @@ describe('golden snapshot fixture', () => {
           ? ['local', 'docker']
           : ['local', 'docker', 'cloud'],
       );
-      expect(
-        DEMO_CATALOG.find((demo) => demo.id === entry.id)?.environments,
-      ).toEqual(entry.environments);
+      expect(demo.find((item) => item.id === entry.id)?.environments).toEqual(
+        entry.environments,
+      );
       expectShape(
         entry.install,
         { required: ['command', 'docsUrl'], optional: ['update', 'requires'] },
@@ -296,7 +303,7 @@ describe('golden snapshot fixture', () => {
     }
   });
 
-  it('lists „Standard“ alone for every agent with profiles', () => {
+  it('lists „Standard“ (“Default”) alone for every agent with profiles', () => {
     const snapshot = fixture as unknown as Snapshot;
     const agents = snapshot.catalog.filter((entry) => entry.profiles);
     expect(snapshot.profiles.map((p) => `${p.agent}:${p.id}`)).toEqual(
@@ -318,12 +325,13 @@ describe('golden snapshot fixture', () => {
         },
         'profile status',
       );
-      expect(status.label).toBe('Standard');
+      expect(status.label).toBe('Default');
       expect(status.signedIn).toBeTypeOf('boolean');
     }
   });
 
   it('drives the composer like the demo does', () => {
+    setLang('en');
     const snapshot = fixture as unknown as Snapshot;
     const composer = new Composer();
     composer.sync(snapshot);
@@ -332,7 +340,7 @@ describe('golden snapshot fixture', () => {
       snapshot.settings.agents[snapshot.settings.defaultAgent],
     );
     expect(startState(snapshot, { ...composer.request(), folder: '' })).toEqual(
-      { kind: 'blocked', reason: 'Ordner wählen' },
+      { kind: 'blocked', reason: 'Choose a folder' },
     );
   });
 });

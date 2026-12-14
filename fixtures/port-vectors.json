@@ -1,5 +1,5 @@
 {
-  "about": "Shared port vectors (docs/SPEC.md → Ports): src/lib/ports.test.ts and src-tauri/src/ports/tests.rs both check every entry, so panel and native side refuse and normalize alike.",
+  "about": "Shared port vectors (docs/SPEC.md → Ports): src/lib/ports.test.ts and src-tauri/src/ports/tests.rs both check every entry, so panel and native side refuse and normalize alike — `error` in German, `errorEn` in English (ADR-0019).",
   "ports": [
     {
       "input": "3000",
@@ -71,159 +71,198 @@
     },
     {
       "input": "",
-      "error": "Port „“ ist ungültig."
+      "error": "Port „“ ist ungültig.",
+      "errorEn": "Port “” is invalid."
     },
     {
       "input": "  ",
-      "error": "Port „“ ist ungültig."
+      "error": "Port „“ ist ungültig.",
+      "errorEn": "Port “” is invalid."
     },
     {
       "input": "abc",
-      "error": "Port „abc“ ist ungültig."
+      "error": "Port „abc“ ist ungültig.",
+      "errorEn": "Port “abc” is invalid."
     },
     {
       "input": "-1",
-      "error": "Port „-1“ ist ungültig."
+      "error": "Port „-1“ ist ungültig.",
+      "errorEn": "Port “-1” is invalid."
     },
     {
       "input": "1-2-3",
-      "error": "Port „1-2-3“ ist ungültig."
+      "error": "Port „1-2-3“ ist ungültig.",
+      "errorEn": "Port “1-2-3” is invalid."
     },
     {
       "input": "3001-3000",
-      "error": "Port „3001-3000“ ist ungültig."
+      "error": "Port „3001-3000“ ist ungültig.",
+      "errorEn": "Port “3001-3000” is invalid."
     },
     {
       "input": ":3000",
-      "error": "Port „:3000“ ist ungültig."
+      "error": "Port „:3000“ ist ungültig.",
+      "errorEn": "Port “:3000” is invalid."
     },
     {
       "input": "3000:",
-      "error": "Port „3000:“ ist ungültig."
+      "error": "Port „3000:“ ist ungültig.",
+      "errorEn": "Port “3000:” is invalid."
     },
     {
       "input": "1:2:3:4",
-      "error": "Port „1:2:3:4“ ist ungültig."
+      "error": "Port „1:2:3:4“ ist ungültig.",
+      "errorEn": "Port “1:2:3:4” is invalid."
     },
     {
       "input": "[::1]:80:80",
-      "error": "Port „[::1]:80:80“ ist ungültig."
+      "error": "Port „[::1]:80:80“ ist ungültig.",
+      "errorEn": "Port “[::1]:80:80” is invalid."
     },
     {
       "input": "3000 3001",
-      "error": "Port „3000 3001“ ist ungültig."
+      "error": "Port „3000 3001“ ist ungültig.",
+      "errorEn": "Port “3000 3001” is invalid."
     },
     {
       "input": "3000/sctp",
-      "error": "Port „3000/sctp“ ist ungültig."
+      "error": "Port „3000/sctp“ ist ungültig.",
+      "errorEn": "Port “3000/sctp” is invalid."
     },
     {
       "input": "3000/",
-      "error": "Port „3000/“ ist ungültig."
+      "error": "Port „3000/“ ist ungültig.",
+      "errorEn": "Port “3000/” is invalid."
     },
     {
       "input": "3000/udp/tcp",
-      "error": "Port „3000/udp/tcp“ ist ungültig."
+      "error": "Port „3000/udp/tcp“ ist ungültig.",
+      "errorEn": "Port “3000/udp/tcp” is invalid."
     },
     {
       "input": "/udp",
-      "error": "Port „/udp“ ist ungültig."
+      "error": "Port „/udp“ ist ungültig.",
+      "errorEn": "Port “/udp” is invalid."
     },
     {
       "input": "0",
-      "error": "Port „0“ liegt außerhalb von 1–65535."
+      "error": "Port „0“ liegt außerhalb von 1–65535.",
+      "errorEn": "Port “0” is outside 1–65535."
     },
     {
       "input": "65536",
-      "error": "Port „65536“ liegt außerhalb von 1–65535."
+      "error": "Port „65536“ liegt außerhalb von 1–65535.",
+      "errorEn": "Port “65536” is outside 1–65535."
     },
     {
       "input": "123456",
-      "error": "Port „123456“ liegt außerhalb von 1–65535."
+      "error": "Port „123456“ liegt außerhalb von 1–65535.",
+      "errorEn": "Port “123456” is outside 1–65535."
     },
     {
       "input": "8080:0",
-      "error": "Port „8080:0“ liegt außerhalb von 1–65535."
+      "error": "Port „8080:0“ liegt außerhalb von 1–65535.",
+      "errorEn": "Port “8080:0” is outside 1–65535."
     },
     {
       "input": "70000-abc",
-      "error": "Port „70000-abc“ liegt außerhalb von 1–65535."
+      "error": "Port „70000-abc“ liegt außerhalb von 1–65535.",
+      "errorEn": "Port “70000-abc” is outside 1–65535."
     },
     {
       "input": "localhost:80:80",
-      "error": "IP-Adresse in „localhost:80:80“ ist ungültig (nur IPv4)."
+      "error": "IP-Adresse in „localhost:80:80“ ist ungültig (nur IPv4).",
+      "errorEn": "IP address in “localhost:80:80” is invalid (IPv4 only)."
     },
     {
       "input": "1.2.3:80:80",
-      "error": "IP-Adresse in „1.2.3:80:80“ ist ungültig (nur IPv4)."
+      "error": "IP-Adresse in „1.2.3:80:80“ ist ungültig (nur IPv4).",
+      "errorEn": "IP address in “1.2.3:80:80” is invalid (IPv4 only)."
     },
     {
       "input": "01.2.3.4:80:80",
-      "error": "IP-Adresse in „01.2.3.4:80:80“ ist ungültig (nur IPv4)."
+      "error": "IP-Adresse in „01.2.3.4:80:80“ ist ungültig (nur IPv4).",
+      "errorEn": "IP address in “01.2.3.4:80:80” is invalid (IPv4 only)."
     },
     {
       "input": "256.0.0.1:80:80",
-      "error": "IP-Adresse in „256.0.0.1:80:80“ ist ungültig (nur IPv4)."
+      "error": "IP-Adresse in „256.0.0.1:80:80“ ist ungültig (nur IPv4).",
+      "errorEn": "IP address in “256.0.0.1:80:80” is invalid (IPv4 only)."
     },
     {
       "input": "8000-8002:80-81",
-      "error": "Host- und Container-Bereich in „8000-8002:80-81“ müssen gleich lang sein."
+      "error": "Host- und Container-Bereich in „8000-8002:80-81“ müssen gleich lang sein.",
+      "errorEn": "Host and container range in “8000-8002:80-81” must be the same length."
     },
     {
       "input": "1-200:1-2",
-      "error": "Host- und Container-Bereich in „1-200:1-2“ müssen gleich lang sein."
+      "error": "Host- und Container-Bereich in „1-200:1-2“ müssen gleich lang sein.",
+      "errorEn": "Host and container range in “1-200:1-2” must be the same length."
     },
     {
       "input": "1-2:1-200",
-      "error": "Host- und Container-Bereich in „1-2:1-200“ müssen gleich lang sein."
+      "error": "Host- und Container-Bereich in „1-2:1-200“ müssen gleich lang sein.",
+      "errorEn": "Host and container range in “1-2:1-200” must be the same length."
     },
     {
       "input": "1.2.3.4:1-200:1-2",
-      "error": "Host- und Container-Bereich in „1.2.3.4:1-200:1-2“ müssen gleich lang sein."
+      "error": "Host- und Container-Bereich in „1.2.3.4:1-200:1-2“ müssen gleich lang sein.",
+      "errorEn": "Host and container range in “1.2.3.4:1-200:1-2” must be the same length."
     },
     {
       "input": "1-200:abc",
-      "error": "Port „1-200:abc“ ist ungültig."
+      "error": "Port „1-200:abc“ ist ungültig.",
+      "errorEn": "Port “1-200:abc” is invalid."
     },
     {
       "input": "8000-8100",
-      "error": "Bereich in „8000-8100“ umfasst mehr als 100 Ports."
+      "error": "Bereich in „8000-8100“ umfasst mehr als 100 Ports.",
+      "errorEn": "Range in “8000-8100” spans more than 100 ports."
     },
     {
       "input": "1-200:1-200",
-      "error": "Bereich in „1-200:1-200“ umfasst mehr als 100 Ports."
+      "error": "Bereich in „1-200:1-200“ umfasst mehr als 100 Ports.",
+      "errorEn": "Range in “1-200:1-200” spans more than 100 ports."
     },
     {
       "input": "1111111111111111111111111111111111111111111111111111111111111111111111",
-      "error": "Port „11111111111111111111111111111111…“ ist ungültig."
+      "error": "Port „11111111111111111111111111111111…“ ist ungültig.",
+      "errorEn": "Port “11111111111111111111111111111111…” is invalid."
     },
     {
       "input": "30\u000700",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "30\t00",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "30\u202e00",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "\u200b3000",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "\ufeff3000",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "ä3000",
-      "error": "Port „3000“ ist ungültig."
+      "error": "Port „3000“ ist ungültig.",
+      "errorEn": "Port “3000” is invalid."
     },
     {
       "input": "\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b1111111111111111111111111111111111111111",
-      "error": "Port „11111111111111111111111111111111…“ ist ungültig."
+      "error": "Port „11111111111111111111111111111111…“ ist ungültig.",
+      "errorEn": "Port “11111111111111111111111111111111…” is invalid."
     }
   ],
   "lists": [
@@ -249,27 +288,33 @@
     },
     {
       "list": ["127.0.0.1:3000:3000", "0.0.0.0:3000:80"],
-      "error": "Host-Port 3000 ist doppelt belegt."
+      "error": "Host-Port 3000 ist doppelt belegt.",
+      "errorEn": "Host port 3000 is used twice."
     },
     {
       "list": ["8000-8005", "8003:80"],
-      "error": "Host-Port 8003 ist doppelt belegt."
+      "error": "Host-Port 8003 ist doppelt belegt.",
+      "errorEn": "Host port 8003 is used twice."
     },
     {
       "list": ["3004-3008", "3000-3005"],
-      "error": "Host-Port 3004 ist doppelt belegt."
+      "error": "Host-Port 3004 ist doppelt belegt.",
+      "errorEn": "Host port 3004 is used twice."
     },
     {
       "list": ["53/udp", "0.0.0.0:50-60:50-60/udp"],
-      "error": "Host-Port 53/udp ist doppelt belegt."
+      "error": "Host-Port 53/udp ist doppelt belegt.",
+      "errorEn": "Host port 53/udp is used twice."
     },
     {
       "list": ["3000", " 3o00 "],
-      "error": "Port „3o00“ ist ungültig."
+      "error": "Port „3o00“ ist ungültig.",
+      "errorEn": "Port “3o00” is invalid."
     },
     {
       "list": ["\ufeff"],
-      "error": "Port „“ ist ungültig."
+      "error": "Port „“ ist ungültig.",
+      "errorEn": "Port “” is invalid."
     },
     {
       "list": [
@@ -295,7 +340,8 @@
         "10019",
         "10020"
       ],
-      "error": "Höchstens 20 Port-Angaben erlaubt."
+      "error": "Höchstens 20 Port-Angaben erlaubt.",
+      "errorEn": "At most 20 port entries allowed."
     },
     {
       "list": [
@@ -321,7 +367,8 @@
         "10019",
         "x"
       ],
-      "error": "Höchstens 20 Port-Angaben erlaubt."
+      "error": "Höchstens 20 Port-Angaben erlaubt.",
+      "errorEn": "At most 20 port entries allowed."
     }
   ]
 }

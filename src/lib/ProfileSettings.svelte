@@ -6,15 +6,16 @@
   import ProfileRow from './ProfileRow.svelte';
   import ProfileShareFields from './ProfileShareFields.svelte';
   import { errorMessage } from './format';
-  import { DEBUG_HINT, type ProfileActions } from './profileActions.svelte';
+  import { t } from './i18n';
+  import { debugHint, type ProfileActions } from './profileActions.svelte';
   import { profileMarkText } from './profileMarks';
   import {
     DEFAULT_PROFILE,
-    STANDARD_LABEL,
     agentProfiles,
     profileFolder,
     profileId,
     renameProblem,
+    standardLabel,
   } from './profiles';
   import type { TileChoice } from './profileRow';
   import { MAX_QUOTA_PROFILES, quotaReadOn } from './quotaTypes';
@@ -39,13 +40,12 @@
     actions: ProfileActions;
   } = $props();
 
-  const HELP =
-    'Eigene Anmeldung je Profil, alles andere wird abgeglichen. Weitere Ordner und Dateien werden wie die eingebauten abgeglichen.';
+  const text = $derived(t().agentSettings.profileSettings);
   const agent = $derived(entry.id);
   const statuses = $derived(agentProfiles(snapshot, agent));
   const extra = $derived(draft.value.profiles[agent] ?? []);
   const rows = $derived([
-    { id: DEFAULT_PROFILE, label: STANDARD_LABEL },
+    { id: DEFAULT_PROFILE, label: standardLabel() },
     ...extra,
   ]);
   /** The quota tile's profiles (#94): a choice only while read and with two. */
@@ -90,16 +90,17 @@
   /** The one profile whose details are open. */
   let opened = $state('');
   let busy = $state(false);
-  let note = $state('');
+  /** The success note, built when shown: it follows a language switch. */
+  let note = $state<() => string>(() => '');
   let failure = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(timer));
 
   /** A success note that goes away after 3 s (UX rule 7). */
-  function done(text: string) {
+  function done(text: () => string) {
     note = text;
     clearTimeout(timer);
-    timer = setTimeout(() => (note = ''), 3000);
+    timer = setTimeout(() => (note = () => ''), 3000);
   }
   /** The failed sign-in of this agent, kept by the panel. */
   const loginFailure = $derived(
@@ -113,10 +114,11 @@
     const name = row?.label || saved?.label || loginFailure.profile;
     return `${name}: ${loginFailure.text}`;
   });
-  async function act(run: () => Promise<unknown>, text: string) {
+  async function act(run: () => Promise<unknown>, text: () => string) {
     if (busy) return;
     busy = true;
-    note = failure = '';
+    note = () => '';
+    failure = '';
     actions.failure = null;
     try {
       if ((await run()) !== false) done(text);
@@ -128,12 +130,13 @@
   }
   /** Signs a profile in; success notes go away, a failure stays inline. */
   async function login(id: string) {
-    note = failure = '';
+    note = () => '';
+    failure = '';
     const result = await actions.login(agent, id);
     if (result === 'signedIn')
-      done(demo ? 'Angemeldet (Demo).' : 'Angemeldet.');
+      done(() => (demo ? text.signedInDemo : text.signedIn));
     else if (result === 'opened')
-      done(demo ? 'Demo: kein Terminal geöffnet.' : 'Anmeldung geöffnet.');
+      done(() => (demo ? text.demoNoTerminal : text.loginOpened));
   }
   /** Saves the typed profile at once; a refusal keeps the name typed. */
   async function add() {
@@ -150,29 +153,34 @@
   <!-- The immediate sync sits level with the heading, not in a row of its own. -->
   <div class="profiles-head">
     <h3 id="profiles-heading">
-      Profile<span class="info-tip" role="img" aria-label={HELP} title={HELP}>
+      {text.heading}<span
+        class="info-tip"
+        role="img"
+        aria-label={text.help}
+        title={text.help}
+      >
         <Icon name="info" size={13} />
       </span>
     </h3>
     <!-- Off via aria-disabled: it keeps focus while the sync runs. --><button
       type="button"
       class="text-button profile-sync"
-      title="Automatisch alle 15 Minuten"
+      title={text.syncAuto}
       aria-disabled={busy || actions.syncing ? 'true' : undefined}
       onclick={() =>
         void act(
           () => actions.sync(),
-          demo ? 'Profile synchronisiert (Demo).' : 'Profile synchronisiert.',
+          () => (demo ? text.syncedDemo : text.synced),
         )}
     >
-      <Icon name="refresh" size={13} />Jetzt synchronisieren
+      <Icon name="refresh" size={13} />{text.syncNow}
     </button>
   </div>
   <div class="field-grid">
-    <label for="profile-default">Standard-Profil</label>
+    <label for="profile-default">{text.defaultProfile}</label>
     <Dropdown
       id="profile-default"
-      label="Standard-Profil"
+      label={text.defaultProfile}
       variant="field"
       items={rows.map(({ id, label, icon }) => ({
         id,
@@ -188,7 +196,7 @@
         />{/snippet}
     </Dropdown>
   </div>
-  <ul class="profile-list" aria-label="Profile">
+  <ul class="profile-list" aria-label={text.heading}>
     {#each rows as row (row.id)}
       <ProfileRow
         {agent}
@@ -213,11 +221,11 @@
       bind:value={name}
       class="text-field"
       type="text"
-      aria-label="Neues Profil"
-      placeholder="Neues Profil"
+      aria-label={text.newProfile}
+      placeholder={text.newProfile}
       title={name.trim()
         ? profileFolder(agent, profileId(name))
-        : 'Name, z. B. Team'}
+        : text.nameExample}
       spellcheck="false"
       autocomplete="off"
       readonly={draft.adding}
@@ -235,11 +243,9 @@
       type="button"
       class="icon-button small"
       class:spinning={draft.adding}
-      aria-label={draft.adding
-        ? 'Profil wird hinzugefügt'
-        : 'Profil hinzufügen'}
+      aria-label={draft.adding ? text.adding : text.add}
       aria-disabled={draft.busy ? 'true' : undefined}
-      title={draft.adding ? 'Wird hinzugefügt …' : 'Hinzufügen (Enter)'}
+      title={draft.adding ? text.addingTitle : t().agentSettings.addEnter}
       onclick={() => void add()}
     >
       <Icon name={draft.adding ? 'refresh' : 'plus'} size={14} />
@@ -253,15 +259,15 @@
       {agent}
       {draft}
     />{/if}
-  {#if note}<p class="install-note" role="status">
-      <Icon name="check" size={13} />{note}
+  {#if note()}<p class="install-note" role="status">
+      <Icon name="check" size={13} />{note()}
     </p>{/if}
   {#if failure}<div class="alert danger" role="alert">
       <Icon name="warning" size={16} /><span>{failure}</span>
     </div>{:else if loginFailure}<div
       class="alert danger"
       role="alert"
-      title={loginFailure.hint ? DEBUG_HINT : undefined}
+      title={loginFailure.hint ? debugHint() : undefined}
     >
       <Icon name="warning" size={16} /><span>{loginText}</span>
     </div>{/if}

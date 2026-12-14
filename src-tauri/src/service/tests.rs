@@ -16,9 +16,12 @@ const DOCKER: &str = r"C:\Program Files\Docker\Docker\resources\bin\docker.exe";
 /// `TRAYGENT_UPDATE_FIXTURES=1` rewrites it; run prettier on it afterwards.
 #[test]
 fn the_default_native_snapshot_matches_the_golden_fixture() {
-    let snapshot = serde_json::to_value(Snapshot::native()).unwrap();
+    // Written on an English system — the production default — like the demo catalog the
+    // panel test compares it with in English (ADR-0019).
+    let native = crate::i18n::testing::english(Snapshot::native);
+    let snapshot = serde_json::to_value(&native).unwrap();
     if std::env::var_os("TRAYGENT_UPDATE_FIXTURES").is_some() {
-        let mut text = serde_json::to_string_pretty(&Snapshot::native()).unwrap();
+        let mut text = serde_json::to_string_pretty(&native).unwrap();
         text.push('\n');
         std::fs::write(FIXTURE, text).unwrap();
     }
@@ -189,11 +192,11 @@ fn a_read_only_state_refuses_changes_but_still_launches() {
     assert_eq!(service.notice(), Some(store::NEWER_VERSION));
     assert_eq!(
         service.snapshot().notice.as_deref(),
-        Some(store::NEWER_VERSION)
+        Some(store::NEWER_VERSION.get())
     );
-    assert!(
-        store::NEWER_VERSION.starts_with("Einstellungen und Sessions werden nicht gespeichert: ")
-    );
+    assert!(store::NEWER_VERSION
+        .get()
+        .starts_with("Einstellungen und Sessions werden nicht gespeichert: "));
     assert_eq!(
         service.save_settings(AppSettings::default()),
         Err(store::NEWER_VERSION.into())
@@ -212,7 +215,7 @@ fn a_read_only_state_refuses_changes_but_still_launches() {
     assert!(fallback.save_settings(AppSettings::default()).is_err());
     assert_eq!(
         fallback.snapshot().notice.as_deref(),
-        Some(store::NO_APP_DATA)
+        Some(store::NO_APP_DATA.get())
     );
 }
 
@@ -227,7 +230,7 @@ fn a_failed_save_after_a_start_becomes_the_notice_until_a_save_works() {
         service.record_launch(&request(AgentId::Claude, EnvId::Local, r"C:\a"), Utc::now());
     let snapshot = service.snapshot();
     assert_eq!(snapshot.recents, vec![recent]);
-    assert_eq!(snapshot.notice.as_deref(), Some(SAVE_FAILED));
+    assert_eq!(snapshot.notice.as_deref(), Some(SAVE_FAILED.get()));
     std::fs::remove_dir(dir.0.join("state.json")).unwrap();
     service.save_settings(AppSettings::default()).unwrap();
     assert_eq!(service.snapshot().notice, None);
@@ -491,6 +494,8 @@ fn nonces_are_six_hex_digits() {
 mod cloud;
 
 mod docker_socket;
+mod english;
+mod language;
 
 mod ports;
 

@@ -2,11 +2,12 @@
   import { tick } from 'svelte';
   import QuotaTile from './QuotaTile.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
+  import { t } from './i18n';
   import { quotaView } from './quotaDisplay';
   import {
     configuredQuotaBars,
-    QUOTA_LABELS,
     QUOTA_METRICS,
+    quotaLabels,
     quotaReadOn,
     quotaReadTip,
     quotaRefreshMinutes,
@@ -25,6 +26,7 @@
     quotas: AgentQuotas;
   } = $props();
 
+  const text = $derived(t().agentSettings.quota);
   const agent = $derived(entry.id);
   const enabled = $derived(configuredQuotaBars(draft.value, agent));
   // Disabled rows keep their catalog positions while the enabled rows follow the saved order.
@@ -90,7 +92,7 @@
   class="settings-group quota-settings"
   aria-labelledby="quota-settings-heading"
 >
-  <h3 id="quota-settings-heading">Kontingent</h3>
+  <h3 id="quota-settings-heading">{text.heading}</h3>
   <!-- Opt-in per agent (ADR-0014); the tooltip says which sign-in it uses. -->
   <label class="switch-row" title={quotaReadTip(agent)}>
     <input
@@ -102,15 +104,15 @@
         draft.setQuotaRead(agent, event.currentTarget.checked)}
     />
     <span class="switch" aria-hidden="true"></span>
-    <span>Kontingent abfragen</span>
+    <span>{text.read}</span>
   </label>
   {#each rows as metric (metric)}
     {@const index = enabled.indexOf(metric)}
-    {@const label = QUOTA_LABELS[metric]}
+    {@const label = quotaLabels[metric]}
     <div class="quota-settings-row" class:off={!reading}>
       <label
         class="env-toggle"
-        title={metric === 'week' ? 'Bei allen CLIs immer sichtbar' : undefined}
+        title={metric === 'week' ? text.weekAlways : undefined}
       >
         <input
           type="checkbox"
@@ -124,8 +126,8 @@
           type="button"
           class="icon-button small"
           disabled={!reading || index === 0}
-          title={label + ' nach oben'}
-          aria-label={label + ' nach oben'}
+          title={text.up(label)}
+          aria-label={text.up(label)}
           onclick={(event) => void move(metric, -1, event.currentTarget)}
         >
           ↑
@@ -134,8 +136,8 @@
           type="button"
           class="icon-button small"
           disabled={!reading || index === enabled.length - 1}
-          title={label + ' nach unten'}
-          aria-label={label + ' nach unten'}
+          title={text.down(label)}
+          aria-label={text.down(label)}
           onclick={(event) => void move(metric, 1, event.currentTarget)}
         >
           ↓
@@ -143,8 +145,8 @@
       {/if}
     </div>
   {/each}
-  <div class="quota-settings-preview" role="group" aria-label="Vorschau">
-    <span class="field-label">Vorschau</span>
+  <div class="quota-settings-preview" role="group" aria-label={text.preview}>
+    <span class="field-label">{text.preview}</span>
     <QuotaTile {agent} label={entry.label} {view} />
   </div>
 </section>

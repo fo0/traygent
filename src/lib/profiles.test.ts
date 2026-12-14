@@ -8,6 +8,8 @@ import {
   defaultProfile,
   launchProfileProblem,
   newProfileProblem,
+  profileMissing,
+  profileRemovedReason,
   profileFolder,
   profileId,
   profileLabel,
@@ -16,6 +18,7 @@ import {
   recentProfileRemoved,
   renameProblem,
 } from './profiles';
+import { setLang } from './i18n';
 import type { AgentProfile } from './types';
 import { settingsProblems } from './validation';
 
@@ -280,5 +283,20 @@ describe('the profile of an edited recent', () => {
     expect(editedProfile(settings, 'claude', 'wsl', 'team')).toBeUndefined();
     expect(editedProfile(settings, 'claude', 'local', 'gone')).toBeNull();
     expect(editedProfile(settings, 'codex', 'local', 'team')).toBeNull();
+  });
+});
+
+describe('profile texts in English (ADR-0019)', () => {
+  it('follow the app language', () => {
+    setLang('en');
+    expect(newProfileProblem(' ', [])).toBe('Name missing.');
+    expect(newProfileProblem('Standard', [])).toBe('“Standard” is reserved.');
+    expect(newProfileProblem('!!', [])).toBe('At least one letter or digit.');
+    expect(profilesProblem([], 'gone')).toBe('Default profile does not exist.');
+    expect(profileLabel(demoSnapshot(0), 'claude', undefined)).toBe('Default');
+    expect(profileMissing()).toBe('Profile not found.');
+    expect(profileRemovedReason()).toBe(
+      'Profile removed · pick another in “Edit…”',
+    );
   });
 });

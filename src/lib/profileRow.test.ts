@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SIGNED_OUT, planLabel, rowAccount } from './profileRow';
+import { setLang } from './i18n';
+import { planLabel, rowAccount, signedOut, tileHint } from './profileRow';
 import type { ProfileStatus } from './types';
 
 const status = (
@@ -25,7 +26,7 @@ describe('rowAccount', () => {
     });
     const out = status('team', { signedIn: false });
     expect(rowAccount(out, [solo, out])).toEqual({
-      text: SIGNED_OUT,
+      text: signedOut(),
       title: 'Nicht angemeldet',
       out: true,
     });
@@ -78,5 +79,21 @@ describe('rowAccount', () => {
     expect(planLabel('team')).toBe('Team');
     expect(planLabel(undefined)).toBe('');
     expect(planLabel('')).toBe('');
+  });
+});
+
+describe('profile row texts in English (ADR-0019)', () => {
+  it('follow the app language', () => {
+    setLang('en');
+    expect(signedOut()).toBe('Not signed in');
+    const unnamed = status('x');
+    delete unnamed.account;
+    expect(rowAccount(unnamed, [unnamed]).text).toBe('Signed in');
+    expect(tileHint({ on: true, start: true, full: false })).toBe(
+      'Tile start profile · always in the tile',
+    );
+    expect(tileHint({ on: false, start: false, full: true })).toMatch(
+      /^At most \d+ profiles$/,
+    );
   });
 });

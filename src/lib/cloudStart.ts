@@ -6,6 +6,7 @@
  */
 import type { ChoiceItem } from './ChoiceList.svelte';
 import { STANDARD_ENVIRONMENT, cloudIdValid } from './codexCloud';
+import { t } from './i18n';
 import {
   MAX_PROMPT_CHARS,
   cloudPromptProblem,
@@ -23,19 +24,16 @@ import type {
 } from './types';
 import { trimSpace } from './unicodeTrim';
 
-/** The disabled chip in the place of „Freigabe“. */
-export const PROVIDER_LABEL = 'Anbieter';
-const PROVIDER_HINT = 'Freigaben legt der Anbieter fest';
-const PROVIDER_HINTS: Partial<Record<AgentId, string>> = {
-  antigravity: 'Remote-Agent läuft ohne Rückfragen (always-proceed)',
+/** Tooltip of the disabled chip in the place of „Freigabe“. */
+export const providerHint = (agent: AgentId) => {
+  const text = t().composer.provider;
+  return agent === 'antigravity' ? text.antigravity : text.hint;
 };
-export const providerHint = (agent: AgentId) =>
-  PROVIDER_HINTS[agent] ?? PROVIDER_HINT;
 
-export const ENVIRONMENT_LABEL = 'Environment';
-export const STANDARD_ENV_LABEL = 'Standard';
-export const ENVIRONMENT_INVALID =
-  'Die ID des Cloud-Environments ist ungültig.';
+/** The chip's name, the same word in both languages. */
+export const environmentLabel = () => t().composer.cloudEnvironment;
+/** „Standard“: no environment chosen. */
+const standardEnvLabel = () => t().common.standard;
 
 /** The session modes a cloud start of `agent` has; `new` always. */
 const CLOUD_SESSIONS: Partial<Record<AgentId, readonly SessionMode[]>> = {
@@ -127,7 +125,7 @@ export function cloudEnvLabels(
   for (const entry of list) {
     const name = key(entry.name);
     const clash =
-      name === key(STANDARD_ENV_LABEL) || (counts.get(name) ?? 0) > 1;
+      name === key(standardEnvLabel()) || (counts.get(name) ?? 0) > 1;
     labels.set(entry.id, clash ? `${entry.name} (${entry.id})` : entry.name);
   }
   return labels;
@@ -141,7 +139,7 @@ export function cloudEnvLabel(
   cloud: Pick<CodexCloudSettings, 'environments'>,
   id: string | undefined,
 ) {
-  if (!id) return STANDARD_ENV_LABEL;
+  if (!id) return standardEnvLabel();
   return cloudEnvLabels(cloud).get(id) ?? id;
 }
 
@@ -154,7 +152,7 @@ export function cloudEnvItems(
   stored: string = STANDARD_ENVIRONMENT,
 ): ChoiceItem[] {
   const items: ChoiceItem[] = [
-    { id: STANDARD_ENVIRONMENT, label: STANDARD_ENV_LABEL },
+    { id: STANDARD_ENVIRONMENT, label: standardEnvLabel() },
   ];
   for (const [id, label] of cloudEnvLabels(cloud))
     items.push({ id, label, title: id });
@@ -225,7 +223,7 @@ export function cloudStartProblem(
   return (
     cloudPromptProblem(agent, cloud, shimLabel) ||
     (environment !== undefined && !cloudIdValid(environment)
-      ? ENVIRONMENT_INVALID
+      ? t().composer.cloudEnvInvalid
       : '') ||
     (cloudControls(agent, 'new').model ? modelProblem(model, agent) : '')
   );

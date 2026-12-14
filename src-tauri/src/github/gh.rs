@@ -10,20 +10,34 @@ use super::process::{Output, ProcessRunner, Runner, GH_FAILED};
 use super::secret::SecretToken;
 use super::{valid_login, LocalAccount, LocalAccounts};
 use crate::detect::host::Host;
+use crate::i18n::Text;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-pub const GH_MISSING: &str =
-    "GitHub CLI (gh) nicht gefunden. Nach der Installation Traygent neu starten.";
-pub const NO_SIGN_IN: &str =
-    "Keine gh-Anmeldung gefunden. Im Terminal mit „gh auth login“ anmelden.";
-pub const INCOMPATIBLE: &str =
-    "Diese gh-Version stellt keinen kompatiblen Kontostatus bereit. GitHub CLI aktualisieren.";
-pub const NO_USER_FLAG: &str =
-    "Diese gh-Version unterstützt keine Kontoauswahl. GitHub CLI aktualisieren.";
-pub const INVALID_LOGIN: &str = "Lokales Konto ungültig. Lokale Anmeldung erneut prüfen.";
-pub const GONE: &str =
-    "Die gewählte gh-Anmeldung ist nicht mehr verfügbar. Lokale Anmeldung erneut prüfen.";
+pub const GH_MISSING: Text = Text::new(
+    "GitHub CLI (gh) not found. Restart Traygent after installing it.",
+    "GitHub CLI (gh) nicht gefunden. Nach der Installation Traygent neu starten.",
+);
+pub const NO_SIGN_IN: Text = Text::new(
+    "No gh sign-in found. Sign in in the terminal with “gh auth login”.",
+    "Keine gh-Anmeldung gefunden. Im Terminal mit „gh auth login“ anmelden.",
+);
+pub const INCOMPATIBLE: Text = Text::new(
+    "This gh version provides no compatible account status. Update GitHub CLI.",
+    "Diese gh-Version stellt keinen kompatiblen Kontostatus bereit. GitHub CLI aktualisieren.",
+);
+pub const NO_USER_FLAG: Text = Text::new(
+    "This gh version does not support choosing an account. Update GitHub CLI.",
+    "Diese gh-Version unterstützt keine Kontoauswahl. GitHub CLI aktualisieren.",
+);
+pub const INVALID_LOGIN: Text = Text::new(
+    "Invalid local account. Check the local sign-in again.",
+    "Lokales Konto ungültig. Lokale Anmeldung erneut prüfen.",
+);
+pub const GONE: Text = Text::new(
+    "The chosen gh sign-in is no longer available. Check the local sign-in again.",
+    "Die gewählte gh-Anmeldung ist nicht mehr verfügbar. Lokale Anmeldung erneut prüfen.",
+);
 /// At most this many sign-ins are taken from gh's status.
 const MAX_ACCOUNTS: usize = 50;
 
@@ -163,18 +177,18 @@ pub fn parse_status(bytes: &[u8]) -> Result<Vec<GhAccount>, String> {
     Ok(accounts)
 }
 
-/// The sign-ins as the panel lists them, or one German line when there are none.
+/// The sign-ins as the panel lists them, or one line in the app language when there are none.
 pub fn local_accounts(gh: &GhCli, connected: Option<&str>) -> LocalAccounts {
     let only = |message: &str| LocalAccounts {
         accounts: Vec::new(),
         message: Some(message.into()),
     };
     let Some(program) = gh.program.as_deref() else {
-        return only(GH_MISSING);
+        return only(GH_MISSING.get());
     };
     let runner = gh.runner.as_ref();
     let accounts = match status(program, runner) {
-        Ok((accounts, _)) if accounts.is_empty() => return only(NO_SIGN_IN),
+        Ok((accounts, _)) if accounts.is_empty() => return only(NO_SIGN_IN.get()),
         Ok((accounts, _)) => accounts,
         Err(error) => return only(&error),
     };

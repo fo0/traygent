@@ -9,12 +9,25 @@ use super::json::{object, Base, Entries as RawEntries, Layout, Shared};
 use super::merge::{loses, merge_pair, reorder};
 use super::node::{get, index, Entries, Node};
 use super::pair::{commit, read_base, sides_read, Out, Synced};
+use crate::i18n::Text;
 use serde_json::value::RawValue;
 use std::path::Path;
 
 /// A state file beyond this is left alone.
 pub const MAX_STATE_BYTES: u64 = 64 * 1024 * 1024;
-const UNREADABLE: &str = "ist kein lesbares JSON und bleibt unverändert";
+const UNREADABLE: Text = Text::new(
+    "is no readable JSON and stays unchanged",
+    "ist kein lesbares JSON und bleibt unverändert",
+);
+
+/// The problem of a shared key that holds no object (`"projects": null`); the key comes
+/// from the user's file, so it is quoted for the log's mask.
+pub(crate) fn not_an_object(key: &str) -> String {
+    crate::tr!(
+        en: "“{key}” is no object and stays unchanged",
+        de: "„{key}“ ist kein Objekt und bleibt unverändert",
+    )
+}
 
 /// One of the two files is no JSON object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -374,11 +387,11 @@ pub fn sync_state(
     let merged = match merge_keys(bytes(&ours), bytes(&theirs), shared, known, newer) {
         Ok(merged) => merged,
         Err(NotJson) => {
-            synced.error = Some(fail(UNREADABLE));
+            synced.error = Some(fail(UNREADABLE.get()));
             return synced;
         }
     };
-    let odd = |key: &String| fail(&format!("„{key}“ ist kein Objekt und bleibt unverändert"));
+    let odd = |key: &String| fail(&not_an_object(key));
     let odd: Vec<String> = merged.skipped.iter().map(odd).collect();
     let outs = [
         Out {

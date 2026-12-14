@@ -1,5 +1,6 @@
 <script lang="ts">
   import OptionFields from './OptionFields.svelte';
+  import { t } from './i18n';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentCatalogEntry } from './types';
 
@@ -9,7 +10,7 @@
 </script>
 
 <section class="settings-group" aria-labelledby="defaults-heading">
-  <h3 id="defaults-heading">Standards</h3>
+  <h3 id="defaults-heading">{t().agentSettings.agent.defaults}</h3>
   <OptionFields
     {entry}
     options={draft.value.agents[entry.id]}

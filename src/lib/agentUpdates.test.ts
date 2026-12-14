@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agentUpdateText } from './agentUpdates';
+import {
+  agentUpdateText,
+  agentUpdatesBusy,
+  agentUpdatesDetecting,
+  agentUpdatesNone,
+} from './agentUpdates';
+import { setLang } from './i18n';
 import type { AgentUpdateStatus } from './types';
 
 const at = '2026-11-10T08:00:00Z';
@@ -173,5 +179,57 @@ describe('agentUpdateText', () => {
       text: 'Docker fehlgeschlagen',
       tone: 'fail',
     });
+  });
+});
+
+describe('agent updates in English', () => {
+  it('reads the rejections in the language shown, as natively', () => {
+    expect([
+      agentUpdatesBusy(),
+      agentUpdatesDetecting(),
+      agentUpdatesNone(),
+    ]).toEqual([
+      'Agenten werden bereits aktualisiert.',
+      'Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.',
+      'Kein Agent installiert.',
+    ]);
+    setLang('en');
+    expect(agentUpdatesBusy()).toBe('Agents are already being updated.');
+    expect(agentUpdatesDetecting()).toBe(
+      'The agents are still being detected. Try again in a moment.',
+    );
+    expect(agentUpdatesNone()).toBe('No agent installed.');
+  });
+
+  it('names the states of a local and a Docker update', () => {
+    setLang('en');
+    expect(
+      agentUpdateText(
+        status({ state: 'updated', from: '2.1.317', version: '2.1.318' }),
+      ),
+    ).toEqual({
+      text: 'updated to 2.1.318',
+      title: '2.1.317 → 2.1.318',
+      detail: 'previously 2.1.317',
+    });
+    expect(
+      agentUpdateText(
+        status({
+          state: 'updated',
+          from: '1.0',
+          version: '1.1',
+          docker: { state: 'inUse', by: 'node' },
+        }),
+      ),
+    ).toEqual({
+      text: 'updated to 1.1 · Docker in use',
+      title: 'Local: 1.0 → 1.1 · Docker: node',
+      detail: 'Local previously 1.0, Docker node',
+    });
+    expect(
+      agentUpdateText(
+        status({ dockerOnly: true, docker: { state: 'failed' } }),
+      ),
+    ).toEqual({ text: 'Docker failed', tone: 'fail' });
   });
 });

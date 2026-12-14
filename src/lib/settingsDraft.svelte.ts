@@ -1,6 +1,7 @@
 import { resetAgent, resetCloud, resetDocker } from './draftReset';
 import { toggleEnv } from './environments';
 import { errorMessage } from './format';
+import { t } from './i18n';
 import { rebase, same } from './jsonValues';
 import { emptyShare, type ShareKind } from './profileShare';
 import { DEFAULT_PROFILE, newProfileProblem, profileId } from './profiles';
@@ -15,7 +16,7 @@ import type { AgentId, AgentProfile, AppSettings, EnvId } from './types';
 import { toggleAgent } from './shownAgents';
 import { settingsProblems, type SettingsField } from './validation';
 
-/** Saves settings at once (`save_settings`); rejects with the German message. */
+/** Saves settings at once (`save_settings`); rejects with the app-language message. */
 type SaveNow = (settings: AppSettings) => Promise<AppSettings>;
 
 /**
@@ -137,7 +138,7 @@ export class SettingsDraft {
     }
     // Only a staged removal or rename hides a clash with the baseline.
     const clash = newProfileProblem(label, stored);
-    if (clash) return `${clash} Erst speichern.`;
+    if (clash) return t().appSettings.saveFirst(clash);
     const base = structuredClone(this.saved);
     base.profiles = { ...base.profiles, [agent]: [...stored, profile] };
     this.adding = true;

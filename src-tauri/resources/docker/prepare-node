@@ -1,5 +1,6 @@
 #!/bin/bash
 # Runs as the session user. Stdout contains only the selected bin directory.
+# Its lines follow the app language the init exports as TRAYGENT_LANG (en, de).
 set -euo pipefail
 shopt -s inherit_errexit
 umask 077
@@ -8,6 +9,11 @@ cd /
 cache=/home/node/.local/traygent-mise
 export MISE_DATA_DIR="$cache/data" MISE_CACHE_DIR="$cache/cache"
 export MISE_NO_CONFIG=1 MISE_NO_HOOKS=1 MISE_YES=1
+
+# say <English> <German>: one line to stderr in the app language.
+say() {
+    if [[ ${TRAYGENT_LANG:-en} == de ]]; then printf '%s\n' "$2" >&2; else printf '%s\n' "$1" >&2; fi
+}
 
 project_version() {
     local file value
@@ -19,7 +25,8 @@ project_version() {
         elif [[ $value == 'lts/*' || $value == lts ]]; then
             echo lts
         else
-            echo "[traygent] Die Versionsangabe in ${file##*/} wird übersprungen." >&2
+            say "[traygent] The version in ${file##*/} is skipped." \
+                "[traygent] Die Versionsangabe in ${file##*/} wird übersprungen."
         fi
         return
     done
@@ -33,7 +40,8 @@ install_mise() {
     case $(uname -m) in
         x86_64) arch=x64; sha=f13f3e5ec88807e0161669b3aa07a91d84478cdf1e95b5b92b63f85a25d42395 ;;
         aarch64) arch=arm64; sha=b8dd05af6447cee933928664982a8cb2fa646e6951cfc8539db23ce2554a7b04 ;;
-        *) echo '[traygent] Für diese Architektur fehlt eine mise-Version.' >&2; return 1 ;;
+        *) say '[traygent] No mise version for this architecture.' \
+            '[traygent] Für diese Architektur fehlt eine mise-Version.'; return 1 ;;
     esac
     tmp=$(mktemp "$cache/.mise.XXXXXXXX") || return 1
     if curl -4 -fsSL --connect-timeout 10 --max-time 180 --retry 2 --retry-all-errors \
@@ -53,7 +61,8 @@ node_bin() {
     else
         install_mise || return 1
         if ! dir=$("$mise" where "node@$request" 2>/dev/null) || [[ ! -x "$dir/bin/node" ]]; then
-            echo "[traygent] mise installiert Node $request für Linux …" >&2
+            say "[traygent] mise installs Node $request for Linux …" \
+                "[traygent] mise installiert Node $request für Linux …"
             "$mise" install "node@$request" >&2 || return 1
             dir=$("$mise" where "node@$request") || return 1
         fi
@@ -76,13 +85,15 @@ for pin in "${hooks[@]}"; do
     if bin=$(node_bin "$pin"); then
         ln -sfnT -- "$bin/node" "/tmp/traygent-hook-node/$pin"
     else
-        echo "[traygent] Linux-Node $pin für Claude-Hooks ist nicht verfügbar." >&2
+        say "[traygent] Linux Node $pin for Claude hooks is not available." \
+            "[traygent] Linux-Node $pin für Claude-Hooks ist nicht verfügbar."
     fi
 done
 bin=
 if [[ -n $project ]]; then
     if ! bin=$(node_bin "$project"); then
-        echo "[traygent] Node $project ist nicht verfügbar. Die Session verwendet den PATH des Images." >&2
+        say "[traygent] Node $project is not available. The session uses the PATH of the image." \
+            "[traygent] Node $project ist nicht verfügbar. Die Session verwendet den PATH des Images."
         bin=
     fi
 elif (( ${#hooks[@]} == 1 )) && [[ -L /tmp/traygent-hook-node/${hooks[0]} ]]; then

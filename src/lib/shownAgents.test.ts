@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Composer } from './composerState.svelte';
 import { demoSettings, demoSnapshot } from './demoData';
+import { setLang } from './i18n';
 import { quotaContexts } from './quotaContexts';
 import {
   agentsProblem,
@@ -66,6 +67,11 @@ describe('shown agents', () => {
     expect(agentsProblem({ ...settings, shownAgents: ['codex'] })).toBe(
       'Der Standard-Agent ist ausgeblendet.',
     );
+    setLang('en');
+    expect(agentsProblem({ ...settings, shownAgents: ['codex'] })).toBe(
+      'The default agent is hidden.',
+    );
+    setLang('de');
     expect(settingsProblems({ ...settings, shownAgents: [] })).toEqual({
       shownAgents: 'Mindestens ein Agent muss aktiv sein.',
     });

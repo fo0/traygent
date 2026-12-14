@@ -3,16 +3,29 @@
 //! needed), a symbolic link elsewhere.
 use super::files::{problem, Backup, ACCESS_FAILED};
 use crate::detect::{Host, Runner, SystemRunner};
+use crate::i18n::Text;
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const ELSEWHERE: &str = "Verknüpfung zeigt auf ein anderes Ziel";
-const NOT_A_DIR: &str = "ist kein Ordner";
-const DEFAULT_NOT_A_DIR: &str = "ist im Standard-Profil kein Ordner";
-const LINK_FAILED: &str = "Verknüpfung konnte nicht angelegt werden";
-const ADOPT_FAILED: &str = "Inhalt konnte nicht übernommen werden";
+const ELSEWHERE: Text = Text::new(
+    "link points to another target",
+    "Verknüpfung zeigt auf ein anderes Ziel",
+);
+const NOT_A_DIR: Text = Text::new("is not a folder", "ist kein Ordner");
+const DEFAULT_NOT_A_DIR: Text = Text::new(
+    "is not a folder in the default profile",
+    "ist im Standard-Profil kein Ordner",
+);
+const LINK_FAILED: Text = Text::new(
+    "link could not be created",
+    "Verknüpfung konnte nicht angelegt werden",
+);
+const ADOPT_FAILED: Text = Text::new(
+    "content could not be taken over",
+    "Inhalt konnte nicht übernommen werden",
+);
 /// Windows PowerShell start plus a few `New-Item` calls.
 pub const LINK_TIMEOUT: Duration = Duration::from_secs(20);
 /// The env var the link list travels in; never part of the command line (docs/adr/0003).
@@ -378,7 +391,7 @@ impl Pending {
             return Ok(());
         }
         copy_missing(slot, &self.link.target, &mut Copied::default())
-            .map_err(|_| problem(name, ADOPT_FAILED))
+            .map_err(|_| problem(name, ADOPT_FAILED.get()))
     }
 }
 
@@ -396,15 +409,15 @@ pub fn prepare(
     let fail = |what: &str| problem(name, what);
     match std::fs::metadata(target) {
         Ok(meta) if meta.is_dir() => {}
-        Ok(_) => return Err(fail(DEFAULT_NOT_A_DIR)),
+        Ok(_) => return Err(fail(DEFAULT_NOT_A_DIR.get())),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             // A dangling link in the default home is the user's; never replace it.
             if std::fs::symlink_metadata(target).is_ok() {
-                return Err(fail(DEFAULT_NOT_A_DIR));
+                return Err(fail(DEFAULT_NOT_A_DIR.get()));
             }
-            std::fs::create_dir(target).map_err(|_| fail(ACCESS_FAILED))?;
+            std::fs::create_dir(target).map_err(|_| fail(ACCESS_FAILED.get()))?;
         }
-        Err(_) => return Err(fail(ACCESS_FAILED)),
+        Err(_) => return Err(fail(ACCESS_FAILED.get())),
     }
     let wanted = |moved: Option<PathBuf>, removed: bool, copied: Copied| Pending {
         link: Link {
@@ -415,23 +428,23 @@ pub fn prepare(
         removed,
         copied,
     };
-    match inspect(link, target).map_err(|_| fail(ACCESS_FAILED))? {
+    match inspect(link, target).map_err(|_| fail(ACCESS_FAILED.get()))? {
         Found::Linked => Ok(None),
         Found::Missing => Ok(Some(wanted(None, false, Copied::default()))),
-        Found::Elsewhere => Err(fail(ELSEWHERE)),
-        Found::Other => Err(fail(NOT_A_DIR)),
+        Found::Elsewhere => Err(fail(ELSEWHERE.get())),
+        Found::Other => Err(fail(NOT_A_DIR.get())),
         Found::Directory => {
             // The profile's directory *is* the default home's: nothing to adopt, and moving
             // it away would empty the default home. No answer is a refusal too.
-            if same_place(link, target).map_err(|_| fail(ACCESS_FAILED))? {
-                return Err(fail(ELSEWHERE));
+            if same_place(link, target).map_err(|_| fail(ACCESS_FAILED.get()))? {
+                return Err(fail(ELSEWHERE.get()));
             }
             let empty = std::fs::read_dir(link)
                 .map(|mut entries| entries.next().is_none())
-                .map_err(|_| fail(ACCESS_FAILED))?;
+                .map_err(|_| fail(ACCESS_FAILED.get()))?;
             if empty {
                 // `remove_dir` only ever removes an empty directory.
-                std::fs::remove_dir(link).map_err(|_| fail(ACCESS_FAILED))?;
+                std::fs::remove_dir(link).map_err(|_| fail(ACCESS_FAILED.get()))?;
                 return Ok(Some(wanted(None, true, Copied::default())));
             }
             // An adoption that stops here leaves the directory in the profile, so what it
@@ -444,7 +457,7 @@ pub fn prepare(
                 Ok(slot) => Ok(Some(wanted(Some(slot), false, copied))),
                 Err(_) => {
                     copied.take_back();
-                    Err(fail(ADOPT_FAILED))
+                    Err(fail(ADOPT_FAILED.get()))
                 }
             }
         }
@@ -455,6 +468,6 @@ pub fn prepare(
 pub fn verify(name: &str, pair: &Link) -> Result<(), String> {
     match inspect(&pair.link, &pair.target) {
         Ok(Found::Linked) => Ok(()),
-        _ => Err(problem(name, LINK_FAILED)),
+        _ => Err(problem(name, LINK_FAILED.get())),
     }
 }

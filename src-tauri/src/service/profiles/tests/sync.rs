@@ -191,3 +191,36 @@ fn a_foreign_directory_is_not_adopted_and_its_profile_does_not_start() {
     let default = std::path::PathBuf::from(homes.dir(AgentId::Claude, "default").unwrap());
     assert!(!default.join("skills/notes.md").exists());
 }
+
+#[test]
+fn a_language_change_syncs_again_only_while_a_profile_shows_a_problem() {
+    use crate::i18n::testing::on_system;
+    use crate::i18n::Lang;
+    on_system(Lang::De, || {
+        let state = TempDir::new("service-profiles-sync-language");
+        let mut service = service(&state);
+        let english = |service: &Service| AppSettings {
+            language: crate::models::Language::En,
+            ..service.settings().clone()
+        };
+        let german = |service: &Service| AppSettings {
+            language: crate::models::Language::De,
+            ..service.settings().clone()
+        };
+        // In line: switching the language leaves the profiles alone.
+        let saved = service.save_settings(english(&service)).unwrap();
+        assert!(saved.language_changed && !saved.profiles_changed);
+        // Without known homes every profile fails, its problem rendered in English.
+        service.sync_profiles(&crate::testing::TestLinker, at(1));
+        assert!(service
+            .profile_statuses()
+            .iter()
+            .any(|p| p.sync_error.is_some()));
+        let saved = service.save_settings(german(&service)).unwrap();
+        assert!(saved.language_changed && saved.profiles_changed);
+        // A save that keeps the language does not sync for it.
+        let mut same = german(&service);
+        same.quota_refresh_minutes += 1;
+        assert!(!service.save_settings(same).unwrap().profiles_changed);
+    });
+}

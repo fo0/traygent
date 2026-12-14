@@ -1,21 +1,40 @@
 //! Selects what a quota read uses for the requested session account: the credential file
 //! (Codex, OpenCode Go) or, for Claude Code, the profile directory its CLI reads with (#110).
 use crate::detect::{host::is_search_dir, Fs, Host, RealFs};
+use crate::i18n::Text;
 use crate::launch::{docker::AgentHome, is_network_path, normalize_folder, CLAUDE_LOGIN_OVERRIDES};
 use crate::models::{AgentId, AppSettings, EnvId, DEFAULT_PROFILE};
 use crate::{profiles, service::PROFILE_MISSING};
 use std::path::PathBuf;
 
-const NO_HOME: &str = "Der Anmeldeordner ist nicht verfügbar.";
-const DOCKER_OPENCODE: &str =
-    "OpenCode verwendet in Docker eine eigene Anmeldung im Docker-Volume.";
-pub const DOCKER_ANTIGRAVITY: &str =
-    "Antigravity verwendet in Docker eine eigene Anmeldung im Docker-Volume.";
-pub const DOCKER_ANTIGRAVITY_LOCAL_NOTE: &str =
-    "Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).";
-const WSL: &str = "Für WSL ist keine Kontingentabfrage verfügbar.";
-const ENV_LOGIN: &str =
-    "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.";
+const NO_HOME: Text = Text::new(
+    "The sign-in folder is not available.",
+    "Der Anmeldeordner ist nicht verfügbar.",
+);
+const DOCKER_OPENCODE: Text = Text::new(
+    "In Docker, OpenCode uses its own sign-in in the Docker volume.",
+    "OpenCode verwendet in Docker eine eigene Anmeldung im Docker-Volume.",
+);
+pub const DOCKER_ANTIGRAVITY: Text = Text::new(
+    "In Docker, Antigravity uses its own sign-in in the Docker volume.",
+    "Antigravity verwendet in Docker eine eigene Anmeldung im Docker-Volume.",
+);
+pub const DOCKER_ANTIGRAVITY_LOCAL_NOTE: Text = Text::new(
+    "Shows the quota of the local sign-in (Docker uses its own volume).",
+    "Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).",
+);
+const WSL: Text = Text::new(
+    "No quota read is available for WSL.",
+    "Für WSL ist keine Kontingentabfrage verfügbar.",
+);
+const ENV_LOGIN: Text = Text::new(
+    "No quota read is available for the sign-in from this environment.",
+    "Für die Anmeldung aus dieser Umgebung ist keine Kontingentabfrage verfügbar.",
+);
+const PROFILE_LINK: Text = Text::new(
+    "The profile folder must not be a link.",
+    "Der Profilordner darf keine Verknüpfung sein.",
+);
 
 /// What a quota read of the account uses.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,11 +90,11 @@ fn choose_source(
     configured: impl Fn(&str) -> bool,
 ) -> Result<QuotaSource, &'static str> {
     if env == EnvId::Wsl {
-        return Err(WSL);
+        return Err(WSL.get());
     }
     let env = source_env(agent, env);
     if agent == AgentId::Opencode && env == EnvId::Docker {
-        return Err(DOCKER_OPENCODE);
+        return Err(DOCKER_OPENCODE.get());
     }
     let id = profile.unwrap_or(DEFAULT_PROFILE);
     if id != DEFAULT_PROFILE
@@ -83,7 +102,7 @@ fn choose_source(
             && profiles::is_valid_id(id)
             && settings.profiles.get(agent).iter().any(|p| p.id == id))
     {
-        return Err(PROFILE_MISSING);
+        return Err(PROFILE_MISSING.get());
     }
     // Local sessions inherit credentials. Managed Claude containers clear them;
     // unmanaged ones forward only these two variables (launch/docker.rs). With such a
@@ -99,14 +118,14 @@ fn choose_source(
         _ => &[],
     };
     if overrides.iter().any(|name| configured(name)) {
-        return Err(ENV_LOGIN);
+        return Err(ENV_LOGIN.get());
     }
 
     if agent == AgentId::Antigravity {
         return Ok(QuotaSource::AntigravityCli);
     }
     if agent == AgentId::Opencode {
-        let database = local_path(opencode_database(host).ok_or(NO_HOME)?, host.windows)?;
+        let database = local_path(opencode_database(host).ok_or(NO_HOME.get())?, host.windows)?;
         return Ok(QuotaSource::File(PathBuf::from(database)));
     }
     if agent == AgentId::Claude && id == DEFAULT_PROFILE {
@@ -114,11 +133,11 @@ fn choose_source(
         return Ok(QuotaSource::ClaudeCli { profile_dir: None });
     }
     let home = AgentHome::from_host(agent, host, settings, Some(id))
-        .map_err(|_| NO_HOME)?
-        .ok_or(NO_HOME)?;
+        .map_err(|_| NO_HOME.get())?
+        .ok_or(NO_HOME.get())?;
     let directory = local_path(home.directory, host.windows)?;
     if id != DEFAULT_PROFILE && RealFs.is_link(&directory) {
-        return Err("Der Profilordner darf keine Verknüpfung sein.");
+        return Err(PROFILE_LINK.get());
     }
     if agent == AgentId::Claude {
         return Ok(QuotaSource::ClaudeCli {
@@ -133,14 +152,14 @@ fn choose_source(
 
 fn local_path(path: String, windows: bool) -> Result<String, &'static str> {
     if !is_search_dir(&path, windows) {
-        return Err(NO_HOME);
+        return Err(NO_HOME.get());
     }
     if !windows {
         return Ok(path);
     }
-    let local = normalize_folder(&path).map_err(|_| NO_HOME)?;
+    let local = normalize_folder(&path).map_err(|_| NO_HOME.get())?;
     if is_network_path(&local) {
-        return Err(NO_HOME);
+        return Err(NO_HOME.get());
     }
     Ok(local)
 }

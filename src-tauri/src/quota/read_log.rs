@@ -1,8 +1,8 @@
 //! The log lines of one provider request for a quota read (#109; Codex and OpenCode Go, the
 //! Claude Code CLI read logs in `claude_cli.rs`): a debug line for every read, an info line
 //! for a provider that refused it, limited it or could not be reached. Only the agent, the profile
-//! id, the HTTP status, the raw `Retry-After` value, the duration and the panel's German
-//! detail are written — never the token, a header, the body or the sign-in file's path.
+//! id, the HTTP status, the raw `Retry-After` value, the duration and the panel's detail
+//! (in the app language) are written — never the token, a header, the body or the sign-in file's path.
 use super::AgentQuota;
 use crate::models::AgentId;
 use std::fmt::Write as _;

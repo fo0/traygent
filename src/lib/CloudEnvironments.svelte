@@ -9,13 +9,14 @@
   } from './cloudMerge';
   import { cloudEnvItems } from './cloudStart';
   import {
-    FETCH_HINT,
-    FETCH_LOCKED,
+    fetchHint,
+    fetchLocked,
     newCloudEntryProblem,
     withoutCloudEntry,
   } from './cloudSettings';
   import { emptyCodexCloud } from './codexCloud';
   import { errorMessage } from './format';
+  import { t } from './i18n';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { CodexCloudEnvironment, CodexCloudSettings } from './types';
   import { trimSpace } from './unicodeTrim';
@@ -32,10 +33,12 @@
   }: {
     draft: SettingsDraft;
     demo: boolean;
-    /** Reads the environments; rejects with the German message. */
+    /** Reads the environments; rejects with the message in the app language. */
     onFetch: () => Promise<CodexCloudEnvironment[]>;
   } = $props();
 
+  const text = $derived(t().agentSettings.cloud);
+  const shared = $derived(t().agentSettings);
   const cloud = $derived(draft.value.codexCloud ?? emptyCodexCloud());
   const stage = (next: CodexCloudSettings) => (draft.value.codexCloud = next);
   /** The read needs Cloud in the saved settings, not merely ticked. */
@@ -47,9 +50,13 @@
   /** Why the typed entry was not added; cleared on every keystroke. */
   let typed = $state('');
   let busy = $state(false);
-  let note = $state('');
+  /** What the last good read found; its note goes away after 3 s. */
+  let found = $state<number | null>(null);
   /** Entries the cap left out: stays until the next read (UX rule 7). */
-  let warning = $state('');
+  let skipped = $state(0);
+  // Built when shown, so both follow a language switch.
+  const note = $derived(found === null ? '' : fetchedNotice(found, demo));
+  const warning = $derived(skippedNotice(skipped));
   let failure = $state('');
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +81,9 @@
   async function fetch() {
     if (busy || locked) return;
     busy = true;
-    note = warning = failure = '';
+    found = null;
+    skipped = 0;
+    failure = '';
     clearTimeout(timer);
     try {
       const fetched = await onFetch();
@@ -83,9 +92,9 @@
       stage({ ...cloud, environments: merged.environments });
       // An entry renamed twice keeps the name it had when the dialog opened.
       draft.cloudRenamed = { ...merged.renamed, ...draft.cloudRenamed };
-      warning = skippedNotice(merged.skipped);
-      note = fetchedNotice(fetched.length, demo);
-      timer = setTimeout(() => (note = ''), 3000);
+      skipped = merged.skipped;
+      found = fetched.length;
+      timer = setTimeout(() => (found = null), 3000);
     } catch (cause) {
       if (alive) failure = errorMessage(cause);
     } finally {
@@ -103,23 +112,23 @@
 <section class="settings-group profiles" aria-labelledby="cloud-envs-heading">
   <!-- The immediate read sits level with the heading, not in a row of its own. -->
   <div class="profiles-head">
-    <h3 id="cloud-envs-heading">Cloud-Environments</h3>
+    <h3 id="cloud-envs-heading">{text.heading}</h3>
     <!-- Off via aria-disabled: it keeps its tooltip and its focus. --><button
       type="button"
       class="text-button"
-      title={locked ? FETCH_LOCKED : FETCH_HINT}
+      title={locked ? fetchLocked() : fetchHint()}
       aria-disabled={locked || busy ? 'true' : undefined}
       aria-busy={busy ? 'true' : undefined}
       onclick={() => void fetch()}
     >
-      <Icon name="refresh" size={13} />Environments abrufen
+      <Icon name="refresh" size={13} />{text.fetch}
     </button>
   </div>
   <div class="field-grid">
-    <label for="cloud-env-default">Standard-Environment</label>
+    <label for="cloud-env-default">{text.defaultEnvironment}</label>
     <Dropdown
       id="cloud-env-default"
-      label="Standard-Environment"
+      label={text.defaultEnvironment}
       variant="field"
       items={cloudEnvItems(cloud, cloud.defaultEnvironment)}
       value={cloud.defaultEnvironment}
@@ -128,7 +137,7 @@
   </div>
   {#if cloud.environments.length}<ul
       class="profile-list"
-      aria-label="Cloud-Environments"
+      aria-label={text.heading}
     >
       {#each cloud.environments as entry (entry.id)}
         {@const before = draft.cloudRenamed[entry.id]}
@@ -143,16 +152,16 @@
             {#if before !== undefined}<span
                 class="profile-warn"
                 role="img"
-                aria-label={`Umbenannt, vorher: ${before}`}
-                title={`Umbenannt, vorher: ${before}`}
+                aria-label={text.renamed(before)}
+                title={text.renamed(before)}
               >
                 <Icon name="edit" size={13} />
               </span>{/if}
             <button
               type="button"
               class="icon-button small profile-remove"
-              aria-label={`${entry.name} entfernen`}
-              title="Entfernen"
+              aria-label={shared.removeNamed(entry.name)}
+              title={shared.remove}
               onclick={() => remove(entry)}
             >
               <Icon name="trash" size={14} />
@@ -166,9 +175,9 @@
       bind:value={id}
       class="text-field mono"
       type="text"
-      aria-label="ID des neuen Environments"
-      placeholder="ID"
-      title="ID aus den Codex-Web-Einstellungen"
+      aria-label={text.idLabel}
+      placeholder={text.idPlaceholder}
+      title={text.idHint}
       spellcheck="false"
       autocomplete="off"
       aria-invalid={typed ? 'true' : undefined}
@@ -179,8 +188,8 @@
       bind:value={name}
       class="text-field"
       type="text"
-      aria-label="Name des neuen Environments"
-      placeholder="Name"
+      aria-label={text.nameLabel}
+      placeholder={text.namePlaceholder}
       spellcheck="false"
       autocomplete="off"
       aria-invalid={typed ? 'true' : undefined}
@@ -190,8 +199,8 @@
     /><button
       type="button"
       class="icon-button small"
-      aria-label="Environment hinzufügen"
-      title="Hinzufügen (Enter)"
+      aria-label={text.add}
+      title={shared.addEnter}
       onclick={add}
     >
       <Icon name="plus" size={14} />

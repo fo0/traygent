@@ -92,7 +92,7 @@ pub fn sync_history(name: &str, default: &Path, profile: &Path) -> Result<Change
     change.default = write(default, &ours)?;
     change.profile = write(profile, &theirs)?;
     if skipped {
-        return Err(fail(CHANGED_MEANWHILE));
+        return Err(fail(CHANGED_MEANWHILE.get()));
     }
     Ok(change)
 }

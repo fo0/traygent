@@ -3,6 +3,7 @@
 //! command, and their absolute path arguments under a mounted directory get the container
 //! path. Everything else stays as it is. The launch script runs this as a private CLI
 //! ([`CLI_ARG`]) and mounts the result over the original; the original is only read.
+use crate::i18n::{self, Lang, Text};
 use crate::profiles::files::MAX_FILE_BYTES;
 use crate::profiles::node::{set, Entries, Node};
 use serde_json::Value;
@@ -24,13 +25,38 @@ const SETTINGS_FILE: &str = "settings.json";
 /// Node options whose next argument is code, never a path.
 const CODE_FLAGS: [&str; 5] = ["-e", "--eval", "-p", "--print", "-pe"];
 
-const USAGE: &str = "Aufruf: --docker-claude-hooks <Profilordner> <Standardordner> <Windows-Arbeitsordner> <Linux-Arbeitsordner> <Ausgabedatei> <1|0>";
-const READ_FAILED: &str = "Die Claude-Einstellungen (settings.json) konnten nicht gelesen werden.";
-const TOO_LARGE: &str = "Die Claude-Einstellungen (settings.json) sind zu groß.";
-const NOT_AN_OBJECT: &str =
-    "Die Claude-Einstellungen (settings.json) sind kein gültiges JSON-Objekt.";
-const WRITE_FAILED: &str = "Die Hook-Einstellungen für Docker konnten nicht geschrieben werden.";
-const SAME_FILE: &str = "Die Ausgabedatei darf nicht die Claude-Einstellungen selbst sein.";
+/// The launch script sets it for this CLI to the app language (`en`, `de`): the process
+/// starts without the service, so it has no other way to learn it.
+pub const LANG_VAR: &str = super::init::LANG_VAR;
+
+const USAGE: Text = Text::new(
+    "Usage: --docker-claude-hooks <profile folder> <default folder> <Windows working folder> <Linux working folder> <output file> <1|0>",
+    "Aufruf: --docker-claude-hooks <Profilordner> <Standardordner> <Windows-Arbeitsordner> <Linux-Arbeitsordner> <Ausgabedatei> <1|0>",
+);
+const READ_FAILED: Text = Text::new(
+    "The Claude settings (settings.json) could not be read.",
+    "Die Claude-Einstellungen (settings.json) konnten nicht gelesen werden.",
+);
+const TOO_LARGE: Text = Text::new(
+    "The Claude settings (settings.json) are too large.",
+    "Die Claude-Einstellungen (settings.json) sind zu groß.",
+);
+const NOT_AN_OBJECT: Text = Text::new(
+    "The Claude settings (settings.json) are not a valid JSON object.",
+    "Die Claude-Einstellungen (settings.json) sind kein gültiges JSON-Objekt.",
+);
+const WRITE_FAILED: Text = Text::new(
+    "The hook settings for Docker could not be written.",
+    "Die Hook-Einstellungen für Docker konnten nicht geschrieben werden.",
+);
+const SAME_FILE: Text = Text::new(
+    "The output file must not be the Claude settings themselves.",
+    "Die Ausgabedatei darf nicht die Claude-Einstellungen selbst sein.",
+);
+const INVALID_LINUX_WORKSPACE: Text = Text::new(
+    "Invalid Linux working folder.",
+    "Ungültiger Linux-Arbeitsordner.",
+);
 
 /// A Windows path with a drive letter (`C:\…` or `C:/…`), as its drive and components.
 /// `.` and `..` components make it no path to map: only a plain path is genuine.
@@ -96,12 +122,28 @@ impl Roots {
         workspace: &str,
         linux_workspace: &str,
     ) -> Result<Self, String> {
-        let windows = |text: &str, what: &str| {
-            WindowsPath::parse(text).ok_or_else(|| format!("Ungültiger {what}."))
-        };
-        let selected = windows(selected, "Claude-Profilordner")?;
-        let standard = windows(standard, "Claude-Standardordner")?;
-        let workspace = windows(workspace, "Windows-Arbeitsordner")?;
+        let windows = |text: &str, invalid: Text| WindowsPath::parse(text).ok_or(invalid);
+        let selected = windows(
+            selected,
+            Text::new(
+                "Invalid Claude profile folder.",
+                "Ungültiger Claude-Profilordner.",
+            ),
+        )?;
+        let standard = windows(
+            standard,
+            Text::new(
+                "Invalid Claude default folder.",
+                "Ungültiger Claude-Standardordner.",
+            ),
+        )?;
+        let workspace = windows(
+            workspace,
+            Text::new(
+                "Invalid Windows working folder.",
+                "Ungültiger Windows-Arbeitsordner.",
+            ),
+        )?;
         let linux = linux_workspace.trim_end_matches('/');
         let valid = linux.starts_with('/')
             && !linux.contains(['\0', '\\'])
@@ -109,7 +151,7 @@ impl Roots {
                 .split('/')
                 .all(|part| !matches!(part, "" | "." | ".."));
         if !valid {
-            return Err("Ungültiger Linux-Arbeitsordner.".into());
+            return Err(INVALID_LINUX_WORKSPACE.into());
         }
         Ok(Self {
             standard: (!standard.same(&selected)).then_some(standard),
@@ -344,11 +386,20 @@ pub fn handle(
     if args.next().as_deref() != Some(std::ffi::OsStr::new(CLI_ARG)) {
         return None;
     }
+    if let Some(lang) = std::env::var_os(LANG_VAR) {
+        i18n::set_current(match lang.to_str() {
+            Some("de") => Lang::De,
+            _ => Lang::En,
+        });
+    }
     Some(match run(args.collect(), stdout) {
         Ok(()) => 0,
         Err(message) => {
             let _ = writeln!(stderr, "{message}");
-            if matches!(message.as_str(), READ_FAILED | NOT_AN_OBJECT | TOO_LARGE) {
+            if [READ_FAILED, NOT_AN_OBJECT, TOO_LARGE]
+                .iter()
+                .any(|text| text.matches(&message))
+            {
                 2
             } else {
                 1

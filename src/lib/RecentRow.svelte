@@ -17,6 +17,7 @@
     startState,
   } from './agents';
   import { landing } from './focus';
+  import { t } from './i18n';
   import { handOffFocus } from './focusHandoff.svelte';
   import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
   import { cloudControls, cloudOptions, cloudStartProblem } from './cloudStart';
@@ -25,14 +26,14 @@
   import { rowProfiles } from './rowProfile';
   import { rowDetails, rowPorts } from './rowTitle';
   import {
-    START_RUNNING,
     repeatClick,
     repeatKey,
+    startRunning,
     startThrough,
   } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
   import { repoLabel } from './target';
-  import { PROFILE_REMOVED_REASON } from './profiles';
+  import { profileRemovedReason } from './profiles';
   import { optionsProblem } from './validation';
 
   let {
@@ -85,6 +86,7 @@
     onAgent: (recent: RecentSession, agent: AgentId) => void;
   } = $props();
   const uid = $props.id();
+  const text = $derived(t().dashboard);
 
   const entry = $derived(catalogEntry(snapshot, recent.agent));
   const label = $derived(entry?.label ?? recent.agent);
@@ -92,7 +94,7 @@
   const parent = $derived(parentPath(recent.folder));
   const env = $derived(envInfo(recent.env));
   const repo = $derived(
-    recent.repo ? `GitHub-Repository ${repoLabel(recent.repo)}` : '',
+    recent.repo ? text.row.repo(repoLabel(recent.repo)) : '',
   );
   const cloud = $derived(recent.env === 'cloud');
   /**
@@ -107,7 +109,7 @@
   const permission = $derived(permissionChoice(entry, options.permission));
   /** Never hidden: a one-click restart names the arguments it passes. */
   const args = $derived(options.extraArgs.trim());
-  const argsNote = $derived(args ? ` · Extra-Argumente: ${args}` : '');
+  const argsNote = $derived(args ? ` · ${text.row.args(args)}` : '');
   /** The ports a restart publishes, as the chip shows them (`rowTitle.ts`). */
   const ports = $derived(rowPorts(recent.ports));
   const shim = $derived(shimStart(snapshot, recent.agent, recent.env));
@@ -124,7 +126,7 @@
   const start = $derived(startState(snapshot, recent));
   const agents = $derived(rowAgents(snapshot, recent, profile));
   const profiles = $derived(rowProfiles(snapshot, recent));
-  const blockedBy = $derived(profileRemoved ? PROFILE_REMOVED_REASON : problem);
+  const blockedBy = $derived(profileRemoved ? profileRemovedReason() : problem);
   const target = $derived(
     start.kind === 'ready' && blockedBy
       ? { kind: 'blocked' as const, reason: blockedBy }
@@ -163,10 +165,10 @@
   );
   const restartTitle = $derived(
     target.kind === 'install'
-      ? `${label} ist lokal nicht installiert`
+      ? text.row.notInstalled(label)
       : target.kind === 'blocked'
         ? target.reason
-        : `${label} erneut starten${shortcut ? ` (Strg+${shortcut})` : ''} · ${details}`,
+        : `${text.row.restart(label)}${shortcut ? ` (${text.ctrl}+${shortcut})` : ''} · ${details}`,
   );
 
   let open = $state(false);
@@ -278,8 +280,8 @@
       bind:this={trigger}
       type="button"
       class="icon-button small recent-more"
-      aria-label={`Aktionen für ${name}`}
-      title="Aktionen"
+      aria-label={text.row.actionsFor(name)}
+      title={text.row.actions}
       aria-haspopup="menu"
       aria-expanded={open}
       onclick={() => (open ? (open = false) : openMenu('first'))}
@@ -296,7 +298,7 @@
       type="button"
       bind:this={starter}
       class="recent-start"
-      aria-label={`${label} in ${name} starten${argsNote}`}
+      aria-label={`${text.row.start(label, name)}${argsNote}`}
       aria-describedby={`${uid}-folder`}
       aria-keyshortcuts={shortcut ? `Control+${shortcut}` : undefined}
       title={restartTitle}
@@ -316,7 +318,7 @@
         class="menu row-menu"
         class:up
         role="menu"
-        aria-label={`Aktionen für ${name}`}
+        aria-label={text.row.actionsFor(name)}
         use:menu={{ trigger, initial, onClose: () => (open = false) }}
       >
         <button
@@ -324,10 +326,10 @@
           role="menuitem"
           class="menu-item"
           aria-disabled={launching ? 'true' : undefined}
-          title={launching ? START_RUNNING : undefined}
+          title={launching ? startRunning() : undefined}
           onclick={() => !launching && choose(() => onEdit(recent))}
         >
-          <Icon name="edit" size={14} />Bearbeiten …
+          <Icon name="edit" size={14} />{text.row.edit}
         </button>
         <button
           type="button"
@@ -335,7 +337,7 @@
           class="menu-item"
           onclick={() => choose(() => onOpenFolder(recent.folder))}
         >
-          <Icon name="external" size={14} />Ordner öffnen
+          <Icon name="external" size={14} />{text.row.openFolder}
         </button>
         <button
           type="button"
@@ -343,17 +345,17 @@
           class="menu-item"
           onclick={() => choose(() => onCopyFolder(recent.folder))}
         >
-          <Icon name="copy" size={14} />Pfad kopieren
+          <Icon name="copy" size={14} />{text.row.copyPath}
         </button>
         <button
           type="button"
           role="menuitem"
           class="menu-item danger"
           aria-disabled={launching ? 'true' : undefined}
-          title={launching ? START_RUNNING : undefined}
+          title={launching ? startRunning() : undefined}
           onclick={() => void remove()}
         >
-          <Icon name="trash" size={14} />Entfernen
+          <Icon name="trash" size={14} />{text.row.remove}
         </button>
       </div>
     {/if}

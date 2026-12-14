@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { setLang } from './i18n';
 import {
   configuredQuotaBars,
   hasQuota,
   MAX_QUOTA_PROFILES,
+  quotaLabels,
   quotaReadOn,
   quotaReadTip,
   shownQuotaProfiles,
@@ -88,6 +90,23 @@ describe('quotaReadTip', () => {
     expect(quotaReadTip('antigravity')).toBe(
       'Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung',
     );
+  });
+  it('names them in English too', () => {
+    setLang('en');
+    expect(quotaReadTip('antigravity')).toBe(
+      'Starts the Antigravity CLI (usage) with the local sign-in',
+    );
+    expect(quotaReadTip('opencode')).toMatch(/OpenCode Go key/);
+  });
+});
+
+describe('quota labels', () => {
+  it('follow the language', () => {
+    expect(quotaLabels.sparkWeek).toBe('Spark-Woche');
+    expect(quotaLabels.week).toBe('Woche');
+    setLang('en');
+    expect(quotaLabels.sparkWeek).toBe('Spark week');
+    expect(quotaLabels.week).toBe('Week');
   });
 });
 

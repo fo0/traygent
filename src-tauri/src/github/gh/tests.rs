@@ -134,7 +134,7 @@ fn gh_without_json_but_with_no_refresh_is_incompatible() {
     let (cli, _) = gh.cli();
     assert_eq!(
         local_accounts(&cli, None).message.as_deref(),
-        Some(INCOMPATIBLE)
+        Some(INCOMPATIBLE.get())
     );
 }
 
@@ -160,7 +160,7 @@ fn missing_gh_and_missing_sign_ins_give_one_german_line() {
     };
     assert_eq!(
         local_accounts(&cli, None).message.as_deref(),
-        Some(GH_MISSING)
+        Some(GH_MISSING.get())
     );
     assert_eq!(read_token(&cli, "fixture-alex").unwrap_err(), GH_MISSING);
     for (status, success, stderr) in [
@@ -180,7 +180,11 @@ fn missing_gh_and_missing_sign_ins_give_one_german_line() {
         };
         let listed = local_accounts(&gh.cli().0, None);
         assert!(listed.accounts.is_empty());
-        assert_eq!(listed.message.as_deref(), Some(NO_SIGN_IN), "{status}");
+        assert_eq!(
+            listed.message.as_deref(),
+            Some(NO_SIGN_IN.get()),
+            "{status}"
+        );
     }
     let legacy = FakeGh {
         json: false,
@@ -191,7 +195,7 @@ fn missing_gh_and_missing_sign_ins_give_one_german_line() {
     };
     assert_eq!(
         local_accounts(&legacy.cli().0, None).message.as_deref(),
-        Some(NO_SIGN_IN)
+        Some(NO_SIGN_IN.get())
     );
 }
 
@@ -204,7 +208,7 @@ fn failing_gh_reports_a_fixed_line_without_its_output() {
         ..FakeGh::default()
     };
     let listed = local_accounts(&gh.cli().0, None);
-    assert_eq!(listed.message.as_deref(), Some(GH_FAILED));
+    assert_eq!(listed.message.as_deref(), Some(GH_FAILED.get()));
     // A non-zero exit with valid JSON (one sign-in failed) still lists every sign-in.
     let partial = FakeGh {
         status_success: false,
@@ -219,7 +223,7 @@ fn failing_gh_reports_a_fixed_line_without_its_output() {
     };
     assert_eq!(
         local_accounts(&legacy.cli().0, None).message.as_deref(),
-        Some(GH_FAILED)
+        Some(GH_FAILED.get())
     );
 }
 
@@ -293,4 +297,18 @@ fn status_parser_keeps_github_com_valid_unique_logins() {
     assert_eq!(accounts[0].login, "mona_acme");
     assert!(parse_status(b"not json").is_err());
     assert!(parse_status(b"\"text\"").is_err());
+}
+
+#[test]
+fn missing_gh_gives_one_english_line_too() {
+    crate::i18n::testing::english(|| {
+        let cli = GhCli {
+            program: None,
+            runner: Box::new(FakeGh::default()),
+        };
+        assert_eq!(
+            local_accounts(&cli, None).message.as_deref(),
+            Some("GitHub CLI (gh) not found. Restart Traygent after installing it.")
+        );
+    });
 }

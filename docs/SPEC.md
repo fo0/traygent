@@ -1,6 +1,6 @@
 # Traygent — product and IPC contract (v1)
 
-The owner's request, summarized: a Windows tray app on the stack and shell of RepoWatch (`fo0/repo-watch`: Tauri 2 + Svelte 5 + Rust, tray popup, theme light/dark/system, start with Windows, in-app updates, German UI, compact UX rules), whose job is to **start coding-agent sessions as fast as possible** — replacing the Windows Batch starters of `fo0/agent-tools` (`claude/cli-starter.bat` and the OpenCode starter).
+The owner's request, summarized: a Windows tray app on the stack and shell of RepoWatch (`fo0/repo-watch`: Tauri 2 + Svelte 5 + Rust, tray popup, theme light/dark/system, start with Windows, in-app updates, German UI — since #194 English by default and German on a German Windows (ADR-0019) —, compact UX rules), whose job is to **start coding-agent sessions as fast as possible** — replacing the Windows Batch starters of `fo0/agent-tools` (`claude/cli-starter.bat` and the OpenCode starter).
 
 Status: shell and agent domain are built (see [ARCHITECTURE.md](ARCHITECTURE.md)); this file stays the product and IPC contract. Planned later: [BACKLOG.md](../BACKLOG.md).
 
@@ -138,7 +138,7 @@ Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup l
    first letter of the first word after the last `/`, e.g. `google/gemini-2.5-flash` G), the
    thinking level as five signal bars (Niedrig 1 … Maximal 5, „Standard“ all dim) wherever the
    agent sends one, „Profil wechseln“ (#119, below), the permission icon (bypass a bolt in the
-   warning colour) — each with its German label as accessible name; the permission also as its
+   warning colour) — each with its label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
    starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (Bearbeiten …, Ordner öffnen,
    Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
@@ -322,7 +322,12 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
   („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner
   durchsuchen“, in the native folder dialog) is staged like every setting.
-- **App**: theme (System/Hell/Dunkel), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
+- **App**: theme (System/Hell/Dunkel), „Sprache“ / “Language” (#194, ADR-0019): the staged radio group „System“ /
+  „English“ / „Deutsch“ (`settings.language`, `"system" | "en" | "de"`, default `system`; „System“ is German when
+  Windows reports German for the user, else English; the panel switches when the saved snapshot arrives with
+  `Snapshot.language`; every text — panel, tray menu, errors, the lines a start script prints, a log line's
+  `reason=` — is rendered in it, a running session keeps the language it started in, and a stored note such as a
+  profile's sync problem keeps its language until it is rebuilt), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,
   default `info`; tooltip on „Debug“ „Ausführliches Protokoll; Profil-Anmeldung im sichtbaren
   Terminal“) and, natively only, the immediate button „Ordner öffnen“ (`open_log_folder`; a
@@ -364,9 +369,15 @@ environment? }`, Cloud only, else absent) and `AppSettings.codexCloud` (`{ envir
 defaultEnvironment }`) in `cloudTypes.ts` ↔ `models/cloud.rs` (_Cloud sessions_),
 `Snapshot.profiles` (`ProfileStatus[]`: `agent`, `id`, `label`, `dir`, `signedIn`, optional
 `icon`, `account`, `organization`, `plan`, `syncedAt`, `syncError`) and `LaunchOutcome.warning` (optional,
-German: the session started, the profile sync before it was incomplete).
+in the app language: the session started, the profile sync before it was incomplete).
 
-Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `src/lib/ipc.ts`):
+The app language in the contract (#194, ADR-0019): `AppSettings.language` (`LanguageSetting`, `"system" | "en" |
+"de"`; a `state.json` without it or with an unknown value reads `system`) and `Snapshot.language` (`Lang`, `"en" |
+"de"`): the effective language, resolved by Rust alone (`i18n.rs → resolve`, the system language from
+`GetUserDefaultUILanguage`); the panel renders its own texts in it, the browser demo resolves „System“ from the
+browser's first preferred language.
+
+Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel calls only via `src/lib/ipc.ts`):
 
 | command                            | args                                                                                                                   | result                                                                                      |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -458,7 +469,7 @@ Commands (Rust `#[tauri::command]`, German `Err` strings; panel calls only via `
   apps, the editor extensions of both — `agent_updates.rs → BUNDLED`; never the resolved CLI itself; one without a readable
   path still counts), and a `node` / `bun` process with an unreadable command line counts for
   every agent. `AgentUpdateStatus.by` names what held a skipped agent — the process's path,
-  image name or `pkg` line, or a German reason — and is the row's tooltip (#78).
+  image name or `pkg` line, or a reason in the app language — and is the row's tooltip (#78).
   The process list comes from `Get-CimInstance Win32_Process` through Windows PowerShell; a list
   that cannot be read, times out or is incomplete skips every agent (fail closed).
 - `Snapshot.agentUpdates` holds one `AgentUpdateStatus` per agent that had a run since the app
@@ -813,7 +824,7 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
   curl gives up after 10 s without a connection, after 30 s on the listing and after 30 s below
   1 KiB/s on the tarball, so a slow link still finishes),
   node joins the socket's group (a non-zero GID only), `chmod a+rw` when node still cannot use it,
-  a German notice when no socket arrived, and `PATH` gains `/home/node/.local/bin` (`runuser -u`
+  a notice in the app language when no socket arrived, and `PATH` gains `/home/node/.local/bin` (`runuser -u`
   keeps it). `/home/node/.local` is a named volume for every agent, so the CLI persists.
 - No probe before the start (the starter runs a throwaway container): an engine without the
   socket shows the in-container notice instead (`docs/VALIDATION.md`).
@@ -897,7 +908,7 @@ controls`): Claude Code Modell, Denken and the profile chip, with the defaults a
   Codex CLI's ChatGPT sign-in from `auth.json`, through the Codex quota read's source and client
   (ADR-0014): pinned host, HTTPS, no redirects, Traygent's `User-Agent`, 10 s for the whole read,
   1 MiB per page, 2 MiB in all and 5 pages per scope, nothing logged but status, duration, count
-  and the German reason; never scheduled. A sign-in without an account id sends no account
+  and the reason in the app language; never scheduled. A sign-in without an account id sends no account
   header. Rust refuses it unless the saved `settings.environments` contains `cloud` („Erst Cloud
   aktivieren und speichern.“), runs one read at a time („Die Cloud-Environments werden bereits
   abgerufen.“) and none within 10 s of the last („Bitte kurz warten, bevor die
@@ -907,7 +918,7 @@ controls`): Claude Code Modell, Denken and the profile chip, with the defaults a
   the answer; the panel merges into the staged list — new ids added up to 50 (a warning counts
   the rest), known ids renamed and marked, nothing removed, the default kept. A duplicate
   name or „Standard“ shows as `<name> (<id>)`.
-  Failure → a German error line, list unchanged: any error, also on a later page or in the
+  Failure → an error line in the app language, list unchanged: any error, also on a later page or in the
   second scope, discards the whole read, and more than 5 pages in a scope is one („Die Antwort
   des Anbieters ist zu groß.“), never a cut list. Lines: 401 „Anmeldung abgelaufen oder ungültig.
   Bitte im CLI erneut anmelden.“, 403 „Der Anbieter verweigert den Zugriff auf die

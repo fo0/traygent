@@ -37,7 +37,9 @@ describe('demo GitHub data', () => {
     expect(github.defaultCloneRoot).toBe(DEMO_CLONE_ROOT);
     expect(github.loading).toBe(false);
     expect(settings.github.cloneRoot).toBe('');
-    expect(demoRepos(0)[0]?.pushedAt).toBe(new Date(-3_600_000).toISOString());
+    expect(demoRepos(0, 'de')[0]?.pushedAt).toBe(
+      new Date(-3_600_000).toISOString(),
+    );
   });
 });
 

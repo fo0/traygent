@@ -4,17 +4,20 @@
   import AgentUpdates from './AgentUpdates.svelte';
   import EnvSettings from './EnvSettings.svelte';
   import GithubSettings from './GithubSettings.svelte';
-  import Icon from './Icon.svelte';
+  import LanguageSetting from './LanguageSetting.svelte';
   import LogSetting from './LogSetting.svelte';
   import Modal from './Modal.svelte';
   import StartupSettings from './StartupSettings.svelte';
   import ThemeSetting from './ThemeSetting.svelte';
   import UpdatePanel from './UpdatePanel.svelte';
   import QuotaIntervalSetting from './QuotaIntervalSetting.svelte';
+  import SettingsFooter from './SettingsFooter.svelte';
+  import SettingsTabBar from './SettingsTabBar.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { Autostart } from './autostart.svelte';
   import { errorMessage } from './format';
   import type { GithubActions } from './githubActions.svelte';
+  import { t } from './i18n';
   import type { ProfileActions } from './profileActions.svelte';
   import { SettingsDraft } from './settingsDraft.svelte';
   import {
@@ -77,7 +80,7 @@
     github: GithubActions;
     /** Settings → Agenten → „Profile“: sign-in and sync apply at once. */
     profiles: ProfileActions;
-    /** Saves the whole settings object; rejects with the German message. */
+    /** Saves the whole settings object; rejects with the app-language message. */
     onSaveSettings: (settings: AppSettings) => Promise<Snapshot>;
     /** An immediate action, not staged: opens the install terminal. */
     onInstallAgent: (agent: AgentId) => Promise<void>;
@@ -188,9 +191,7 @@
         const value = theme;
         savedTheme = keptTheme = value;
         if (!rememberTheme(value))
-          throw new Error(
-            'Darstellung ließ sich nicht speichern und gilt bis zum nächsten Start.',
-          );
+          throw new Error(t().appSettings.dialog.themeNotSaved);
       }
       if (pending.autostart) await autostart.apply();
       if (alive) onClose();
@@ -224,68 +225,19 @@
     event.preventDefault();
     if (!event.repeat) void save();
   }
-
-  function tabKey(event: KeyboardEvent & { currentTarget: HTMLElement }) {
-    const direction =
-      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!direction && event.key !== 'Home' && event.key !== 'End') return;
-    event.preventDefault();
-    const count = SETTINGS_TABS.length;
-    const index = SETTINGS_TABS.findIndex((item) => item.id === tab);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? count - 1
-          : (index + direction + count) % count;
-    const target = SETTINGS_TABS[next];
-    if (!target) return;
-    tab = target.id;
-    event.currentTarget
-      .querySelectorAll<HTMLButtonElement>('[role=tab]')
-      [next]?.focus();
-  }
 </script>
 
 <svelte:window onkeydown={saveKey} />
 
 <Modal
-  title="Einstellungen"
-  eyebrow={`TRAYGENT · ${demo ? 'DEMO' : 'LOKAL'}`}
+  title={t().appSettings.dialog.title}
+  eyebrow={`TRAYGENT · ${demo ? t().appSettings.dialog.demo : t().appSettings.dialog.local}`}
   wide
   {returnFocus}
   closeDisabled={draft.busy}
   onClose={() => !draft.busy && onClose()}
 >
-  <div
-    class="settings-tabs"
-    role="tablist"
-    tabindex="-1"
-    aria-label="Einstellungsbereiche"
-    onkeydown={tabKey}
-  >
-    {#each SETTINGS_TABS as item (item.id)}
-      <button
-        id={`settings-tab-${item.id}`}
-        role="tab"
-        aria-selected={tab === item.id}
-        aria-controls="settings-panel"
-        tabindex={tab === item.id ? 0 : -1}
-        onclick={() => (tab = item.id)}
-      >
-        <Icon
-          name={item.icon}
-          size={14}
-        />{item.label}{#if badges[item.id]}<span
-            class="tab-update-dot"
-            data-tone={badges[item.id]?.tone}
-            role="img"
-            aria-label={badges[item.id]?.text}
-            title={badges[item.id]?.text}
-          ></span>{/if}
-      </button>
-    {/each}
-  </div>
+  <SettingsTabBar bind:tab {badges} />
   <div
     class="modal-body"
     id="settings-panel"
@@ -311,6 +263,7 @@
       <GithubSettings {snapshot} {draft} actions={github} {onPickFolder} />
     {:else if tab === 'app'}
       <ThemeSetting bind:value={theme} />
+      <LanguageSetting {draft} effective={snapshot.language} />
       <StartupSettings {native} {autostart} />
       <QuotaIntervalSetting {draft} />
       <LogSetting {draft} {native} onOpenFolder={onOpenLogFolder} />
@@ -329,32 +282,15 @@
       <AgentUpdates {snapshot} {draft} onUpdate={onUpdateAgents} />
     {/if}
   </div>
-  {#if error}<div class="dialog-alert danger" role="alert">
-      {error}
-    </div>{/if}
-  <div class="modal-actions">
-    <button
-      type="button"
-      class="secondary-button"
-      disabled={draft.busy}
-      onclick={() => onClose()}
-    >
-      Abbrechen
-    </button><!-- Off via aria-disabled: it keeps focus while saving. --><button
-      type="button"
-      class="primary-button"
-      aria-disabled={saveBlocked ? 'true' : undefined}
-      aria-keyshortcuts="Control+S"
-      title={draft.invalid
-        ? 'Ungültige Eingabe'
-        : draft.adding
-          ? 'Profil wird hinzugefügt …'
-          : dirty || saving
-            ? 'Speichern (Strg+S)'
-            : 'Keine Änderungen'}
-      onclick={() => void save()}
-    >
-      {saving ? 'Wird gespeichert …' : 'Speichern'}
-    </button>
-  </div>
+  <SettingsFooter
+    {error}
+    busy={draft.busy}
+    blocked={saveBlocked}
+    invalid={draft.invalid}
+    adding={draft.adding}
+    {dirty}
+    {saving}
+    onCancel={onClose}
+    onSave={() => void save()}
+  />
 </Modal>

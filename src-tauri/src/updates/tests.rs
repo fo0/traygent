@@ -259,3 +259,21 @@ fn signed_update_dates_are_rfc3339_utc() {
         Some("2026-11-01T09:05:42Z")
     );
 }
+
+#[test]
+fn refusals_read_in_english_too() {
+    crate::i18n::testing::english(|| {
+        assert_eq!(
+            validate_update(&url("1.2.3"), "1.2.3", "1.2.3").unwrap_err(),
+            "The update is not newer than the installed version."
+        );
+        assert_eq!(
+            validate_update("https://example.com/x.exe", "1.2.3", "1.0.0").unwrap_err(),
+            "The update is not part of a stable Traygent release."
+        );
+        assert_eq!(
+            CHECK_FAILED.to_string(),
+            "Update check failed – check the connection."
+        );
+    });
+}

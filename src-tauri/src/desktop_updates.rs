@@ -14,6 +14,7 @@ use std::{
 use tauri::{ipc::Channel, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use traygent_core::app_log;
+use traygent_core::i18n::Text;
 use traygent_core::updates::{self, installer, Installer, UpdateInfo, CHECK_FAILED};
 
 /// What the last successful check found; `install_update` installs only this.
@@ -34,14 +35,11 @@ impl UpdateState {
     fn begin(&self) -> Result<Busy<'_>, String> {
         self.busy
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .map_err(|_| "Eine Update-Aufgabe läuft bereits.")?;
+            .map_err(|_| BUSY)?;
         Ok(Busy(&self.busy))
     }
     fn set(&self, candidate: Option<Candidate>) -> Result<(), String> {
-        *self
-            .pending
-            .lock()
-            .map_err(|_| "Update-Dienst nicht verfügbar.")? = candidate;
+        *self.pending.lock().map_err(|_| SERVICE_UNAVAILABLE)? = candidate;
         Ok(())
     }
 }
@@ -68,14 +66,38 @@ impl DownloadProgress {
     }
 }
 
-const SERVICE_UNAVAILABLE: &str = "Update-Dienst nicht verfügbar.";
-const START_FAILED: &str = "Installation konnte nicht gestartet werden.";
+const BUSY: Text = Text::new(
+    "An update task is already running.",
+    "Eine Update-Aufgabe läuft bereits.",
+);
+const SERVICE_UNAVAILABLE: Text = Text::new(
+    "Update service not available.",
+    "Update-Dienst nicht verfügbar.",
+);
+const START_FAILED: Text = Text::new(
+    "The installation could not be started.",
+    "Installation konnte nicht gestartet werden.",
+);
+const UNSUPPORTED: Text = Text::new(
+    "App updates are available for the Windows x64 version.",
+    "App-Updates stehen für die Windows-x64-Version bereit.",
+);
+const BAD_ADDRESS: Text = Text::new("Update address invalid.", "Update-Adresse ungültig.");
+const NO_SIGNATURE: Text = Text::new(
+    "Signature missing – the update is not installed.",
+    "Signatur fehlt – Update wird nicht installiert.",
+);
+const NOT_CHECKED: Text = Text::new("Check for updates first.", "Prüfe zuerst auf Updates.");
+const DOWNLOAD_FAILED: Text = Text::new(
+    "Download or signature check failed – nothing installed.",
+    "Download oder Signaturprüfung fehlgeschlagen – nichts installiert.",
+);
 
 fn supported() -> Result<(), String> {
     if cfg!(all(windows, target_arch = "x86_64")) {
         Ok(())
     } else {
-        Err("App-Updates stehen für die Windows-x64-Version bereit.".into())
+        Err(UNSUPPORTED.into())
     }
 }
 
@@ -130,10 +152,8 @@ async fn check_signed(
     let updater = app
         .updater_builder()
         .pubkey(key)
-        .endpoints(vec![updates::ENDPOINT
-            .parse()
-            .map_err(|_| "Update-Adresse ungültig.")?])
-        .map_err(|_| "Update-Adresse ungültig.")?
+        .endpoints(vec![updates::ENDPOINT.parse().map_err(|_| BAD_ADDRESS)?])
+        .map_err(|_| BAD_ADDRESS)?
         .timeout(Duration::from_secs(25))
         .build()
         .map_err(|_| SERVICE_UNAVAILABLE)?;
@@ -151,7 +171,7 @@ async fn check_signed(
         env!("CARGO_PKG_VERSION"),
     )?;
     if update.signature.trim().is_empty() {
-        return Err("Signatur fehlt – Update wird nicht installiert.".into());
+        return Err(NO_SIGNATURE.into());
     }
     update.timeout = Some(Duration::from_secs(300));
     let info = UpdateInfo {
@@ -193,7 +213,7 @@ async fn install(
         .lock()
         .map_err(|_| SERVICE_UNAVAILABLE)?
         .clone()
-        .ok_or("Prüfe zuerst auf Updates.")?;
+        .ok_or(NOT_CHECKED)?;
     match candidate {
         Candidate::Release(asset) => {
             app_log::info(&format!("update install: start version {}", asset.version));
@@ -271,9 +291,7 @@ async fn install_signed(
             },
         )
         .await
-        .map_err(|_| {
-            "Download oder Signaturprüfung fehlgeschlagen – nichts installiert.".to_string()
-        })?;
+        .map_err(|_| DOWNLOAD_FAILED.to_string())?;
     // download() verifies the complete package before returning installable bytes.
     let _ = on_progress.send(DownloadProgress::stage("installing"));
     app_log::info("update install: verified, starting the installer");

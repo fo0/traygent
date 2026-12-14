@@ -5,17 +5,30 @@
 //! lock on a process. `updating` dedupes a run, every change bumps `revision`.
 use super::Service;
 use crate::agent_updates::{self, AgentUpdateTarget, DockerTarget};
+use crate::i18n::Text;
 use crate::models::{AgentId, AgentUpdateState, AgentUpdateStatus, EnvId};
 use crate::settings;
 use std::time::Instant;
 
 /// `update_agents` while a run is in progress.
-pub const UPDATE_RUNNING: &str = "Agenten werden bereits aktualisiert.";
+pub const UPDATE_RUNNING: Text = Text::new(
+    "Agents are already being updated.",
+    "Agenten werden bereits aktualisiert.",
+);
 /// `update_agents` before the local CLIs are known.
-pub const UPDATE_DETECTING: &str =
-    "Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.";
+pub const UPDATE_DETECTING: Text = Text::new(
+    "The agents are still being detected. Try again in a moment.",
+    "Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.",
+);
 /// `update_agents` when the last detection found neither a local CLI nor a Docker volume.
-pub const NO_LOCAL_AGENT: &str = "Kein Agent installiert.";
+pub const NO_LOCAL_AGENT: Text = Text::new("No agent installed.", "Kein Agent installiert.");
+/// Every `by` a run writes as a text rather than a process path, image name or `pkg` line.
+const BY_TEXTS: [Text; 4] = [
+    agent_updates::LIST_UNREADABLE,
+    agent_updates::PROCESS_UNREADABLE,
+    agent_updates::DOCKER_LIST_UNREADABLE,
+    agent_updates::DOCKER_CONTAINER_RUNNING,
+];
 
 impl Service {
     /// The ready local CLIs and/or installed Docker tools volumes a run updates, in catalog
@@ -166,11 +179,24 @@ impl Service {
             )
     }
 
-    /// The statuses for the snapshot, in catalog order.
+    /// The statuses for the snapshot, in catalog order; a `by` that is one of the run's own
+    /// texts is rendered in the current language, whichever one the run wrote it in.
     pub(super) fn agent_update_statuses(&self) -> Vec<AgentUpdateStatus> {
+        let rerender = |by: &mut Option<String>| {
+            if let Some(text) = by.as_deref().and_then(|by| Text::rerender(by, &BY_TEXTS)) {
+                *by = Some(text.to_string());
+            }
+        };
         AgentId::ALL
             .into_iter()
             .filter_map(|agent| self.agent_updates.get(agent).clone())
+            .map(|mut status| {
+                rerender(&mut status.by);
+                if let Some(docker) = status.docker.as_mut() {
+                    rerender(&mut docker.by);
+                }
+                status
+            })
             .collect()
     }
 }

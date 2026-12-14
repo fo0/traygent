@@ -8,16 +8,15 @@
 import type { ChoiceItem } from './ChoiceList.svelte';
 import { sentOptions } from './agents';
 import type { RecentEdit } from './bridgeTypes';
+import { t } from './i18n';
 import {
   DEFAULT_PROFILE,
-  PROFILE_REMOVED,
   profileLabel,
+  profileRemoved,
   recentProfileItems,
   recentProfileRemoved,
 } from './profiles';
 import type { RecentSession, Snapshot } from './types';
-
-const SWITCH_PROFILE = 'Profil wechseln';
 
 /** The row's profile switch; `null` where „Bearbeiten …“ shows no „Profil“. */
 export interface RowProfiles {
@@ -44,9 +43,13 @@ export function rowProfiles(
   if (!items.length) return null;
   const value = profile || DEFAULT_PROFILE;
   const current = recentProfileRemoved(snapshot.settings, recent)
-    ? PROFILE_REMOVED
+    ? profileRemoved()
     : profileLabel(snapshot, agent, value);
-  return { items, value, name: `${SWITCH_PROFILE} · ${current}` };
+  return {
+    items,
+    value,
+    name: `${t().dashboard.row.switchProfile} · ${current}`,
+  };
 }
 
 /**

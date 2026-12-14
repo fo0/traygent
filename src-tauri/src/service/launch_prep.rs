@@ -2,8 +2,13 @@
 //! resolved and the terminal plan built. A repository start reuses the folder it brings (a
 //! recent's restart) while that exists, else derives its folder from the current clone root and
 //! clones first when that folder does not exist (docs/SPEC.md → Repositories).
+use super::texts::{
+    self, CLONE_ROOT_FAILED, FOLDER_MISSING, NO_APP_DIR, NO_CLONE_ROOT, NO_PROFILE_HOME,
+    PROFILE_DIR_FAILED, PROFILE_SIGNED_OUT,
+};
 use super::Service;
 use crate::detect::{host, Detection, Fs, Host};
+use crate::i18n::Text;
 use crate::launch::{self, HiddenLogin, LaunchPlan, Resolved};
 use crate::models::{
     AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, TerminalId, DEFAULT_PROFILE,
@@ -11,15 +16,7 @@ use crate::models::{
 use crate::profiles::Homes;
 use crate::{repo, settings};
 
-pub(super) const FOLDER_MISSING: &str = "Ordner nicht gefunden.";
-const NO_CLONE_ROOT: &str =
-    "Kein Klon-Ordner verfügbar. Bitte in den Einstellungen unter GitHub einen Klon-Ordner wählen.";
-const CLONE_ROOT_FAILED: &str = "Der Klon-Ordner konnte nicht angelegt werden.";
-pub const PROFILE_MISSING: &str = "Profil nicht gefunden.";
-const NO_PROFILE_HOME: &str = "Der Profilordner ist nicht verfügbar: kein Benutzerordner gefunden.";
-pub(super) const PROFILE_DIR_FAILED: &str = "Der Profilordner konnte nicht angelegt werden.";
-const PROFILE_SIGNED_OUT: &str = "Dieses Profil ist noch nicht angemeldet.";
-const NO_APP_DIR: &str = "Das Kontingent wird nicht gelesen: kein App-Datenordner verfügbar.";
+pub const PROFILE_MISSING: Text = Text::new("Profile not found.", "Profil nicht gefunden.");
 
 /// A launch ready to spawn; `fallback` is the console plan when wt.exe fails to start.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,10 +49,7 @@ impl Service {
         // The update replaces the CLI (local or Docker tools volume); a session started now
         // could find it half written.
         if self.agent_updating_in(request.agent, request.env) {
-            return Err(format!(
-                "{} wird gerade aktualisiert.",
-                request.agent.label()
-            ));
+            return Err(texts::updating(request.agent));
         }
         let repo = request.repo.as_ref().map(repo::validate).transpose()?;
         let target = match &repo {
@@ -180,10 +174,7 @@ impl Service {
     /// have been removed.
     pub fn confirm_launch(&self, request: &LaunchRequest) -> Result<(), String> {
         if self.agent_updating_in(request.agent, request.env) {
-            return Err(format!(
-                "{} wird gerade aktualisiert.",
-                request.agent.label()
-            ));
+            return Err(texts::updating(request.agent));
         }
         self.launch_profile(request.agent, request.env, request.profile.as_deref())
             .map(drop)
@@ -259,19 +250,18 @@ impl Service {
         host: &Host,
         fs: &dyn Fs,
     ) -> Result<HiddenLogin, String> {
-        let name = agent.label();
         if !matches!(agent, AgentId::Claude | AgentId::Antigravity) {
-            return Err(format!("{name} liest sein Kontingent nicht über die CLI."));
+            return Err(texts::no_cli_quota(agent));
         }
         if self.agent_updating(agent) {
-            return Err(format!("{name} wird gerade aktualisiert."));
+            return Err(texts::updating(agent));
         }
         let mut resolved = self.resolve(agent, EnvId::Local, false, host, fs, "");
         if resolved.cli.is_none() {
             if agent == AgentId::Antigravity && env == EnvId::Docker {
                 return Err(crate::quota_paths::DOCKER_ANTIGRAVITY.into());
             }
-            return Err(format!("{name} ist nicht installiert."));
+            return Err(texts::not_installed(agent));
         }
         let cwd = self
             .dir
@@ -304,10 +294,7 @@ impl Service {
         let default_dir = profile_dir(agent, Some(DEFAULT_PROFILE), host)?.unwrap_or_default();
         let share = self.state.settings.profile_share.get(agent);
         if fs.refuses_sign_in(agent, dir, &default_dir, share) {
-            return Err(format!(
-                "Der {}.",
-                crate::profiles::sync::foreign_dir(agent)
-            ));
+            return Err(texts::foreign_profile(agent));
         }
         Ok(())
     }
@@ -321,12 +308,11 @@ impl Service {
         host: &Host,
         fs: &dyn Fs,
     ) -> Result<(String, Resolved, String), String> {
-        let name = agent.label();
         if crate::profiles::recipe(agent).is_none() {
-            return Err(format!("{name} unterstützt keine Profile."));
+            return Err(texts::no_profiles(agent));
         }
         if self.agent_updating(agent) {
-            return Err(format!("{name} wird gerade aktualisiert."));
+            return Err(texts::updating(agent));
         }
         let listed = self.state.settings.profiles.get(agent);
         let label = match listed.iter().find(|listed| listed.id == profile) {
@@ -336,7 +322,7 @@ impl Service {
         };
         let mut resolved = self.resolve(agent, EnvId::Local, false, host, fs, "");
         if resolved.cli.is_none() {
-            return Err(format!("{name} ist nicht installiert."));
+            return Err(texts::not_installed(agent));
         }
         let id = (profile != DEFAULT_PROFILE).then_some(profile);
         resolved.profile_dir = profile_dir(agent, id, host)?;

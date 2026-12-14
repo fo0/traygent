@@ -107,9 +107,9 @@ pub async fn sync_profiles(app: AppHandle) -> Result<Snapshot, String> {
 
 /// Signs the agent's profile in; only ever on an explicit click (#41). Hidden (log level
 /// „Info“): resolves when the sign-in ended, with the statuses read anew after exit code 0,
-/// or rejects with the German reason; only it can be cancelled. Visible (log level „Debug“,
-/// #109): no ticket and no cancel; resolves once the terminal opened and leaves a status
-/// watch behind. Start and outcome are logged with agent, profile, mode and duration —
+/// or rejects with the reason in the app language; only it can be cancelled. Visible (log
+/// level „Debug“, #109): no ticket and no cancel; resolves once the terminal opened and
+/// leaves a status watch behind. Start and outcome are logged with agent, profile, mode and duration —
 /// never the CLI's output.
 #[tauri::command]
 pub async fn profile_login(
@@ -133,8 +133,9 @@ pub async fn profile_login(
     let end = match &result {
         Ok((_, true)) => format!("signed in after {took}s"),
         Ok((_, false)) => "visible terminal opened".to_string(),
-        Err(error) if error == login::LOGIN_CANCELLED => format!("cancelled after {took}s"),
-        Err(error) if error == login::LOGIN_TIMEOUT => format!("timed out after {took}s"),
+        // In either language: a save may switch it while the sign-in runs.
+        Err(error) if login::LOGIN_CANCELLED.matches(error) => format!("cancelled after {took}s"),
+        Err(error) if login::LOGIN_TIMEOUT.matches(error) => format!("timed out after {took}s"),
         Err(error) => format!("failed after {took}s reason={error}"),
     };
     app_log::info(&format!("sign-in: {who} {end}"));

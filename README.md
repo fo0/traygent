@@ -20,7 +20,7 @@ Start Claude Code, OpenCode, Codex or Antigravity from your Windows tray — in 
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <img src="docs/images/traygent-dark.png" alt="Traygent panel in the dark theme above its tray icon, with the composer and six recent sessions" /> | <img src="docs/images/traygent-light.png" alt="Traygent panel in the light theme above its tray icon, with the composer and six recent sessions" /> |
 
-<sub>Browser demo with synthetic data on an illustrative taskbar. The UI is in German.</sub>
+<sub>Browser demo with synthetic data on an illustrative taskbar. The UI is in English by default and in German on a German Windows; **Settings → App → Language** switches it.</sub>
 
 ## Why Traygent
 
@@ -86,7 +86,7 @@ Where the GitHub token, profiles and local state live, what reaches the network 
 
 ## Limits
 
-Windows only, German UI, one GitHub.com account, PATH after a fresh install and what is not built yet: [user guide → Limits](docs/USAGE.md#limits).
+Windows only, English or German UI, one GitHub.com account, PATH after a fresh install and what is not built yet: [user guide → Limits](docs/USAGE.md#limits).
 
 ## Development
 

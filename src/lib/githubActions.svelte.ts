@@ -1,5 +1,6 @@
 import type { Bridge } from './bridgeTypes';
 import { errorMessage } from './format';
+import { t } from './i18n';
 import type { Notices } from './notices.svelte';
 import { LISTING_MAX_AGE, listingStale } from './target';
 import type { LocalAccounts, Snapshot } from './types';
@@ -20,7 +21,7 @@ export interface GithubDeps {
  * The account actions of Settings → GitHub and the listing refresh. They
  * apply at once (explicit buttons, UX rule 5) and live in the panel, so a
  * closed dialog never drops their result. Connect, import and disconnect
- * reject with the German message, which the dialog shows inline.
+ * reject with the message in the app language, which the dialog shows inline.
  */
 export class GithubActions {
   /** A refresh request is on its way; the listing itself says `loading`. */
@@ -37,11 +38,9 @@ export class GithubActions {
     this.#deps.accept(snapshot);
     const login = snapshot.github.account?.login;
     if (login)
-      this.#deps.notices.show({
-        key: GITHUB_NOTICE,
-        text: `Konto ${login} verbunden.`,
-        tone: 'subtle',
-      });
+      this.#deps.notices.say(GITHUB_NOTICE, () =>
+        t().appSettings.connect.connected(login),
+      );
   }
 
   async connectToken(token: string) {
@@ -61,7 +60,7 @@ export class GithubActions {
     this.#deps.accept(await this.#deps.bridge.githubDisconnect());
   }
 
-  /** „Aktualisieren“: reads the listing again; rejects with the German message. */
+  /** „Aktualisieren“: reads the listing again; rejects with the app-language message. */
   async refresh() {
     if (this.refreshing) return;
     this.refreshing = true;

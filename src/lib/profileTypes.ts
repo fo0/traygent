@@ -45,7 +45,7 @@ export interface ProfileStatus {
   plan?: string;
   /** RFC 3339 time of the last sync into this profile. */
   syncedAt?: string;
-  /** German reason the last sync into this profile failed. */
+  /** Reason, in the app language, the last sync into this profile failed. */
   syncError?: string;
 }
 

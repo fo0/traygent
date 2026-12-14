@@ -215,3 +215,17 @@ fn logins_follow_github_rules() {
         assert!(!valid_login(bad), "{bad}");
     }
 }
+
+#[test]
+fn refusals_read_in_english_too() {
+    crate::i18n::testing::english(|| {
+        let (cli, _) = FakeGh::default().cli();
+        let api = FakeApi::default().user(6, "someone-else");
+        let vault = MemoryVault::default();
+        assert_eq!(
+            import_local("fixture-alex", &cli, &vault, &api).unwrap_err(),
+            "The gh token does not belong to fixture-alex. Check the local sign-in again."
+        );
+        assert_eq!(TOKEN_EMPTY.to_string(), "Please enter a GitHub token.");
+    });
+}

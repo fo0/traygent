@@ -1,10 +1,18 @@
 //! The agents the composer offers (`settings.shownAgents`, #132). A display preference like
 //! `environments` (ADR-0016): recents of a hidden agent restart unchanged, and detection,
-//! quota commands and CLI updates still cover every agent. German errors reach the panel.
+//! quota commands and CLI updates still cover every agent. Errors reach the panel in the app
+//! language.
+use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings};
 
-const NO_AGENT: &str = "Mindestens ein Agent muss aktiv sein.";
-const DEFAULT_AGENT_OFF: &str = "Der Standard-Agent ist ausgeblendet.";
+const NO_AGENT: Text = Text::new(
+    "At least one agent must be active.",
+    "Mindestens ein Agent muss aktiv sein.",
+);
+const DEFAULT_AGENT_OFF: Text = Text::new(
+    "The default agent is hidden.",
+    "Der Standard-Agent ist ausgeblendet.",
+);
 
 /// Each agent once, in [`AgentId::ALL`] order; an empty list stays for `validate`.
 pub fn normalize(settings: &mut AppSettings) {

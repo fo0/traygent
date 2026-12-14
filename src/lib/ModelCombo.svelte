@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import { pressClosedPopup } from './menu';
   import { matchChoices } from './choices';
+  import { t } from './i18n';
   import type { Choice } from './types';
 
   // The free model field (any model string, catalog models suggested): an
@@ -39,6 +40,7 @@
   } = $props();
 
   const listId = $derived(`${id}-list`);
+  const words = $derived(t().composer);
   const text = $derived(value === 'default' ? '' : value);
   const all = $derived<ChoiceItem[]>(
     models
@@ -122,7 +124,7 @@
       class={variant === 'chip' ? 'chip-input' : 'text-field'}
       type="text"
       role="combobox"
-      aria-label={variant === 'chip' ? 'Modell' : undefined}
+      aria-label={variant === 'chip' ? words.model : undefined}
       aria-autocomplete="list"
       aria-expanded={expanded}
       aria-controls={expanded ? listId : undefined}
@@ -132,7 +134,7 @@
       aria-invalid={invalid ? 'true' : undefined}
       aria-describedby={describedBy}
       {disabled}
-      placeholder={variant === 'chip' ? 'Modell' : 'Standard'}
+      placeholder={variant === 'chip' ? words.model : t().common.standard}
       title={variant === 'field' ? title : undefined}
       spellcheck="false"
       autocomplete="off"
@@ -166,7 +168,7 @@
   {#if expanded}
     <ChoiceList
       id={listId}
-      label="Modelle"
+      label={words.models}
       {items}
       current={value}
       active={current}

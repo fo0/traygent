@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import { dockerLine } from './agents';
   import { clockTime } from './format';
+  import { t } from './i18n';
   import type { EnvStatus } from './types';
 
   let {
@@ -25,8 +26,9 @@
     canRefresh: boolean;
     onRefresh: () => void;
   } = $props();
+  const text = $derived(t().dashboard);
   const stamp = $derived(
-    checkedAt !== undefined ? `Stand ${clockTime(checkedAt)}` : '',
+    checkedAt !== undefined ? text.detection.stamp(clockTime(checkedAt)) : '',
   );
   const dockerState = $derived(docker ? dockerLine(docker) : null);
 </script>
@@ -35,15 +37,13 @@
   <div
     class="connection"
     role="status"
-    aria-label="Status"
-    title={demo
-      ? 'Demo-Modus: Vorschau im Browser. Alle Daten sind simuliert.'
-      : 'Traygent auf diesem Rechner'}
+    aria-label={text.footer.status}
+    title={demo ? text.footer.demoTitle : text.footer.localTitle}
   >
     <span class="connection-dot"></span>
     <span class="connection-copy">
       <span class="demo-tag">
-        {demo ? 'Demo' : 'Lokal'}
+        {demo ? text.footer.demo : text.footer.local}
       </span>{#if dockerState}<span
           class="docker-state"
           data-state={dockerState.state}
@@ -59,18 +59,20 @@
     disabled={!canRefresh}
     aria-disabled={refreshing ? 'true' : undefined}
     title={detecting
-      ? 'Erkennung läuft …'
+      ? text.detection.running
       : demo
-        ? 'Demo neu erkennen'
-        : 'Agenten und Docker neu erkennen'}
-    aria-label={!refreshing && stamp ? `Aktualisieren · ${stamp}` : undefined}
+        ? text.detection.demo
+        : text.detection.agents}
+    aria-label={!refreshing && stamp
+      ? `${text.detection.refresh} · ${stamp}`
+      : undefined}
   >
     {refreshing
-      ? 'Aktualisiert …'
+      ? text.detection.refreshing
       : stamp
         ? stamp
         : canRefresh
-          ? 'Erkennen'
-          : 'Lädt …'}<Icon name="refresh" size={12} />
+          ? text.detection.detect
+          : text.loading}<Icon name="refresh" size={12} />
   </button>
 </footer>

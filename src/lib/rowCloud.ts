@@ -4,7 +4,7 @@
  * environment live in the tooltip only, as text; the row itself stays the
  * folder, the repository mark and the Cloud icon.
  */
-import { ENVIRONMENT_LABEL, cloudEnvLabel } from './cloudStart';
+import { environmentLabel, cloudEnvLabel } from './cloudStart';
 import type { CodexCloudSettings, RecentSession } from './types';
 
 /** How much of the prompt the tooltip shows. */
@@ -32,6 +32,6 @@ export function rowCloudParts(
   return [
     prompt && `Prompt: ${shortPrompt(prompt)}`,
     recent.agent === 'codex' &&
-      `${ENVIRONMENT_LABEL}: ${cloudEnvLabel(codexCloud, recent.cloud?.environment)}`,
+      `${environmentLabel()}: ${cloudEnvLabel(codexCloud, recent.cloud?.environment)}`,
   ].filter((part): part is string => !!part);
 }

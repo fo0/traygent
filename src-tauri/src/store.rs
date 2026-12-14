@@ -5,6 +5,7 @@
 //! overwritten; a corrupt file is renamed to `state.json.corrupt-<timestamp>` and replaced
 //! by defaults. Unknown fields are ignored; missing, unreadable or invalid ones take their
 //! default ([`settings::sanitize`]).
+use crate::i18n::Text;
 use crate::models::{
     AgentId, AgentProfile, AppSettings, GithubAccount, LaunchOptions, RecentSession,
     DEFAULT_PROFILE,
@@ -16,12 +17,24 @@ use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "state.json";
 pub const VERSION: u64 = 1;
-// The read-only notices double as the error of every refused save.
-pub const NEWER_VERSION: &str = "Einstellungen und Sessions werden nicht gespeichert: state.json stammt aus einer neueren Traygent-Version. Bitte Traygent aktualisieren.";
-pub const UNREADABLE: &str = "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht gelesen werden und bleibt unverändert.";
-pub const NO_APP_DATA: &str =
-    "Einstellungen und Sessions werden nicht gespeichert: kein App-Datenordner verfügbar.";
-const SAVE_FAILED: &str = "Einstellungen konnten nicht gespeichert werden.";
+// The read-only notices double as the error of every refused save. Kept as `Text`, so a
+// notice follows the language it is shown in (ADR-0019).
+pub const NEWER_VERSION: Text = Text::new(
+    "Settings and sessions are not saved: state.json comes from a newer Traygent version. Update Traygent.",
+    "Einstellungen und Sessions werden nicht gespeichert: state.json stammt aus einer neueren Traygent-Version. Bitte Traygent aktualisieren.",
+);
+pub const UNREADABLE: Text = Text::new(
+    "Settings and sessions are not saved: state.json could not be read and stays unchanged.",
+    "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht gelesen werden und bleibt unverändert.",
+);
+pub const NO_APP_DATA: Text = Text::new(
+    "Settings and sessions are not saved: no app data folder available.",
+    "Einstellungen und Sessions werden nicht gespeichert: kein App-Datenordner verfügbar.",
+);
+const SAVE_FAILED: Text = Text::new(
+    "Settings could not be saved.",
+    "Einstellungen konnten nicht gespeichert werden.",
+);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Persisted {
@@ -34,8 +47,8 @@ pub struct Persisted {
 #[derive(Debug, Default)]
 pub struct Loaded {
     pub state: Persisted,
-    /// German notice when the file must not be written (newer version, unreadable).
-    pub read_only: Option<String>,
+    /// The notice when the file must not be written (newer version, unreadable).
+    pub read_only: Option<Text>,
     /// Where a corrupt file was moved.
     pub backup: Option<PathBuf>,
 }
@@ -64,7 +77,7 @@ pub fn load(dir: &Path) -> Loaded {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Loaded::default(),
         Err(_) => {
             return Loaded {
-                read_only: Some(UNREADABLE.into()),
+                read_only: Some(UNREADABLE),
                 ..Loaded::default()
             }
         }
@@ -75,7 +88,7 @@ pub fn load(dir: &Path) -> Loaded {
     match (object, version) {
         (Some(object), Some(version)) if version >= 1 => Loaded {
             state: parse(object),
-            read_only: (version > VERSION).then(|| NEWER_VERSION.into()),
+            read_only: (version > VERSION).then_some(NEWER_VERSION),
             backup: None,
         },
         _ => back_up(&file),
@@ -97,7 +110,7 @@ fn back_up(file: &Path) -> Loaded {
             ..Loaded::default()
         },
         Err(_) => Loaded {
-            read_only: Some(UNREADABLE.into()),
+            read_only: Some(UNREADABLE),
             ..Loaded::default()
         },
     }
@@ -165,6 +178,8 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
             defaults.quota_refresh_minutes,
         ),
         log_level: log_level(object),
+        // Absent (a file from before the setting) or a newer build's language: `system`.
+        language: field(object, "language", defaults.language),
         ..defaults.clone()
     };
     for agent in AgentId::ALL {

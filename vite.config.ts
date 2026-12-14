@@ -14,5 +14,10 @@ export default defineConfig({
   },
   // The panel only ships inside WebView2, an evergreen Chromium on Windows.
   build: { target: 'chrome120' },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  test: {
+    include: ['src/**/*.test.ts'],
+    environment: 'node',
+    // Unit tests run German on a German host (ADR-0019).
+    setupFiles: ['src/lib/i18n/testSetup.ts'],
+  },
 });

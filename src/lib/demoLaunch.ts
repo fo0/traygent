@@ -1,6 +1,6 @@
 /*
  * The browser preview's start and „Bearbeiten …“ as the native side decides
- * them: the checks in the native order, every refusal a German message, and
+ * them: the checks in the native order, every refusal in the app language, and
  * the entry the list then holds. Nothing starts; every demo folder exists.
  */
 import {
@@ -13,18 +13,19 @@ import {
 import type { RecentEdit } from './bridgeTypes';
 import { launchUpdateProblem } from './demoAgentUpdates';
 import {
-  FROM_CLOUD,
-  TO_CLOUD,
   demoCloudEditProblem,
   demoCloudReadProblem,
   demoCloudRequest,
   demoCloudStartProblem,
+  fromCloud,
+  toCloud,
 } from './demoCloud';
+import { t } from './i18n';
 import { normalizePorts } from './ports';
 import {
-  PROFILE_MISSING,
   editedProfile,
   launchProfileProblem,
+  profileMissing,
 } from './profiles';
 import { editRecent, recordStart } from './recents';
 import { cloneFolder, repoProblem } from './target';
@@ -41,13 +42,14 @@ export function demoLaunch(
   request: LaunchRequest,
 ): RecentSession {
   const label = agentLabel(data, request.agent);
+  const text = t().demo.launch;
   const cloud = request.env === 'cloud';
   // Cloud has no probe of its own: its readiness is the local CLI's.
   if (
     request.env === 'wsl' ||
     (!cloud && envStatus(data, request.env)?.state !== 'ready')
   )
-    throw new Error('Diese Umgebung ist nicht bereit.');
+    throw new Error(text.notReady);
   const { repo } = request;
   const given = request.folder.trim();
   const folder =
@@ -65,14 +67,12 @@ export function demoLaunch(
   const updating = launchUpdateProblem(data, request);
   if (updating) throw new Error(updating);
   if (cloud && !supported)
-    throw new Error(
-      folder || `${label} kann in dieser Umgebung nicht starten.`,
-    );
+    throw new Error(folder || text.wrongEnvironment(label));
   if (
     (request.env === 'local' || cloud) &&
     agentStatus(data, request.agent, 'local')?.state !== 'ready'
   )
-    throw new Error(`${label} ist lokal nicht installiert.`);
+    throw new Error(text.notInstalled(label));
   const problem =
     folder ||
     (cloud
@@ -85,9 +85,7 @@ export function demoLaunch(
     data.settings.docker.ghToken &&
     !data.github.account
   )
-    throw new Error(
-      'Für die Token-Weitergabe bitte unter GitHub ein Konto verbinden oder „GitHub-Token weitergeben“ ausschalten.',
-    );
+    throw new Error(text.noGithubAccount);
   // A repository start reuses the folder it brings (a recent's restart),
   // else starts in its clone folder, as natively; nothing clones.
   const root =
@@ -126,14 +124,13 @@ export function demoEdit(
   ]: RecentEdit
 ): RecentSession[] {
   const recent = data.recents.find((item) => item.id === id);
-  if (!recent)
-    throw new Error('Dieser Workspace steht nicht mehr in „Workspaces“.');
-  if (env === 'wsl') throw new Error('WSL ist noch nicht verfügbar.');
+  if (!recent) throw new Error(t().demo.launch.recentGone);
+  if (env === 'wsl') throw new Error(t().composer.envs.wslSoon);
   const entry = data.catalog.find((item) => item.id === agent);
   if (entry && !entry.environments.includes(env))
-    throw new Error(`${entry.label} kann in dieser Umgebung nicht starten.`);
+    throw new Error(t().demo.launch.wrongEnvironment(entry.label));
   if ((recent.env === 'cloud') !== (env === 'cloud'))
-    throw new Error(env === 'cloud' ? TO_CLOUD : FROM_CLOUD);
+    throw new Error(env === 'cloud' ? toCloud() : fromCloud());
   const problem =
     env === 'cloud'
       ? demoCloudEditProblem(data, agent, options, cloud ?? recent.cloud)
@@ -142,7 +139,7 @@ export function demoEdit(
         launchPortsProblem({ env, ports });
   if (problem) throw new Error(problem);
   const stored = editedProfile(data.settings, agent, env, profile);
-  if (stored === null) throw new Error(PROFILE_MISSING);
+  if (stored === null) throw new Error(profileMissing());
   return (
     editRecent(
       data.recents,

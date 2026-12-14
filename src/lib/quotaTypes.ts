@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { AgentId, AppSettings } from './types';
 
 export const DEFAULT_QUOTA_REFRESH_MINUTES = 15;
@@ -15,19 +16,48 @@ export function quotaRefreshMinutes(
     : DEFAULT_QUOTA_REFRESH_MINUTES;
 }
 
-export const QUOTA_LABELS = {
-  week: 'Woche',
-  session: 'Session',
-  fable: 'Fable',
-  sonnet: 'Sonnet',
-  spark: 'Spark',
-  sparkWeek: 'Spark-Woche',
-  month: 'Monat',
-  partner: 'Partner',
-  partnerWeek: 'Partner-Woche',
-};
+/** Every quota window a provider reports, by its key. */
+export type QuotaMetric =
+  | 'week'
+  | 'session'
+  | 'fable'
+  | 'sonnet'
+  | 'spark'
+  | 'sparkWeek'
+  | 'month'
+  | 'partner'
+  | 'partnerWeek';
 
-export type QuotaMetric = keyof typeof QUOTA_LABELS;
+/** Each metric's word, in the shown language. */
+export const quotaLabels: Record<QuotaMetric, string> = {
+  get week() {
+    return t().dashboard.quota.labels.week;
+  },
+  get session() {
+    return t().dashboard.quota.labels.session;
+  },
+  get fable() {
+    return t().dashboard.quota.labels.fable;
+  },
+  get sonnet() {
+    return t().dashboard.quota.labels.sonnet;
+  },
+  get spark() {
+    return t().dashboard.quota.labels.spark;
+  },
+  get sparkWeek() {
+    return t().dashboard.quota.labels.sparkWeek;
+  },
+  get month() {
+    return t().dashboard.quota.labels.month;
+  },
+  get partner() {
+    return t().dashboard.quota.labels.partner;
+  },
+  get partnerWeek() {
+    return t().dashboard.quota.labels.partnerWeek;
+  },
+};
 
 export interface QuotaWindow {
   /** Percentage of the subscription limit already used. */
@@ -124,18 +154,19 @@ export function shownQuotaProfiles(
 }
 
 /** The tile's description while the agent's read is off. */
-export const QUOTA_OFF_HINT = 'Kontingentabfrage ausgeschaltet';
+export const quotaOffHint = () => t().dashboard.quota.off;
 
 /** Where the read's sign-in comes from, for the switch's tooltip (ADR-0014, ADR-0015). */
 export function quotaReadTip(agent: AgentId): string {
+  const text = t().dashboard.quota;
   switch (agent) {
     case 'opencode':
-      return 'Nutzt den eigenen OpenCode-Go-Schlüssel aus der OpenCode-Anmeldung';
+      return text.tipOpencode;
     case 'claude':
-      return 'Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses Profils';
+      return text.tipClaude;
     case 'antigravity':
-      return 'Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung';
+      return text.tipAntigravity;
     default:
-      return 'Nutzt die CLI-Anmeldung gegen eine nicht offiziell dokumentierte Schnittstelle des Anbieters';
+      return text.tipCodex;
   }
 }

@@ -5,6 +5,7 @@
  * settings read from a snapshot.
  */
 import { cloudControls } from './cloudStart';
+import { t } from './i18n';
 import { iconProblem, profileMarkText } from './profileMarks';
 import type {
   AgentId,
@@ -18,15 +19,18 @@ import type {
 
 /** The agent's own config folder; never an extra profile's id. */
 export const DEFAULT_PROFILE = 'default';
-/** The label of `default`, reserved for it. */
-export const STANDARD_LABEL = 'Standard';
+/** Reserved in every language: the German default label (Rust's `RESERVED_PROFILE_LABEL`). */
+const RESERVED_LABEL = 'Standard';
 export const MAX_PROFILES = 8;
+const words = () => t().agentSettings.profiles;
+/** The label of `default` in the app language (Rust's `DEFAULT_PROFILE_LABEL`). */
+export const standardLabel = () => t().common.standard;
 /** A start or an edit names a profile the agent does not list, as natively. */
-export const PROFILE_MISSING = 'Profil nicht gefunden.';
+export const profileMissing = () => words().missing;
 /** How a recent names a stored profile the agent no longer lists (#61). */
-export const PROFILE_REMOVED = 'Profil entfernt';
+export const profileRemoved = () => words().removed;
 /** Why its start is blocked: it never falls back to another profile. */
-export const PROFILE_REMOVED_REASON = `${PROFILE_REMOVED} · in „Bearbeiten …“ ein anderes wählen`;
+export const profileRemovedReason = () => words().removedReason;
 const MAX_LABEL_CHARS = 24;
 const ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
 /** Unicode control characters (Rust `char::is_control`: C0, DEL and C1). */
@@ -62,11 +66,12 @@ export function profileFolder(agent: AgentId, id: string) {
 
 /** The rules every label follows; `''` when `label` (trimmed) passes. */
 function labelProblem(label: string) {
-  if (!label) return 'Name fehlt.';
-  if ([...label].length > MAX_LABEL_CHARS) return 'Höchstens 24 Zeichen.';
-  if (CONTROL.test(label)) return 'Keine Steuerzeichen.';
-  if (label.toLowerCase() === STANDARD_LABEL.toLowerCase())
-    return `„${label}“ ist reserviert.`;
+  const text = words();
+  if (!label) return text.nameMissing;
+  if ([...label].length > MAX_LABEL_CHARS) return text.tooLong(MAX_LABEL_CHARS);
+  if (CONTROL.test(label)) return text.noControl;
+  if (label.toLowerCase() === RESERVED_LABEL.toLowerCase())
+    return text.reserved(label);
   return '';
 }
 
@@ -77,14 +82,15 @@ const taken = (list: readonly AgentProfile[], id: string, label: string) =>
 
 /** Why `name` cannot become one more of `list`; `''` when it can. */
 export function newProfileProblem(name: string, list: readonly AgentProfile[]) {
+  const text = words();
   const label = name.trim();
   const problem = labelProblem(label);
   if (problem) return problem;
   const id = profileId(label);
-  if (!id) return 'Mindestens ein Buchstabe oder eine Ziffer.';
-  if (id === DEFAULT_PROFILE) return `„${label}“ ist reserviert.`;
-  if (taken(list, id, label)) return 'Profil gibt es schon.';
-  if (list.length >= MAX_PROFILES) return `Höchstens ${MAX_PROFILES} Profile.`;
+  if (!id) return text.needsLetter;
+  if (id === DEFAULT_PROFILE) return text.reserved(label);
+  if (taken(list, id, label)) return text.exists;
+  if (list.length >= MAX_PROFILES) return text.tooMany(MAX_PROFILES);
   return '';
 }
 
@@ -97,11 +103,12 @@ function savedProblem(
   others: readonly AgentProfile[],
   withIcon = true,
 ) {
+  const text = words();
   return (
-    (label !== label.trim() && 'Ungültiger Name.') ||
+    (label !== label.trim() && text.invalidName) ||
     labelProblem(label) ||
-    ((!ID.test(id) || id === DEFAULT_PROFILE) && 'Ungültige Kennung.') ||
-    (taken(others, id, label) && 'Profil gibt es schon.') ||
+    ((!ID.test(id) || id === DEFAULT_PROFILE) && text.invalidId) ||
+    (taken(others, id, label) && text.exists) ||
     (withIcon && icon !== undefined && iconProblem(icon)) ||
     ''
   );
@@ -129,13 +136,14 @@ export function renameProblem(
 
 /** Why a saved list and its default are refused, as natively; `''` when valid. */
 export function profilesProblem(list: readonly AgentProfile[], chosen: string) {
-  if (list.length > MAX_PROFILES) return `Höchstens ${MAX_PROFILES} Profile.`;
+  const text = words();
+  if (list.length > MAX_PROFILES) return text.tooMany(MAX_PROFILES);
   for (const [index, item] of list.entries()) {
     const problem = savedProblem(item, list.slice(0, index));
     if (problem) return `${item.label}: ${problem}`;
   }
   if (chosen !== DEFAULT_PROFILE && !list.some((p) => p.id === chosen))
-    return 'Standard-Profil gibt es nicht.';
+    return text.defaultMissing;
   return '';
 }
 
@@ -194,7 +202,7 @@ export function agentProfiles(
   if (found.length) return found;
   const base = { agent, dir: '', signedIn: false };
   return [
-    { ...base, id: DEFAULT_PROFILE, label: STANDARD_LABEL },
+    { ...base, id: DEFAULT_PROFILE, label: standardLabel() },
     ...(snapshot.settings.profiles?.[agent] ?? []).map((p) => ({
       ...base,
       ...p,
@@ -208,7 +216,7 @@ export function profileLabel(
   agent: AgentId,
   id: string | undefined,
 ) {
-  if (!id || id === DEFAULT_PROFILE) return STANDARD_LABEL;
+  if (!id || id === DEFAULT_PROFILE) return standardLabel();
   return agentProfiles(snapshot, agent).find((p) => p.id === id)?.label ?? id;
 }
 
@@ -226,10 +234,7 @@ export function recentProfileRemoved(
   );
 }
 
-/**
- * The mark of a profile id (#119): its chosen letters or initial; the id's
- * initial for one no longer listed.
- */
+/** A profile id's mark (#119): its letters or initial; the id's for one gone. */
 export function profileMark(
   snapshot: Pick<Snapshot, 'profiles' | 'settings'>,
   agent: AgentId,
@@ -249,7 +254,7 @@ export function launchProfileProblem(
 ) {
   const { agent, env, profile } = request;
   return editedProfile(snapshot.settings, agent, env, profile) === null
-    ? PROFILE_MISSING
+    ? profileMissing()
     : '';
 }
 

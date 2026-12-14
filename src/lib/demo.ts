@@ -5,13 +5,13 @@ import {
   scheduleSteps,
 } from './demoAgentUpdates';
 import {
-  CLOUD_NOT_ENABLED,
   DemoCloudGate,
+  cloudNotEnabled,
   demoCloudEnvironments,
 } from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
-import { DEMO_PICKED_FOLDER, demoSnapshot } from './demoData';
+import { demoLanguage, demoRelabel, demoSnapshot } from './demoData';
 import {
   DEMO_ACCOUNT,
   DEMO_LOGIN,
@@ -20,7 +20,9 @@ import {
 } from './demoGithub';
 import { demoEdit, demoLaunch } from './demoLaunch';
 import { demoProfiles, demoSignIns, syncedProfiles } from './demoProfiles';
+import { demoPickedFolder } from './demoRecents';
 import { restoreRecent, upsertRecent, withoutRecent } from './recents';
+import { t } from './i18n';
 import type { GithubAccount, GithubSource, Snapshot } from './types';
 import { settingsProblems } from './validation';
 import { normalizeCodexCloud } from './codexCloud';
@@ -45,7 +47,9 @@ const DEMO_TOKEN = /^(?:gh[pousr]_|github_pat_)\w{4,}$/;
  * pushed like the native `traygent:snapshot` event; an agent update run
  * pushes each of its steps, one every `detection / 2` ms. Every change
  * increases `revision`, as natively. No terminal, dialog
- * or Explorer window ever opens; every error is German, as natively.
+ * or Explorer window ever opens; every error is in the app language, as
+ * natively, and a save that changes the language re-renders the snapshot's
+ * catalog, probe notes and profile labels.
  */
 export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
   let data = demoSnapshot();
@@ -79,7 +83,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     change({
       github: {
         account,
-        repos: demoRepos(),
+        repos: demoRepos(Date.now(), data.language),
         loading: false,
         listedAt: new Date().toISOString(),
         defaultCloneRoot: data.github.defaultCloneRoot,
@@ -121,14 +125,28 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       // Natively the clone root's message names its field.
       const problem = Object.values(problems)[0];
       if (problem)
-        throw new Error(problem === root ? `Klon-Ordner: ${root}` : problem);
+        throw new Error(
+          problem === root ? t().demo.bridge.cloneRoot(root) : problem,
+        );
       const saved = structuredClone(settings);
       saved.docker.ports = normalizePorts(saved.docker.ports);
       saved.environments = normalizeEnvs(saved.environments);
       saved.codexCloud = normalizeCodexCloud(saved.codexCloud);
       saved.shownAgents = normalizeAgents(saved.shownAgents);
-      const profiles = demoProfiles(saved, data.catalog, data.profiles);
-      change({ settings: saved, profiles });
+      const language = demoLanguage(saved);
+      const profiles = demoProfiles(
+        saved,
+        data.catalog,
+        data.profiles,
+        language,
+      );
+      const next = { ...data, settings: saved, profiles };
+      change({
+        settings: saved,
+        profiles,
+        language,
+        ...(language !== data.language && demoRelabel(next, language)),
+      });
       return copy();
     },
     async launchSession(request) {
@@ -145,8 +163,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async restoreRecent(recent) {
       await delay();
       const restored = restoreRecent(data.recents, structuredClone(recent));
-      if (!restored)
-        throw new Error('Eintrag kann nicht wiederhergestellt werden.');
+      if (!restored) throw new Error(t().demo.bridge.notRestorable);
       change({ recents: restored });
       return copy();
     },
@@ -158,7 +175,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     /** Gated as natively: Cloud saved, then single flight and spacing. */
     async codexCloudEnvironments() {
       if (!data.settings.environments.includes('cloud'))
-        throw new Error(CLOUD_NOT_ENABLED);
+        throw new Error(cloudNotEnabled());
       const done = cloudGate.enter(Date.now());
       try {
         await delay();
@@ -169,7 +186,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     },
     async pickFolder() {
       await delay();
-      return DEMO_PICKED_FOLDER;
+      return demoPickedFolder(data.language);
     },
     async installAgent() {
       await delay();
@@ -180,9 +197,9 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async githubConnectToken(token) {
       await delay();
       const value = token.trim();
-      if (!value) throw new Error('Token fehlt.');
+      if (!value) throw new Error(t().demo.bridge.tokenMissing);
       if (!DEMO_TOKEN.test(value))
-        throw new Error('GitHub hat das Token abgelehnt.');
+        throw new Error(t().demo.bridge.tokenRejected);
       return connect('token');
     },
     async githubLocalAccounts() {
@@ -192,7 +209,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async githubImportLocal(login) {
       await delay();
       if (login !== DEMO_LOGIN)
-        throw new Error(`Die Anmeldung ${login} lässt sich nicht übernehmen.`);
+        throw new Error(t().demo.bridge.notImportable(login));
       return connect('gh');
     },
     async githubDisconnect() {
@@ -204,7 +221,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     },
     async githubRefreshRepos() {
       await delay();
-      if (!data.github.account) throw new Error('Kein GitHub-Konto verbunden.');
+      if (!data.github.account) throw new Error(t().demo.bridge.noAccount);
       change({ github: { ...data.github, loading: true } });
       clearTimeout(listingTimer);
       listingTimer = setTimeout(() => {

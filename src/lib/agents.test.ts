@@ -15,10 +15,12 @@ import {
   shortVersion,
   startState,
 } from './agents';
-import { DEMO_CATALOG, demoSnapshot } from './demoData';
+import { demoCatalog, demoSnapshot } from './demoData';
+import { envsProblem } from './environments';
+import { setLang } from './i18n';
 import type { EnvStatus, LaunchOptions, ProbeState, Snapshot } from './types';
 
-const permissions = DEMO_CATALOG[0]!.permissions;
+const permissions = demoCatalog('de')[0]!.permissions;
 
 describe('permission cycle', () => {
   it('cycles ask → auto → bypass → ask in catalog order', () => {
@@ -233,7 +235,8 @@ describe('startState', () => {
 });
 
 describe('effort and hints from the catalog', () => {
-  const snapshot = demoSnapshot();
+  // Built while the tests are collected, before the German setup runs.
+  const snapshot = demoSnapshot(Date.now(), 'de');
   const claude = catalogEntry(snapshot, 'claude');
   const opencode = catalogEntry(snapshot, 'opencode');
   const options = (model: string, effort: string): LaunchOptions => ({
@@ -289,5 +292,19 @@ describe('effort and hints from the catalog', () => {
     expect(shimStart(shim, 'codex', 'local')).toBe(true);
     expect(shimStart(shim, 'codex', 'docker')).toBe(false);
     expect(shimStart(snapshot, 'claude', 'local')).toBe(false);
+  });
+  it('speaks English', () => {
+    setLang('en');
+    const folder = 'C:\\x';
+    expect(envInfo('local').label).toBe('Local');
+    expect(dockerLine({ env: 'docker', state: 'stopped' }).text).toBe(
+      'Docker not reachable',
+    );
+    expect(
+      startState(snapshot, { agent: 'claude', env: 'wsl', folder }),
+    ).toEqual({ kind: 'blocked', reason: 'Coming soon' });
+    expect(envsProblem({ environments: [], defaultEnv: 'local' })).toBe(
+      'At least one environment must be active.',
+    );
   });
 });

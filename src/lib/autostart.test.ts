@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLang } from './i18n';
 import type { StartupStatus } from './types';
 
 const call = vi.fn();
@@ -104,5 +105,16 @@ describe('Autostart', () => {
     autostart.stage(true);
     await autostart.apply();
     expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('startupNote in English', () => {
+  it('explains a status the switch cannot show', () => {
+    setLang('en');
+    expect(startupNote(null, true)).toBe('Reading status…');
+    expect(startupNote(status('conflict'), false)).toBe(
+      'Another entry uses this autostart. Nothing is overwritten.',
+    );
+    expect(startupNote(status('enabled'), false)).toBe('');
   });
 });

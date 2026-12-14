@@ -1,11 +1,16 @@
 #!/bin/bash
 # Claude executes this as an argv hook. Keep every subsequent argument literal.
+# Its line follows the app language the init exports as TRAYGENT_LANG (en, de).
 set -eu
 pin=$1
 shift
 [[ $pin =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 node=$(readlink -- "/tmp/traygent-hook-node/$pin") || {
-    echo "[traygent] Linux-Node $pin für diesen Hook fehlt. Netzwerk prüfen oder „Node-Version mit mise“ ausschalten." >&2
+    if [[ ${TRAYGENT_LANG:-en} == de ]]; then
+        echo "[traygent] Linux-Node $pin für diesen Hook fehlt. Netzwerk prüfen oder „Node-Version mit mise“ ausschalten." >&2
+    else
+        echo "[traygent] Linux Node $pin for this hook is missing. Check the network or turn off “Node version with mise”." >&2
+    fi
     exit 1
 }
 export PATH="${node%/*}:$PATH"
