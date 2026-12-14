@@ -1,8 +1,9 @@
 /*
  * The browser preview's agent catalog, in the snapshot's language. Values
- * follow docs/AGENT_RECIPES.md §5; Codex's models and the Antigravity entry
- * match src-tauri/src/catalog.rs in both languages (fixture.test.ts compares
- * them). Built anew for every language, as natively for every snapshot.
+ * follow docs/AGENT_RECIPES.md §5; the hints and prerequisites, Codex's
+ * models and the Antigravity entry match src-tauri/src/catalog.rs in both
+ * languages (fixture.test.ts compares Codex's models and Antigravity). Built
+ * anew for every language, as natively for every snapshot.
  */
 import { textsIn } from './demoText';
 import type {
@@ -28,17 +29,10 @@ export function demoCatalog(lang: Lang): AgentCatalogEntry[] {
     { id: 'max', label: level.max },
   ];
 
-  /** The generic hints; an entry that mirrors Rust passes its own. */
-  const hints: [ask: string, auto: string, bypass: string] = [
-    text.hints.ask,
-    text.hints.auto,
-    text.hints.bypass,
-  ];
-
   /** The bypass label follows each CLI: „Bypass“ (Claude Code) or „YOLO“. */
   const permissions = (
     bypass: string,
-    [ask, auto, skip] = hints,
+    { ask, auto, bypass: skip }: { ask: string; auto: string; bypass: string },
   ): PermissionChoice[] => [
     { id: 'ask', label: text.ask, hint: ask, danger: false },
     { id: 'auto', label: 'Auto', hint: auto, danger: false },
@@ -69,7 +63,7 @@ export function demoCatalog(lang: Lang): AgentCatalogEntry[] {
       ),
       freeModel: true,
       efforts: efforts(text.modelDefaultEffort),
-      permissions: permissions('Bypass'),
+      permissions: permissions('Bypass', text.claude),
       sessions: ['new', 'continue', 'resume'],
       environments: ['local', 'docker', 'cloud'],
       install: {
@@ -86,7 +80,7 @@ export function demoCatalog(lang: Lang): AgentCatalogEntry[] {
       models: models(text.opencode.model),
       freeModel: true,
       efforts: efforts(text.opencode.effort),
-      permissions: permissions('YOLO'),
+      permissions: permissions('YOLO', text.opencode),
       sessions: ['new', 'continue'],
       environments: ['local', 'docker'],
       install: {
@@ -116,7 +110,7 @@ export function demoCatalog(lang: Lang): AgentCatalogEntry[] {
       ),
       freeModel: true,
       efforts: efforts(text.codex.effort),
-      permissions: permissions('YOLO'),
+      permissions: permissions('YOLO', text.codex),
       sessions: ['new', 'continue', 'resume'],
       environments: ['local', 'docker', 'cloud'],
       install: {
@@ -179,11 +173,7 @@ export function demoCatalog(lang: Lang): AgentCatalogEntry[] {
       ],
       freeModel: true,
       efforts: efforts(text.modelDefaultEffort),
-      permissions: permissions('Bypass', [
-        text.antigravity.ask,
-        text.antigravity.auto,
-        text.antigravity.bypass,
-      ]),
+      permissions: permissions('Bypass', text.antigravity),
       sessions: ['new', 'continue'],
       environments: ['local', 'docker', 'cloud'],
       install: {
