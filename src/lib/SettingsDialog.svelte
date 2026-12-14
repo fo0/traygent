@@ -278,6 +278,7 @@
         checkedAt={updater.checkedAt}
         onCheck={() => updater.check()}
         onInstall={updater.install}
+        bind:auto={draft.value.autoInstallUpdates}
       />
       <AgentUpdates {snapshot} {draft} onUpdate={onUpdateAgents} />
     {/if}

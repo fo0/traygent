@@ -15,6 +15,7 @@
     checkedAt,
     onCheck,
     onInstall,
+    auto = $bindable(),
   }: {
     currentVersion: string;
     native: boolean;
@@ -26,6 +27,8 @@
     onCheck: () => void;
     /** Downloads, verifies and installs in one go; the app then restarts. */
     onInstall: () => void;
+    /** „Updates automatisch installieren“, staged until „Speichern“ (ADR-0020). */
+    auto: boolean;
   } = $props();
   const busy = $derived(
     ['checking', 'downloading', 'verifying', 'installing'].includes(phase),
@@ -89,6 +92,10 @@
         <Icon name="refresh" size={14} />{text.check}
       </button>{/if}
   </div>
+  <label class="update-auto" title={text.autoHint}>
+    <input type="checkbox" bind:checked={auto} />
+    <span>{text.auto}</span>
+  </label>
   {#if !native}
     <p class="update-line">{text.demo}</p>
   {:else if phase === 'current'}

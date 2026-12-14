@@ -4,6 +4,7 @@ import type {
   AgentId,
   EnvId,
   AppSettings,
+  AutoInstall,
   CloudStart,
   CodexCloudEnvironment,
   DownloadProgress,
@@ -142,6 +143,16 @@ export interface Commands {
     result: void;
   };
   /**
+   * The automatic install of a checked update (ADR-0020): only with the
+   * setting on, a never attempted version and an idle app — `dialogOpen` is
+   * the panel's part of that; then the same download and check as
+   * `install_update`, a silent installer and a restart into the tray.
+   */
+  auto_install_update: {
+    args: { dialogOpen: boolean; onProgress: Channel<DownloadProgress> };
+    result: AutoInstall;
+  };
+  /**
    * Creates the local log's folder if missing and shows it in Explorer
    * (#109); rejects with „Log-Ordner konnte nicht geöffnet werden.“
    */
@@ -181,6 +192,7 @@ const REGISTERED: Record<Command, true> = {
   open_startup_settings: true,
   check_update: true,
   install_update: true,
+  auto_install_update: true,
   open_log_folder: true,
   hide_panel: true,
 };

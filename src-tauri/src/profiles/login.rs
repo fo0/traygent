@@ -201,6 +201,11 @@ pub fn running(key: &Key) -> bool {
     lock(&RUNNING).iter().any(|(listed, _)| listed == key)
 }
 
+/// Whether any sign-in is registered; an automatic app update waits for it (ADR-0020).
+pub fn any_running() -> bool {
+    !lock(&RUNNING).is_empty()
+}
+
 /// The app exits: asks every running sign-in to end and waits at most `wait` for their
 /// process trees (best effort). True when none is left.
 pub fn end_all(wait: Duration) -> bool {

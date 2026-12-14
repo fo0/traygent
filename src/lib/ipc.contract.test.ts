@@ -74,6 +74,10 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
   install_update: {
     onProgress: {} as Commands['install_update']['args']['onProgress'],
   },
+  auto_install_update: {
+    dialogOpen: false,
+    onProgress: {} as Commands['auto_install_update']['args']['onProgress'],
+  },
   save_settings: { settings: {} as AppSettings },
   launch_session: { request: {} as LaunchRequest },
   remove_recent: { id: 'local:claude:c:\\x' },

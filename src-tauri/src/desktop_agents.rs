@@ -140,7 +140,10 @@ pub async fn launch_session(
 ) -> Result<LaunchOutcome, String> {
     let mut shape = request.clone();
     let mut plan = None;
-    let outcome = logged_own("launch_session", launch(app, request, &mut plan)).await;
+    // An automatic app update waits for the start and its start script (ADR-0020).
+    let activity = app.state::<crate::desktop_auto_update::ActivityState>();
+    let _launching = activity.launch();
+    let outcome = logged_own("launch_session", launch(app.clone(), request, &mut plan)).await;
     let result = outcome.as_ref().map(drop).map_err(String::as_str);
     // Once built, the line describes the request that was launched (its `repo` filled from
     // the folder's origin) and the terminal that ran (the console after a wt.exe fallback).
@@ -299,7 +302,11 @@ pub async fn pick_folder(
     initial: Option<String>,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
+    let activity = app.state::<crate::desktop_auto_update::ActivityState>();
+    let _dialog = activity.dialog();
+    let handle = app.clone();
     let picked = tauri::async_runtime::spawn_blocking(move || {
+        let app = handle;
         let mut dialog = app.dialog().file().set_title(PICK_TITLE.get());
         // Only a folder `normalize_folder` accepts (no device, stream or reserved names).
         let initial = initial.and_then(|dir| launch::normalize_folder(&dir).ok());

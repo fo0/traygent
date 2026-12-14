@@ -16,6 +16,19 @@ pub const MAX_INSTALLER_BYTES: u64 = 200 * 1024 * 1024;
 /// The Tauri updater's NSIS arguments for `installMode: passive`: a passive progress
 /// window, `/R` relaunches the app afterwards, `/UPDATE` runs the installer's update path.
 pub const NSIS_UPDATE_ARGS: [&str; 3] = ["/P", "/R", "/UPDATE"];
+/// The automatic update's NSIS arguments (ADR-0020), in the order the Tauri updater's
+/// `installMode: quiet` passes them: `/S` runs NSIS without any window, `/UPDATE` its update
+/// path, `/R` relaunches the app — the template honours it only in silent or passive mode —
+/// and `/ARGS` hands the rest of the line to that relaunch: `--autostart`, so Traygent comes
+/// back in the tray without showing the panel (`startup::show_on_launch`). `/ARGS` stays
+/// last: NSIS `GetOptions` reads its value up to the next `/`.
+pub const NSIS_SILENT_UPDATE_ARGS: [&str; 5] = [
+    "/S",
+    "/UPDATE",
+    "/R",
+    "/ARGS",
+    crate::startup::AUTOSTART_ARG,
+];
 /// Hosts GitHub sends a release download through; anything else stops the download.
 const DOWNLOAD_HOSTS: [&str; 4] = [
     "github.com",
@@ -156,6 +169,11 @@ impl<R: Read> Read for Deadline<R> {
     }
 }
 
+/// The failed download's text, for a shell whose download worker could not finish.
+pub fn download_failed() -> String {
+    DOWNLOAD_FAILED.into()
+}
+
 /// Unauthenticated download of `installer`, verified by `read_verified`.
 pub fn download(installer: &Installer, progress: impl FnMut(u64)) -> Result<Vec<u8>, String> {
     if !validate_download_url(&installer.url, &installer.version) {
@@ -247,6 +265,22 @@ mod tests {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         format!("sha256:{hex}")
+    }
+
+    #[test]
+    fn the_silent_update_relaunches_into_the_tray() {
+        assert_eq!(NSIS_SILENT_UPDATE_ARGS[0], "/S");
+        assert!(NSIS_SILENT_UPDATE_ARGS.contains(&"/UPDATE"));
+        assert!(NSIS_SILENT_UPDATE_ARGS.contains(&"/R"));
+        // `/ARGS` and its value come last, and the value carries no `/` for NSIS to split at.
+        let tail = &NSIS_SILENT_UPDATE_ARGS[NSIS_SILENT_UPDATE_ARGS.len() - 2..];
+        assert_eq!(tail[0], "/ARGS");
+        assert!(!tail[1].contains('/'));
+        let relaunch = ["traygent.exe", tail[1]];
+        assert!(!crate::startup::show_on_launch(relaunch));
+        // The manual path keeps its passive window and opens the panel after the restart.
+        assert!(!NSIS_UPDATE_ARGS.contains(&"/S"));
+        assert!(!NSIS_UPDATE_ARGS.contains(&"/ARGS"));
     }
 
     #[test]

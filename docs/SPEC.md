@@ -335,8 +335,9 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   (`docs/ARCHITECTURE.md → Local log`) and opens a profile sign-in in the visible terminal
   instead of running it hidden (#41). Saved with „Speichern“, applied at once and at every start;
   a file from before #109 with `debug: true` loads as `debug`, an unknown value as `info`.
-- **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch.
-  Below it „Agenten“: the staged checkbox „Automatisch aktualisieren“ (`settings.agentUpdates`,
+- **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch,
+  with the staged checkbox „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
+  default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged checkbox „Automatisch aktualisieren“ (`settings.agentUpdates`,
   default off), „Jetzt aktualisieren“ and one line per agent with its last result; see
   _Agent updates_ below.
 
@@ -403,6 +404,7 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 | `profile_login`                    | `{ agent, profile }`                                                                                                   | `Snapshot` (hidden: after the sign-in; level „Debug“: once opened)                          |
 | `cancel_profile_login`             | `{ agent, profile }`                                                                                                   | `boolean` (ends that profile's sign-in; false: none running)                                |
 | `open_log_folder`                  | –                                                                                                                      | `void` (creates the log folder if missing, shows it in Explorer)                            |
+| `auto_install_update`              | `{ dialogOpen, onProgress }`                                                                                           | `'started' \| 'deferred' \| 'declined'` (the automatic install, _App updates_)              |
 | shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                   |
 
 ## Repositories (GitHub, [ADR-0005](adr/0005-start-from-a-github-repository.md))
@@ -450,6 +452,30 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   when known, minimal child env without token variables, stdout/stderr capped at 64 KiB, 20 s
   timeout, `/user` must match the chosen login). Without the `vault` feature every vault call
   fails closed („Windows-Tresor nicht verfügbar.“).
+
+## App updates ([ADR-0020](adr/0020-automatic-app-updates.md))
+
+Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI updates below.
+
+- `settings.autoInstallUpdates` („Updates automatisch installieren“) is on by default, also for a
+  `state.json` without it; an unreadable value reads on, an explicit `false` stays off.
+- On: a newer release that a background check found (startup, schedule, network back) is offered
+  to `auto_install_update` at once, then on every tick and whenever the panel is hidden. A find of
+  „Nach Updates suchen“ keeps the manual offer. Off: the panel never calls the command.
+- `auto_install_update` answers `declined` — for this candidate, until the next start — when the
+  setting is off, the candidate is the signed build's (plugin path), not newer than
+  `appUpdateAttempt`, its automatic download failed this session or the attempt record cannot be
+  written (read-only `state.json`); `deferred` while another update task runs or the app is not
+  idle (`updates/auto.rs → idle`: the panel is shown or has a dialog open, a native folder dialog,
+  a `launch_session` runs or ended less than 2 minutes ago — its start script may still call
+  `traygent.exe` —, an agent CLI update runs, a profile sync holds its turn, a hidden sign-in
+  runs). Sessions already running do not count: they are detached terminal processes.
+- Otherwise it downloads and verifies like `install_update` (progress on the channel), checks
+  idleness again, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
+  the installer and runs it with `/S /UPDATE /R /ARGS --autostart`, then exits: the silent NSIS
+  installer relaunches Traygent in the tray without the panel (`startup::show_on_launch`); a
+  running duplicate gets `--autostart` too and does nothing. A failed download or start is the
+  error, shown like a manual one with „Erneut versuchen“.
 
 ## Agent updates ([ADR-0008](adr/0008-background-updates-of-the-agent-clis.md))
 

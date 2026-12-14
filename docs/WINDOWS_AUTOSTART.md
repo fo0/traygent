@@ -69,7 +69,10 @@ currently running path. In-place NSIS upgrades keep that path and registration;
 neither unsigned public installers nor signed-updater configuration opt users in.
 The standard in-app update runs the installer with `/P /R /UPDATE` and no `/ARGS`,
 so the installer relaunches Traygent without `--autostart`: after an update the
-panel opens, even when the app had started from login. Signed builds using the
+panel opens, even when the app had started from login. The automatic update
+([ADR-0020](adr/0020-automatic-app-updates.md)) runs it silently with
+`/S /UPDATE /R /ARGS --autostart` instead, so Traygent returns in the tray
+without the panel; the flag only suppresses the panel and registers nothing. Signed builds using the
 Tauri updater pass the launch arguments on (`/ARGS`) and restart hidden after an
 `--autostart` launch. The next login launch starts in the tray again.
 

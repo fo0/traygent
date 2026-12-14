@@ -19,7 +19,7 @@ use traygent_core::updates::{self, installer, Installer, UpdateInfo, CHECK_FAILE
 
 /// What the last successful check found; `install_update` installs only this.
 #[derive(Clone)]
-enum Candidate {
+pub(crate) enum Candidate {
     Signed(Box<Update>),
     Release(Installer),
 }
@@ -28,11 +28,14 @@ enum Candidate {
 pub struct UpdateState {
     pending: Mutex<Option<Candidate>>,
     busy: AtomicBool,
+    /// The version whose automatic install failed in this session; never retried by itself
+    /// before the next start (ADR-0020).
+    auto_failed: Mutex<Option<String>>,
 }
 
-struct Busy<'a>(&'a AtomicBool);
+pub(crate) struct Busy<'a>(&'a AtomicBool);
 impl UpdateState {
-    fn begin(&self) -> Result<Busy<'_>, String> {
+    pub(crate) fn begin(&self) -> Result<Busy<'_>, String> {
         self.busy
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .map_err(|_| BUSY)?;
@@ -41,6 +44,24 @@ impl UpdateState {
     fn set(&self, candidate: Option<Candidate>) -> Result<(), String> {
         *self.pending.lock().map_err(|_| SERVICE_UNAVAILABLE)? = candidate;
         Ok(())
+    }
+    /// The checked candidate, if any.
+    pub(crate) fn candidate(&self) -> Result<Option<Candidate>, String> {
+        Ok(self
+            .pending
+            .lock()
+            .map_err(|_| SERVICE_UNAVAILABLE)?
+            .clone())
+    }
+    pub(crate) fn auto_failed(&self, version: &str) -> bool {
+        self.auto_failed
+            .lock()
+            .is_ok_and(|failed| failed.as_deref() == Some(version))
+    }
+    pub(crate) fn fail_auto(&self, version: &str) {
+        if let Ok(mut failed) = self.auto_failed.lock() {
+            *failed = Some(version.to_string());
+        }
     }
 }
 impl Drop for Busy<'_> {
@@ -93,7 +114,7 @@ const DOWNLOAD_FAILED: Text = Text::new(
     "Download oder Signaturprüfung fehlgeschlagen – nichts installiert.",
 );
 
-fn supported() -> Result<(), String> {
+pub(crate) fn supported() -> Result<(), String> {
     if cfg!(all(windows, target_arch = "x86_64")) {
         Ok(())
     } else {
@@ -208,12 +229,7 @@ async fn install(
     supported()?;
     let state = app.state::<UpdateState>();
     let _busy = state.begin()?;
-    let candidate = state
-        .pending
-        .lock()
-        .map_err(|_| SERVICE_UNAVAILABLE)?
-        .clone()
-        .ok_or(NOT_CHECKED)?;
+    let candidate = state.candidate()?.ok_or(NOT_CHECKED)?;
     match candidate {
         Candidate::Release(asset) => {
             app_log::info(&format!("update install: start version {}", asset.version));
@@ -231,9 +247,27 @@ async fn install_release(
     asset: Installer,
     on_progress: Channel<DownloadProgress>,
 ) -> Result<(), String> {
+    let bytes = download_release(&asset, on_progress.clone()).await?;
+    start_release(
+        app,
+        asset,
+        bytes,
+        &installer::NSIS_UPDATE_ARGS,
+        &on_progress,
+    )
+    .await
+}
+
+/// Downloads `asset` with progress; only bytes whose size and SHA-256 match come back.
+/// The manual and the automatic install share it (ADR-0020).
+pub(crate) async fn download_release(
+    asset: &Installer,
+    on_progress: Channel<DownloadProgress>,
+) -> Result<Vec<u8>, String> {
     let total = asset.size;
+    let asset = asset.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes = installer::download(&asset, |downloaded| {
+        installer::download(&asset, |downloaded| {
             let _ = on_progress.send(DownloadProgress {
                 downloaded,
                 total: Some(total),
@@ -243,14 +277,30 @@ async fn install_release(
             if downloaded == total {
                 let _ = on_progress.send(DownloadProgress::stage("verifying"));
             }
-        })?;
-        // Only verified bytes reach the disk.
-        let _ = on_progress.send(DownloadProgress::stage("installing"));
+        })
+    })
+    .await
+    .map_err(|_| installer::download_failed())?
+}
+
+/// Writes verified bytes to the temp dir, starts the installer with `args` and exits
+/// Traygent; the manual install passes [`installer::NSIS_UPDATE_ARGS`], the automatic one
+/// [`installer::NSIS_SILENT_UPDATE_ARGS`].
+pub(crate) async fn start_release(
+    app: &tauri::AppHandle,
+    asset: Installer,
+    bytes: Vec<u8>,
+    args: &'static [&'static str],
+    on_progress: &Channel<DownloadProgress>,
+) -> Result<(), String> {
+    // Only verified bytes reach the disk.
+    let _ = on_progress.send(DownloadProgress::stage("installing"));
+    tauri::async_runtime::spawn_blocking(move || {
         let path = installer::stage(&std::env::temp_dir(), &asset, &bytes)?;
         app_log::info("update install: verified, starting the installer");
         // Per-user NSIS install (`installMode: currentUser`): no elevation needed.
         Command::new(path)
-            .args(installer::NSIS_UPDATE_ARGS)
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -261,7 +311,7 @@ async fn install_release(
     .await
     .map_err(|_| START_FAILED.to_string())??;
     // Nothing prevents `ExitRequested`, so this ends the process and frees the EXE; the
-    // passive installer would otherwise close the running app itself.
+    // installer would otherwise close the running app itself.
     app.exit(0);
     Ok(())
 }

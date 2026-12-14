@@ -19,8 +19,7 @@ Stable project knowledge. **Read at session start.**
 
 ### Subscription quota reads are opt-in per agent
 
-- **Date:** 2026-11-22
-- **Decision:** `settings.quotaReads` (owner, #83): off by default for Claude and Codex, on for OpenCode Go; `quota::read` returns before any path, file, request or process when off; ≥ 30 s between scheduled reads. Codex and OpenCode Go: the provider endpoint with the CLI's own key, Traygent's own User-Agent only ([ADR-0014](docs/adr/0014-opt-in-subscription-quota-reads.md)). Claude Code (owner, #110): the host CLI's `-p /usage --output-format json --no-session-persistence --setting-sources user`, hidden like the sign-in, in the app data dir (no fallback), never in a missing or foreign profile dir, profile env as a local start, 64 KiB / 20 s — never the OAuth endpoint or `.credentials.json` ([ADR-0015](docs/adr/0015-read-the-claude-code-quota-through-the-cli.md)).
+- 2026-11-22 — moved verbatim: `agent_docs/memory_archive/memory-2026-12.md`; detail [ADR-0014](docs/adr/0014-opt-in-subscription-quota-reads.md), [ADR-0015](docs/adr/0015-read-the-claude-code-quota-through-the-cli.md).
 
 ### Cloud is a fourth environment, shipped unverified
 
@@ -31,6 +30,10 @@ Stable project knowledge. **Read at session start.**
 
 - **Date:** 2026-12-13
 - **Decision:** `settings.language` `system|en|de` (owner, #194); Rust alone resolves it (`i18n.rs`, system language from `desktop_lang.rs`) and sends `Snapshot.language`. Panel texts: typed catalogues `src/lib/i18n/{en,de}/<area>.ts` read through `t()`; Rust texts: `i18n::Text` / `tr!`; errors stay `String`. Every text is converted (sweep at the end of #194); the demo renders its native stand-in texts in the snapshot's language (`demoText.ts`). Mirrored wording (ports, prompt, settings refusals) reads the same in panel and Rust in both languages. Detail: [ADR-0019](docs/adr/0019-app-language-english-by-default.md).
+
+### Traygent updates itself while idle
+
+- 2026-12-14 (owner, #200): `settings.autoInstallUpdates` default on — background find → `auto_install_update` only when `updates/auto.rs → idle`, `appUpdateAttempt` guards against a loop, silent NSIS relaunch with `--autostart`; Windows unverified ([ADR-0020](docs/adr/0020-automatic-app-updates.md), `docs/VALIDATION.md` 50–52).
 
 ## Gotchas & Pitfalls
 

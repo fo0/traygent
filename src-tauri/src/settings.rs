@@ -92,6 +92,7 @@ impl Default for AppSettings {
             github: GithubSettings::default(),
             codex_cloud: Default::default(),
             agent_updates: false,
+            auto_install_updates: true,
             profiles: PerAgent::default(),
             agent_profile: PerAgent::from_fn(|_| crate::models::DEFAULT_PROFILE.to_string()),
             profile_share: PerAgent::default(),

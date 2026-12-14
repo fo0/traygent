@@ -1,5 +1,6 @@
-//! `state.json` in the app data dir: settings, recent sessions and the connected GitHub
-//! account's metadata (never its token) in one versioned file.
+//! `state.json` in the app data dir: settings, recent sessions, the connected GitHub
+//! account's metadata (never its token) and the automatic update's attempt record in one
+//! versioned file.
 //!
 //! Writes are atomic (temp file + rename). A file from a newer Traygent is read but never
 //! overwritten; a corrupt file is renamed to `state.json.corrupt-<timestamp>` and replaced
@@ -42,6 +43,9 @@ pub struct Persisted {
     pub recents: Vec<RecentSession>,
     /// Login, id and source of the connected account; its token lives in the OS vault.
     pub github: Option<GithubAccount>,
+    /// The Traygent version an automatic update last started the installer for (ADR-0020);
+    /// store-internal, never part of the IPC contract. The loop guard reads it.
+    pub app_update_attempt: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -139,7 +143,23 @@ fn parse(object: &Map<String, Value>) -> Persisted {
         settings: settings::sanitize(settings),
         recents: recents::tidy(recents),
         github: object.get("github").and_then(parse_account),
+        app_update_attempt: object
+            .get("appUpdateAttempt")
+            .and_then(Value::as_str)
+            .filter(|version| version_like(version))
+            .map(str::to_string),
     }
+}
+
+/// A `MAJOR.MINOR.PATCH` of digits; anything else is no attempt record. `updates::auto`
+/// compares it.
+fn version_like(value: &str) -> bool {
+    let parts: Vec<&str> = value.split('.').collect();
+    value.len() <= 48
+        && parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 /// An account with an unusable login or id is dropped; the user connects again.
@@ -172,6 +192,8 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
         terminal: field(object, "terminal", defaults.terminal),
         shared_window: field(object, "sharedWindow", defaults.shared_window),
         agent_updates: field(object, "agentUpdates", defaults.agent_updates),
+        // Absent (a file from before the setting) or unreadable: on, like a fresh install.
+        auto_install_updates: field(object, "autoInstallUpdates", defaults.auto_install_updates),
         quota_refresh_minutes: field(
             object,
             "quotaRefreshMinutes",
@@ -286,6 +308,8 @@ struct File<'a> {
     recents: &'a [RecentSession],
     #[serde(skip_serializing_if = "Option::is_none")]
     github: Option<&'a GithubAccount>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    app_update_attempt: Option<&'a str>,
 }
 
 /// Writes the whole state atomically: a sibling temp file, flushed, then renamed over.
@@ -296,6 +320,7 @@ pub fn save(dir: &Path, state: &Persisted) -> Result<(), String> {
         settings: &state.settings,
         recents: &state.recents,
         github: state.github.as_ref(),
+        app_update_attempt: state.app_update_attempt.as_deref(),
     };
     let mut text = serde_json::to_vec_pretty(&file).map_err(|_| SAVE_FAILED)?;
     text.push(b'\n');

@@ -135,6 +135,9 @@ export const appSettings: typeof Source = {
     installing: 'Wird installiert – Traygent startet neu …',
     retry: 'Erneut versuchen',
     install: 'Installieren',
+    auto: 'Updates automatisch installieren',
+    autoHint:
+      'Bei geschlossenem Panel, wenn nichts läuft; startet im Tray neu.',
   },
   agentUpdates: {
     heading: 'Agenten',

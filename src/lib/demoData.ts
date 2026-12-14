@@ -107,6 +107,7 @@ export function demoSettings(): AppSettings {
     github: { cloneRoot: '' },
     codexCloud: emptyCodexCloud(),
     agentUpdates: false,
+    autoInstallUpdates: true,
     logLevel: 'info',
     language: 'system',
     profiles: demoProfileSettings(),
