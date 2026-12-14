@@ -2,10 +2,10 @@
   import PortPicker from './PortPicker.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
   import Icon from './Icon.svelte';
-  import { AGENT_ICONS, ENVIRONMENTS, SOON } from './agents';
-  import { CLOUD_DEFAULT, NO_ENVIRONMENT, lastEnv } from './environments';
+  import { AGENT_ICONS, ENVIRONMENTS, soonText } from './agents';
+  import { cloudDefaultText, lastEnv, noEnvironmentText } from './environments';
   import { t } from './i18n';
-  import { NO_AGENT, lastAgent } from './shownAgents';
+  import { lastAgent, noAgentText } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, EnvId, Snapshot, TerminalId } from './types';
 
@@ -28,9 +28,9 @@
         disabled: env.id === 'wsl' || env.id === 'cloud',
         hint:
           env.id === 'wsl'
-            ? SOON
+            ? soonText()
             : env.id === 'cloud'
-              ? CLOUD_DEFAULT
+              ? cloudDefaultText()
               : undefined,
       }),
     ),
@@ -39,9 +39,9 @@
   /** Why a toggle is locked or what it means; the last usable one stays on. */
   const toggleHint = (env: EnvId) =>
     lastEnv(settings.environments, env)
-      ? NO_ENVIRONMENT
+      ? noEnvironmentText()
       : env === 'wsl'
-        ? SOON
+        ? soonText()
         : undefined;
   const agentsProblem = $derived(draft.problem('shownAgents'));
   /** The staged shown agents, in catalog order. */
@@ -120,7 +120,7 @@
         {#each snapshot.catalog as entry (entry.id)}
           {@const locked = lastAgent(settings.shownAgents, entry.id)}
           <!-- Locked via aria-disabled: it keeps its focus and its reason. -->
-          <label class="env-toggle" title={locked ? NO_AGENT : undefined}>
+          <label class="env-toggle" title={locked ? noAgentText() : undefined}>
             <input
               type="checkbox"
               checked={settings.shownAgents.includes(entry.id)}
@@ -134,7 +134,7 @@
             /><Icon name={AGENT_ICONS[entry.id]} size={13} />{entry.label}
           </label>
           {#if locked}<span id={`settings-agent-${entry.id}-hint`} hidden>
-              {NO_AGENT}
+              {noAgentText()}
             </span>{/if}
         {/each}
       </div>

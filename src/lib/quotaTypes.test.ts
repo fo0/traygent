@@ -4,7 +4,6 @@ import {
   configuredQuotaBars,
   hasQuota,
   MAX_QUOTA_PROFILES,
-  QUOTA_LABELS,
   quotaLabels,
   quotaReadOn,
   quotaReadTip,
@@ -102,13 +101,12 @@ describe('quotaReadTip', () => {
 });
 
 describe('quota labels', () => {
-  it('follow the language, with the German table kept as it is', () => {
+  it('follow the language', () => {
     expect(quotaLabels.sparkWeek).toBe('Spark-Woche');
-    expect(Object.keys(quotaLabels)).toEqual(Object.keys(QUOTA_LABELS));
+    expect(quotaLabels.week).toBe('Woche');
     setLang('en');
     expect(quotaLabels.sparkWeek).toBe('Spark week');
     expect(quotaLabels.week).toBe('Week');
-    expect(QUOTA_LABELS.week).toBe('Woche');
   });
 });
 

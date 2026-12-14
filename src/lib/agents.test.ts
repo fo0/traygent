@@ -15,12 +15,12 @@ import {
   shortVersion,
   startState,
 } from './agents';
-import { DEMO_CATALOG, demoSnapshot } from './demoData';
+import { demoCatalog, demoSnapshot } from './demoData';
 import { envsProblem } from './environments';
 import { setLang } from './i18n';
 import type { EnvStatus, LaunchOptions, ProbeState, Snapshot } from './types';
 
-const permissions = DEMO_CATALOG[0]!.permissions;
+const permissions = demoCatalog('de')[0]!.permissions;
 
 describe('permission cycle', () => {
   it('cycles ask → auto → bypass → ask in catalog order', () => {
@@ -235,7 +235,8 @@ describe('startState', () => {
 });
 
 describe('effort and hints from the catalog', () => {
-  const snapshot = demoSnapshot();
+  // Built while the tests are collected, before the German setup runs.
+  const snapshot = demoSnapshot(Date.now(), 'de');
   const claude = catalogEntry(snapshot, 'claude');
   const opencode = catalogEntry(snapshot, 'opencode');
   const options = (model: string, effort: string): LaunchOptions => ({

@@ -2,9 +2,9 @@
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
   import {
-    PROFILE_REMOVED,
     profileLabel,
     profileMark,
+    profileRemoved as removedLabel,
     recentProfileRemoved,
   } from './profiles';
   import { t } from './i18n';
@@ -59,7 +59,7 @@
         {snapshot}
         now={$minuteClock}
         profile={profileRemoved
-          ? PROFILE_REMOVED
+          ? removedLabel()
           : recent.profile
             ? profileLabel(snapshot, recent.agent, recent.profile)
             : ''}

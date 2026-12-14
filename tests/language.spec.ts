@@ -6,8 +6,9 @@ import type { Snapshot } from '../src/lib/types';
 /*
  * „Sprache“ in Settings → App (ADR-0019): English by default, German on a
  * German host, staged like every setting. In the labelled demo and against
- * the labelled native-IPC mock (synthetic data only). Names that later
- * conversions translate are matched in both languages.
+ * the labelled native-IPC mock (synthetic data only). The settings button,
+ * dialog and „Speichern“ are matched in both languages: each test switches
+ * between them. tests/english.spec.ts walks the core flows in English.
  */
 const SETTINGS = /^(Einstellungen|Settings)$/;
 const SAVE = /^(Speichern|Save)$/;

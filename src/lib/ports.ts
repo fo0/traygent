@@ -17,12 +17,7 @@ export const MAX_PORTS = 20;
 /** The bind address of every entry typed without an IP: never the LAN. */
 const LOOPBACK = '127.0.0.1';
 export const tooMany = () => t().composer.ports.tooMany(MAX_PORTS);
-/**
- * German, kept for the settings until the final i18n package moves them to
- * `dockerOnlyText`.
- */
-export const DOCKER_ONLY =
-  'Ports lassen sich nur für Docker-Sessions freigeben.';
+/** Ports outside Docker, as natively (`ports::DOCKER_ONLY`). */
 export const dockerOnlyText = () => t().composer.ports.dockerOnly;
 /** A range covers at most this many ports. */
 const MAX_SPAN = 100;
@@ -186,10 +181,8 @@ export function portListProblem(list: readonly string[]): string {
 
 /**
  * Accessible name and tooltip part of an entry bound to another IP than
- * 127.0.0.1. `EXPOSED` is German, kept for the „Workspaces“ rows until the
- * final i18n package moves them to `exposedText`.
+ * 127.0.0.1.
  */
-export const EXPOSED = 'im Netzwerk erreichbar';
 export const exposedText = () => t().composer.ports.exposed;
 
 /** The bind address of an entry that does not bind to 127.0.0.1, else null. */

@@ -50,7 +50,7 @@ pub fn is_valid_name(name: &str) -> bool {
         && name != ".."
 }
 
-/// The repository with one `.git` suffix dropped from its name, or a German error.
+/// The repository with one `.git` suffix dropped from its name, or an error in the app language.
 pub fn validate(repo: &RepoRef) -> Result<RepoRef, String> {
     let name = repo.name.strip_suffix(".git").unwrap_or(&repo.name);
     if !is_valid_owner(&repo.owner) {

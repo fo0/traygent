@@ -6,10 +6,11 @@
  */
 import { agentLabel, agentStatus } from './agents';
 import {
-  AGENT_UPDATES_BUSY,
-  AGENT_UPDATES_DETECTING,
-  AGENT_UPDATES_NONE,
+  agentUpdatesBusy,
+  agentUpdatesDetecting,
+  agentUpdatesNone,
 } from './agentUpdates';
+import { t } from './i18n';
 import type {
   AgentId,
   AgentUpdateStatus,
@@ -28,9 +29,9 @@ const targets = (snapshot: Snapshot): AgentId[] =>
 
 /** Why `update_agents` refuses now, as natively; `''` when a run may start. */
 export function agentUpdatesProblem(snapshot: Snapshot): string {
-  if (snapshot.agentUpdatesRunning) return AGENT_UPDATES_BUSY;
-  if (snapshot.detecting || !snapshot.checkedAt) return AGENT_UPDATES_DETECTING;
-  if (!targets(snapshot).length) return AGENT_UPDATES_NONE;
+  if (snapshot.agentUpdatesRunning) return agentUpdatesBusy();
+  if (snapshot.detecting || !snapshot.checkedAt) return agentUpdatesDetecting();
+  if (!targets(snapshot).length) return agentUpdatesNone();
   return '';
 }
 
@@ -44,7 +45,7 @@ export function launchUpdateProblem(
   );
   // Cloud starts through the host CLI too.
   return (request.env === 'local' || request.env === 'cloud') && running
-    ? `${agentLabel(snapshot, request.agent)} wird gerade aktualisiert.`
+    ? t().demo.updating(agentLabel(snapshot, request.agent))
     : '';
 }
 

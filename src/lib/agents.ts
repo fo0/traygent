@@ -36,11 +36,6 @@ export const AGENT_ICONS: Record<AgentId, IconName> = {
   antigravity: 'antigravity',
 };
 
-/**
- * Tooltip of the reserved environment (WSL only), German. Kept for the
- * settings until the final i18n package moves them to `soonText`.
- */
-export const SOON = 'Bald verfügbar';
 /** Tooltip of the reserved environment (WSL only), in the app language. */
 export const soonText = () => t().composer.soon;
 

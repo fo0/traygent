@@ -44,6 +44,7 @@ export const composer: typeof Source = {
     hint: 'Freigaben legt der Anbieter fest',
     antigravity: 'Remote-Agent läuft ohne Rückfragen (always-proceed)',
   },
+  cloudEnvironment: 'Environment',
   cloudEnvInvalid: 'Die ID des Cloud-Environments ist ungültig.',
   probe: {
     ready: 'bereit',

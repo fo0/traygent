@@ -138,7 +138,7 @@ describe('cloud environment notices in English (ADR-0019)', () => {
     expect(skippedNotice(3)).toBe('3 environments left out (at most 50).');
     expect(fetchedNotice(0)).toBe('No environments found.');
     expect(fetchedNotice(2, true)).toBe('Environments fetched (demo).');
-    expect(fetchLocked()).toBe('Enable and save Cloud first');
+    expect(fetchLocked()).toBe('Turn on Cloud and save first');
     expect(fetchHint()).toContain('codex-cloud-backend.chatgpt.com');
     expect(newCloudEntryProblem([env('a')], env('a'))).toBe(
       'Cloud environment ID “a” is used twice.',

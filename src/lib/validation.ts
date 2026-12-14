@@ -7,7 +7,7 @@
 import { codexCloudProblem } from './codexCloud';
 import { t } from './i18n';
 import { envsProblem } from './environments';
-import { DOCKER_ONLY, portListProblem } from './ports';
+import { dockerOnlyText, portListProblem } from './ports';
 import { agentShare, shareProblems } from './profileShare';
 import { agentsProblem } from './shownAgents';
 import { validQuotaRefresh } from './quotaTypes';
@@ -126,7 +126,7 @@ export function launchPortsProblem(
   const problem = portListProblem(request.ports);
   if (problem) return problem;
   const any = request.ports.some((entry) => entry.trim());
-  return request.env !== 'docker' && any ? DOCKER_ONLY : '';
+  return request.env !== 'docker' && any ? dockerOnlyText() : '';
 }
 
 /** Field keys of the settings form, e.g. `agents.claude.extraArgs`. */

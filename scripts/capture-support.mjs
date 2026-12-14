@@ -34,7 +34,8 @@ export async function openDemo(browser, { theme, width = 480, height = 760 }) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
-    locale: 'de-DE',
+    // English, the language the README shows (ADR-0019): the demo follows it.
+    locale: 'en-US',
     colorScheme: theme,
     reducedMotion: 'reduce',
   });
@@ -61,7 +62,7 @@ export async function expectDemo(page) {
     'Demo',
   );
   await expect(
-    page.getByRole('button', { name: 'Einstellungen', exact: true }),
+    page.getByRole('button', { name: 'Settings', exact: true }),
   ).toBeEnabled();
 }
 

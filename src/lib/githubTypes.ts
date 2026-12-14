@@ -32,7 +32,7 @@ export interface GithubState {
   repos: RepoSummary[];
   /** True while the listing loads; a `traygent:snapshot` event follows. */
   loading: boolean;
-  /** German error of the last listing, e.g. the token expired. */
+  /** Error of the last listing, in the app language, e.g. the token expired. */
   error?: string;
   /** RFC 3339 time of the last successful listing. */
   listedAt?: string;
@@ -52,6 +52,6 @@ export interface LocalAccount {
 /** Result of `github_local_accounts`. */
 export interface LocalAccounts {
   accounts: LocalAccount[];
-  /** One German line when gh is missing or holds no sign-in. */
+  /** One line in the app language when gh is missing or holds no sign-in. */
   message?: string;
 }

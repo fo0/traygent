@@ -138,26 +138,31 @@ try {
   for (const theme of THEMES) {
     const demo = await openDemo(browser, { theme, ...PANEL });
     const { page } = demo;
-    // The dashboard as it opens: the „Neue Session“ composer from the saved
-    // defaults, the demo's recent sessions and the footer's Docker state and
-    // „Stand“ of the finished startup detection. No notice, no spinner.
+    // The dashboard as it opens, in English: the „Neue Session“ composer from
+    // the saved defaults, the demo's „Workspaces“ and the footer's Docker state
+    // and „Stand“ of the finished startup detection. No notice, no spinner.
     await expect(
-      page.getByRole('heading', { name: 'Zuletzt', level: 2 }),
+      page.getByRole('heading', { name: 'Workspaces', level: 2 }),
     ).toBeVisible();
     await expect(page.locator('form.composer')).toBeVisible();
     await expect(page.locator('.recent-row')).toHaveCount(6);
     await expect(page.locator('.docker-state')).toHaveText(
-      'Docker 27.5 · bereit',
+      'Docker 27.5 · ready',
     );
-    await expect(page.getByText(/^Stand \d\d:\d\d$/)).toBeVisible();
+    await expect(
+      page.locator('.app-footer').getByText(/^As of \d\d:\d\d$/),
+    ).toBeVisible();
     await expect(page.locator('.notice-banner, .spinning')).toHaveCount(0);
     await page.mouse.move(0, 0);
     const panel = await page.screenshot({ animations: 'disabled' });
     // The taskbar clock shows the panel's „Stand“ time, so both agree.
-    const stand = await page.getByText(/^Stand \d\d:\d\d$/).textContent();
+    const stand = await page
+      .locator('.app-footer')
+      .getByText(/^As of \d\d:\d\d$/)
+      .textContent();
     const clock = {
-      time: (stand ?? '').replace('Stand ', ''),
-      date: new Date().toLocaleDateString('de-DE', {
+      time: (stand ?? '').replace('As of ', ''),
+      date: new Date().toLocaleDateString('en-GB', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',

@@ -38,7 +38,7 @@ fn app_and_agent_settings_refusals_are_english() {
                     environments: vec![EnvId::Cloud],
                     ..defaults()
                 },
-                "At least one environment must be on.",
+                "At least one environment must be active.",
             ),
             (
                 AppSettings {
@@ -91,7 +91,7 @@ fn launch_option_refusals_are_english() {
         };
         assert_eq!(
             check(AgentId::Claude, "default", "extreme", ""),
-            "Unknown effort level for Claude Code."
+            "Unknown thinking level for Claude Code."
         );
         assert_eq!(
             check(AgentId::Claude, &"m".repeat(129), "default", ""),

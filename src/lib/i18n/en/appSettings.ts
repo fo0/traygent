@@ -160,7 +160,7 @@ export const appSettings = {
     /** The native and demo rejection while a run is in progress. */
     busy: 'Agents are already being updated.',
     /** The rejection while a detection runs or before the first one finished. */
-    detecting: 'Still looking for the agents. Please try again shortly.',
+    detecting: 'The agents are still being detected. Try again in a moment.',
     /** The rejection without a ready agent CLI or Docker tools volume. */
     none: 'No agent installed.',
     running: 'updating …',

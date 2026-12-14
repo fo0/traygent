@@ -11,8 +11,8 @@ import type { RecentEdit } from './bridgeTypes';
 import { t } from './i18n';
 import {
   DEFAULT_PROFILE,
-  PROFILE_REMOVED,
   profileLabel,
+  profileRemoved,
   recentProfileItems,
   recentProfileRemoved,
 } from './profiles';
@@ -43,7 +43,7 @@ export function rowProfiles(
   if (!items.length) return null;
   const value = profile || DEFAULT_PROFILE;
   const current = recentProfileRemoved(snapshot.settings, recent)
-    ? PROFILE_REMOVED
+    ? profileRemoved()
     : profileLabel(snapshot, agent, value);
   return {
     items,

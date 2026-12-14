@@ -428,12 +428,15 @@ test('the native default snapshot (Rust golden fixture) renders', async ({
     { arg: fixture, state: {} },
   );
   await page.goto('/');
+  // The fixture is a fresh install on an English system (ADR-0019): the
+  // panel follows its `language`, not the browser's German.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const form = composer(page);
   for (const entry of fixture.catalog)
     await expect(form.getByRole('radio', { name: entry.label })).toBeVisible();
-  await expect(page.getByText('Noch keine Workspaces')).toHaveCount(
+  await expect(page.getByText('No workspaces yet')).toHaveCount(
     fixture.recents.length ? 0 : 1,
   );
-  await expect(page.locator('.app-footer .demo-tag')).toHaveText('Lokal');
+  await expect(page.locator('.app-footer .demo-tag')).toHaveText('Local');
   await expect(page.locator('.app-footer .docker-state')).toBeVisible();
 });

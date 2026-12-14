@@ -19,20 +19,20 @@ import type {
 
 /** The agent's own config folder; never an extra profile's id. */
 export const DEFAULT_PROFILE = 'default';
-/** The label of `default`, reserved for it (Rust's `DEFAULT_PROFILE_LABEL`). */
-export const STANDARD_LABEL = 'Standard';
+/**
+ * The name no extra profile may carry in any language: the default profile's
+ * German label, reserved since before English (Rust's `RESERVED_PROFILE_LABEL`).
+ */
+const RESERVED_LABEL = 'Standard';
 export const MAX_PROFILES = 8;
-/** A start or an edit names a profile the agent does not list, as natively. */
-export const PROFILE_MISSING = 'Profil nicht gefunden.';
-/** How a recent names a stored profile the agent no longer lists (#61). */
-export const PROFILE_REMOVED = 'Profil entfernt';
-/** Why its start is blocked: it never falls back to another profile. */
-export const PROFILE_REMOVED_REASON = `${PROFILE_REMOVED} · in „Bearbeiten …“ ein anderes wählen`;
-/** The four above in the app language (ADR-0019); shown: these. */
 const words = () => t().agentSettings.profiles;
+/** The label of `default` in the app language (Rust's `DEFAULT_PROFILE_LABEL`). */
 export const standardLabel = () => t().common.standard;
+/** A start or an edit names a profile the agent does not list, as natively. */
 export const profileMissing = () => words().missing;
+/** How a recent names a stored profile the agent no longer lists (#61). */
 export const profileRemoved = () => words().removed;
+/** Why its start is blocked: it never falls back to another profile. */
 export const profileRemovedReason = () => words().removedReason;
 const MAX_LABEL_CHARS = 24;
 const ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
@@ -73,7 +73,7 @@ function labelProblem(label: string) {
   if (!label) return text.nameMissing;
   if ([...label].length > MAX_LABEL_CHARS) return text.tooLong(MAX_LABEL_CHARS);
   if (CONTROL.test(label)) return text.noControl;
-  if (label.toLowerCase() === STANDARD_LABEL.toLowerCase())
+  if (label.toLowerCase() === RESERVED_LABEL.toLowerCase())
     return text.reserved(label);
   return '';
 }

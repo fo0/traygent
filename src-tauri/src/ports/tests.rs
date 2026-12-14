@@ -307,12 +307,14 @@ fn ranges_span_at_most_one_hundred_ports() {
     );
 }
 
-/// One entry of fixtures/port-vectors.json: normalized form or exact German error.
+/// One entry of fixtures/port-vectors.json: normalized form or exact German and English error.
 #[derive(serde::Deserialize)]
 struct PortVector {
     input: String,
     normalized: Option<String>,
     error: Option<String>,
+    #[serde(rename = "errorEn")]
+    error_en: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -320,6 +322,8 @@ struct ListVector {
     list: Vec<String>,
     normalized: Option<Vec<String>>,
     error: Option<String>,
+    #[serde(rename = "errorEn")]
+    error_en: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -355,4 +359,33 @@ fn shared_vectors_match_the_panel() {
         };
         assert_eq!(normalize_ports(&vector.list), expected, "{:?}", vector.list);
     }
+}
+
+/// The same vectors in English: the panel's English wording is the native one.
+#[test]
+fn shared_vectors_match_the_panel_in_english() {
+    let vectors: Vectors =
+        serde_json::from_str(include_str!("../../../fixtures/port-vectors.json")).unwrap();
+    crate::i18n::testing::with_lang(crate::i18n::Lang::En, || {
+        for vector in &vectors.ports {
+            if let Some(error) = &vector.error_en {
+                assert_eq!(
+                    normalize_port(&vector.input),
+                    Err(error.clone()),
+                    "{:?}",
+                    vector.input
+                );
+            }
+        }
+        for vector in &vectors.lists {
+            if let Some(error) = &vector.error_en {
+                assert_eq!(
+                    normalize_ports(&vector.list),
+                    Err(error.clone()),
+                    "{:?}",
+                    vector.list
+                );
+            }
+        }
+    });
 }

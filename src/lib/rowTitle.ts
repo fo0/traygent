@@ -6,7 +6,7 @@
  */
 import { dateTime } from './format';
 import { t } from './i18n';
-import { EXPOSED, exposedIp, portLabel } from './ports';
+import { exposedIp, exposedText, portLabel } from './ports';
 import type { LaunchOptions, RecentSession } from './types';
 
 export interface RowParts {
@@ -89,7 +89,7 @@ export function rowPorts(ports: readonly string[]) {
   const more = ports.length > 1 ? ` +${ports.length - 1}` : '';
   return {
     exposed: !!exposed,
-    title: `${t().dashboard.row.ports(ports.join(', '))}${exposed ? ` · ${EXPOSED}` : ''}`,
+    title: `${t().dashboard.row.ports(ports.join(', '))}${exposed ? ` · ${exposedText()}` : ''}`,
     text: ports.length ? `${portLabel(exposed ?? ports[0] ?? '')}${more}` : '',
   };
 }

@@ -16,7 +16,7 @@ use traygent_core::{
 /// Panel event carrying the snapshot of a finished detection.
 pub const SNAPSHOT_EVENT: &str = "traygent:snapshot";
 const FOLDER_MISSING: Text = Text::new("Folder not found.", "Ordner nicht gefunden.");
-const PICK_TITLE: Text = Text::new("Choose folder", "Ordner wählen");
+const PICK_TITLE: Text = Text::new("Choose a folder", "Ordner wählen");
 const PICKED_UNUSABLE: Text = Text::new(
     "The chosen folder cannot be used.",
     "Der gewählte Ordner kann nicht verwendet werden.",

@@ -10,12 +10,7 @@ import { t } from './i18n';
 import type { AppSettings, EnvId } from './types';
 
 const ORDER: readonly EnvId[] = ENVIRONMENTS.map((env) => env.id);
-/**
- * German, kept for the settings until the final i18n package moves them to
- * `noEnvironmentText` / `cloudDefaultText`.
- */
-export const NO_ENVIRONMENT = 'Mindestens eine Umgebung muss aktiv sein.';
-export const CLOUD_DEFAULT = 'Cloud kann nicht die Standard-Umgebung sein.';
+/** Why the last usable environment stays on, and why Cloud cannot be the default. */
 export const noEnvironmentText = () => t().composer.envs.noneActive;
 export const cloudDefaultText = () => t().composer.envs.cloudDefault;
 /** What a fresh install offers: every environment but Cloud. */

@@ -30,8 +30,8 @@ export const providerHint = (agent: AgentId) => {
   return agent === 'antigravity' ? text.antigravity : text.hint;
 };
 
-/** The chip's name, the same word in every language. */
-export const ENVIRONMENT_LABEL = 'Environment';
+/** The chip's name, the same word in both languages. */
+export const environmentLabel = () => t().composer.cloudEnvironment;
 /** „Standard“: no environment chosen. */
 const standardEnvLabel = () => t().common.standard;
 

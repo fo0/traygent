@@ -30,7 +30,7 @@ export interface AgentUpdateStatus {
   from?: string;
   /**
    * What kept the update from running, only for `inUse`: the process's path,
-   * image name or `pkg` line, or a German reason for an unreadable list.
+   * image name or `pkg` line, or a reason in the app language for an unreadable list.
    */
   by?: string;
   /** Result of updating the agent's Docker tools volume, when a volume existed. */

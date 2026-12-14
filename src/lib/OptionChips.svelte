@@ -15,7 +15,7 @@
   } from './agents';
   import { toItems } from './choices';
   import {
-    ENVIRONMENT_LABEL,
+    environmentLabel,
     cloudControls,
     cloudEnvItems,
     providerHint,
@@ -181,11 +181,11 @@
     <span class="cloud-env-chip">
       <Dropdown
         id="composer-cloud-env"
-        label={ENVIRONMENT_LABEL}
+        label={environmentLabel()}
         items={environments}
         value={composer.cloudEnvironment}
         onChange={(id) => (composer.cloudEnvironment = id)}
-        title={`${ENVIRONMENT_LABEL}: ${environment?.label ?? composer.cloudEnvironment}`}
+        title={`${environmentLabel()}: ${environment?.label ?? composer.cloudEnvironment}`}
         {onEnter}
       >
         {#snippet lead()}<Icon name="external" size={13} />{/snippet}

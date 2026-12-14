@@ -33,7 +33,7 @@
   } from './rowStart';
   import type { AgentId, RecentSession, Snapshot } from './types';
   import { repoLabel } from './target';
-  import { PROFILE_REMOVED_REASON } from './profiles';
+  import { profileRemovedReason } from './profiles';
   import { optionsProblem } from './validation';
 
   let {
@@ -126,7 +126,7 @@
   const start = $derived(startState(snapshot, recent));
   const agents = $derived(rowAgents(snapshot, recent, profile));
   const profiles = $derived(rowProfiles(snapshot, recent));
-  const blockedBy = $derived(profileRemoved ? PROFILE_REMOVED_REASON : problem);
+  const blockedBy = $derived(profileRemoved ? profileRemovedReason() : problem);
   const target = $derived(
     start.kind === 'ready' && blockedBy
       ? { kind: 'blocked' as const, reason: blockedBy }

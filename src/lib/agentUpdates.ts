@@ -6,19 +6,11 @@ import type {
 import { t } from './i18n';
 
 /** The native and demo rejection while a run is in progress. */
-export const AGENT_UPDATES_BUSY = 'Agenten werden bereits aktualisiert.';
-/** The rejection while a detection runs or before the first one finished. */
-export const AGENT_UPDATES_DETECTING =
-  'Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.';
-/** The rejection without a ready agent CLI or Docker tools volume. */
-export const AGENT_UPDATES_NONE = 'Kein Agent installiert.';
-// The three constants above stay German until the demo moves to these.
-/** `AGENT_UPDATES_BUSY` in the app language. */
 export const agentUpdatesBusy = () => t().appSettings.agentUpdates.busy;
-/** `AGENT_UPDATES_DETECTING` in the app language. */
+/** The rejection while a detection runs or before the first one finished. */
 export const agentUpdatesDetecting = () =>
   t().appSettings.agentUpdates.detecting;
-/** `AGENT_UPDATES_NONE` in the app language. */
+/** The rejection without a ready agent CLI or Docker tools volume. */
 export const agentUpdatesNone = () => t().appSettings.agentUpdates.none;
 
 /**

@@ -20,7 +20,7 @@ const MAX_MODEL_CHARS: usize = 128;
 const MAX_EXTRA_ARGS_CHARS: usize = 1000;
 const MAX_IMAGE_CHARS: usize = 255;
 const NO_ENVIRONMENT: Text = Text::new(
-    "At least one environment must be on.",
+    "At least one environment must be active.",
     "Mindestens eine Umgebung muss aktiv sein.",
 );
 const DEFAULT_ENV_OFF: Text = Text::new(
@@ -294,7 +294,7 @@ pub fn validate_options(agent: AgentId, options: &LaunchOptions) -> Result<(), S
     validate_model(agent, &options.model)?;
     if !is_catalog_effort(agent, &options.effort) {
         return Err(crate::tr!(
-            en: "Unknown effort level for {}.",
+            en: "Unknown thinking level for {}.",
             de: "Unbekannte Denkstufe für {}.",
             agent.label()
         ));

@@ -35,7 +35,7 @@ export const agentSettings = {
     fetchHint:
       'Sends the access token of the Codex CLI sign-in to codex-cloud-backend.chatgpt.com (undocumented interface)',
     /** Why the read is off: Cloud is ticked at most, not saved. */
-    fetchLocked: 'Enable and save Cloud first',
+    fetchLocked: 'Turn on Cloud and save first',
     defaultEnvironment: 'Default environment',
     renamed: (before: string) => `Renamed, previously: ${before}`,
     idLabel: 'ID of the new environment',

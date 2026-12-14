@@ -6,8 +6,8 @@
   import { quotaView } from './quotaDisplay';
   import {
     configuredQuotaBars,
-    QUOTA_LABELS,
     QUOTA_METRICS,
+    quotaLabels,
     quotaReadOn,
     quotaReadTip,
     quotaRefreshMinutes,
@@ -108,7 +108,7 @@
   </label>
   {#each rows as metric (metric)}
     {@const index = enabled.indexOf(metric)}
-    {@const label = QUOTA_LABELS[metric]}
+    {@const label = quotaLabels[metric]}
     <div class="quota-settings-row" class:off={!reading}>
       <label
         class="env-toggle"

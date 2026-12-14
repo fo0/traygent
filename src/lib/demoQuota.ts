@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { DEFAULT_PROFILE } from './profiles';
 import { quotaReadOn, type AgentQuota, type QuotaMetric } from './quotaTypes';
 import type { AgentId, EnvId, Snapshot } from './types';
@@ -56,7 +57,7 @@ export function demoQuota(
   if (env === 'wsl' || (agent === 'opencode' && env === 'docker'))
     return {
       windows: {},
-      detail: 'Kontingent in dieser Umgebung nicht verfügbar.',
+      detail: t().demo.quota.unavailable,
     };
   if (
     agent === 'claude' &&
@@ -64,7 +65,7 @@ export function demoQuota(
   )
     return {
       windows: {},
-      detail: 'Bei Claude Code anmelden, um das Kontingent zu sehen.',
+      detail: t().demo.quota.signedOut,
     };
   const windows = Object.fromEntries(
     Object.entries(samples[agent]).map(([metric, sample]) => {
@@ -77,7 +78,7 @@ export function demoQuota(
   );
   const detail =
     agent === 'antigravity' && env === 'docker'
-      ? 'Zeigt das Kontingent der lokalen Anmeldung (Docker nutzt ein eigenes Volume).'
+      ? t().demo.quota.dockerLocal
       : null;
   return { windows, detail };
 }

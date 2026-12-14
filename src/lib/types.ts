@@ -181,7 +181,7 @@ export interface AgentStatus {
   version?: string;
   /** Resolved CLI path (local only), for the tooltip. */
   path?: string;
-  /** Short German note, e.g. „CLI wird beim ersten Start installiert“. */
+  /** Short note in the app language, e.g. “CLI is installed on the first start”. */
   detail?: string;
 }
 
@@ -242,7 +242,7 @@ export interface Snapshot {
    */
   revision: number;
   /**
-   * Persistent German warning, e.g. the state file is read-only (newer
+   * Persistent warning in the app language, e.g. the state file is read-only (newer
    * version, unreadable) so settings and recent sessions are not saved.
    */
   notice?: string;
@@ -253,6 +253,6 @@ export interface Snapshot {
 export interface LaunchOutcome {
   recent: RecentSession;
   snapshot: Snapshot;
-  /** German, not fatal: the session did start. */
+  /** In the app language, not fatal: the session did start. */
   warning?: string;
 }

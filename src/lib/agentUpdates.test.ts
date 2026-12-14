@@ -4,9 +4,6 @@ import {
   agentUpdatesBusy,
   agentUpdatesDetecting,
   agentUpdatesNone,
-  AGENT_UPDATES_BUSY,
-  AGENT_UPDATES_DETECTING,
-  AGENT_UPDATES_NONE,
 } from './agentUpdates';
 import { setLang } from './i18n';
 import type { AgentUpdateStatus } from './types';
@@ -186,18 +183,21 @@ describe('agentUpdateText', () => {
 });
 
 describe('agent updates in English', () => {
-  it('reads the rejections like the German constants until the language changes', () => {
+  it('reads the rejections in the language shown, as natively', () => {
     expect([
       agentUpdatesBusy(),
       agentUpdatesDetecting(),
       agentUpdatesNone(),
     ]).toEqual([
-      AGENT_UPDATES_BUSY,
-      AGENT_UPDATES_DETECTING,
-      AGENT_UPDATES_NONE,
+      'Agenten werden bereits aktualisiert.',
+      'Die Agenten werden noch gesucht. Bitte gleich noch einmal versuchen.',
+      'Kein Agent installiert.',
     ]);
     setLang('en');
     expect(agentUpdatesBusy()).toBe('Agents are already being updated.');
+    expect(agentUpdatesDetecting()).toBe(
+      'The agents are still being detected. Try again in a moment.',
+    );
     expect(agentUpdatesNone()).toBe('No agent installed.');
   });
 

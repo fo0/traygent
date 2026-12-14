@@ -3,9 +3,11 @@
  * invented repositories and gh sign-ins. Nothing is read from GitHub or the
  * machine; every login and repository is labelled `demo-…`.
  */
+import { textsIn } from './demoText';
 import type {
   GithubAccount,
   GithubState,
+  Lang,
   LocalAccounts,
   RepoSummary,
 } from './types';
@@ -21,38 +23,44 @@ export const DEMO_ACCOUNT: GithubAccount = {
 
 const HOUR = 60 * 60_000;
 
-/** `[owner, name, private, hours since the last push, description]`, newest first. */
-const REPOS: [string, string, boolean, number, string?][] = [
-  [DEMO_LOGIN, 'traygent', false, 1, 'Tray-App für Coding-Agent-Sessions'],
-  [DEMO_LOGIN, 'repo-watch', false, 5, 'GitHub-Actions im Tray'],
-  ['demo-org', 'kunden-portal', true, 20, 'Portal für Kunden (Demo)'],
+type Described = keyof ReturnType<typeof textsIn>['demo']['repos'];
+
+/**
+ * `[owner, name, private, hours since the last push, description]`, newest
+ * first; the invented descriptions are written in the demo's language.
+ */
+const REPOS: [string, string, boolean, number, Described?][] = [
+  [DEMO_LOGIN, 'traygent', false, 1, 'traygent'],
+  [DEMO_LOGIN, 'repo-watch', false, 5, 'repoWatch'],
+  ['demo-org', 'kunden-portal', true, 20, 'portal'],
   ['demo-org', 'infra-terraform', true, 30],
-  [DEMO_LOGIN, 'agent-tools', false, 50, 'Docker-Rezepte für Agenten'],
-  ['demo-org', 'design-system', false, 72, 'Gemeinsame UI-Bausteine'],
+  [DEMO_LOGIN, 'agent-tools', false, 50, 'agentTools'],
+  ['demo-org', 'design-system', false, 72, 'designSystem'],
   [DEMO_LOGIN, 'notizen', true, 96],
-  ['demo-org', 'api-gateway', true, 140, 'Gateway der Demo-Dienste'],
+  ['demo-org', 'api-gateway', true, 140, 'gateway'],
   [DEMO_LOGIN, 'dotfiles', false, 200],
-  ['demo-org', 'mobile-app', true, 320, 'App für iOS und Android'],
+  ['demo-org', 'mobile-app', true, 320, 'mobile'],
   [DEMO_LOGIN, 'tray-experiments', false, 500],
-  ['demo-org', 'docs', false, 900, 'Handbuch der Demo-Organisation'],
+  ['demo-org', 'docs', false, 900, 'docs'],
 ];
 
 /** The demo account's listing relative to `now`, newest push first. */
-export function demoRepos(now: number = Date.now()): RepoSummary[] {
-  return REPOS.map(([owner, name, isPrivate, hours, description]) => ({
+export function demoRepos(now: number, lang: Lang): RepoSummary[] {
+  const descriptions = textsIn(lang).demo.repos;
+  return REPOS.map(([owner, name, isPrivate, hours, key]) => ({
     owner,
     name,
     private: isPrivate,
     pushedAt: new Date(now - hours * HOUR).toISOString(),
-    ...(description && { description }),
+    ...(key && { description: descriptions[key] }),
   }));
 }
 
 /** Connected with a token, listed at `now`. */
-export function demoGithub(now: number = Date.now()): GithubState {
+export function demoGithub(now: number, lang: Lang): GithubState {
   return {
     account: { ...DEMO_ACCOUNT },
-    repos: demoRepos(now),
+    repos: demoRepos(now, lang),
     loading: false,
     listedAt: new Date(now).toISOString(),
     defaultCloneRoot: DEMO_CLONE_ROOT,

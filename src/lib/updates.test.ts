@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DownloadProgress, UpdateInfo } from './types';
 import { Updater } from './updater.svelte';
+import { setLang } from './i18n';
 import { changelogSummary, releaseDate } from './updates';
 
 // Labelled IPC mock: the controller reaches the shell only through ipc.ts.
@@ -67,6 +68,8 @@ describe('changelogSummary', () => {
     expect(releaseDate('2026-11-01T09:05:00Z')).toBe('01.11.2026');
     expect(releaseDate('not a date')).toBe('');
     expect(releaseDate(null)).toBe('');
+    setLang('en');
+    expect(releaseDate('2026-11-01T09:05:00Z')).toBe('01/11/2026');
   });
 });
 

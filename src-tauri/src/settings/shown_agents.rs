@@ -6,7 +6,7 @@ use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings};
 
 const NO_AGENT: Text = Text::new(
-    "At least one agent must be on.",
+    "At least one agent must be active.",
     "Mindestens ein Agent muss aktiv sein.",
 );
 const DEFAULT_AGENT_OFF: Text = Text::new(

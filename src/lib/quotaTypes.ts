@@ -16,23 +16,17 @@ export function quotaRefreshMinutes(
     : DEFAULT_QUOTA_REFRESH_MINUTES;
 }
 
-/**
- * German, kept for `QuotaSettings.svelte` until it moves to `quotaLabels`
- * (ADR-0019); it also gives `QuotaMetric` its keys.
- */
-export const QUOTA_LABELS = {
-  week: 'Woche',
-  session: 'Session',
-  fable: 'Fable',
-  sonnet: 'Sonnet',
-  spark: 'Spark',
-  sparkWeek: 'Spark-Woche',
-  month: 'Monat',
-  partner: 'Partner',
-  partnerWeek: 'Partner-Woche',
-};
-
-export type QuotaMetric = keyof typeof QUOTA_LABELS;
+/** Every quota window a provider reports, by its key. */
+export type QuotaMetric =
+  | 'week'
+  | 'session'
+  | 'fable'
+  | 'sonnet'
+  | 'spark'
+  | 'sparkWeek'
+  | 'month'
+  | 'partner'
+  | 'partnerWeek';
 
 /** Each metric's word, in the shown language. */
 export const quotaLabels: Record<QuotaMetric, string> = {

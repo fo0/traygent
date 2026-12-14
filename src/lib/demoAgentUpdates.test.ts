@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AGENT_UPDATES_BUSY,
-  AGENT_UPDATES_DETECTING,
-  AGENT_UPDATES_NONE,
+  agentUpdatesBusy,
+  agentUpdatesDetecting,
+  agentUpdatesNone,
 } from './agentUpdates';
 import { createDemoBridge, demoSnapshot } from './demo';
 import { agentUpdatesProblem, agentUpdateSteps } from './demoAgentUpdates';
@@ -123,7 +123,7 @@ describe('demo update_agents', () => {
   it('rejects a second run while one is in progress, then runs again', async () => {
     const { bridge } = await running();
     const second = bridge.updateAgents();
-    const rejected = expect(second).rejects.toThrow(AGENT_UPDATES_BUSY);
+    const rejected = expect(second).rejects.toThrow(agentUpdatesBusy());
     await vi.advanceTimersByTimeAsync(0);
     await rejected;
     await vi.advanceTimersByTimeAsync(300 * 7);
@@ -146,13 +146,13 @@ describe('demo update_agents', () => {
     await vi.advanceTimersByTimeAsync(0);
     await detecting;
     const refused = expect(bridge.updateAgents()).rejects.toThrow(
-      AGENT_UPDATES_DETECTING,
+      agentUpdatesDetecting(),
     );
     await vi.advanceTimersByTimeAsync(0);
     await refused;
     const unchecked = demoSnapshot();
     delete unchecked.checkedAt;
-    expect(agentUpdatesProblem(unchecked)).toBe(AGENT_UPDATES_DETECTING);
+    expect(agentUpdatesProblem(unchecked)).toBe(agentUpdatesDetecting());
   });
 
   it('refuses without a ready local agent', () => {
@@ -161,7 +161,7 @@ describe('demo update_agents', () => {
     snapshot.agents = snapshot.agents.map((status) =>
       status.env === 'local' ? { ...status, state: 'missing' } : status,
     );
-    expect(agentUpdatesProblem(snapshot)).toBe(AGENT_UPDATES_NONE);
+    expect(agentUpdatesProblem(snapshot)).toBe(agentUpdatesNone());
   });
 
   it('refuses a local start of the agent being updated, not a Docker one', async () => {

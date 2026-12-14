@@ -218,7 +218,7 @@ describe('port lists', () => {
     setLang('en');
     expect(addPort([], 'abc')).toEqual({ problem: 'Port “abc” is invalid.' });
     expect(portListProblem(['3000', '3000:80'])).toBe(
-      'Host port 3000 is bound twice.',
+      'Host port 3000 is used twice.',
     );
     expect(tooMany()).toBe('At most 20 port entries allowed.');
   });
@@ -238,7 +238,8 @@ describe('port lists', () => {
   });
 });
 
-type Expected<T> = { normalized: T; error?: undefined } | { error: string };
+type Expected<T> =
+  { normalized: T; error?: undefined } | { error: string; errorEn: string };
 interface Vectors {
   ports: ({ input: string } & Expected<string>)[];
   lists: ({ list: string[] } & Expected<string[]>)[];
@@ -277,4 +278,17 @@ describe('shared port vectors (same as the native side)', () => {
       }
     },
   );
+  it('refuses in English with the native English wording', () => {
+    setLang('en');
+    for (const vector of vectors.ports)
+      if (vector.error !== undefined)
+        expect(parsePort(vector.input).problem, vector.input).toBe(
+          vector.errorEn,
+        );
+    for (const vector of vectors.lists)
+      if (vector.error !== undefined)
+        expect(portListProblem(vector.list), String(vector.list)).toBe(
+          vector.errorEn,
+        );
+  });
 });

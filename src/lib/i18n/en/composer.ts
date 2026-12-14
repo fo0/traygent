@@ -51,6 +51,8 @@ export const composer = {
     hint: 'The provider sets the permissions',
     antigravity: 'Remote agent runs without asking (always-proceed)',
   },
+  /** The chip of a Codex cloud environment; the same word in German. */
+  cloudEnvironment: 'Environment',
   cloudEnvInvalid: 'The cloud environment ID is invalid.',
   probe: {
     ready: 'ready',
@@ -123,7 +125,7 @@ export const composer = {
     dash: 'The prompt must not start with “-”.',
     backslash: 'The prompt must not end with “\\”.',
     shim: (agent: string) =>
-      `With an npm installation, the prompt for ${agent} must not contain any of & | < > ^ % ! ( ).`,
+      `With an npm installation, the prompt for ${agent} must not contain any of the characters & | < > ^ % ! ( ).`,
   },
   ports: {
     none: 'none',
@@ -137,8 +139,8 @@ export const composer = {
     unequal: (spec: string) =>
       `Host and container range in “${spec}” must be the same length.`,
     tooWide: (spec: string, max: number) =>
-      `Range in “${spec}” covers more than ${max} ports.`,
-    doubled: (port: string) => `Host port ${port} is bound twice.`,
+      `Range in “${spec}” spans more than ${max} ports.`,
+    doubled: (port: string) => `Host port ${port} is used twice.`,
     bindHint: 'Bind the service in the container to 0.0.0.0',
     custom: (label: string) => `Custom ${label.toLowerCase()}`,
     remove: (entry: string) => `Remove ${entry}`,

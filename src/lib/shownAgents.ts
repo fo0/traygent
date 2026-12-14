@@ -15,11 +15,7 @@ const AGENT_ORDER: readonly AgentId[] = [
   'codex',
   'antigravity',
 ];
-/**
- * German, kept for the settings until the final i18n package moves them to
- * `noAgentText`.
- */
-export const NO_AGENT = 'Mindestens ein Agent muss aktiv sein.';
+/** Why the last shown agent stays on. */
 export const noAgentText = () => t().composer.agents.noneActive;
 
 type Shown = Pick<AppSettings, 'shownAgents' | 'defaultAgent'>;
