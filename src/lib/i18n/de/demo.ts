@@ -10,29 +10,33 @@ export const demo: typeof Source = {
       max: 'Maximal',
     },
     ask: 'Nachfragen',
-    hints: {
-      ask: 'Fragt vor Änderungen und Befehlen',
-      auto: 'Erlaubt sichere Schritte selbst',
-      bypass: 'Überspringt jede Rückfrage',
-    },
     modelDefaultEffort: 'Ohne --effort: Standard des Modells',
     claude: {
       model: 'Ohne --model: Standard des Kontos',
       fable: 'Für die schwersten, längsten Aufgaben',
       haiku: 'Schnell und günstig',
       opusplan: 'Opus beim Planen, sonst Sonnet',
+      ask: 'Fragt vor Änderungen und Befehlen',
+      auto: 'Auto-Modus: sichere Schritte ohne Rückfrage',
+      bypass: 'Überspringt alle Rückfragen',
       requires: 'Git for Windows empfohlen',
     },
     opencode: {
       model:
         'Aus der OpenCode-Konfiguration; eigenes Modell als provider/model (opencode models)',
       effort: 'Nur mit gewähltem Modell (Modell-Variante)',
-      requires: 'Node.js und npm',
+      ask: 'Regeln aus der OpenCode-Konfiguration',
+      auto: 'Genehmigt alles, was nicht ausdrücklich verboten ist',
+      bypass: 'Erlaubt jede Aktion ohne Rückfrage',
+      requires: 'Node.js + npm',
     },
     codex: {
       model: 'Ohne -m: Standard aus Konto und Konfiguration',
       effort: 'Ohne model_reasoning_effort: Standard des Modells',
-      requires: 'Windows 10 1809 oder neuer',
+      ask: 'Lokal nur lesen, Änderungen nach Rückfrage; in Docker fragt Codex nur bei Bedarf',
+      auto: 'Automatische Prüfung, schreibt im Arbeitsordner',
+      bypass: 'Ohne Rückfragen und ohne Sandbox',
+      requires: 'Windows 10 1809+ mit winget',
     },
     antigravity: {
       model:

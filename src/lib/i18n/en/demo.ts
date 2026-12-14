@@ -5,8 +5,8 @@
  */
 export const demo = {
   /**
-   * `demoCatalog.ts`: as `src-tauri/src/catalog.rs` words them where the demo
-   * mirrors it (Antigravity word for word); `hints` are the demo's own.
+   * `demoCatalog.ts`: worded as `src-tauri/src/catalog.rs` words them; each
+   * agent carries its own permission hints.
    */
   catalog: {
     efforts: {
@@ -17,29 +17,33 @@ export const demo = {
       max: 'Maximum',
     },
     ask: 'Ask',
-    hints: {
-      ask: 'Asks before changes and commands',
-      auto: 'Allows safe steps on its own',
-      bypass: 'Skips every prompt',
-    },
     modelDefaultEffort: 'Without --effort: the model default',
     claude: {
       model: 'Without --model: the account default',
       fable: 'For the hardest, longest tasks',
       haiku: 'Fast and low-cost',
       opusplan: 'Opus while planning, Sonnet otherwise',
+      ask: 'Asks before changes and commands',
+      auto: 'Auto mode: safe steps without asking',
+      bypass: 'Skips every prompt',
       requires: 'Git for Windows recommended',
     },
     opencode: {
       model:
         'From the OpenCode configuration; your own model as provider/model (opencode models)',
       effort: 'Only with a chosen model (model variant)',
-      requires: 'Node.js and npm',
+      ask: 'Rules from the OpenCode configuration',
+      auto: 'Approves everything not explicitly denied',
+      bypass: 'Allows every action without asking',
+      requires: 'Node.js + npm',
     },
     codex: {
       model: 'Without -m: the default of account and configuration',
       effort: 'Without model_reasoning_effort: the model default',
-      requires: 'Windows 10 1809 or later',
+      ask: 'Read-only locally, changes after asking; in Docker Codex asks only when needed',
+      auto: 'Automatic review, writes in the working folder',
+      bypass: 'No prompts and no sandbox',
+      requires: 'Windows 10 1809+ with winget',
     },
     antigravity: {
       model:
