@@ -38,11 +38,9 @@ export class GithubActions {
     this.#deps.accept(snapshot);
     const login = snapshot.github.account?.login;
     if (login)
-      this.#deps.notices.show({
-        key: GITHUB_NOTICE,
-        text: t().appSettings.connect.connected(login),
-        tone: 'subtle',
-      });
+      this.#deps.notices.say(GITHUB_NOTICE, () =>
+        t().appSettings.connect.connected(login),
+      );
   }
 
   async connectToken(token: string) {

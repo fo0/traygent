@@ -57,7 +57,7 @@ export class ProfileActions {
    * The last failed sign-in; cleared when that profile signs in again, by
    * „Jetzt synchronisieren“ and by adding a profile.
    */
-  failure = $state<LoginFailure | null>(null);
+  failure = $state.raw<LoginFailure | null>(null);
   #deps: ProfileDeps;
   /** Sign-ins this panel asked to end: their rejection is no failure. */
   #cancelled = new Set<string>();
@@ -111,8 +111,20 @@ export class ProfileActions {
     this.#cancelled.delete(key);
     this.signingIn = [...this.signingIn, key];
     if (hidden) this.hiddenRuns = [...this.hiddenRuns, key];
-    const fail = (text: string, hint: boolean): LoginResult => {
-      this.failure = { agent, profile, text, hint };
+    // The panel's own text is a function, rendered when shown (a language switch);
+    // Rust's reason came rendered and stays as it is.
+    const fail = (
+      text: string | (() => string),
+      hint: boolean,
+    ): LoginResult => {
+      this.failure = {
+        agent,
+        profile,
+        get text() {
+          return typeof text === 'function' ? text() : text;
+        },
+        hint,
+      };
       return 'failed';
     };
     try {
@@ -122,7 +134,7 @@ export class ProfileActions {
       const status = answer.profiles.find(
         (p) => p.agent === agent && p.id === profile,
       );
-      return status?.signedIn ? 'signedIn' : fail(loginFailed(), true);
+      return status?.signedIn ? 'signedIn' : fail(loginFailed, true);
     } catch (cause) {
       if (this.#cancelled.has(key)) return 'cancelled';
       return fail(errorMessage(cause), hidden);

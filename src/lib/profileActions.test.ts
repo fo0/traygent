@@ -161,5 +161,8 @@ describe('ProfileActions texts in English (ADR-0019)', () => {
     expect(await result).toBe('failed');
     expect(actions.failure?.text).toBe('Sign-in failed.');
     expect(debugHint()).toBe('Retry with Debug');
+    // The panel's own text follows a language switch in place.
+    setLang('de');
+    expect(actions.failure?.text).toBe('Anmeldung fehlgeschlagen.');
   });
 });

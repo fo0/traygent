@@ -9,7 +9,28 @@ export const PANEL_NOTICE = 'panel';
 export const LAUNCH_NOTICE = 'launch';
 /** Subtle success notices close on their own after this many milliseconds. */
 export const SUCCESS_TIMEOUT = 3000;
+/** An undo offer stays this long (`agent_docs/ux_rules.md` rule 7). */
+export const UNDO_TIMEOUT = 8000;
 const LIMIT = 4;
+const REMOVED_PREFIX = 'recent:';
+export const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
+/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
+export const undoNotice = (items: readonly Notice[]) =>
+  [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
+/** After an install the CLI is detected on demand: the install runs on. */
+export const installNote = (demo: boolean) =>
+  demo
+    ? t().dashboard.notices.installDemo
+    : t().dashboard.notices.installStarted;
+
+/**
+ * A notice's text: a function for a text the panel builds — rendered each
+ * time it is shown, so it follows a language switch — or a string, kept as
+ * it came (a message Rust rendered, BACKLOG #130).
+ */
+export type NoticeText = string | (() => string);
+const render = (text: NoticeText) =>
+  typeof text === 'function' ? text() : text;
 
 export interface Notice {
   id: number;
@@ -35,16 +56,19 @@ export class Notices {
   items = $state.raw<Notice[]>([]);
   #next = 0;
 
-  /** Replaces the notice with the same key. */
+  /**
+   * Replaces the notice with the same key. Getters stay getters (`text`,
+   * `action.label`): a panel text built in one is rendered when shown.
+   */
   show(notice: Omit<Notice, 'id'>) {
-    const entry: Notice = {
-      ...notice,
-      id: ++this.#next,
-      timeout:
-        notice.tone === 'subtle'
-          ? (notice.timeout ?? SUCCESS_TIMEOUT)
-          : undefined,
-    };
+    const entry = Object.defineProperties(
+      { id: ++this.#next } as Notice,
+      Object.getOwnPropertyDescriptors(notice),
+    );
+    entry.timeout =
+      notice.tone === 'subtle'
+        ? (notice.timeout ?? SUCCESS_TIMEOUT)
+        : undefined;
     const items = [
       ...this.items.filter((item) => item.key !== notice.key),
       entry,
@@ -60,6 +84,33 @@ export class Notices {
     }
     this.items = items;
     return entry.id;
+  }
+  /** A notice of one text; see `NoticeText`. */
+  say(key: string, text: NoticeText, tone: NoticeTone = 'subtle') {
+    return this.show({
+      key,
+      get text() {
+        return render(text);
+      },
+      tone,
+    });
+  }
+  /** „Entfernt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
+  removed(id: string, undo: () => void) {
+    return this.show({
+      key: removedKey(id),
+      get text() {
+        return t().dashboard.notices.removed;
+      },
+      tone: 'subtle',
+      timeout: UNDO_TIMEOUT,
+      action: {
+        get label() {
+          return t().dashboard.notices.undo;
+        },
+        run: undo,
+      },
+    });
   }
   dismiss(id: number) {
     this.items = this.items.filter((item) => item.id !== id);
@@ -82,14 +133,16 @@ export function startedNotice(
   agent: AgentId,
 ): Omit<Notice, 'id'> {
   const label = agentLabel(outcome.snapshot, agent);
-  const notices = t().dashboard.notices;
-  const text = outcome.snapshot.demo
-    ? notices.startedDemo(label)
-    : notices.started(label);
+  const { demo } = outcome.snapshot;
+  // The warning came rendered from Rust; the panel's own words follow a switch.
   const { warning } = outcome;
   return {
     key: LAUNCH_NOTICE,
-    text: warning ? `${text} ${warning}` : text,
+    get text() {
+      const notices = t().dashboard.notices;
+      const text = demo ? notices.startedDemo(label) : notices.started(label);
+      return warning ? `${text} ${warning}` : text;
+    },
     tone: warning ? 'warning' : 'subtle',
   };
 }

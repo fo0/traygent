@@ -100,6 +100,24 @@ export const demo = {
     running: 'The sign-in is already running.',
     cancelled: 'Sign-in cancelled.',
   },
+  /**
+   * `demoProfiles.ts`: the organization a demo sign-in reports — account data,
+   * fixed when it signs in, like a real account's.
+   */
+  organization: {
+    standard: 'Example Ltd',
+    of: (label: string) => `Example ${label}`,
+  },
+  /**
+   * `demoRecents.ts`, `demoData.ts`: names in the invented folders — the
+   * demo's own data, fixed when the demo starts, so a switch renames none.
+   */
+  folders: {
+    projects: 'Projects',
+    work: 'Work',
+    portal: 'client-portal',
+    notes: 'Notes',
+  },
   /** `demoGithub.ts`: the invented repositories' descriptions. */
   repos: {
     traygent: 'Tray app for coding-agent sessions',

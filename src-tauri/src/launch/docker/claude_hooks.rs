@@ -398,7 +398,7 @@ pub fn handle(
             let _ = writeln!(stderr, "{message}");
             if [READ_FAILED, NOT_AN_OBJECT, TOO_LARGE]
                 .iter()
-                .any(|text| message == *text)
+                .any(|text| text.matches(&message))
             {
                 2
             } else {

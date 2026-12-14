@@ -7,6 +7,7 @@ import {
   Panel,
   UNDO_TIMEOUT,
   installNote,
+  undoNotice,
 } from './panel.svelte';
 import type { LaunchOutcome, LaunchRequest, Snapshot } from './types';
 
@@ -428,5 +429,37 @@ describe('Panel', () => {
         installAgent: () => Promise.reject('Terminal fehlt.'),
       }).installAgent('codex'),
     ).rejects.toBe('Terminal fehlt.');
+  });
+});
+
+describe('Panel notices across a language switch (ADR-0019)', () => {
+  it('a notice created in English reads German after setLang("de")', async () => {
+    const english = () => snapshot({ language: 'en' });
+    const panel = panelWith({
+      removeRecent: async () => english(),
+      launchSession: async () => ({
+        recent: english().recents[0]!,
+        snapshot: english(),
+        warning: 'Profil „Team“ nicht synchronisiert.',
+      }),
+    });
+    panel.accept(english());
+    panel.announceInstall();
+    await panel.removeRecent(panel.snapshot!.recents[1]!);
+    await panel.launch(request);
+    expect(texts(panel)).toEqual([
+      'Install started – refresh afterwards (F5).',
+      'Removed from “Workspaces”.',
+      'Claude Code started. Profil „Team“ nicht synchronisiert.',
+    ]);
+    expect(undoNotice(panel.notices.items)?.action?.label).toBe('Undo');
+    setLang('de');
+    // The panel's own words switch in place; Rust's warning stays as it came.
+    expect(texts(panel)).toEqual([
+      'Installation gestartet – danach aktualisieren (F5).',
+      'Aus „Workspaces“ entfernt.',
+      'Claude Code gestartet. Profil „Team“ nicht synchronisiert.',
+    ]);
+    expect(undoNotice(panel.notices.items)?.action?.label).toBe('Rückgängig');
   });
 });

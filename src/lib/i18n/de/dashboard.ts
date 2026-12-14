@@ -2,6 +2,24 @@ import type { dashboard as Source } from '../en/dashboard';
 
 export const dashboard: typeof Source = {
   locale: 'de-DE',
+  dates: {
+    dayMonth: (date: Date) =>
+      date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }),
+    date: (date: Date) =>
+      date.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }),
+    dateTime: (date: Date) =>
+      date.toLocaleString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  },
   ctrl: 'Strg',
   loading: 'Lädt …',
   newSession: 'Neue Session',
@@ -28,7 +46,6 @@ export const dashboard: typeof Source = {
   copy: {
     copied: 'Kopiert',
     copy: 'Kopieren',
-    label: (label: string) => `${label} kopieren`,
     withKeys: 'Mit Strg+C kopieren',
     failed: 'Nicht kopiert, mit Strg+C kopieren',
   },

@@ -2,7 +2,7 @@
 //!
 //! Pure orchestration over [`Fs`] and [`Runner`]; every probe runs on its own thread, so a
 //! full detection takes about one probe timeout (two when Docker is ready).
-use crate::i18n::{Lang, Text};
+use crate::i18n::Text;
 use crate::launch::docker::tools_volume;
 use crate::models::{AgentId, AgentStatus, Choice, EnvId, EnvStatus, PerAgent, ProbeState};
 use crate::settings;
@@ -52,9 +52,7 @@ const FIRST_BOTH: Text = Text::new(
 /// Whether a stored note is `text` in either language — a note keeps the language of the
 /// detection that wrote it.
 fn is_note(detail: &str, text: Text) -> bool {
-    [Lang::En, Lang::De]
-        .into_iter()
-        .any(|lang| detail == text.in_lang(lang))
+    text.matches(detail)
 }
 
 /// One finished detection: the panel's statuses plus the resolved executables for launching.

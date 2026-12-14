@@ -56,6 +56,20 @@ export function demoRepos(now: number, lang: Lang): RepoSummary[] {
   }));
 }
 
+/**
+ * The listing with every invented description in `lang`, as natively the
+ * next listing would read it; a repository without one stays as it is.
+ */
+export function relabelRepos(repos: RepoSummary[], lang: Lang): RepoSummary[] {
+  const other = textsIn(lang === 'de' ? 'en' : 'de').demo.repos;
+  const wanted = textsIn(lang).demo.repos;
+  const keys = Object.keys(other) as Described[];
+  return repos.map((repo) => {
+    const key = keys.find((name) => other[name] === repo.description);
+    return key ? { ...repo, description: wanted[key] } : repo;
+  });
+}
+
 /** Connected with a token, listed at `now`. */
 export function demoGithub(now: number, lang: Lang): GithubState {
   return {

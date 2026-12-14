@@ -108,19 +108,22 @@
   );
 
   let installing = $state(false);
-  let note = $state('');
+  /** An install was started: its note, built when shown, follows a language switch. */
+  let installed = $state(false);
+  const note = $derived(installed ? installNote(demo) : '');
   let failure = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(timer));
   async function install() {
     if (installing) return;
     installing = true;
-    note = failure = '';
+    installed = false;
+    failure = '';
     clearTimeout(timer);
     try {
       if (await onInstall(agent)) return;
-      note = installNote(demo);
-      timer = setTimeout(() => (note = ''), 3000);
+      installed = true;
+      timer = setTimeout(() => (installed = false), 3000);
     } catch (cause) {
       failure = errorMessage(cause);
     } finally {
@@ -136,7 +139,8 @@
   value={agent}
   onChange={(id) => {
     agent = id;
-    note = failure = '';
+    installed = false;
+    failure = '';
   }}
 />
 {#if entry}
@@ -174,7 +178,11 @@
       </span>
     </h3>
     <div class="install-row">
-      <CopyField value={entry.install.command} label={text.install.command} />
+      <CopyField
+        value={entry.install.command}
+        label={text.install.command}
+        copyLabel={text.install.copyCommand}
+      />
       <button
         type="button"
         class="secondary-button compact"

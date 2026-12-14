@@ -38,7 +38,7 @@ pub const TOKEN_MALFORMED: Text = Text::new(
     "Das GitHub-Token enthält ungültige Zeichen.",
 );
 pub const TOKEN_MISSING: Text = Text::new(
-    "GitHub token missing from the vault – connect the account again.",
+    "GitHub token missing from Windows Credential Manager – connect the account again.",
     "GitHub-Token fehlt im Tresor – Konto neu verbinden.",
 );
 
@@ -119,6 +119,31 @@ pub fn disconnect(account: &GithubAccount, vault: &dyn Vault) -> Result<(), Stri
 }
 
 /// The account's repositories, newest push first, at most 1000.
+/// A listing that broke down (its worker panicked).
+pub const LISTING_FAILED: Text = Text::new(
+    "Repositories could not be loaded.",
+    "Repositories konnten nicht geladen werden.",
+);
+
+/// Every error a listing ends with, rendered again in the current language: the stored one
+/// keeps the language of its listing, the snapshot shows the current one. Any other text
+/// stays as it is.
+pub fn rerender_listing_error(error: &str) -> String {
+    let fixed = [
+        TOKEN_MISSING,
+        LISTING_FAILED,
+        vault::VAULT_UNAVAILABLE,
+        api::TOKEN_INVALID,
+        api::UNREACHABLE,
+        api::INVALID_RESPONSE,
+        api::RATE_LIMITED,
+    ];
+    match Text::rerender(error, &fixed) {
+        Some(text) => text.to_string(),
+        None => api::rerender_status_error(error).unwrap_or_else(|| error.to_string()),
+    }
+}
+
 pub fn list_repos(
     account: &GithubAccount,
     vault: &dyn Vault,

@@ -50,9 +50,13 @@
   /** Why the typed entry was not added; cleared on every keystroke. */
   let typed = $state('');
   let busy = $state(false);
-  let note = $state('');
+  /** What the last good read found; its note goes away after 3 s. */
+  let found = $state<number | null>(null);
   /** Entries the cap left out: stays until the next read (UX rule 7). */
-  let warning = $state('');
+  let skipped = $state(0);
+  // Built when shown, so both follow a language switch.
+  const note = $derived(found === null ? '' : fetchedNotice(found, demo));
+  const warning = $derived(skippedNotice(skipped));
   let failure = $state('');
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -77,7 +81,9 @@
   async function fetch() {
     if (busy || locked) return;
     busy = true;
-    note = warning = failure = '';
+    found = null;
+    skipped = 0;
+    failure = '';
     clearTimeout(timer);
     try {
       const fetched = await onFetch();
@@ -86,9 +92,9 @@
       stage({ ...cloud, environments: merged.environments });
       // An entry renamed twice keeps the name it had when the dialog opened.
       draft.cloudRenamed = { ...merged.renamed, ...draft.cloudRenamed };
-      warning = skippedNotice(merged.skipped);
-      note = fetchedNotice(fetched.length, demo);
-      timer = setTimeout(() => (note = ''), 3000);
+      skipped = merged.skipped;
+      found = fetched.length;
+      timer = setTimeout(() => (found = null), 3000);
     } catch (cause) {
       if (alive) failure = errorMessage(cause);
     } finally {

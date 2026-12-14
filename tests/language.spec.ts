@@ -35,7 +35,7 @@ test.describe('on an English host', () => {
     await expect(option(page, 'Language', 'System')).toBeChecked();
     await expect(
       language(page, 'Language').locator('label', { hasText: 'System' }),
-    ).toHaveAttribute('title', 'Follows Windows: English');
+    ).toHaveAttribute('title', 'Follows the system: English');
     // Staged: nothing switches before the save.
     await option(page, 'Language', 'Deutsch').check();
     await expect(language(page, 'Language')).toBeVisible();
@@ -90,7 +90,7 @@ test('an open dialog switches in place when the language changes', async ({
   await expect(language(page, 'Language')).toHaveAttribute('data-kept', 'yes');
   await expect(
     language(page, 'Language').locator('label', { hasText: 'System' }),
-  ).toHaveAttribute('title', 'Follows Windows: Deutsch');
+  ).toHaveAttribute('title', 'Follows the system: Deutsch');
 });
 
 test('natively the panel follows the snapshot, not the browser, and saves `language`', async ({

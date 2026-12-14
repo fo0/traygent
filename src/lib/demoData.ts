@@ -14,7 +14,7 @@ import type {
 import { emptyCodexCloud } from './codexCloud';
 import { demoCatalog } from './demoCatalog';
 import { DEFAULT_QUOTA_REFRESH_MINUTES } from './quotaTypes';
-import { demoGithub } from './demoGithub';
+import { demoGithub, relabelRepos } from './demoGithub';
 import { hostLang, resolveLang } from './i18n';
 import {
   demoProfiles,
@@ -22,7 +22,7 @@ import {
   demoProfileShare,
   demoProfileStatuses,
 } from './demoProfiles';
-import { DEMO_HOME, demoRecents } from './demoRecents';
+import { DEMO_HOME, demoPickedFolder, demoRecents } from './demoRecents';
 import { textsIn } from './demoText';
 
 export { demoCatalog };
@@ -198,7 +198,10 @@ export const demoLanguage = (settings: AppSettings) =>
 export function demoRelabel(
   data: Snapshot,
   lang: Lang,
-): Pick<Snapshot, 'catalog' | 'agents' | 'environments' | 'profiles'> {
+): Pick<
+  Snapshot,
+  'catalog' | 'agents' | 'environments' | 'profiles' | 'github'
+> {
   const catalog = demoCatalog(lang);
   const note = <T extends { detail?: string }>(status: T): T => {
     const detail = relabelNote(status.detail, lang);
@@ -209,6 +212,7 @@ export function demoRelabel(
     agents: data.agents.map(note),
     environments: data.environments.map(note),
     profiles: demoProfiles(data.settings, catalog, data.profiles, lang),
+    github: { ...data.github, repos: relabelRepos(data.github.repos, lang) },
   };
 }
 
@@ -229,7 +233,7 @@ export function demoSnapshot(now: number = Date.now(), lang?: Lang): Snapshot {
     portPresets: structuredClone(DEMO_PORT_PRESETS),
     agents: demoAgents(language),
     environments: demoEnvironments(language),
-    recents: demoRecents(now, demoSettings().agents),
+    recents: demoRecents(now, demoSettings().agents, language),
     github: demoGithub(now, language),
     detecting: false,
     agentUpdates: [],
@@ -240,5 +244,5 @@ export function demoSnapshot(now: number = Date.now(), lang?: Lang): Snapshot {
   };
 }
 
-/** The folder the demo's folder dialog „picks“. */
-export const DEMO_PICKED_FOLDER = `${DEMO_HOME}\\Projekte\\demo-app`;
+/** The folder the German demo's folder dialog „picks“ (`demoPickedFolder`). */
+export const DEMO_PICKED_FOLDER = demoPickedFolder('de');

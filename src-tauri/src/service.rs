@@ -60,7 +60,8 @@ pub struct Service {
 pub struct Saved {
     pub snapshot: Snapshot,
     pub start_detection: bool,
-    /// The profile lists changed: the caller syncs the profiles.
+    /// The profile lists changed, or the language did while a profile shows a sync problem
+    /// (rendered in the old one): the caller syncs the profiles.
     pub profiles_changed: bool,
     /// The effective language changed: the caller rebuilds what it rendered itself (the
     /// tray menu).
@@ -149,6 +150,9 @@ impl Service {
         );
         snapshot.revision = self.revision;
         snapshot.github = self.github.clone();
+        // A stored listing error keeps the language of its listing; shown in today's.
+        snapshot.github.error =
+            (self.github.error.as_deref()).map(crate::github::rerender_listing_error);
         snapshot.agent_updates = self.agent_update_statuses();
         snapshot.agent_updates_running = self.updating;
         snapshot.profiles = self.profile_statuses();
@@ -239,7 +243,8 @@ impl Service {
             i18n::resolve(self.state.settings.language) != i18n::apply(next.settings.language);
         let images_changed = next.settings.docker.images != self.state.settings.docker.images;
         let profiles_changed = next.settings.profiles != self.state.settings.profiles
-            || next.settings.profile_share != self.state.settings.profile_share;
+            || next.settings.profile_share != self.state.settings.profile_share
+            || (language_changed && self.has_profile_errors());
         self.state = next;
         self.touch();
         // The Docker statuses depend on the images; a detection with the old ones is stale.

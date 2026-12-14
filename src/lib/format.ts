@@ -38,7 +38,7 @@ export function clockTime(value: string | number | Date = new Date()) {
 
 /**
  * A coming moment as „um 09:42“, or „am 28.11. um 09:42“ when it falls on
- * another calendar day than `now` (English: “at 09:42”, “on 28/11 at
+ * another calendar day than `now` (English: “at 09:42”, “on 28 Nov at
  * 09:42”), so a wait of a day or more never reads like a time later today.
  */
 export function atTime(
@@ -48,24 +48,20 @@ export function atTime(
   const text = t().dashboard;
   const time = new Date(value);
   const sameDay = time.toDateString() === new Date(now).toDateString();
-  const day = time.toLocaleDateString(text.locale, {
-    day: '2-digit',
-    month: '2-digit',
-  });
+  const day = text.dates.dayMonth(time);
   return sameDay
     ? text.time.at(clockTime(time))
     : text.time.onAt(day, clockTime(time));
 }
 
-/** Local date and time as `01.11.2026, 09:42` (German) or `01/11/2026, 09:42`. */
+/** Local date and time as `01.11.2026, 09:42` (German) or `1 Nov 2026, 09:42`. */
 export function dateTime(value: string | number | Date) {
-  return new Date(value).toLocaleString(t().dashboard.locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return t().dashboard.dates.dateTime(new Date(value));
+}
+
+/** A local date as `01.11.2026` (German) or `1 Nov 2026`. */
+export function shortDate(value: string | number | Date) {
+  return t().dashboard.dates.date(new Date(value));
 }
 
 const MINUTE = 60_000;
@@ -87,7 +83,7 @@ export function relativeTime(
 ) {
   const time = new Date(value).getTime();
   if (Number.isNaN(time)) return '';
-  const { locale, time: text } = t().dashboard;
+  const text = t().dashboard.time;
   const elapsed = now - time;
   if (elapsed < MINUTE) return text.justNow;
   if (elapsed < HOUR) return text.minutesAgo(Math.floor(elapsed / MINUTE));
@@ -97,9 +93,5 @@ export function relativeTime(
   const days = Math.round((dayStart(now) - dayStart(time)) / DAY);
   if (days <= 1) return text.yesterday;
   if (days <= 6) return text.daysAgo(days);
-  return new Date(time).toLocaleDateString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  return shortDate(time);
 }

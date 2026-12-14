@@ -9,7 +9,7 @@ pub const DEFAULT_PROFILE: &str = "default";
 pub const DEFAULT_PROFILE_LABEL: Text = Text::new("Default", "Standard");
 /// The name no extra profile may carry, whatever the language: the default profile's German
 /// label, reserved since before English (ADR-0019) — so no saved profile is dropped when the
-/// language changes; the panel reserves the same (`profiles.ts → STANDARD_LABEL`).
+/// language changes; the panel reserves the same (`profiles.ts → RESERVED_LABEL`).
 pub const RESERVED_PROFILE_LABEL: &str = "Standard";
 
 /// An extra profile of an agent: its own sign-in, everything else kept in sync.

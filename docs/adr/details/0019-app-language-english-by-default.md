@@ -64,7 +64,7 @@ A start script's texts sit either in hand-written single-quoted literals — Pow
 ### Negative / Trade-offs
 
 - A log excerpt of a German install carries German reasons; the reader takes the language from the start line.
-- Rust texts are rendered where they are built: anything stored as a `String` (detection notes, update results, a profile's last problem) keeps its language until it is rebuilt. A language change reruns the detection; other stored texts stay until their next refresh.
+- Rust texts are rendered where they are built: anything stored as a `String` keeps its language until it is rebuilt. A language change reruns the detection (its notes) and, while a profile shows a sync problem, the profile sync; an update's `by` and the GitHub listing error are rendered again when the snapshot is built (`Text::rerender`). A rendered text is compared language-independently (`Text::matches`), never against `get()`. The panel's own notices and notes are built when shown; an error Rust sent stays as it came until the next action (BACKLOG #130).
 - Unit tests default to a language production does not default to; the English tests are what covers the default.
 - Until the conversion packages land, an English app shows German wherever a text is not converted yet.
 

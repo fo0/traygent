@@ -171,10 +171,7 @@
       : blocked || text.title,
   );
 
-  /**
-   * A press while blocked: the reason shows under the composer, not only in
-   * the tooltip, and goes away as soon as nothing blocks any more.
-   */
+  /** A press while blocked: the reason shows below until nothing blocks. */
   let refused = $state(false);
   $effect(() => {
     if (!blocked) refused = false;

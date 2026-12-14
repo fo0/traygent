@@ -177,13 +177,13 @@ describe('quota view in English', () => {
       ['Spark week', '–', ''],
     ]);
     expect(view.hint).toMatch(
-      /^Week · 69\.9% used · 30\.1% free · Reset on \d{2}\/\d{2}\/2026, /,
+      /^Week · 69\.9% used · 30\.1% free · Reset on \d{1,2} [A-Z][a-z]{2,3} 2026, /,
     );
     expect(view.hint).toContain('Spark week · Window expired');
     expect(view.updated).toBe(`As of ${clockTime(now)}`);
     expect(view.refreshHint).toMatch(
       /^Last updated on .* · Every 15 min while the panel is open$/,
     );
-    expect(quotaView([], ['week'], now, false).hint).toBe('Quota read off');
+    expect(quotaView([], ['week'], now, false).hint).toBe('Quota reading off');
   });
 });

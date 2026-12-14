@@ -302,7 +302,7 @@ fn lines(
             antigravity_usage::SIGNED_OUT,
         ]
         .iter()
-        .any(|text| detail == text.get())
+        .any(|text| text.matches(detail))
     });
     if lasting {
         if let Some(reason) = quota.detail.as_deref() {

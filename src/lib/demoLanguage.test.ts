@@ -33,9 +33,20 @@ describe('demo language', () => {
     expect(english.github.repos[0]!.description).toBe(
       'Tray app for coding-agent sessions',
     );
+    // The invented sample data reads English too: folders and organization.
+    const folders = (snapshot: Snapshot) =>
+      snapshot.recents.map((r) => r.folder);
+    expect(folders(english)).toContain('C:\\Users\\demo\\Notes');
+    expect(folders(english)).toContain('D:\\Work\\client-portal');
+    expect(folders(english).join()).not.toMatch(/Projekte|Arbeit|Notizen/);
+    const organization = (snapshot: Snapshot) =>
+      snapshot.profiles.find((p) => p.id === 'default')?.organization;
+    expect(organization(english)).toBe('Example Ltd');
     const german = demoSnapshot(0, 'de');
     expect(hint(german)).toBe('Ohne --model: Standard des Kontos');
     expect(standard(german)).toBe('Standard');
+    expect(folders(german)).toContain('C:\\Users\\demo\\Notizen');
+    expect(organization(german)).toBe('Beispiel GmbH');
   });
 
   it('starts in the host language and re-renders on a save that switches', async () => {
@@ -57,6 +68,12 @@ describe('demo language', () => {
     );
     expect(saved.environments[2]!.detail).toBe('Bald verfügbar');
     expect(standard(saved)).toBe('Standard');
+    expect(saved.github.repos[0]!.description).toBe(
+      'Tray-App für Coding-Agent-Sessions',
+    );
+    expect(saved.github.repos.map((r) => r.name)).toEqual(
+      first.github.repos.map((r) => r.name),
+    );
     // Sign-ins and recents survive the switch.
     expect(saved.profiles.map((p) => p.signedIn)).toEqual(
       first.profiles.map((p) => p.signedIn),

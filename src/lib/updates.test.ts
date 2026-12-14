@@ -69,7 +69,7 @@ describe('changelogSummary', () => {
     expect(releaseDate('not a date')).toBe('');
     expect(releaseDate(null)).toBe('');
     setLang('en');
-    expect(releaseDate('2026-11-01T09:05:00Z')).toBe('01/11/2026');
+    expect(releaseDate('2026-11-01T09:05:00Z')).toBe('1 Nov 2026');
   });
 });
 

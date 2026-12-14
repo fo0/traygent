@@ -90,7 +90,7 @@ describe('profile row texts in English (ADR-0019)', () => {
     delete unnamed.account;
     expect(rowAccount(unnamed, [unnamed]).text).toBe('Signed in');
     expect(tileHint({ on: true, start: true, full: false })).toBe(
-      'Start profile · always in the tile',
+      'Tile start profile · always in the tile',
     );
     expect(tileHint({ on: false, start: false, full: true })).toMatch(
       /^At most \d+ profiles$/,

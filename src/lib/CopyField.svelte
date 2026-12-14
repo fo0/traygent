@@ -8,11 +8,14 @@
   let {
     value,
     label,
+    copyLabel,
     title,
   }: {
     value: string;
     /** Accessible name, e.g. „Installationsbefehl“. */
     label: string;
+    /** The copy button's accessible name, e.g. „Installationsbefehl kopieren“. */
+    copyLabel: string;
     /** Tooltip, e.g. the docs address. */
     title?: string | undefined;
   } = $props();
@@ -51,7 +54,7 @@
   <button
     type="button"
     class="icon-button small"
-    aria-label={copied ? text.copied : text.label(label)}
+    aria-label={copied ? text.copied : copyLabel}
     title={copied ? text.copied : failed ? text.withKeys : text.copy}
     onclick={() => void copy()}
   >

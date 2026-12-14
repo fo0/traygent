@@ -6,14 +6,36 @@
 export const dashboard = {
   /** Dates, times and numbers are written in this locale. */
   locale: 'en-GB',
+  /**
+   * How a date is written: English names the month, so a date never reads as
+   * month/day (`5 Dec`, `5 Dec 2026`, `5 Dec 2026, 09:42`); times stay 24 h.
+   */
+  dates: {
+    dayMonth: (date: Date) =>
+      date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    date: (date: Date) =>
+      date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+    dateTime: (date: Date) =>
+      date.toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  },
   /** The Control key as tooltips name it, e.g. „Strg+S“. */
   ctrl: 'Ctrl',
-  loading: 'Loading …',
+  loading: 'Loading…',
   newSession: 'New session',
   detection: {
-    running: 'Detecting …',
+    running: 'Detecting…',
     refresh: 'Refresh',
-    refreshing: 'Refreshing …',
+    refreshing: 'Refreshing…',
     detect: 'Detect',
     demo: 'Re-detect demo',
     agents: 'Re-detect agents and Docker',
@@ -34,14 +56,12 @@ export const dashboard = {
   copy: {
     copied: 'Copied',
     copy: 'Copy',
-    /** Accessible name of the copy button; `label` names the field. */
-    label: (label: string) => `Copy ${label}`,
     withKeys: 'Copy with Ctrl+C',
     failed: 'Not copied, copy with Ctrl+C',
   },
   closeDialog: 'Close dialog',
   notices: {
-    close: 'Close message',
+    close: 'Close notice',
     closeHint: 'Close notice',
     update: (version: string) => `Update ${version} available`,
     view: 'View',
@@ -81,7 +101,7 @@ export const dashboard = {
     start: (agent: string, folder: string) => `Start ${agent} in ${folder}`,
     actions: 'Actions',
     actionsFor: (folder: string) => `Actions for ${folder}`,
-    edit: 'Edit …',
+    edit: 'Edit…',
     openFolder: 'Open folder',
     copyPath: 'Copy path',
     remove: 'Remove',
@@ -102,7 +122,7 @@ export const dashboard = {
       'Mounts the Docker socket of the host into the container – the agent then controls the host Docker and can mount any host folder',
     invalid: 'Invalid input',
     unchanged: 'No changes',
-    saving: 'Saving …',
+    saving: 'Saving…',
   },
   time: {
     fallbackError: 'The operation could not be completed. Try again.',
@@ -128,7 +148,7 @@ export const dashboard = {
       partner: 'Partner',
       partnerWeek: 'Partner week',
     },
-    off: 'Quota read off',
+    off: 'Quota reading off',
     tipOpencode: 'Uses your own OpenCode Go key from the OpenCode sign-in',
     tipClaude:
       'Starts the Claude Code CLI (/usage) with the sign-in of this profile',

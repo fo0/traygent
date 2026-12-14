@@ -12,7 +12,10 @@ export const common = {
     system: 'System',
     /** Tooltip of „System“. */
     systemRule: 'German when Windows is German, otherwise English',
-    /** The same tooltip once the language Windows reports is known. */
-    followsSystem: (name: string) => `Follows Windows: ${name}`,
+    /**
+     * The same tooltip once the system's language is known — Windows', or the
+     * browser's in the demo.
+     */
+    followsSystem: (name: string) => `Follows the system: ${name}`,
   },
 };

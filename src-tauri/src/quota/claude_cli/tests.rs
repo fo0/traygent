@@ -311,3 +311,17 @@ fn an_english_read_gives_english_reasons_and_keeps_a_lasting_state_quiet() {
         assert_eq!(info, None);
     });
 }
+
+#[test]
+fn a_lasting_state_stays_quiet_when_the_language_changed_since_the_read() {
+    let api_key = exited(0, printed("Estimated cost: $0.0000"));
+    let quota = crate::i18n::testing::with_lang(crate::i18n::Lang::En, || {
+        answer(AgentId::Claude, &api_key, &now())
+    });
+    // Rendered in English, judged while German is current: still no failure line.
+    let took = Duration::from_millis(1500);
+    let (debug, info) = lines(AgentId::Claude, "default", &api_key, &quota, took);
+    assert!(debug
+        .ends_with("reason=The Claude Code CLI reports no subscription quota for this sign-in."));
+    assert_eq!(info, None);
+}

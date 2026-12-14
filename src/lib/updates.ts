@@ -1,5 +1,5 @@
 /** Panel-side update flow; the IPC payloads live in types.ts. */
-import { t } from './i18n';
+import { shortDate } from './format';
 
 export type UpdatePhase =
   | 'idle'
@@ -13,13 +13,7 @@ export type UpdatePhase =
 /** A release's date in the app language, or an empty string when unknown or malformed. */
 export function releaseDate(value: string | null): string {
   const date = value ? new Date(value) : null;
-  return date && Number.isFinite(date.getTime())
-    ? date.toLocaleDateString(t().dashboard.locale, {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-    : '';
+  return date && Number.isFinite(date.getTime()) ? shortDate(date) : '';
 }
 
 const MAX_BULLETS = 5;

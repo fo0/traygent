@@ -273,12 +273,15 @@ impl Logger {
 /// The failing scopes of a repeating job (the background profile sync). A scope that keeps
 /// failing would otherwise write its line on every run and rotate the useful history away,
 /// so a failure is only written when it is new or its reason changed. The reason passes
-/// [`lines::reason`].
+/// [`lines::reason`]. Reasons are in the app language: on the first run after a language
+/// change a scope that still fails stays quiet — its reason only changed language.
 #[derive(Debug)]
 pub struct FailureLog {
     /// The job's name at the start of each line, e.g. `profile sync`.
     job: &'static str,
     last: BTreeMap<String, String>,
+    /// The language `last` was written in; `None` before the first run.
+    lang: Option<crate::i18n::Lang>,
 }
 
 impl FailureLog {
@@ -286,21 +289,29 @@ impl FailureLog {
         Self {
             job,
             last: BTreeMap::new(),
+            lang: None,
         }
     }
     /// The lines for this run's failures (scope → reason), and one recovery line once no
     /// scope fails any more.
     pub fn lines(&mut self, current: BTreeMap<String, String>) -> Vec<String> {
         let job = self.job;
+        let lang = crate::i18n::current();
+        let switched = self.lang.is_some_and(|last| last != lang);
         let mut lines: Vec<String> = current
             .iter()
-            .filter(|(scope, reason)| self.last.get(*scope) != Some(*reason))
+            .filter(|(scope, reason)| match self.last.get(*scope) {
+                None => true,
+                Some(_) if switched => false,
+                Some(last) => last != *reason,
+            })
             .map(|(scope, why)| format!("{job} failed: {scope} reason={}", lines::reason(why)))
             .collect();
         if current.is_empty() && !self.last.is_empty() {
             lines.push(format!("{job} recovered"));
         }
         self.last = current;
+        self.lang = Some(lang);
         lines
     }
 }

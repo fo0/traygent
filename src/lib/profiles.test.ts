@@ -296,7 +296,7 @@ describe('profile texts in English (ADR-0019)', () => {
     expect(profileLabel(demoSnapshot(0), 'claude', undefined)).toBe('Default');
     expect(profileMissing()).toBe('Profile not found.');
     expect(profileRemovedReason()).toBe(
-      'Profile removed · pick another in “Edit …”',
+      'Profile removed · pick another in “Edit…”',
     );
   });
 });

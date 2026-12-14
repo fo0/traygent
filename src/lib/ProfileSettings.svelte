@@ -90,16 +90,17 @@
   /** The one profile whose details are open. */
   let opened = $state('');
   let busy = $state(false);
-  let note = $state('');
+  /** The success note, built when shown: it follows a language switch. */
+  let note = $state<() => string>(() => '');
   let failure = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(timer));
 
   /** A success note that goes away after 3 s (UX rule 7). */
-  function done(text: string) {
+  function done(text: () => string) {
     note = text;
     clearTimeout(timer);
-    timer = setTimeout(() => (note = ''), 3000);
+    timer = setTimeout(() => (note = () => ''), 3000);
   }
   /** The failed sign-in of this agent, kept by the panel. */
   const loginFailure = $derived(
@@ -113,10 +114,11 @@
     const name = row?.label || saved?.label || loginFailure.profile;
     return `${name}: ${loginFailure.text}`;
   });
-  async function act(run: () => Promise<unknown>, text: string) {
+  async function act(run: () => Promise<unknown>, text: () => string) {
     if (busy) return;
     busy = true;
-    note = failure = '';
+    note = () => '';
+    failure = '';
     actions.failure = null;
     try {
       if ((await run()) !== false) done(text);
@@ -128,11 +130,13 @@
   }
   /** Signs a profile in; success notes go away, a failure stays inline. */
   async function login(id: string) {
-    note = failure = '';
+    note = () => '';
+    failure = '';
     const result = await actions.login(agent, id);
-    if (result === 'signedIn') done(demo ? text.signedInDemo : text.signedIn);
+    if (result === 'signedIn')
+      done(() => (demo ? text.signedInDemo : text.signedIn));
     else if (result === 'opened')
-      done(demo ? text.demoNoTerminal : text.loginOpened);
+      done(() => (demo ? text.demoNoTerminal : text.loginOpened));
   }
   /** Saves the typed profile at once; a refusal keeps the name typed. */
   async function add() {
@@ -164,7 +168,10 @@
       title={text.syncAuto}
       aria-disabled={busy || actions.syncing ? 'true' : undefined}
       onclick={() =>
-        void act(() => actions.sync(), demo ? text.syncedDemo : text.synced)}
+        void act(
+          () => actions.sync(),
+          () => (demo ? text.syncedDemo : text.synced),
+        )}
     >
       <Icon name="refresh" size={13} />{text.syncNow}
     </button>
@@ -252,8 +259,8 @@
       {agent}
       {draft}
     />{/if}
-  {#if note}<p class="install-note" role="status">
-      <Icon name="check" size={13} />{note}
+  {#if note()}<p class="install-note" role="status">
+      <Icon name="check" size={13} />{note()}
     </p>{/if}
   {#if failure}<div class="alert danger" role="alert">
       <Icon name="warning" size={16} /><span>{failure}</span>

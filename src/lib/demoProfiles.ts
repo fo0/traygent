@@ -49,9 +49,12 @@ export function demoProfileShare(): Record<AgentId, ProfileShare> {
 /** The invented account every demo sign-in reports. */
 const DEMO_PROFILE_ACCOUNT = 'demo@example.com';
 
-/** The invented organization a demo sign-in of a profile reports. */
-const demoOrganization = (id: string, label: string) =>
-  id === DEFAULT_PROFILE ? 'Beispiel GmbH' : `Beispiel ${label}`;
+/** The invented organization a demo sign-in of a profile reports, in `names`. */
+const demoOrganization = (
+  id: string,
+  label: string,
+  names: { standard: string; of: (label: string) => string },
+) => (id === DEFAULT_PROFILE ? names.standard : names.of(label));
 
 /**
  * The statuses of the saved profiles, „Standard“ first (labelled in `lang`);
@@ -96,7 +99,11 @@ export function demoProfileStatuses(
           ...status,
           signedIn: true,
           account: DEMO_PROFILE_ACCOUNT,
-          organization: demoOrganization(status.id, status.label),
+          organization: demoOrganization(
+            status.id,
+            status.label,
+            textsIn(lang).demo.organization,
+          ),
           plan: 'max',
         }
       : { ...status, syncedAt: new Date(now - 20 * 60_000).toISOString() },
@@ -128,7 +135,12 @@ export function signedIn(
           ...status,
           signedIn: true,
           account: DEMO_PROFILE_ACCOUNT,
-          organization: demoOrganization(id, status.label),
+          // In the language of the moment, as the demo's texts are.
+          organization: demoOrganization(
+            id,
+            status.label,
+            t().demo.organization,
+          ),
           plan: 'team',
         }
       : status,

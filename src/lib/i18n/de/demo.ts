@@ -87,6 +87,16 @@ export const demo: typeof Source = {
     running: 'Die Anmeldung läuft bereits.',
     cancelled: 'Anmeldung abgebrochen.',
   },
+  organization: {
+    standard: 'Beispiel GmbH',
+    of: (label: string) => `Beispiel ${label}`,
+  },
+  folders: {
+    projects: 'Projekte',
+    work: 'Arbeit',
+    portal: 'kunden-portal',
+    notes: 'Notizen',
+  },
   repos: {
     traygent: 'Tray-App für Coding-Agent-Sessions',
     repoWatch: 'GitHub-Actions im Tray',

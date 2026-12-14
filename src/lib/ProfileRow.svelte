@@ -96,10 +96,7 @@
   /** A hidden sign-in: the button is its cancel. With „Debug“ it only waits. */
   const cancel = $derived(running && cancellable);
 
-  /**
-   * The second click of a multi-click and a held key never act again: they
-   * would cancel the sign-in their first press just started (`rowStart.ts`).
-   */
+  /** Repeats never act: they would cancel the sign-in just started (`rowStart.ts`). */
   function press(event: MouseEvent) {
     if (repeatClick(event)) return;
     if (cancel) onCancel();
@@ -302,6 +299,7 @@
       <span class="field-label">{text.folder}</span><CopyField
         value={status?.dir || profileFolder(agent, id)}
         label={text.folderOf(shown)}
+        copyLabel={text.copyFolder(shown)}
       />
       {#if status?.syncedAt}<span class="field-label">
           {text.syncedAt}

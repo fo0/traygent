@@ -128,8 +128,21 @@ fn status_error(response: &Response) -> String {
         {
             RATE_LIMITED.into()
         }
-        status => crate::tr!(en: "GitHub error {status}.", de: "GitHub-Fehler {status}."),
+        status => status_text(status),
     }
+}
+
+fn status_text(status: u16) -> String {
+    crate::tr!(en: "GitHub error {status}.", de: "GitHub-Fehler {status}.")
+}
+
+/// A rendered [`status_error`] for an unexpected status, in either language, again in the
+/// current one.
+pub fn rerender_status_error(error: &str) -> Option<String> {
+    let status = ["GitHub error ", "GitHub-Fehler "]
+        .into_iter()
+        .find_map(|prefix| error.strip_prefix(prefix)?.strip_suffix('.'))?;
+    status.parse().ok().map(status_text)
 }
 
 fn checked(response: Response) -> Result<Response, String> {

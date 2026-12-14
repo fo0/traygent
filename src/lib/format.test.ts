@@ -234,8 +234,10 @@ describe('in English', () => {
     );
     expect(clockTime(new Date(2026, 4, 1, 21, 40))).toBe('21:40');
     expect(atTime(new Date(2026, 5, 17, 23, 59), noon)).toBe('at 23:59');
-    expect(atTime(new Date(2026, 5, 18, 0, 5), noon)).toBe('on 18/06 at 00:05');
-    expect(dateTime(new Date(2026, 5, 17, 9, 5))).toBe('17/06/2026, 09:05');
+    expect(atTime(new Date(2026, 5, 18, 0, 5), noon)).toBe(
+      'on 18 Jun at 00:05',
+    );
+    expect(dateTime(new Date(2026, 5, 17, 9, 5))).toBe('17 Jun 2026, 09:05');
   });
   it('counts relative times in English', () => {
     expect(relativeTime(noon - 30_000, noon)).toBe('just now');
@@ -243,6 +245,6 @@ describe('in English', () => {
     expect(relativeTime(at(17, 10), noon)).toBe('2 h ago');
     expect(relativeTime(at(16, 11), noon)).toBe('yesterday');
     expect(relativeTime(at(14, 12), noon)).toBe('3 days ago');
-    expect(relativeTime(at(10, 23, 59), noon)).toBe('10/06/2026');
+    expect(relativeTime(at(10, 23, 59), noon)).toBe('10 Jun 2026');
   });
 });

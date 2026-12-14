@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 pub const SERVICE: &str = "traygent";
 pub const VAULT_UNAVAILABLE: Text = Text::new(
-    "Windows vault not available.",
+    "Windows Credential Manager not available.",
     "Windows-Tresor nicht verfügbar.",
 );
 

@@ -11,12 +11,7 @@ import {
 } from './demoCloud';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
-import {
-  DEMO_PICKED_FOLDER,
-  demoLanguage,
-  demoRelabel,
-  demoSnapshot,
-} from './demoData';
+import { demoLanguage, demoRelabel, demoSnapshot } from './demoData';
 import {
   DEMO_ACCOUNT,
   DEMO_LOGIN,
@@ -25,6 +20,7 @@ import {
 } from './demoGithub';
 import { demoEdit, demoLaunch } from './demoLaunch';
 import { demoProfiles, demoSignIns, syncedProfiles } from './demoProfiles';
+import { demoPickedFolder } from './demoRecents';
 import { restoreRecent, upsertRecent, withoutRecent } from './recents';
 import { t } from './i18n';
 import type { GithubAccount, GithubSource, Snapshot } from './types';
@@ -190,7 +186,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     },
     async pickFolder() {
       await delay();
-      return DEMO_PICKED_FOLDER;
+      return demoPickedFolder(data.language);
     },
     async installAgent() {
       await delay();

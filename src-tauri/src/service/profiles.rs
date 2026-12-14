@@ -167,6 +167,12 @@ impl Service {
         self.profiles.facts.get(&key).cloned().unwrap_or_default()
     }
 
+    /// Some profile shows a sync problem: rendered in the language of its sync, so a
+    /// language change syncs again ([`super::Saved::profiles_changed`]).
+    pub(super) fn has_profile_errors(&self) -> bool {
+        !self.profiles.errors.is_empty()
+    }
+
     /// Every agent with profiles and its current list; run it without the service lock.
     pub fn profile_plan(&self) -> SyncPlan {
         SyncPlan::of(self.profiles.homes.as_ref(), &self.state.settings)

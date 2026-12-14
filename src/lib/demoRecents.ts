@@ -2,19 +2,29 @@
  * Synthetic „Workspaces“ sessions of the browser preview. Folders, repositories
  * and times are invented and never read from the machine.
  */
-import type { AppSettings, RecentSession } from './types';
+import type { AppSettings, Lang, RecentSession } from './types';
 import { recentId } from './recents';
 import { DEMO_CLONE_ROOT, DEMO_LOGIN } from './demoGithub';
+import { textsIn } from './demoText';
 
 export const DEMO_HOME = 'C:\\Users\\demo';
 
 const MINUTE = 60_000;
 
-/** Recent sessions relative to `now`, newest first, options over `defaults`. */
+/** The folder the demo's folder dialog „picks“, named in `lang`. */
+export const demoPickedFolder = (lang: Lang) =>
+  `${DEMO_HOME}\\${textsIn(lang).demo.folders.projects}\\demo-app`;
+
+/**
+ * Recent sessions relative to `now`, newest first, options over `defaults`;
+ * the invented folders are named in `lang`.
+ */
 export function demoRecents(
   now: number,
   defaults: AppSettings['agents'],
+  lang: Lang,
 ): RecentSession[] {
+  const { projects, work, portal, notes } = textsIn(lang).demo.folders;
   const entries: [
     folder: string,
     agent: RecentSession['agent'],
@@ -27,7 +37,7 @@ export function demoRecents(
     profile?: string | undefined,
     socket?: boolean,
   ][] = [
-    [`${DEMO_HOME}\\Projekte\\traygent`, 'claude', 'local', {}, 5, 14],
+    [`${DEMO_HOME}\\${projects}\\traygent`, 'claude', 'local', {}, 5, 14],
     [
       `${DEMO_CLONE_ROOT}\\${DEMO_LOGIN}\\repo-watch`,
       'codex',
@@ -39,7 +49,7 @@ export function demoRecents(
       'repo-watch',
     ],
     [
-      'D:\\Arbeit\\kunden-portal',
+      `D:\\${work}\\${portal}`,
       'claude',
       'docker',
       { model: 'opus', permission: 'bypass' },
@@ -50,7 +60,7 @@ export function demoRecents(
       'test',
     ],
     [
-      `${DEMO_HOME}\\Projekte\\agent-tools`,
+      `${DEMO_HOME}\\${projects}\\agent-tools`,
       'opencode',
       'docker',
       { model: 'opencode/big-pickle' },
@@ -58,7 +68,7 @@ export function demoRecents(
       3,
     ],
     [
-      'D:\\Arbeit\\infra\\terraform-module',
+      `D:\\${work}\\infra\\terraform-module`,
       'antigravity',
       'docker',
       { permission: 'auto' },
@@ -70,7 +80,7 @@ export function demoRecents(
       true,
     ],
     [
-      `${DEMO_HOME}\\Notizen`,
+      `${DEMO_HOME}\\${notes}`,
       'claude',
       'local',
       { effort: 'low', permission: 'ask' },

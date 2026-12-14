@@ -125,3 +125,24 @@ fn a_switch_ends_with_its_closure_even_after_a_panic() {
     assert!(caught.is_err());
     assert_eq!((current(), system()), (Lang::De, Lang::De));
 }
+
+#[test]
+fn a_rendered_text_is_recognised_and_rerendered_whatever_language_built_it() {
+    let english = with_lang(Lang::En, || GREETING.to_string());
+    // German is current now: `get()` would no longer match the English rendering.
+    assert!(GREETING.matches(&english) && GREETING.matches("Ordner fehlt."));
+    assert!(!GREETING.matches("Ordner fehlt"));
+    let other = Text::new("Gone.", "Weg.");
+    assert_eq!(
+        Text::rerender(&english, &[other, GREETING]),
+        Some("Ordner fehlt.")
+    );
+    assert_eq!(
+        with_lang(Lang::En, || Text::rerender("Weg.", &[other, GREETING])),
+        Some("Gone.")
+    );
+    assert_eq!(
+        Text::rerender("C:\\tools\\claude.exe", &[other, GREETING]),
+        None
+    );
+}

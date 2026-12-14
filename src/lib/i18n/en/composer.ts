@@ -17,8 +17,8 @@ export const composer = {
   permission: 'Permission',
   start: {
     action: 'Start',
-    running: 'Starting …',
-    install: 'Install …',
+    running: 'Starting…',
+    install: 'Install…',
     title: 'Start (Enter)',
     notInstalled: (agent: string) => `${agent} is not installed locally`,
     notIn: (agent: string, env: string) => `${agent} does not run in ${env}`,
@@ -67,7 +67,7 @@ export const composer = {
     missing: 'Docker missing',
     stopped: 'Docker not reachable',
     unavailable: 'Docker not available',
-    unknown: 'Detecting Docker …',
+    unknown: 'Detecting Docker…',
   },
   envs: {
     noneActive: 'At least one environment must be active.',
@@ -88,9 +88,9 @@ export const composer = {
     recent: 'Recent folders',
     repos: 'GitHub repositories',
     browse: 'Browse for a folder',
-    connect: 'Connect GitHub …',
+    connect: 'Connect GitHub…',
     noRepos: 'No repositories loaded',
-    settings: 'GitHub settings …',
+    settings: 'GitHub settings…',
     suggestions: 'Suggestions',
     private: 'Private',
     /** Suffix of a private repository’s accessible name. */

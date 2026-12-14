@@ -171,6 +171,22 @@ impl Text {
             Lang::De => self.de,
         }
     }
+
+    /// Whether `rendered` is this text in either language. A rendered text keeps the
+    /// language it was built in, and the language may change before it is compared: never
+    /// compare against `get()`.
+    pub fn matches(self, rendered: &str) -> bool {
+        rendered == self.en || rendered == self.de
+    }
+
+    /// `rendered` again in the current language when it is one of `texts` (in either
+    /// language); `None` for any other text.
+    pub fn rerender(rendered: &str, texts: &[Text]) -> Option<&'static str> {
+        texts
+            .iter()
+            .find(|text| text.matches(rendered))
+            .map(|text| text.get())
+    }
 }
 
 impl std::fmt::Display for Text {

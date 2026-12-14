@@ -118,3 +118,53 @@ fn the_services_own_errors_follow_the_language() {
         );
     });
 }
+
+#[test]
+fn stored_texts_of_a_run_and_a_listing_are_shown_in_the_current_language() {
+    use crate::agent_updates::{self, LIST_UNREADABLE};
+    use crate::models::{AgentDockerUpdate, AgentUpdateState};
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
+    let now = "2026-11-10T08:00:00Z".parse().unwrap();
+    // Both written while English was current.
+    let mut held = agent_updates::status(AgentId::Claude, AgentUpdateState::InUse, now);
+    held.by = Some(LIST_UNREADABLE.in_lang(Lang::En).into());
+    held.docker = Some(AgentDockerUpdate {
+        state: AgentUpdateState::InUse,
+        version: None,
+        from: None,
+        by: Some(
+            agent_updates::DOCKER_CONTAINER_RUNNING
+                .in_lang(Lang::En)
+                .into(),
+        ),
+    });
+    let mut path = agent_updates::status(AgentId::Codex, AgentUpdateState::InUse, now);
+    path.by = Some(r"C:\tools\codex.exe".into());
+    service.set_agent_update(held);
+    service.set_agent_update(path);
+    let shown = service.snapshot().agent_updates;
+    assert_eq!(shown[0].by.as_deref(), Some("Prozessliste nicht lesbar"));
+    let docker = shown[0].docker.as_ref().unwrap();
+    assert_eq!(docker.by.as_deref(), Some("Docker-Container läuft"));
+    // A process path is the process, not a text.
+    assert_eq!(shown[1].by.as_deref(), Some(r"C:\tools\codex.exe"));
+    // The GitHub listing's error, fixed or with its status.
+    for (stored, shown) in [
+        (
+            crate::github::api::RATE_LIMITED.in_lang(Lang::En),
+            "GitHub begrenzt gerade die Anfragen. Später erneut versuchen.",
+        ),
+        ("GitHub error 502.", "GitHub-Fehler 502."),
+        ("Unbekannt.", "Unbekannt."),
+    ] {
+        service.github.error = Some(stored.into());
+        assert_eq!(service.snapshot().github.error.as_deref(), Some(shown));
+    }
+    i18n::testing::with_lang(Lang::En, || {
+        service.github.error = Some("GitHub-Fehler 418.".into());
+        assert_eq!(
+            service.snapshot().github.error.as_deref(),
+            Some("GitHub error 418.")
+        );
+    });
+}

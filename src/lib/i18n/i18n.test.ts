@@ -52,7 +52,7 @@ describe('the app language', () => {
     expect(lang()).toBe('en');
     expect(t().common.language.heading).toBe('Language');
     expect(t().common.language.followsSystem('English')).toBe(
-      'Follows Windows: English',
+      'Follows the system: English',
     );
     setLang('de');
     expect(t().common.language.followsSystem('Deutsch')).toBe(
@@ -84,7 +84,7 @@ describe('the language options', () => {
     expect(languageOptions()[0]?.title).toBe(
       'German when Windows is German, otherwise English',
     );
-    expect(languageOptions('de')[0]?.title).toBe('Follows Windows: Deutsch');
+    expect(languageOptions('de')[0]?.title).toBe('Follows the system: Deutsch');
     expect(languageOptions()[1]?.title).toBeUndefined();
   });
 

@@ -263,3 +263,23 @@ fn a_lasting_failure_is_logged_once_and_again_when_it_changes_or_returns() {
         "a failure that returns is logged again"
     );
 }
+
+#[test]
+fn a_failure_whose_reason_only_changed_language_is_not_logged_again() {
+    use crate::i18n::{testing::with_lang, Lang};
+    let failing = |reason: &str| BTreeMap::from([("claude/team".to_owned(), reason.to_owned())]);
+    let mut log = FailureLog::new("profile sync");
+    assert_eq!(log.lines(failing("Ordner fehlt.")).len(), 1);
+    with_lang(Lang::En, || {
+        // The same failure, rendered in English after a switch: quiet; a new scope speaks.
+        assert!(log.lines(failing("Folder missing.")).is_empty());
+        let mut both = failing("Folder missing.");
+        both.insert("claude/side".to_owned(), "Folder missing.".to_owned());
+        assert_eq!(
+            log.lines(both),
+            ["profile sync failed: claude/side reason=Folder missing."]
+        );
+        // In the same language again, a changed reason speaks as before.
+        assert_eq!(log.lines(failing("Link broken.")).len(), 1);
+    });
+}

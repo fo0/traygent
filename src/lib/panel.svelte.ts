@@ -5,11 +5,14 @@ import { errorMessage } from './format';
 import { GithubActions } from './githubActions.svelte';
 import { setLang, t } from './i18n';
 import {
+  installNote,
   LAUNCH_NOTICE,
   Notices,
-  type Notice,
+  type NoticeText,
   PANEL_NOTICE,
+  removedKey,
   startedNotice,
+  undoNotice,
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
 import type {
@@ -26,19 +29,12 @@ export interface PanelDeps {
   observe: ObserveSnapshots;
 }
 
-export { LAUNCH_NOTICE } from './notices.svelte';
-/** An undo offer stays this long (`agent_docs/ux_rules.md` rule 7). */
-export const UNDO_TIMEOUT = 8000;
-/** After an install the CLI is detected on demand: the install runs on. */
-export const installNote = (demo: boolean) =>
-  demo
-    ? t().dashboard.notices.installDemo
-    : t().dashboard.notices.installStarted;
-const REMOVED_PREFIX = 'recent:';
-const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
-/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
-export const undoNotice = (items: readonly Notice[]) =>
-  [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
+export {
+  installNote,
+  LAUNCH_NOTICE,
+  UNDO_TIMEOUT,
+  undoNotice,
+} from './notices.svelte';
 
 /**
  * Panel data and every mutation. Dialogs keep only their form state, so
@@ -97,9 +93,12 @@ export class Panel {
     return !!this.snapshot?.detecting;
   }
 
-  /** The one general notice; operations with results of their own use own keys. */
-  showNotice(text: string, tone: NoticeTone = 'subtle') {
-    this.notices.show({ key: PANEL_NOTICE, text, tone });
+  /**
+   * The one general notice; operations with results of their own use own keys.
+   * A panel text is passed as a function, so it follows a language switch.
+   */
+  showNotice(text: NoticeText, tone: NoticeTone = 'subtle') {
+    this.notices.say(PANEL_NOTICE, text, tone);
   }
 
   /**
@@ -123,8 +122,12 @@ export class Panel {
     if (after === null || !value || value.detecting || value.revision <= after)
       return;
     this.#announceAfter = null;
-    const notices = t().dashboard.notices;
-    this.showNotice(value.demo ? notices.refreshedDemo : notices.refreshed);
+    const { demo } = value;
+    this.showNotice(() =>
+      demo
+        ? t().dashboard.notices.refreshedDemo
+        : t().dashboard.notices.refreshed,
+    );
   }
 
   /** Loads the first snapshot and follows pushed ones; returns the cleanup. */
@@ -216,16 +219,7 @@ export class Panel {
   async removeRecent(recent: RecentSession) {
     try {
       this.accept(await this.#bridge.removeRecent(recent.id));
-      this.notices.show({
-        key: removedKey(recent.id),
-        text: t().dashboard.notices.removed,
-        tone: 'subtle',
-        timeout: UNDO_TIMEOUT,
-        action: {
-          label: t().dashboard.notices.undo,
-          run: () => void this.restoreRecent(recent),
-        },
-      });
+      this.notices.removed(recent.id, () => void this.restoreRecent(recent));
     } catch (cause) {
       this.showNotice(errorMessage(cause), 'danger');
     }
@@ -293,7 +287,8 @@ export class Panel {
 
   /** The short notice after an install flow closed its dialog. */
   announceInstall() {
-    this.showNotice(installNote(this.demo));
+    const { demo } = this;
+    this.showNotice(() => installNote(demo));
   }
 
   async openFolder(path: string) {
@@ -308,9 +303,9 @@ export class Panel {
   async copyFolder(path: string) {
     try {
       await navigator.clipboard.writeText(path);
-      this.showNotice(t().dashboard.notices.pathCopied);
+      this.showNotice(() => t().dashboard.notices.pathCopied);
     } catch {
-      this.showNotice(t().dashboard.notices.pathFailed, 'danger');
+      this.showNotice(() => t().dashboard.notices.pathFailed, 'danger');
     }
   }
 }

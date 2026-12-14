@@ -67,19 +67,19 @@ test('the composer starts a session in English', async ({ page }) => {
   await expectNoGerman(page.locator('body'));
 });
 
-test('a Workspaces row: its menu and „Edit …“ in English', async ({ page }) => {
+test('a Workspaces row: its menu and „Edit…“ in English', async ({ page }) => {
   await page.goto('/');
   const row = page.locator('.recent-row').filter({
-    has: page.locator('.recent-name', { hasText: /^Notizen$/ }),
+    has: page.locator('.recent-name', { hasText: /^Notes$/ }),
   });
   await expect(row.getByLabel('Permission: Ask')).toBeVisible();
-  await row.getByRole('button', { name: 'Actions for Notizen' }).click();
+  await row.getByRole('button', { name: 'Actions for Notes' }).click();
   const menu = page.getByRole('menu');
-  for (const name of ['Edit …', 'Open folder', 'Copy path', 'Remove'])
+  for (const name of ['Edit…', 'Open folder', 'Copy path', 'Remove'])
     await expect(menu.getByRole('menuitem', { name })).toBeVisible();
   await expectNoGerman(menu);
-  await menu.getByRole('menuitem', { name: 'Edit …' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Notizen' });
+  await menu.getByRole('menuitem', { name: 'Edit…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Notes' });
   await expect(save(dialog)).toHaveAttribute('aria-disabled', 'true');
   await expect(
     dialog.getByRole('button', { name: 'Cancel', exact: true }),
@@ -189,7 +189,7 @@ test('natively the update panel reads English', async ({ page }) => {
   await expect(
     panel.getByText('Version 2026.1101.905 available', { exact: true }),
   ).toBeVisible();
-  await expect(panel).toContainText('01/11/2026');
+  await expect(panel).toContainText('1 Nov 2026');
   await expect(
     panel.getByRole('button', { name: 'Install', exact: true }),
   ).toBeVisible();

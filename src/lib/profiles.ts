@@ -19,10 +19,7 @@ import type {
 
 /** The agent's own config folder; never an extra profile's id. */
 export const DEFAULT_PROFILE = 'default';
-/**
- * The name no extra profile may carry in any language: the default profile's
- * German label, reserved since before English (Rust's `RESERVED_PROFILE_LABEL`).
- */
+/** Reserved in every language: the German default label (Rust's `RESERVED_PROFILE_LABEL`). */
 const RESERVED_LABEL = 'Standard';
 export const MAX_PROFILES = 8;
 const words = () => t().agentSettings.profiles;
@@ -237,10 +234,7 @@ export function recentProfileRemoved(
   );
 }
 
-/**
- * The mark of a profile id (#119): its chosen letters or initial; the id's
- * initial for one no longer listed.
- */
+/** A profile id's mark (#119): its letters or initial; the id's for one gone. */
 export function profileMark(
   snapshot: Pick<Snapshot, 'profiles' | 'settings'>,
   agent: AgentId,
