@@ -14,6 +14,7 @@ use chrono::{DateTime, Utc};
 use std::path::PathBuf;
 
 mod agent_updates;
+mod app_updates;
 mod cloud;
 mod github;
 mod launch_prep;

@@ -73,6 +73,7 @@
       "defaultEnvironment": ""
     },
     "agentUpdates": false,
+    "autoInstallUpdates": true,
     "profiles": {
       "claude": [],
       "opencode": [],

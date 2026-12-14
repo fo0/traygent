@@ -10,6 +10,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
+pub mod auto;
 pub mod installer;
 pub use installer::Installer;
 

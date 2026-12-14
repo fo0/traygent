@@ -1,4 +1,4 @@
-import { expect, test } from './support/test';
+import { expect, test as base } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import type { Snapshot } from '../src/lib/types';
 import {
@@ -18,8 +18,17 @@ type UpdateMock = {
   stageDelay: number;
   /** How long a check takes, ms. */
   checkDelay: number;
+  /** The shell's answer to `auto_install_update` (ADR-0020); `fail` rejects. */
+  auto: 'started' | 'deferred' | 'declined' | 'fail';
+  /** The saved „Updates automatisch installieren“. */
+  autoOn: boolean;
 };
 let mock: TauriMock<UpdateMock>;
+
+/** The mock's state at page load, per describe block (`test.use`). */
+const test = base.extend<{ updateState: Partial<UpdateMock> }>({
+  updateState: [{}, { option: true }],
+});
 
 const VERSION = '2026.1101.905';
 // Synthetic notes in the shape of GitHub's generated changelog.
@@ -33,7 +42,7 @@ const NOTES = [
   '**Full Changelog**: https://github.com/fo0/traygent/compare/v1...v2',
 ].join('\n');
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, updateState }) => {
   mock = await installTauriMock<
     { notes: string; snapshot: Snapshot },
     UpdateMock
@@ -43,8 +52,23 @@ test.beforeEach(async ({ page }) => {
       const wait = () =>
         new Promise((resolve) => setTimeout(resolve, state.stageDelay));
       return async (cmd, args) => {
-        if (cmd === 'snapshot' || cmd === 'refresh_detection')
-          return structuredClone(snapshot);
+        if (cmd === 'snapshot' || cmd === 'refresh_detection') {
+          const copy = structuredClone(snapshot);
+          copy.settings.autoInstallUpdates = state.autoOn;
+          return copy;
+        }
+        if (cmd === 'auto_install_update') {
+          if (state.auto === 'fail')
+            throw 'Download fehlgeschlagen – nichts installiert.';
+          if (state.auto === 'started') {
+            const progress = args?.onProgress as {
+              onmessage: (value: unknown) => void;
+            };
+            for (const stage of ['downloading', 'verifying', 'installing'])
+              progress.onmessage({ downloaded: 0, total: null, stage });
+          }
+          return state.auto;
+        }
         if (cmd === 'check_update') {
           await new Promise((resolve) => setTimeout(resolve, state.checkDelay));
           if (state.checkFail)
@@ -92,6 +116,10 @@ test.beforeEach(async ({ page }) => {
         total: 10_000_000,
         stageDelay: 600,
         checkDelay: 0,
+        // The manual-flow tests below: the shell declines the automatic install.
+        auto: 'declined',
+        autoOn: true,
+        ...updateState,
       },
     },
   );
@@ -282,4 +310,97 @@ test('the update dot stays round in the full tab strip', async ({ page }) => {
     expect(box?.width, `dot width at ${width} px`).toBe(6);
     expect(box?.height, `dot height at ${width} px`).toBe(6);
   }
+});
+
+test.describe('automatic install (ADR-0020)', () => {
+  test.describe('the shell defers while the app is not idle', () => {
+    test.use({ updateState: { auto: 'deferred' } });
+
+    test('the startup find is offered once and stays a quiet manual offer', async ({
+      page,
+    }) => {
+      await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+      await expect
+        .poll(async () => (await readCalls(page, 'auto_install_update')).length)
+        .toBe(1);
+      const [call] = await readCalls(page, 'auto_install_update');
+      expect(call?.args?.dialogOpen).toBe(false);
+      await page.getByRole('button', { name: 'Ansehen', exact: true }).click();
+      const panel = page.getByRole('region', { name: 'App-Update' });
+      // Nothing changed on screen: no progress, no error, „Installieren“ is there.
+      await expect(
+        panel.getByRole('button', { name: 'Installieren', exact: true }),
+      ).toBeVisible();
+      await expect(panel.getByRole('progressbar')).toHaveCount(0);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      // A manual check keeps the manual offer: no automatic install for it.
+      await panel.getByRole('button', { name: 'Nach Updates suchen' }).click();
+      await expect(
+        panel.getByText(`Version ${VERSION} verfügbar`, { exact: true }),
+      ).toBeVisible();
+      expect(await readCalls(page, 'auto_install_update')).toHaveLength(1);
+    });
+  });
+
+  test.describe('the shell installs', () => {
+    test.use({ updateState: { auto: 'started' } });
+
+    test('the progress is followed and ends in the restart', async ({
+      page,
+    }) => {
+      await expect
+        .poll(async () => (await readCalls(page, 'auto_install_update')).length)
+        .toBe(1);
+      await page
+        .getByRole('button', { name: 'Einstellungen', exact: true })
+        .click();
+      await page.getByRole('tab', { name: /^Updates/ }).click();
+      const panel = page.getByRole('region', { name: 'App-Update' });
+      await expect(
+        panel.getByText('Wird installiert – Traygent startet neu …'),
+      ).toBeVisible();
+      expect(await readCommands(page)).not.toContain('install_update');
+    });
+  });
+
+  test.describe('the download fails', () => {
+    test.use({ updateState: { auto: 'fail' } });
+
+    test('the error shows like a manual one, once, and „Erneut versuchen“ installs', async ({
+      page,
+    }) => {
+      await page.getByRole('button', { name: 'Ansehen', exact: true }).click();
+      const panel = page.getByRole('region', { name: 'App-Update' });
+      await expect(panel.getByRole('alert')).toHaveText(
+        'Download fehlgeschlagen – nichts installiert.',
+      );
+      await panel.getByRole('button', { name: 'Erneut versuchen' }).click();
+      await expect(
+        panel.getByText('Wird installiert – Traygent startet neu …'),
+      ).toBeVisible();
+      expect(await readCalls(page, 'auto_install_update')).toHaveLength(1);
+      expect(await readCalls(page, 'install_update')).toHaveLength(1);
+    });
+  });
+
+  test.describe('the setting is off', () => {
+    test.use({ updateState: { autoOn: false, auto: 'started' } });
+
+    test('nothing installs by itself: today’s banner and offer', async ({
+      page,
+    }) => {
+      await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+      await page.getByRole('button', { name: 'Ansehen', exact: true }).click();
+      const panel = page.getByRole('region', { name: 'App-Update' });
+      await expect(
+        panel.getByRole('checkbox', {
+          name: 'Updates automatisch installieren',
+        }),
+      ).not.toBeChecked();
+      await expect(
+        panel.getByRole('button', { name: 'Installieren', exact: true }),
+      ).toBeVisible();
+      expect(await readCommands(page)).not.toContain('auto_install_update');
+    });
+  });
 });

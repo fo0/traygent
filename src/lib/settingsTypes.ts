@@ -90,6 +90,12 @@ export interface AppSettings {
   codexCloud: CodexCloudSettings;
   /** Update the local agent CLIs every 4 hours while no session uses them. */
   agentUpdates: boolean;
+  /**
+   * Install a newer Traygent release that a background check found by
+   * itself, silently and only while the app is idle (ADR-0020). On by
+   * default, also for files saved before the setting.
+   */
+  autoInstallUpdates: boolean;
   /** Extra profiles per agent; `[]` for an agent without `profiles`. */
   profiles: Record<AgentId, AgentProfile[]>;
   /** The profile a start begins with: `default` or one of `profiles`. */

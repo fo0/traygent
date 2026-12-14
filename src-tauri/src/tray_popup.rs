@@ -137,15 +137,20 @@ fn show_at(app: &tauri::AppHandle, icon: Option<Rect>) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the panel is on screen: shown and not minimized.
+pub fn visible(app: &tauri::AppHandle) -> bool {
+    app.get_webview_window("main").is_some_and(|window| {
+        window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
+    })
+}
+
 pub fn toggle(app: &tauri::AppHandle) {
     toggle_at(app, anchor(app), "menu");
 }
 
 /// `cause` names the gesture in the debug log (#193).
 fn toggle_at(app: &tauri::AppHandle, icon: Option<Rect>, cause: &str) {
-    let visible = app.get_webview_window("main").is_some_and(|window| {
-        window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
-    });
+    let visible = visible(app);
     crate::desktop_log::popup(!visible, cause);
     let result = if visible {
         hide(app)

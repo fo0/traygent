@@ -68,6 +68,7 @@ const SETTING_TABS = {
   logLevel: 'app',
   language: 'app',
   agentUpdates: 'updates',
+  autoInstallUpdates: 'updates',
 } as const satisfies Record<keyof AppSettings, SettingsTab>;
 
 /** The tabs whose staged settings differ from the saved ones. */

@@ -149,6 +149,10 @@ export const appSettings = {
     installing: 'Installing – Traygent restarts…',
     retry: 'Try again',
     install: 'Install',
+    auto: 'Install updates automatically',
+    /** The tooltip of „auto“: when it installs and how it comes back. */
+    autoHint:
+      'While the panel is closed and nothing runs; restarts in the tray.',
   },
   /** `AgentUpdates.svelte` and `agentUpdates.ts`. */
   agentUpdates: {

@@ -17,8 +17,13 @@
 
   const appVersion = appPackage.version;
   const panel = new Panel({ bridge, native, observe: observeSnapshots });
-  const updater = new Updater(native);
   const modals = new Modals();
+  // The saved setting and the panel's dialogs; the shell adds the rest of
+  // „idle“ (ADR-0020).
+  const updater = new Updater(native, () => ({
+    on: panel.snapshot?.settings.autoInstallUpdates ?? false,
+    dialogOpen: modals.kind !== null,
+  }));
   const snapshot = $derived(panel.snapshot);
   const demo = $derived(panel.demo);
 

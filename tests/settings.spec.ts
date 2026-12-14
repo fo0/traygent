@@ -381,3 +381,47 @@ test('„Ein Fenster für alle Sessions“: Windows Terminal only, staged until 
     (await readCalls(page, 'save_settings')).map((call) => call.args),
   ).toEqual([{ settings: expected }]);
 });
+
+test('„Updates automatisch installieren“: on by default, staged, apart from the agents', async ({
+  page,
+}) => {
+  await nativeSettings(page);
+  await page.goto('/');
+  let dialog = await openSettings(page);
+  await dialog.getByRole('tab', { name: 'Updates', exact: true }).click();
+  const app = dialog.getByRole('region', { name: 'App-Update' });
+  const auto = app.getByRole('checkbox', {
+    name: 'Updates automatisch installieren',
+  });
+  await expect(auto).toBeChecked();
+  // The detail lives in the tooltip, not in a help line (UX rule 2).
+  await expect(app.locator('label.update-auto')).toHaveAttribute(
+    'title',
+    'Bei geschlossenem Panel, wenn nichts läuft; startet im Tray neu.',
+  );
+  // The agents' own setting stays separate (ADR-0008).
+  await expect(
+    dialog
+      .getByRole('region', { name: 'Agenten' })
+      .getByRole('checkbox', { name: 'Automatisch aktualisieren' }),
+  ).not.toBeChecked();
+  await app.getByText('Updates automatisch installieren').click();
+  await expect(auto).not.toBeChecked();
+  await expect(
+    dialog.getByRole('tab', { name: /^Updates\s*Nicht gespeichert$/ }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  expect(await readCalls(page, 'save_settings')).toEqual([]);
+
+  dialog = await openSettings(page);
+  await dialog.getByRole('tab', { name: /^Updates/ }).click();
+  await expect(auto).toBeChecked();
+  await auto.uncheck();
+  await saveButton(page).click();
+  await expect(dialog).toHaveCount(0);
+  const expected = nativeSnapshot().settings;
+  expected.autoInstallUpdates = false;
+  expect(
+    (await readCalls(page, 'save_settings')).map((call) => call.args),
+  ).toEqual([{ settings: expected }]);
+});

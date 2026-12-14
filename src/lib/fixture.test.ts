@@ -110,6 +110,7 @@ describe('golden snapshot fixture', () => {
           'github',
           'codexCloud',
           'agentUpdates',
+          'autoInstallUpdates',
           'profiles',
           'agentProfile',
           'profileShare',
@@ -145,6 +146,8 @@ describe('golden snapshot fixture', () => {
     }
     // Agent CLIs update automatically only after the user opted in.
     expect(settings.agentUpdates).toBe(false);
+    // Traygent itself updates automatically unless the user turns it off (ADR-0020).
+    expect(settings.autoInstallUpdates).toBe(true);
     // The log starts at „Info“, so sign-ins run hidden (#109).
     expect(settings.logLevel).toBe('info');
     expectShape(settings.github, { required: ['cloneRoot'] }, 'github');

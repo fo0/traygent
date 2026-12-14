@@ -82,6 +82,11 @@ export type ScheduledChecks = {
   checkIfStale: () => void;
   /** The network is back: retries a failed check when `retryDueOnline` says so. */
   retryIfFailed: () => void;
+  /**
+   * The tick, and the panel was hidden: offers a background find to the
+   * automatic install (ADR-0020), which installs only when the app is idle.
+   */
+  autoInstallIfIdle: () => void;
 };
 
 /** Where the schedule hears that the panel was shown or went online. */
@@ -92,16 +97,21 @@ export type PageEvents = {
 
 /**
  * Keeps the update state fresh while the panel lives: a wall-clock tick for
- * the background checks, a check when the panel is shown or focused, and a
+ * the background checks and a deferred automatic install, a check when the
+ * panel is shown or focused, the automatic install when it is hidden, and a
  * retry when the network comes back. Returns the cleanup.
  */
 export function scheduleUpdateChecks(
   checks: ScheduledChecks,
   page: PageEvents = { document, window },
 ): () => void {
-  const timer = setInterval(checks.checkIfDue, TICK);
+  const timer = setInterval(() => {
+    checks.checkIfDue();
+    checks.autoInstallIfIdle();
+  }, TICK);
   const shown = () => {
     if (page.document.visibilityState === 'visible') checks.checkIfStale();
+    else checks.autoInstallIfIdle();
   };
   page.document.addEventListener('visibilitychange', shown);
   page.window.addEventListener('focus', checks.checkIfStale);

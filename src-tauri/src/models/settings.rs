@@ -104,6 +104,9 @@ pub struct AppSettings {
     pub codex_cloud: CodexCloudSettings,
     /// Update the local agent CLIs in the background while no session uses them.
     pub agent_updates: bool,
+    /// Install a newer Traygent release that a background check found by itself, silently and
+    /// only while the app is idle (ADR-0020). On by default, also for files saved before it.
+    pub auto_install_updates: bool,
     /// Extra profiles per agent, besides the CLI's own home (`default`); `[]` for an agent
     /// whose catalog entry has `profiles: false`.
     pub profiles: PerAgent<Vec<AgentProfile>>,

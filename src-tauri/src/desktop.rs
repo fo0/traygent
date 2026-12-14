@@ -98,6 +98,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(crate::desktop_updates::UpdateState::default())
+        .manage(crate::desktop_auto_update::ActivityState::default())
         .setup(move |app| {
             // Before the service, which resolves the stored language against it (ADR-0019).
             traygent_core::i18n::set_system(crate::desktop_lang::system());
@@ -187,6 +188,7 @@ pub fn run() {
             crate::desktop_startup::open_startup_settings,
             crate::desktop_updates::check_update,
             crate::desktop_updates::install_update,
+            crate::desktop_auto_update::auto_install_update,
             crate::desktop_log::open_log_folder,
             hide_panel
         ])

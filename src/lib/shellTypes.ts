@@ -20,6 +20,12 @@ export interface UpdateInfo {
   /** RFC 3339 UTC publication time, when known. */
   date: string | null;
 }
+/**
+ * What `auto_install_update` did (ADR-0020); mirrors `AutoInstall` in
+ * src-tauri/src/updates/auto.rs. `deferred`: not idle, ask again later;
+ * `declined`: never for this candidate in this session.
+ */
+export type AutoInstall = 'started' | 'deferred' | 'declined';
 /** Mirrors `DownloadProgress` in src-tauri/src/desktop_updates.rs. */
 export interface DownloadProgress {
   downloaded: number;

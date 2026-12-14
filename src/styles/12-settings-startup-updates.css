@@ -115,6 +115,20 @@
 .update-title span {
   color: var(--text-3);
 }
+/* „Updates automatisch installieren“: one staged checkbox under the version. */
+.update-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.update-auto input {
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
 .update-line {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@
 mod desktop;
 mod desktop_agent_updates;
 mod desktop_agents;
+mod desktop_auto_update;
 mod desktop_cloud;
 mod desktop_github;
 mod desktop_ipc;

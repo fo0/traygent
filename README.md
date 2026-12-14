@@ -43,7 +43,7 @@ Every start lands in **Workspaces**, so the next one is a single click.
 | 🐙 **Start from a GitHub repository** | Paste a URL, type `owner/name` or search your repositories; Traygent clones it on first use and reuses the folder afterwards.                                                   |
 | 👥 **Several Claude accounts**        | One profile per sign-in; skills, plugins, settings, MCP servers and history stay the same in all of them, synced in the background every 15 minutes too.                        |
 | 🔍 **Detects what is installed**      | Agent CLIs, their versions and Docker are detected; a missing CLI offers its install command instead of a dead start.                                                           |
-| 🔄 **Updates in the app**             | Check, read the changelog and install without leaving the app.                                                                                                                  |
+| 🔄 **Updates in the app**             | Installs new versions by itself while idle and restarts quietly in the tray — or check, read the changelog and install by click.                                                |
 | 🌗 **Small and native**               | Rust + Tauri, light and dark theme, starts with Windows if you want it to.                                                                                                      |
 
 Every control is described in the [user guide](docs/USAGE.md).
@@ -65,7 +65,7 @@ How each mode maps to the CLI's own flags: [user guide → Supported agents in d
 
 1. Download `Traygent_<version>_x64-setup.exe` from the [Releases page](https://github.com/fo0/traygent/releases).
 2. Run it. The installer is **unsigned**, so Windows SmartScreen may ask once: **More info → Run anyway** (German Windows: **Weitere Informationen → Trotzdem ausführen**).
-3. Traygent appears in the tray. Later updates install from inside the app.
+3. Traygent appears in the tray. Later updates install by themselves while Traygent is idle (Settings → Updates).
 
 **Requirements:** Windows x64, Windows PowerShell 5.1 (built in), an agent CLI for local starts (Traygent can install it; Docker sessions install their own). Optional: Windows Terminal, Docker (e.g. Docker Desktop), Git (for GitHub repositories).
 

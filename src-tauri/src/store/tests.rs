@@ -75,6 +75,7 @@ fn sample() -> Persisted {
         settings,
         recents,
         github,
+        app_update_attempt: Some("2026.1101.905".into()),
     }
 }
 
@@ -106,6 +107,8 @@ fn save_then_load_round_trips_with_a_version() {
     assert_eq!(value["settings"]["terminal"], "console");
     assert_eq!(value["settings"]["sharedWindow"], true);
     assert_eq!(value["settings"]["agentUpdates"], true);
+    assert_eq!(value["settings"]["autoInstallUpdates"], true);
+    assert_eq!(value["appUpdateAttempt"], "2026.1101.905");
     assert_eq!(
         value["settings"]["quotaBars"]["codex"],
         json!(["sparkWeek", "week"])
@@ -379,6 +382,7 @@ fn files_without_ports_load_empty_lists_and_invalid_ports_reset_only_themselves(
     );
 }
 
+mod app_updates;
 mod cloud;
 mod github;
 mod language;

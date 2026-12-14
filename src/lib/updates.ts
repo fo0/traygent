@@ -10,6 +10,32 @@ export type UpdatePhase =
   | 'verifying'
   | 'installing';
 
+/** Which check found the known update: the schedule's or a click. */
+export type FoundBy = 'background' | 'manual';
+
+/**
+ * Whether the panel asks the shell to install the known update by itself
+ * (ADR-0020). Only a background find with the setting on, while nothing
+ * else runs, and not for the version this session already declined or
+ * failed; a manual „Nach Updates suchen“ keeps the offer. Idleness is the
+ * shell's call (`updates/auto.rs → idle`).
+ */
+export function autoInstallDue(state: {
+  on: boolean;
+  version: string | null;
+  foundBy: FoundBy | null;
+  phase: UpdatePhase;
+  declined: string | null;
+}): boolean {
+  return (
+    state.on &&
+    state.version !== null &&
+    state.foundBy === 'background' &&
+    state.phase === 'available' &&
+    state.declined !== state.version
+  );
+}
+
 /** A release's date in the app language, or an empty string when unknown or malformed. */
 export function releaseDate(value: string | null): string {
   const date = value ? new Date(value) : null;
