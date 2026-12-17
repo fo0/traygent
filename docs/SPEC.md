@@ -569,7 +569,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   identity), none of the recipe's `never_shared` names (account policy, MCP sign-in state, caches
   and machine state: `policy-limits.json`, `policy-limits.json.stamp.json`,
   `remote-settings.json`, `mcp-needs-auth-cache.json`, `cache`, `statsig`, `telemetry`,
-  `backups`, `debug`, `shell-snapshots`, `ide`, `local`, `sessions`, `jobs`, `daemon`) — all „ist ungültig“ — and none the recipe handles itself (its shared
+  `backups`, `debug`, `shell-snapshots`, `ide`, `local`, `sessions`, `jobs`, `daemon`) — all
+  „ist ungültig“ — and none the recipe handles itself (its shared
   directories, `settings.json`, `CLAUDE.md`, `keybindings.json`, `history.jsonl`: „wird bereits
   abgeglichen“); all ignoring ASCII case; unique ignoring case across both lists; at most 16 per
   list. The lists behind the rule are written by a Rust test to `fixtures/profile-share-names.json`
