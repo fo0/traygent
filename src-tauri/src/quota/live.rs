@@ -36,7 +36,8 @@ const CODEX_CONFIG_UNREADABLE: Text = Text::new(
     "The sign-in store in the Codex configuration could not be determined.",
     "Der Anmeldespeicher in der Codex-Konfiguration konnte nicht ermittelt werden.",
 );
-const CODEX_OTHER_STORE: Text = Text::new(
+/// Also the trigger for the own wording of „Environments abrufen“ (`cloud_envs/http.rs`).
+pub(crate) const CODEX_OTHER_STORE: Text = Text::new(
     "The configured Codex sign-in store does not support a quota read through auth.json.",
     "Der konfigurierte Codex-Anmeldespeicher unterstützt keine Kontingentabfrage über auth.json.",
 );
