@@ -26,6 +26,11 @@ const UNREADABLE_SIGN_IN: Text = Text::new(
     "The sign-in file could not be read.",
     "Die Anmeldedatei konnte nicht gelesen werden.",
 );
+/// Replaces the quota read's wording for the same refusal, which names the quota read.
+const OTHER_STORE: Text = Text::new(
+    "The configured Codex sign-in store does not support reading the environments through auth.json.",
+    "Der konfigurierte Codex-Anmeldespeicher unterstützt das Abrufen der Environments über auth.json nicht.",
+);
 
 /// One read: sign-in, then the pages within the deadline that began at `started`.
 pub(super) fn read(
@@ -34,7 +39,7 @@ pub(super) fn read(
     trace: &mut Trace,
 ) -> Result<Vec<CodexCloudEnvironment>, String> {
     let path = sign_in_file(settings, &Host::current())?;
-    let login = quota::login(AgentId::Codex, &path)?;
+    let login = sign_in(&path)?;
     let client = quota::client()?;
     // Surfaces a sign-in whose account id is no header value before anything is sent.
     // The token needs no such check: `quota::login` admits only 1–8 KiB of printable ASCII.
@@ -53,6 +58,18 @@ fn sign_in_file(settings: &AppSettings, host: &Host) -> Result<PathBuf, &'static
             Err(UNREADABLE_SIGN_IN.get())
         }
     }
+}
+
+/// The quota read's `login` for Codex, its refusals in the words of this read: a sign-in
+/// store other than `auth.json` is named as such, not as a missing quota read.
+fn sign_in(path: &std::path::Path) -> Result<Login, &'static str> {
+    quota::login(AgentId::Codex, path).map_err(|error| {
+        if error == quota::CODEX_OTHER_STORE.get() {
+            OTHER_STORE.get()
+        } else {
+            error
+        }
+    })
 }
 
 struct Https {

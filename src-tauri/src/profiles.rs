@@ -176,6 +176,8 @@ const CLAUDE: Recipe = Recipe {
         "policy-limits.json",
         "policy-limits.json.stamp.json",
         "remote-settings.json",
+        // One account's MCP sign-in state.
+        "mcp-needs-auth-cache.json",
         "cache",
         "statsig",
         "telemetry",

@@ -163,6 +163,15 @@ fn the_sign_in_rules_of_the_quota_read_apply() {
     )
     .unwrap();
     assert!(login(&dir, Some(ACCOUNT)).is_err());
+    // This read words that refusal itself: no quota read is named.
+    let refusal = sign_in(&path).err();
+    assert_eq!(refusal, Some(OTHER_STORE.get()));
+    assert!(!refusal.unwrap().contains("Kontingent"));
+    crate::i18n::testing::english(|| {
+        let refusal = sign_in(&path).err().unwrap();
+        assert_eq!(refusal, OTHER_STORE.get());
+        assert!(!refusal.contains("quota"));
+    });
 }
 
 #[test]
