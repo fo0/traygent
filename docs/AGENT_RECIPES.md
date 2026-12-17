@@ -120,8 +120,9 @@ Versions seen: Claude Code npm `2.1.317`; OpenCode `@opencode/cli` `2.2.5` (`lat
     seeded merge: the top level, `mcpServers`, `projects` — each MCP server and project entry is one unit;
   - never synced: `.credentials.json` (read in place for the sign-in status only); user extras (`settings.profileShare`) are linked like the dirs or copied
     whole like `CLAUDE.md`; never shareable as extras: names starting with `.claude.json` or `.credentials.json`
-    and `never_shared` — `policy-limits.json`, `policy-limits.json.stamp.json`, `remote-settings.json`, `cache`,
-    `statsig`, `telemetry`, `backups`, `debug`, `shell-snapshots`, `ide`, `local`, `sessions`, `jobs`, `daemon`.
+    and `never_shared` — `policy-limits.json`, `policy-limits.json.stamp.json`, `remote-settings.json`,
+    `mcp-needs-auth-cache.json`, `cache`, `statsig`, `telemetry`, `backups`, `debug`, `shell-snapshots`, `ide`,
+    `local`, `sessions`, `jobs`, `daemon`.
 - **UNVERIFIED on Windows:** `claude auth login` honouring `CLAUDE_CONFIG_DIR`, the CLI following directory
   junctions in its config dir, how it rewrites `settings.json` / `.claude.json` under a running session
   (BACKLOG #52), and whether its cleanup of `session-env` / `todos` is safe with two profiles running at once.

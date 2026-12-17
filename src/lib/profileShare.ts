@@ -53,6 +53,7 @@ export const NEVER_SHARED = new Set([
   'policy-limits.json',
   'policy-limits.json.stamp.json',
   'remote-settings.json',
+  'mcp-needs-auth-cache.json',
   'cache',
   'statsig',
   'telemetry',
