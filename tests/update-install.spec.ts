@@ -226,7 +226,7 @@ test('a failed install keeps the update and offers „Erneut versuchen“', asyn
 test('a current version reads „Aktuell.“ and offers no installation', async ({
   page,
 }) => {
-  await mock.configure({ current: true, checkDelay: 300 });
+  await mock.configure({ current: true, checkDelay: 1000 });
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
     .click();
