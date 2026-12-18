@@ -36,6 +36,10 @@ test.describe('on an English host', () => {
     await expect(
       language(page, 'Language').locator('label', { hasText: 'System' }),
     ).toHaveAttribute('title', 'Follows the system: English');
+    // Each language's own name is read in that language (WCAG 3.1.2).
+    await expect(
+      language(page, 'Language').getByText('Deutsch', { exact: true }),
+    ).toHaveAttribute('lang', 'de');
     // Staged: nothing switches before the save.
     await option(page, 'Language', 'Deutsch').check();
     await expect(language(page, 'Language')).toBeVisible();

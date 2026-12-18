@@ -226,7 +226,7 @@ test('a failed install keeps the update and offers „Erneut versuchen“', asyn
 test('a current version reads „Aktuell.“ and offers no installation', async ({
   page,
 }) => {
-  await mock.configure({ current: true, checkDelay: 300 });
+  await mock.configure({ current: true, checkDelay: 1000 });
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
     .click();
@@ -234,7 +234,11 @@ test('a current version reads „Aktuell.“ and offers no installation', async 
   const panel = page.getByRole('region', { name: 'App-Update' });
   const check = panel.getByRole('button', { name: 'Nach Updates suchen' });
   await check.click();
+  // While the check runs the button says so: busy, its glyph turns.
+  await expect(check).toHaveAttribute('aria-busy', 'true');
+  await expect(check).toHaveClass(/spinning/);
   await expect(panel.getByRole('status')).toHaveText('Aktuell.');
+  await expect(check).not.toHaveAttribute('aria-busy');
   // The check never drops the focus to <body>.
   await expect(check).toBeFocused();
   await expect(panel.getByText(/^Zuletzt geprüft \d\d:\d\d$/)).toBeVisible();

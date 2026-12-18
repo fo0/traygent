@@ -10,6 +10,8 @@ export const LANGUAGE_NAMES: Record<Lang, string> = {
 export interface LanguageOption {
   value: LanguageSetting;
   label: string;
+  /** The label's own language, for screen readers (WCAG 3.1.2). */
+  lang?: Lang;
   /** Tooltip; only „System“ has one. */
   title?: string;
 }
@@ -40,7 +42,7 @@ export function languageOptions(system?: Lang): LanguageOption[] {
         ? text.followsSystem(LANGUAGE_NAMES[system])
         : text.systemRule,
     },
-    { value: 'en', label: LANGUAGE_NAMES.en },
-    { value: 'de', label: LANGUAGE_NAMES.de },
+    { value: 'en', label: LANGUAGE_NAMES.en, lang: 'en' },
+    { value: 'de', label: LANGUAGE_NAMES.de, lang: 'de' },
   ];
 }
