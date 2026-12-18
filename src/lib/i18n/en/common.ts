@@ -7,6 +7,13 @@ export const common = {
   save: 'Save',
   /** A value that sends no flag: the CLI's or the account's own choice. */
   standard: 'Default',
+  /** A dialog's Escape or close button while it holds unsaved edits. */
+  discard: {
+    title: 'Discard changes?',
+    text: 'Not saved yet.',
+    confirm: 'Discard',
+    keep: 'Keep editing',
+  },
   language: {
     heading: 'Language',
     system: 'System',

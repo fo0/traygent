@@ -157,7 +157,7 @@ export interface Commands {
    * (#109); rejects with „Log-Ordner konnte nicht geöffnet werden.“
    */
   open_log_folder: { args: undefined; result: void };
-  /** Registered for the shell; the panel itself never hides the window. */
+  /** Hides the tray panel: the shell's dismissal, and Escape on the dashboard. */
   hide_panel: { args: undefined; result: void };
 }
 

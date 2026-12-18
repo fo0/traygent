@@ -246,6 +246,7 @@
   eyebrow={`${(entry?.label ?? agent).toUpperCase()} · ${envInfo(env).label.toUpperCase()}`}
   {returnFocus}
   closeDisabled={saving}
+  {dirty}
   onClose={() => !saving && onClose()}
 >
   <form

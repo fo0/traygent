@@ -11,6 +11,8 @@ lime (dark `--accent` around `#b9a5ff`, light theme a darker violet that passes 
 tests), and a **robot-head app/tray icon** (rounded square, violet, dark robot head: antenna,
 two eyes, mouth) in `src-tauri/icons/source.svg`, generated via `scripts/generate-icons.mjs`.
 Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup like RepoWatch.
+Escape with nothing else to close (no menu, list, folder text or dialog takes it) hides the
+popup through `hide_panel`, like a Windows flyout; the browser demo leaves the key alone.
 
 ## Domain
 
@@ -205,6 +207,12 @@ once a snapshot exists and while no dialog is open.
 
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
+
+Escape or the close button with staged changes asks first (`Modal.svelte → dirty`): an inline
+„Änderungen verwerfen?“ / „Noch nicht gespeichert.“ under the footer with „Weiter bearbeiten“
+(focused; Escape there cancels too, focus returns to where it was) and „Verwerfen“. „Abbrechen“
+stays the explicit discard and never asks; without staged changes, and while a save or an add
+runs, Escape and the close button behave as before. „Bearbeiten …“ asks the same.
 
 A tab's dot names its state in its tooltip and accessible name: red „Ungültige Eingabe“ (wins),
 filled „Update verfügbar“ on „Updates“, and a hollow ring „Nicht gespeichert“ while the tab holds
