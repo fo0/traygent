@@ -86,7 +86,9 @@
     {#if native}<!-- Off via aria-disabled: it keeps focus while checking. --><button
         type="button"
         class="secondary-button"
+        class:spinning={phase === 'checking'}
         aria-disabled={busy ? 'true' : undefined}
+        aria-busy={phase === 'checking' ? 'true' : undefined}
         onclick={() => !busy && onCheck()}
       >
         <Icon name="refresh" size={14} />{text.check}
