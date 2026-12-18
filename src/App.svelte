@@ -8,6 +8,7 @@
   import StatusBanners from './lib/StatusBanners.svelte';
   import appPackage from '../package.json';
   import { bridge, native, observeSnapshots } from './lib/bridge';
+  import { dismissPanel } from './lib/dismiss';
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
   import { createShortcuts } from './lib/shortcuts';
@@ -110,8 +111,9 @@
       start?.click();
       return !!start;
     },
-    // Menus handle their own Escape; the dashboard has nothing else to close.
-    escape: () => false,
+    // Menus, popups and the folder field handle their own Escape first; with
+    // nothing left to close it dismisses the tray panel.
+    escape: () => dismissPanel(native),
   });
 </script>
 

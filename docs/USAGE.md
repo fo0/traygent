@@ -62,7 +62,7 @@ One composer, no prose:
 
 ## Panel and tray
 
-The panel opens beside the tray icon; placement follows the clicked icon, monitor work area and DPI. Clicking outside hides the panel while preserving open forms; a start hides it so the new terminal gets the focus. **Traygent beenden** (quit Traygent) in the tray menu exits.
+The panel opens beside the tray icon; placement follows the clicked icon, monitor work area and DPI. Clicking outside hides the panel while preserving open forms, and so does **Escape** once nothing else is left to close (an open menu or list, the folder field's text or a dialog takes the key first); a start hides it so the new terminal gets the focus. **Traygent beenden** (quit Traygent) in the tray menu exits.
 
 ## Supported agents in detail
 

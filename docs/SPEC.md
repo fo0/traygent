@@ -11,6 +11,8 @@ lime (dark `--accent` around `#b9a5ff`, light theme a darker violet that passes 
 tests), and a **robot-head app/tray icon** (rounded square, violet, dark robot head: antenna,
 two eyes, mouth) in `src-tauri/icons/source.svg`, generated via `scripts/generate-icons.mjs`.
 Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup like RepoWatch.
+Escape with nothing else to close (no menu, list, folder text or dialog takes it) hides the
+popup through `hide_panel`, like a Windows flyout; the browser demo leaves the key alone.
 
 ## Domain
 
