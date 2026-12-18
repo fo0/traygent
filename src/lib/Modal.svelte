@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Icon from './Icon.svelte';
+  import InlineConfirm from './InlineConfirm.svelte';
   import { trapFocus } from './focus';
   import { t } from './i18n';
 
@@ -10,6 +11,7 @@
     wide = false,
     returnFocus,
     closeDisabled = false,
+    dirty = false,
     onClose,
     children,
   }: {
@@ -22,15 +24,53 @@
     returnFocus?: (() => HTMLElement | null | undefined) | undefined;
     /** A save runs: the close button shows it cannot close now. */
     closeDisabled?: boolean;
+    /**
+     * Staged edits a close would drop: Escape and the close button ask
+     * first. „Abbrechen“ in the dialog's footer stays the explicit discard.
+     */
+    dirty?: boolean;
     /** Close button and Escape. */
     onClose: () => void;
     children: Snippet;
   } = $props();
+  const text = $derived(t().common.discard);
+
+  let dialog = $state<HTMLElement>();
+  let asking = $state(false);
+  /** Where focus was when the confirmation opened, to return it there. */
+  let before: HTMLElement | null = null;
+  // A save, or undoing the edits by hand, leaves nothing to ask about.
+  $effect(() => {
+    if (!dirty) asking = false;
+  });
+
+  /** A close while a save or an add runs stays the dialog's own refusal. */
+  function requestClose() {
+    if (!dirty || closeDisabled) return onClose();
+    // Asked already: the key brings focus back to the safe choice.
+    if (asking)
+      return dialog
+        ?.querySelector<HTMLElement>('.modal-discard .secondary-button')
+        ?.focus();
+    const active = document.activeElement;
+    before = active instanceof HTMLElement ? active : null;
+    asking = true;
+  }
+  function keep() {
+    asking = false;
+    // The confirmation leaves with its buttons: focus goes back where it was.
+    void tick().then(() => (before?.isConnected ? before : dialog)?.focus());
+  }
+  function discard() {
+    asking = false;
+    onClose();
+  }
 </script>
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape') onClose();
+    // An Escape a control inside already took (a list it closed) is no close.
+    if (event.key === 'Escape' && !event.defaultPrevented) requestClose();
   }}
 />
 
@@ -42,6 +82,7 @@
     aria-modal="true"
     aria-labelledby="modal-title"
     tabindex="-1"
+    bind:this={dialog}
     use:trapFocus={{ returnFocus }}
   >
     <div class="modal-heading">
@@ -54,11 +95,32 @@
         aria-label={t().dashboard.closeDialog}
         title={t().dashboard.closeDialog}
         aria-disabled={closeDisabled ? 'true' : undefined}
-        onclick={() => onClose()}
+        onclick={() => requestClose()}
       >
         <Icon name="close" size={19} />
       </button>
     </div>
     {@render children()}
+    {#if asking && dirty}<div class="modal-discard">
+        <InlineConfirm
+          id="modal-discard"
+          title={text.title}
+          text={text.text}
+          confirmLabel={text.confirm}
+          cancelLabel={text.keep}
+          onConfirm={discard}
+          onCancel={keep}
+        />
+      </div>{/if}
   </div>
 </div>
+
+<style>
+  .modal-discard {
+    flex-shrink: 0;
+    padding: 0 20px 14px;
+  }
+  .modal-discard :global(.inline-confirm) {
+    margin-top: 0;
+  }
+</style>

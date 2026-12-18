@@ -208,6 +208,12 @@ once a snapshot exists and while no dialog is open.
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
 
+Escape or the close button with staged changes asks first (`Modal.svelte → dirty`): an inline
+„Änderungen verwerfen?“ / „Noch nicht gespeichert.“ under the footer with „Weiter bearbeiten“
+(focused; Escape there cancels too, focus returns to where it was) and „Verwerfen“. „Abbrechen“
+stays the explicit discard and never asks; without staged changes, and while a save or an add
+runs, Escape and the close button behave as before. „Bearbeiten …“ asks the same.
+
 A tab's dot names its state in its tooltip and accessible name: red „Ungültige Eingabe“ (wins),
 filled „Update verfügbar“ on „Updates“, and a hollow ring „Nicht gespeichert“ while the tab holds
 staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the tab that edits it).

@@ -235,6 +235,7 @@
   wide
   {returnFocus}
   closeDisabled={draft.busy}
+  {dirty}
   onClose={() => !draft.busy && onClose()}
 >
   <SettingsTabBar bind:tab {badges} />
