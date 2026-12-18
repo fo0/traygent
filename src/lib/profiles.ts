@@ -34,8 +34,7 @@ export const profileRemovedReason = () => words().removedReason;
 const MAX_LABEL_CHARS = 24;
 const ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
 /** Unicode control characters (Rust `char::is_control`: C0, DEL and C1). */
-// eslint-disable-next-line no-control-regex
-export const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+export const CONTROL = /\p{Cc}/u;
 
 /** German letters spelled out before the slug: „Büro“ gives `buero`. */
 const GERMAN: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };

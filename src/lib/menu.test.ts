@@ -1,28 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { Presses, menuIndex, openingFocus } from './menu';
 
+/** One step: key, focused item (-1 for none), item count, expected index. */
+type Move = [key: string, current: number, count: number, next: number | null];
+
 describe('menuIndex', () => {
-  it('moves down and up one item and wraps at both ends', () => {
-    expect(menuIndex('ArrowDown', 0, 4)).toBe(1);
-    expect(menuIndex('ArrowDown', 3, 4)).toBe(0);
-    expect(menuIndex('ArrowUp', 2, 4)).toBe(1);
-    expect(menuIndex('ArrowUp', 0, 4)).toBe(3);
-  });
-  it('enters the list from either end while no item has focus', () => {
-    expect(menuIndex('ArrowDown', -1, 4)).toBe(0);
-    expect(menuIndex('ArrowUp', -1, 4)).toBe(3);
-  });
-  it('jumps to the first and last item with Home/End and PageUp/PageDown', () => {
-    expect(menuIndex('Home', 2, 4)).toBe(0);
-    expect(menuIndex('PageUp', 2, 4)).toBe(0);
-    expect(menuIndex('End', 1, 4)).toBe(3);
-    expect(menuIndex('PageDown', 1, 4)).toBe(3);
-  });
-  it('leaves other keys and empty menus alone', () => {
-    expect(menuIndex('Enter', 1, 4)).toBeNull();
-    expect(menuIndex('a', 1, 4)).toBeNull();
-    expect(menuIndex('ArrowLeft', 1, 4)).toBeNull();
-    expect(menuIndex('ArrowDown', -1, 0)).toBeNull();
+  it.each<[string, Move[]]>([
+    [
+      'moves down and up one item and wraps at both ends',
+      [
+        ['ArrowDown', 0, 4, 1],
+        ['ArrowDown', 3, 4, 0],
+        ['ArrowUp', 2, 4, 1],
+        ['ArrowUp', 0, 4, 3],
+      ],
+    ],
+    [
+      'enters the list from either end while no item has focus',
+      [
+        ['ArrowDown', -1, 4, 0],
+        ['ArrowUp', -1, 4, 3],
+      ],
+    ],
+    [
+      'jumps to the first and last item with Home/End and PageUp/PageDown',
+      [
+        ['Home', 2, 4, 0],
+        ['PageUp', 2, 4, 0],
+        ['End', 1, 4, 3],
+        ['PageDown', 1, 4, 3],
+      ],
+    ],
+    [
+      'leaves other keys and empty menus alone',
+      [
+        ['Enter', 1, 4, null],
+        ['a', 1, 4, null],
+        ['ArrowLeft', 1, 4, null],
+        ['ArrowDown', -1, 0, null],
+      ],
+    ],
+  ])('%s', (_name, moves) => {
+    for (const [key, current, count, next] of moves)
+      expect(menuIndex(key, current, count), `${key} at ${current}`).toBe(next);
   });
 });
 
