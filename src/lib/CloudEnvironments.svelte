@@ -116,6 +116,7 @@
     <!-- Off via aria-disabled: it keeps its tooltip and its focus. --><button
       type="button"
       class="text-button"
+      class:spinning={busy}
       title={locked ? fetchLocked() : fetchHint()}
       aria-disabled={locked || busy ? 'true' : undefined}
       aria-busy={busy ? 'true' : undefined}
