@@ -29,7 +29,7 @@
           value={option.value}
           bind:group={draft.value.language}
         />
-        <span>{option.label}</span>
+        <span lang={option.lang}>{option.label}</span>
       </label>
     {/each}
   </div>

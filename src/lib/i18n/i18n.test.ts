@@ -73,6 +73,12 @@ describe('the language options', () => {
       'en',
       'de',
     ]);
+    // A language's own name is marked as that language (WCAG 3.1.2).
+    expect(languageOptions().map((option) => option.lang)).toEqual([
+      undefined,
+      'en',
+      'de',
+    ]);
   });
 
   it('explains System, with the language Windows reports once it is known', () => {
