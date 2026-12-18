@@ -106,12 +106,9 @@
   );
   /** A profile no longer listed shows (and saves) as „Standard“. */
   let profile = $state(
-    untrack(() => {
-      const stored = recent.profile;
-      return profiles.some((item) => item.id === stored) && stored
-        ? stored
-        : DEFAULT_PROFILE;
-    }),
+    untrack(() =>
+      resolvedEditProfile(snapshot, recent, recent.agent, recent.env),
+    ),
   );
 
   function selectAgent(nextAgent: AgentId) {
@@ -132,13 +129,8 @@
       if (!ports.length) ports = [...snapshot.settings.docker.ports];
       socket = snapshot.settings.docker.socket;
     }
-    const items = recentProfileItems(
-      snapshot,
-      agent,
-      nextEnv,
-      agent === recent.agent ? recent.profile : undefined,
-    );
-    if (!items.some((item) => item.id === profile))
+    // `profiles` already follows the new environment (a derived reads fresh).
+    if (!profiles.some((item) => item.id === profile))
       profile = resolvedEditProfile(snapshot, recent, agent, nextEnv);
   }
 
