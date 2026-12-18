@@ -1,9 +1,11 @@
 /*
  * Pure helpers for „Bearbeiten …“ (`RecentEditDialog.svelte`): selectable
- * agents and environments, and profile resolution when switching either.
+ * agents and environments, profile resolution when switching either, and
+ * what the row has stored, the baseline „Speichern“ compares against.
  */
 import type { Segment } from './Segmented.svelte';
-import { ENVIRONMENTS, catalogEntry, envInfo } from './agents';
+import { ENVIRONMENTS, catalogEntry, envInfo, sentOptions } from './agents';
+import { cloudInputs } from './cloudStart';
 import { shownEnvs } from './environments';
 import { t } from './i18n';
 import {
@@ -77,3 +79,15 @@ export function resolvedEditProfile(
     ? defaultProfile(snapshot.settings, agent)
     : DEFAULT_PROFILE;
 }
+
+/** What `recent` has stored, in the shape of the dialog's staged `next`. */
+export const storedEdit = (snapshot: Snapshot, recent: RecentSession) => ({
+  agent: recent.agent,
+  env: recent.env,
+  options: sentOptions(catalogEntry(snapshot, recent.agent), recent.options),
+  ports: recent.ports,
+  profile: recent.profile,
+  keepAgentModel: !!recent.keepAgentModel,
+  dockerSocket: !!recent.dockerSocket,
+  cloud: cloudInputs(recent.agent, recent.env, recent.cloud),
+});

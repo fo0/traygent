@@ -27,6 +27,7 @@
   } from './cloudStart';
   import { errorMessage } from './format';
   import { t } from './i18n';
+  import { same } from './jsonValues';
   import { normalizePorts } from './ports';
   import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
   import {
@@ -34,6 +35,7 @@
     editEnvChoices,
     modelModes,
     resolvedEditProfile,
+    storedEdit,
     type ModelMode,
   } from './recentEdit';
   import { isSaveShortcut } from './shortcuts';
@@ -80,7 +82,6 @@
   const agentChoices = $derived(editAgentChoices(snapshot, recent.agent, env));
   const envChoices = $derived(editEnvChoices(snapshot, agent, recent.env));
   const entry = $derived(catalogEntry(snapshot, agent));
-  const originalEntry = $derived(catalogEntry(snapshot, recent.agent));
   const docker = $derived(env === 'docker');
   const cloud = $derived(env === 'cloud');
   let prompt = $state(untrack(() => recent.cloud?.prompt ?? ''));
@@ -186,19 +187,7 @@
     dockerSocket: docker && socket,
     cloud: sentCloud,
   });
-  const dirty = $derived(
-    JSON.stringify(next) !==
-      JSON.stringify({
-        agent: recent.agent,
-        env: recent.env,
-        options: sentOptions(originalEntry, recent.options),
-        ports: recent.ports,
-        profile: recent.profile,
-        keepAgentModel: !!recent.keepAgentModel,
-        dockerSocket: !!recent.dockerSocket,
-        cloud: cloudInputs(recent.agent, recent.env, recent.cloud),
-      }),
-  );
+  const dirty = $derived(!same(next, storedEdit(snapshot, recent)));
   const blocked = $derived(!dirty || saving || invalid);
 
   async function save() {
