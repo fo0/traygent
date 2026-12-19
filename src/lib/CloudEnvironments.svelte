@@ -47,6 +47,8 @@
 
   let id = $state('');
   let name = $state('');
+  let idField = $state<HTMLInputElement>();
+  let list = $state<HTMLUListElement>();
   /** Why the typed entry was not added; cleared on every keystroke. */
   let typed = $state('');
   let busy = $state(false);
@@ -72,8 +74,13 @@
     if (typed) return;
     stage({ ...cloud, environments: [...cloud.environments, entry] });
     id = name = '';
+    // The next entry starts at its ID, also after Enter in „Name“ or „+“.
+    idField?.focus();
   }
-  function remove(entry: CodexCloudEnvironment) {
+  /** Focus moves to the next row's remove, else the previous, else „ID“. */
+  function remove(entry: CodexCloudEnvironment, index: number) {
+    const buttons = list?.querySelectorAll<HTMLElement>('.profile-remove');
+    (buttons?.[index + 1] ?? buttons?.[index - 1] ?? idField)?.focus();
     stage(withoutCloudEntry(cloud, entry.id));
     delete draft.cloudRenamed[entry.id];
   }
@@ -139,8 +146,9 @@
   {#if cloud.environments.length}<ul
       class="profile-list"
       aria-label={text.heading}
+      bind:this={list}
     >
-      {#each cloud.environments as entry (entry.id)}
+      {#each cloud.environments as entry, index (entry.id)}
         {@const before = draft.cloudRenamed[entry.id]}
         <li>
           <div class="profile-row">
@@ -163,7 +171,7 @@
               class="icon-button small profile-remove"
               aria-label={shared.removeNamed(entry.name)}
               title={shared.remove}
-              onclick={() => remove(entry)}
+              onclick={() => remove(entry, index)}
             >
               <Icon name="trash" size={14} />
             </button>
@@ -173,6 +181,7 @@
     </ul>{/if}
   <div class="port-add profile-add">
     <input
+      bind:this={idField}
       bind:value={id}
       class="text-field mono"
       type="text"

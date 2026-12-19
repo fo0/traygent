@@ -160,3 +160,59 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
     /Prompt: Neuer Auftrag · Environment: Standard/,
   );
 });
+
+test('Cloud-Environments: adding and removing entries keep the focus in place', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const dialog = await openSettings(page);
+  await dialog.getByRole('tab', { name: 'Umgebung' }).click();
+  await dialog.getByRole('checkbox', { name: 'Cloud' }).check();
+  await dialog.getByRole('tab', { name: 'Agenten' }).click();
+  await dialog.getByRole('radio', { name: 'Codex' }).check();
+  const id = dialog.getByRole('textbox', { name: 'ID des neuen Environments' });
+  const name = dialog.getByRole('textbox', {
+    name: 'Name des neuen Environments',
+  });
+  for (const [entry, label] of [
+    ['env_alpha', 'Alpha'],
+    ['env_beta', 'Beta'],
+    ['env_gamma', 'Gamma'],
+  ] as const) {
+    await id.fill(entry);
+    await name.fill(label);
+    await name.press('Enter');
+    // The next entry starts at its ID, emptied.
+    await expect(id).toBeFocused();
+    await expect(id).toHaveValue('');
+  }
+  // „+“ too hands the focus back to the ID field.
+  await id.fill('env_delta');
+  await name.fill('Delta');
+  await dialog.getByRole('button', { name: 'Environment hinzufügen' }).click();
+  await expect(id).toBeFocused();
+  // A refused entry keeps the focus where it was, ready for the fix.
+  await id.fill('env_delta');
+  await name.fill('Doppelt');
+  await name.press('Enter');
+  await expect(name).toBeFocused();
+  await expect(id).toHaveValue('env_delta');
+  await id.fill('');
+  await name.fill('');
+  const list = dialog.getByRole('list', { name: 'Cloud-Environments' });
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await list.getByRole('button', { name: 'Delta entfernen' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  const remove = (label: string) =>
+    list.getByRole('button', { name: `${label} entfernen` });
+
+  // The next row's remove takes the focus, then the previous row's, then
+  // the ID field once the list is empty — never <body>.
+  await remove('Alpha').click();
+  await expect(remove('Beta')).toBeFocused();
+  await remove('Gamma').click();
+  await expect(remove('Beta')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(0);
+  await expect(id).toBeFocused();
+});
