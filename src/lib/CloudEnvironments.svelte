@@ -74,6 +74,8 @@
     if (typed) return;
     stage({ ...cloud, environments: [...cloud.environments, entry] });
     id = name = '';
+    // The next entry starts at its ID, also after Enter in „Name“ or „+“.
+    idField?.focus();
   }
   /** Focus moves to the next row's remove, else the previous, else „ID“. */
   function remove(entry: CodexCloudEnvironment, index: number) {

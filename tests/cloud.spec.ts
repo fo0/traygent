@@ -161,7 +161,7 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
   );
 });
 
-test('Cloud-Environments: removing an entry keeps the focus in the list', async ({
+test('Cloud-Environments: adding and removing entries keep the focus in place', async ({
   page,
 }) => {
   await page.goto('/');
@@ -182,8 +182,26 @@ test('Cloud-Environments: removing an entry keeps the focus in the list', async 
     await id.fill(entry);
     await name.fill(label);
     await name.press('Enter');
+    // The next entry starts at its ID, emptied.
+    await expect(id).toBeFocused();
+    await expect(id).toHaveValue('');
   }
+  // „+“ too hands the focus back to the ID field.
+  await id.fill('env_delta');
+  await name.fill('Delta');
+  await dialog.getByRole('button', { name: 'Environment hinzufügen' }).click();
+  await expect(id).toBeFocused();
+  // A refused entry keeps the focus where it was, ready for the fix.
+  await id.fill('env_delta');
+  await name.fill('Doppelt');
+  await name.press('Enter');
+  await expect(name).toBeFocused();
+  await expect(id).toHaveValue('env_delta');
+  await id.fill('');
+  await name.fill('');
   const list = dialog.getByRole('list', { name: 'Cloud-Environments' });
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await list.getByRole('button', { name: 'Delta entfernen' }).click();
   await expect(list.getByRole('listitem')).toHaveCount(3);
   const remove = (label: string) =>
     list.getByRole('button', { name: `${label} entfernen` });
