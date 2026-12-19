@@ -936,8 +936,9 @@ controls`): Claude Code Modell, Denken and the profile chip, with the defaults a
   (`''` = „Standard“; unique ids 1–64 of `A-Za-z0-9_-` starting with a letter or digit, names
   trimmed, 1–60 characters without control or format characters, at most 50 entries; on load an
   invalid or repeated entry is dropped and a default that is not listed becomes `''`) under
-  Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove;
-  unticking Cloud resets an invalid staged entry.
+  Einstellungen → Agenten → Codex → „Cloud-Environments“, staged, with manual add and remove
+  (an add hands the focus to the emptied ID field, a remove to the next entry's remove, else the
+  previous one's, else the ID field); unticking Cloud resets an invalid staged entry.
   „Environments abrufen“ (`codex_cloud_environments` → `{ id, name }[]`, writes nothing) reads
   `GET https://codex-cloud-backend.chatgpt.com/v2/environment-configs` once per click with the
   Codex CLI's ChatGPT sign-in from `auth.json`, through the Codex quota read's source and client
