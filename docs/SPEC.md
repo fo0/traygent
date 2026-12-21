@@ -904,9 +904,9 @@ permissions.
   outside the service lock, Rust reads it with
   `git -C <folder> config --local --no-includes --get remote.origin.url` only (Git by absolute
   path, cleared environment plus `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of
-the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.git]` (userinfo
-  stripped), `git@github.com:<owner>/<name>[.git]` and `ssh://git@github.com/<owner>/<name>[.git]`
-  (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
+the folder>`; a parent holding the path-list separator is refused, 5 s, 4 KiB) and accepts only
+  `https://github.com/<owner>/<name>[.git]` (userinfo stripped), `git@github.com:<owner>/<name>[.git]` and
+  `ssh://git@github.com/<owner>/<name>[.git]` (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
   refused. The raw URL is never stored, logged or sent to the panel. A request that already names
   a repository (▶ of a row, the repository form) whose folder exists must name that folder's
   `origin` (owner and name ignoring ASCII case), else „Der Ordner gehört nicht zu
