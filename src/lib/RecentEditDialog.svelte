@@ -15,26 +15,21 @@
     effortProblem,
     envInfo,
     folderName,
-    sentOptions,
     shimStart,
   } from './agents';
   import type { RecentEdit } from './bridgeTypes';
-  import {
-    cloudControls,
-    cloudInputs,
-    cloudOptions,
-    cloudStartProblem,
-  } from './cloudStart';
+  import { cloudControls, cloudInputs, cloudStartProblem } from './cloudStart';
   import { errorMessage } from './format';
   import { t } from './i18n';
   import { same } from './jsonValues';
-  import { normalizePorts } from './ports';
-  import { DEFAULT_PROFILE, recentProfileItems } from './profiles';
+  import { recentProfileItems } from './profiles';
   import {
     editAgentChoices,
     editEnvChoices,
+    editInvalid,
     modelModes,
     resolvedEditProfile,
+    stagedEdit,
     storedEdit,
     type ModelMode,
   } from './recentEdit';
@@ -169,24 +164,29 @@
   /** A thinking level counts where the row sends one. */
   const effortSent = $derived(!cloud || cloudParts === 'thinking');
   const invalid = $derived(
-    cloud
-      ? !!(cloudProblem || (effortSent && effort))
-      : !!(model || args || effort || portsProblem),
+    editInvalid(env, {
+      model,
+      args,
+      effort,
+      ports: portsProblem,
+      cloud: cloudProblem,
+      effortSent,
+    }),
   );
   /** What „Speichern“ would store, compared with what the row has. */
-  const next = $derived({
-    agent,
-    env,
-    options: cloud
-      ? cloudOptions(agent, 'new', sentOptions(entry, options))
-      : sentOptions(entry, options),
-    ports: docker ? normalizePorts(ports) : [],
-    profile:
-      profiles.length && profile !== DEFAULT_PROFILE ? profile : undefined,
-    keepAgentModel: keepAgentModel && !cloud,
-    dockerSocket: docker && socket,
-    cloud: sentCloud,
-  });
+  const next = $derived(
+    stagedEdit(snapshot, {
+      agent,
+      env,
+      options,
+      ports,
+      profile,
+      hasProfiles: profiles.length > 0,
+      keepAgentModel,
+      dockerSocket: socket,
+      cloud: sentCloud,
+    }),
+  );
   const dirty = $derived(!same(next, storedEdit(snapshot, recent)));
   const blocked = $derived(!dirty || saving || invalid);
 

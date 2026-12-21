@@ -147,8 +147,16 @@ describe('shared names: the rules', () => {
       expect(problems([name]).dirs, name).toBe(
         `Name „${name}“ für ${CC} ist ungültig.`,
       );
+    // Copies and neighbours of a never-shared name carry the same content.
+    for (const name of ['cache2', 'Debug-old', 'sessions_1', 'ide.bak'])
+      expect(problems([name]).dirs, name).toBe(
+        `Name „${name}“ für ${CC} ist ungültig.`,
+      );
+    expect(problems([], ['remote-settings.json.bak']).files).toBe(
+      `Name „remote-settings.json.bak“ für ${CC} ist ungültig.`,
+    );
     expect(
-      problems(['caches', 'my-debug'], ['remote-settings.json.x']),
+      problems(['caches', 'my-debug', 'ideas'], ['remote-settings.jsonc']),
     ).toEqual({});
   });
 

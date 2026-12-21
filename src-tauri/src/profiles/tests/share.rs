@@ -97,6 +97,10 @@ fn a_removed_extra_leaves_its_link_and_its_file_where_they_are() {
 fn the_sync_checks_every_extra_name_again_and_skips_what_fails() {
     let recipe = recipe(CLAUDE).unwrap();
     assert_eq!(check_name(recipe, "notes"), Ok(()));
+    // A longer word that starts with a never-shared name is a name of its own.
+    for name in ["caches", "ideas", "Localized", "remote-settings.jsonc"] {
+        assert_eq!(check_name(recipe, name), Ok(()), "{name}");
+    }
     assert_eq!(check_name(recipe, ".."), Err(NameError::Invalid));
     assert_eq!(check_name(recipe, "a/b"), Err(NameError::Invalid));
     assert_eq!(
@@ -284,7 +288,15 @@ fn the_name_lists_match_their_fixture() {
         .protected_prefixes
         .iter()
         .map(|name| format!("{name}.bak"));
-    let invalid = lists.never_shared.iter().map(|name| name.to_uppercase());
+    let invalid = lists.never_shared.iter().flat_map(|name| {
+        [
+            name.to_uppercase(),
+            format!("{name}.bak"),
+            format!("{name}-old"),
+            format!("{name}_1"),
+            format!("{name}2"),
+        ]
+    });
     let own = [
         format!("{}-x", lists.own_prefix),
         "Nul.txt".into(),

@@ -155,6 +155,16 @@ fn the_search_stops_above_the_folders_parent() {
 }
 
 #[test]
+fn a_parent_holding_the_list_separator_is_no_single_ceiling() {
+    assert!(is_single_entry(r"C:\Code", ';'));
+    assert!(is_single_entry("/srv", ':'));
+    // A drive letter's colon is no separator on Windows.
+    assert!(is_single_entry(r"C:\", ';'));
+    assert!(!is_single_entry(r"C:\Code;old", ';'));
+    assert!(!is_single_entry("/srv/a:b", ':'));
+}
+
+#[test]
 fn the_read_is_one_config_call_and_returns_only_owner_and_name() {
     let git = FakeGit::prints("https://max:synthetic-secret@github.com/fo0/traygent.git\n");
     assert_eq!(
@@ -254,6 +264,16 @@ mod process {
         assert_eq!(ceiling("/usr/bin"), "/usr");
         assert_eq!(ceiling("/usr"), "/");
         assert_eq!(ceiling("/"), "unset");
+    }
+
+    /// A parent that Git would split is refused before anything starts.
+    #[test]
+    fn a_folder_whose_parent_holds_the_list_separator_is_refused() {
+        let script = "printf started";
+        assert_eq!(
+            GitRunner::default().run("/bin/sh", &["-C", "/srv/a:b/demo", "-c", script]),
+            Err(RunError::Failed)
+        );
     }
 
     #[test]

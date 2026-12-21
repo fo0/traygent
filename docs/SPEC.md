@@ -577,12 +577,14 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   identity), none of the recipe's `never_shared` names (account policy, MCP sign-in state, caches
   and machine state: `policy-limits.json`, `policy-limits.json.stamp.json`,
   `remote-settings.json`, `mcp-needs-auth-cache.json`, `cache`, `statsig`, `telemetry`,
-  `backups`, `debug`, `shell-snapshots`, `ide`, `local`, `sessions`, `jobs`, `daemon`) — all
-  „ist ungültig“ — and none the recipe handles itself (its shared
-  directories, `settings.json`, `CLAUDE.md`, `keybindings.json`, `history.jsonl`: „wird bereits
-  abgeglichen“); all ignoring ASCII case; unique ignoring case across both lists; at most 16 per
-  list. The lists behind the rule are written by a Rust test to `fixtures/profile-share-names.json`
-  (`share.rs → name_lists`), and the panel's copy (`profileShare.ts`) is tested against it. Saving trims, drops empty names and exact repeats
+  `backups`, `debug`, `shell-snapshots`, `ide`, `local`, `sessions`, `jobs`, `daemon`) nor a
+  copy of one — the name followed by anything but a letter (`remote-settings.json.bak`,
+  `cache2`, `debug-old`; `caches` stays allowed) — all „ist ungültig“ — and none the recipe
+  handles itself (its shared directories, `settings.json`, `CLAUDE.md`, `keybindings.json`,
+  `history.jsonl`: „wird bereits abgeglichen“); all ignoring ASCII case; unique ignoring case
+  across both lists; at most 16 per list. The lists behind the rule are written by a Rust test
+  to `fixtures/profile-share-names.json` (`share.rs → name_lists`), and the panel's copy
+  (`profileShare.ts`) is tested against it. Saving trims, drops empty names and exact repeats
   within a list, then refuses: „<Agent> unterstützt keine Profile.“ (an entry for an agent
   without a recipe), „Höchstens 16 weitere Ordner für <Agent> möglich.“, „Höchstens 16 weitere
   Dateien für <Agent> möglich.“, „Name „<name>“ für <Agent> ist ungültig.“, „Name „<name>“ für
@@ -904,9 +906,9 @@ permissions.
   outside the service lock, Rust reads it with
   `git -C <folder> config --local --no-includes --get remote.origin.url` only (Git by absolute
   path, cleared environment plus `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of
-the folder>`, 5 s, 4 KiB) and accepts only `https://github.com/<owner>/<name>[.git]` (userinfo
-  stripped), `git@github.com:<owner>/<name>[.git]` and `ssh://git@github.com/<owner>/<name>[.git]`
-  (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
+the folder>`; a parent holding the path-list separator is refused, 5 s, 4 KiB) and accepts only
+  `https://github.com/<owner>/<name>[.git]` (userinfo stripped), `git@github.com:<owner>/<name>[.git]` and
+  `ssh://git@github.com/<owner>/<name>[.git]` (exactly the user `git`); a line with whitespace, a control character, `#`, `?` or `\` is
   refused. The raw URL is never stored, logged or sent to the panel. A request that already names
   a repository (▶ of a row, the repository form) whose folder exists must name that folder's
   `origin` (owner and name ignoring ASCII case), else „Der Ordner gehört nicht zu

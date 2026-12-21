@@ -85,6 +85,13 @@ export function parseShareNames(text: string) {
 /** A list as the field shows it. */
 export const shareText = (names: readonly string[]) => names.join(', ');
 
+/**
+ * Whether `lower` is `known` or a copy or neighbour of it: `known` followed
+ * by anything that does not go on with a letter (`cache2`, `debug-old`).
+ */
+const isCopyOf = (lower: string, known: string) =>
+  lower.startsWith(known) && !/^[a-z]/.test(lower.slice(known.length));
+
 /** Whether `name` can be a file or folder name inside a profile folder. */
 function invalidName(name: string) {
   const lower = name.toLowerCase();
@@ -94,7 +101,7 @@ function invalidName(name: string) {
     DEVICE.test(name) ||
     lower.startsWith(OWN_PREFIX) ||
     PROTECTED_PREFIXES.some((prefix) => lower.startsWith(prefix)) ||
-    NEVER_SHARED.has(lower)
+    [...NEVER_SHARED].some((known) => isCopyOf(lower, known))
   );
 }
 

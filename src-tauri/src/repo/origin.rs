@@ -101,11 +101,22 @@ fn ceiling<'a>(args: &[&'a str]) -> Option<&'a str> {
     }
 }
 
+/// Git splits `GIT_CEILING_DIRECTORIES` at the platform's path-list separator, with no
+/// escape.
+const LIST_SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
+
+/// Whether `parent` reaches Git as one ceiling entry: a parent holding the list separator
+/// (`C:\Code;old` on Windows) would be split into entries that stop nothing.
+fn is_single_entry(parent: &str, separator: char) -> bool {
+    !parent.contains(separator)
+}
+
 /// Runs the config read: Git by absolute path, the environment cleared to [`KEPT`] (shared
 /// with `github/process.rs`: no `GIT_*`, no token, no askpass variable) plus
 /// `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of the folder>`, stdin
 /// closed, stderr dropped, no console window, never started in the folder it reads, ended
-/// after `timeout`, and failed when stdout exceeds [`MAX_OUTPUT`].
+/// after `timeout`, and failed when stdout exceeds [`MAX_OUTPUT`]. A folder whose parent
+/// cannot be one ceiling entry is refused before Git runs (fail closed, BACKLOG #117).
 pub struct GitRunner {
     pub timeout: Duration,
 }
@@ -121,6 +132,10 @@ impl Runner for GitRunner {
         if !Path::new(program).is_absolute() {
             return Err(RunError::Failed);
         }
+        let ceiling = ceiling(args);
+        if ceiling.is_some_and(|parent| !is_single_entry(parent, LIST_SEPARATOR)) {
+            return Err(RunError::Failed);
+        }
         let mut command = Command::new(program);
         command
             .args(args)
@@ -134,7 +149,7 @@ impl Runner for GitRunner {
             }
         }
         command.env("GIT_TERMINAL_PROMPT", "0");
-        if let Some(parent) = ceiling(args) {
+        if let Some(parent) = ceiling {
             command.env("GIT_CEILING_DIRECTORIES", parent);
         }
         #[cfg(windows)]

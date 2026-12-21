@@ -58,8 +58,9 @@ pub struct Recipe {
     /// Fields inside the entries of one shared key that stay per profile.
     pub own_fields: Option<OwnFields>,
     /// Names in the config directory that hold an account's identity, policy or machine
-    /// state: the user can never add them to what the profiles share. Neither can any name
-    /// that starts with the state file's or the sign-in's ([`share::check_name`]).
+    /// state: the user can never add them, or a copy of one (the name followed by anything
+    /// but a letter), to what the profiles share. Neither can any name that starts with the
+    /// state file's or the sign-in's ([`share::check_name`]).
     pub never_shared: &'static [&'static str],
     /// The arguments that sign a profile in.
     pub login_args: &'static [&'static str],

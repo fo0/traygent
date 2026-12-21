@@ -1,11 +1,13 @@
 /*
  * Pure helpers for „Bearbeiten …“ (`RecentEditDialog.svelte`): selectable
- * agents and environments, profile resolution when switching either, and
- * what the row has stored, the baseline „Speichern“ compares against.
+ * agents and environments, profile resolution when switching either, what
+ * the row has stored (the baseline „Speichern“ compares against), what the
+ * dialog would store, and whether its problems block „Speichern“.
  */
 import type { Segment } from './Segmented.svelte';
 import { ENVIRONMENTS, catalogEntry, envInfo, sentOptions } from './agents';
-import { cloudInputs } from './cloudStart';
+import { cloudInputs, cloudOptions } from './cloudStart';
+import type { CloudStart } from './cloudTypes';
 import { shownEnvs } from './environments';
 import { t } from './i18n';
 import {
@@ -14,8 +16,15 @@ import {
   profilesApply,
   recentProfileItems,
 } from './profiles';
+import { normalizePorts } from './ports';
 import { listedAgents, shownAgents } from './shownAgents';
-import type { AgentId, EnvId, RecentSession, Snapshot } from './types';
+import type {
+  AgentId,
+  EnvId,
+  LaunchOptions,
+  RecentSession,
+  Snapshot,
+} from './types';
 
 export type ModelMode = 'traygent' | 'agent';
 
@@ -91,3 +100,72 @@ export const storedEdit = (snapshot: Snapshot, recent: RecentSession) => ({
   dockerSocket: !!recent.dockerSocket,
   cloud: cloudInputs(recent.agent, recent.env, recent.cloud),
 });
+
+/** The dialog's inputs, as the user left them. */
+export interface EditDraft {
+  agent: AgentId;
+  env: EnvId;
+  options: LaunchOptions;
+  ports: readonly string[];
+  profile: string;
+  /** The entry lists profiles to choose (`recentProfileItems` is not empty). */
+  hasProfiles: boolean;
+  keepAgentModel: boolean;
+  dockerSocket: boolean;
+  /** Already shaped by `cloudInputs`: `undefined` outside Cloud. */
+  cloud: CloudStart | undefined;
+}
+
+/**
+ * What „Speichern“ would store, in the shape of `storedEdit`: options as the
+ * row's ▶ sends them (a cloud row only what its agent takes there), ports
+ * only under Docker, no profile for „Standard“ or where none applies, the
+ * „Modell & Denken“ mode never under Cloud, the socket only under Docker.
+ */
+export function stagedEdit(snapshot: Snapshot, draft: EditDraft) {
+  const sent = sentOptions(catalogEntry(snapshot, draft.agent), draft.options);
+  const docker = draft.env === 'docker';
+  const cloud = draft.env === 'cloud';
+  return {
+    agent: draft.agent,
+    env: draft.env,
+    options: cloud ? cloudOptions(draft.agent, 'new', sent) : sent,
+    ports: docker ? normalizePorts(draft.ports) : [],
+    profile:
+      draft.hasProfiles && draft.profile !== DEFAULT_PROFILE
+        ? draft.profile
+        : undefined,
+    keepAgentModel: draft.keepAgentModel && !cloud,
+    dockerSocket: docker && draft.dockerSocket,
+    cloud: draft.cloud,
+  };
+}
+
+/** The dialog's problem lines; `''` where a field is fine. */
+export interface EditProblems {
+  model: string;
+  args: string;
+  effort: string;
+  ports: string;
+  /** As a cloud row's ▶ checks it; `''` outside Cloud. */
+  cloud: string;
+  /** The row sends a thinking level (always outside Cloud). */
+  effortSent: boolean;
+}
+
+/**
+ * Whether a problem blocks „Speichern“: under Cloud the cloud check and a
+ * thinking level the row sends, elsewhere model, arguments, thinking level
+ * and ports.
+ */
+export function editInvalid(env: EnvId, problems: EditProblems): boolean {
+  if (env === 'cloud') {
+    return !!(problems.cloud || (problems.effortSent && problems.effort));
+  }
+  return !!(
+    problems.model ||
+    problems.args ||
+    problems.effort ||
+    problems.ports
+  );
+}
