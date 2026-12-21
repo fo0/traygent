@@ -61,6 +61,15 @@ fn protected(recipe: &Recipe) -> [&'static str; 2] {
     [recipe.state_file, recipe.credentials]
 }
 
+/// Whether `lower` (lower case) is `known` or a copy or neighbour of it: `known` followed by
+/// anything that does not go on with a letter (`remote-settings.json.bak`, `cache2`,
+/// `debug-old`), while a longer word (`caches`, `ideas`) stays a name of its own.
+fn is_copy_of(lower: &str, known: &str) -> bool {
+    lower
+        .strip_prefix(&known.to_ascii_lowercase())
+        .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+}
+
 /// Whether `name` is one of the recipe's own fixed names (a linked folder, a synced file,
 /// the state file, the sign-in, the sync marker) — the only names a sync problem may show in
 /// the log (#193); a name the user added to what the profiles share is never one.
@@ -82,7 +91,7 @@ pub struct NameLists {
     pub handled_files: Vec<&'static str>,
     /// „ist ungültig“: a name that starts with one of these.
     pub protected_prefixes: Vec<&'static str>,
-    /// „ist ungültig“: these names.
+    /// „ist ungültig“: these names, and each followed by anything but a letter.
     pub never_shared: Vec<&'static str>,
     /// „ist ungültig“: a name that starts with this (Traygent's own).
     pub own_prefix: &'static str,
@@ -111,14 +120,13 @@ pub fn name_lists(recipe: &Recipe) -> NameLists {
 
 /// `^[A-Za-z0-9._-]{1,64}$`, not `.` or `..`, no trailing dot, no device name, nothing of
 /// Traygent's own, nothing that starts with the state file's or the sign-in's name and none
-/// of the recipe's never-shared names — all [`NameError::Invalid`]; and nothing the recipe
-/// handles already ([`NameError::Handled`]). Names are compared without case, as the file
-/// system does.
+/// of the recipe's never-shared names or their copies ([`is_copy_of`]) — all
+/// [`NameError::Invalid`]; and nothing the recipe handles already ([`NameError::Handled`]).
+/// Names are compared without case, as the file system does.
 pub fn check_name(recipe: &Recipe, name: &str) -> Result<(), NameError> {
     let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
     let lower = name.to_ascii_lowercase();
     let starts = |prefix: &str| lower.starts_with(&prefix.to_ascii_lowercase());
-    let same = |known: &&str| known.eq_ignore_ascii_case(name);
     if name.is_empty()
         || name.len() > MAX_NAME_CHARS
         || !name.chars().all(plain)
@@ -126,7 +134,10 @@ pub fn check_name(recipe: &Recipe, name: &str) -> Result<(), NameError> {
         || is_device(name)
         || starts(OWN_PREFIX)
         || protected(recipe).into_iter().any(starts)
-        || recipe.never_shared.iter().any(same)
+        || recipe
+            .never_shared
+            .iter()
+            .any(|known| is_copy_of(&lower, known))
     {
         return Err(NameError::Invalid);
     }
