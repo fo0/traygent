@@ -128,11 +128,19 @@ export function agentModeOptions(
   return { ...typed, model, effort };
 }
 
-/** What `recent` has stored, in the shape of the dialog's staged `next`. */
+/**
+ * What `recent` has stored, in the shape of the dialog's staged `next`: a
+ * pair „Agent“ mode would replace counts as replaced, so no row opens changed.
+ */
 export const storedEdit = (snapshot: Snapshot, recent: RecentSession) => ({
   agent: recent.agent,
   env: recent.env,
-  options: sentOptions(catalogEntry(snapshot, recent.agent), recent.options),
+  options: sentOptions(
+    catalogEntry(snapshot, recent.agent),
+    recent.keepAgentModel && recent.env !== 'cloud'
+      ? agentModeOptions(snapshot, recent, recent.agent, recent.options)
+      : recent.options,
+  ),
   ports: recent.ports,
   profile: recent.profile,
   keepAgentModel: !!recent.keepAgentModel,

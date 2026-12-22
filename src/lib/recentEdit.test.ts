@@ -9,7 +9,7 @@ import {
   type EditDraft,
   type EditProblems,
 } from './recentEdit';
-import type { RecentSession, Snapshot } from './types';
+import type { LaunchOptions, RecentSession, Snapshot } from './types';
 
 /** The draft the dialog opens with for `recent`, `patch` on top. */
 const draftOf = (
@@ -130,6 +130,35 @@ describe('the options „Modell & Denken“ = „Agent“ stores', () => {
     );
     expect(next.model).toBe('gpt-5');
     expect(next.effort).toBe(snapshot.settings.agents.codex.effort);
+  });
+
+  it('open a row whose stored level left the catalog as unchanged', () => {
+    const snapshot = demoSnapshot();
+    const recent: RecentSession = {
+      ...rowIn(snapshot, 'local'),
+      agent: 'claude',
+      options: pick('opus', 'gone'),
+      keepAgentModel: true,
+    };
+    const staged = (patch: Partial<LaunchOptions>) =>
+      stagedEdit(
+        snapshot,
+        draftOf(recent, {
+          options: agentModeOptions(snapshot, recent, 'claude', {
+            ...recent.options,
+            ...patch,
+          }),
+        }),
+      );
+    expect(staged({})).toEqual(storedEdit(snapshot, recent));
+    // A real edit is one, and saves a pair the native side takes.
+    expect(staged({ permission: 'bypass' })).not.toEqual(
+      storedEdit(snapshot, recent),
+    );
+    expect(staged({ permission: 'bypass' }).options).toMatchObject({
+      model: 'default',
+      effort: 'default',
+    });
   });
 
   it('are „Standard“ when neither would be accepted', () => {
