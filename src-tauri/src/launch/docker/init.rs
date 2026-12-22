@@ -3,6 +3,7 @@
 //! app language when the plan is built (ADR-0019) and hold neither `"` nor an apostrophe; the
 //! bundled scripts under `/opt/traygent` read the same language from [`LANG_VAR`].
 use super::antigravity;
+use crate::detect::NO_BACKGROUND_UPDATE;
 use crate::i18n::{self, Text};
 use crate::models::AgentId;
 
@@ -68,12 +69,19 @@ const NODE_FAILED: Text = Text::new(
     "[traygent] Linux-Node konnte nicht vorbereitet werden. Bitte die Meldung oben prüfen.",
 );
 
-/// Installs a CLI into the tools volume `$cli` lies in, unless it already runs there. The
-/// probe is a printed version, as the session user: an installer that was cut off leaves an
-/// executable but broken file, and an empty one even exits with 0. A probe killed after 30
-/// seconds counts as running, so a slow disk never costs a good install. The lock keeps
-/// parallel first starts from removing each other's file; the broken one goes first because
-/// a vendor installer may leave an existing file alone.
+/// A bash function `name` that tells whether `cli` runs, without ever costing a good install:
+/// only a call that ended without a line of output counts as broken (an empty executable even
+/// exits with 0), one killed after 30 seconds (137, a slow disk) counts as running. Run as the
+/// session user. `read` takes the first line and waits for nothing else, so a process the CLI
+/// leaves behind can hold up neither the start nor, with 9 closed, the lock.
+fn probe(name: &str, env: &str, cli: &str) -> String {
+    format!("{name}() {{ read v < <(exec <>/dev/null 2>&0 9>&-; {env}runuser -u node -- timeout -s 9 30 {cli} --version; echo x$?); [[ $v != x* || $v = x137 ]]; }}")
+}
+
+/// Installs a CLI into the tools volume `$cli` lies in, unless it already runs there: a vendor
+/// installer that was cut off leaves an executable but broken file. The lock keeps parallel
+/// first starts from removing each other's file; the broken one goes first because a vendor
+/// installer may leave an existing file alone.
 pub(super) fn install_unless_it_runs(
     volume: &str,
     cli: &str,
@@ -81,15 +89,18 @@ pub(super) fn install_unless_it_runs(
     installer: &str,
     failed: Text,
 ) -> Vec<String> {
+    let (no_update, yes) = NO_BACKGROUND_UPDATE;
     vec![
         format!("cli={volume}/bin/{cli}"),
-        "runs() { v=$(runuser -u node -- timeout --foreground -s 9 30 $cli --version 2>/dev/null </dev/null); [ $? = 137 ] || [ -n \"$v\" ]; }".into(),
+        probe("runs", &format!("{no_update}={yes} "), "$cli"),
         "runs || (".into(),
         format!("  echo '{installing}'"),
         "  flock -x 9 || exit 1".into(),
         "  runs && exit".into(),
         "  rm -f $cli".into(),
-        format!("  runuser -u node -- env PATH=\"$agent_path\" bash -c '{installer}' || exit 1"),
+        format!(
+            "  runuser -u node -- env PATH=\"$agent_path\" bash -c '{installer}' 9>&- || exit 1"
+        ),
         format!("  runs || {{ echo '{failed}'; exit 1; }}"),
         format!(") 9<{volume} || exit 1"),
     ]
@@ -176,30 +187,32 @@ fn codex() -> Vec<String> {
 /// persists; a failure only warns, and curl's limits end a dropped or stalled download) and
 /// `DOCKER_SOCK_INIT` (node joins the socket's group, a non-zero GID only; `chmod a+rw` when
 /// node still cannot use it). The CLI is unpacked beside its place and renamed, under a lock,
-/// so a cut-off download leaves no `docker`; one that does not run is replaced.
+/// so a cut-off download leaves no `docker`; one that does not run is replaced, never just
+/// removed. The agent's own part then hands the whole volume to node.
 fn socket() -> Vec<String> {
     let bin = "/home/node/.local/bin";
     let sock = DOCKER_SOCK;
     vec![
         format!("mkdir -p {bin}"),
-        format!("has_docker() {{ [ -n \"$(runuser -u node -- timeout 30 {bin}/docker --version 2>/dev/null)\" ]; }}"),
+        probe("has_docker", "", &format!("{bin}/docker")),
         format!("url={DOCKER_STATIC}"),
         "has_docker || (".into(),
         format!("  echo '{DOCKER_INSTALLING}'"),
         format!("  if cd {bin} && flock -x 9 && ! has_docker; then"),
         format!("    DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 $url 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)"),
         format!("    [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
-        format!("    if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"${{url}}docker-$DVER.tgz\" | tar xzO docker/docker >.docker && chmod 755 .docker && chown node:node .docker && mv -f .docker docker; then"),
+        format!("    if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"${{url}}docker-$DVER.tgz\" | tar xzO docker/docker >.docker && chmod 755 .docker && mv -f .docker docker; then"),
         format!("      echo \"[traygent] Docker CLI $DVER {DOCKER_INSTALLED_TAIL}\""),
-        format!("    else rm -f .docker docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
+        format!("    else rm -f .docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
         "  fi".into(),
         format!(") 9<{bin}"),
         format!("if [ -S {sock} ]; then"),
         format!("  DSG=$(ls -n {sock} | awk '{{print $4}}')"),
         "  case \"x$DSG\" in x|x0) ;; *)".into(),
-        "    getent group \"$DSG\" >/dev/null 2>&1 || groupadd -g \"$DSG\" hostdocker >/dev/null 2>&1".into(),
-        "    DGN=$(getent group \"$DSG\" | awk -F: '{print $1}')".into(),
-        "    [ -z \"$DGN\" ] || usermod -aG \"$DGN\" node >/dev/null 2>&1;;".into(),
+        // groupadd refuses a GID that has a group already.
+        "    groupadd -g \"$DSG\" hostdocker &>/dev/null".into(),
+        "    DGN=$(getent group \"$DSG\" | cut -d: -f1)".into(),
+        "    [ -z \"$DGN\" ] || usermod -aG \"$DGN\" node &>/dev/null;;".into(),
         "  esac".into(),
         format!("  runuser -u node -- sh -c 'test -r {sock} && test -w {sock}' || chmod a+rw {sock} 2>/dev/null"),
         format!("else echo '{NO_SOCKET}'; fi"),

@@ -17,7 +17,7 @@ fn antigravity_installs_into_its_tools_volume_checks_login_trusts_cwd_and_ends_i
         .contains("chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true\n"));
     let (before, after_install) = init
         .split_once(
-            "bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1",
+            "bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' 9>&- || exit 1",
         )
         .unwrap();
     // Probed as the session user first; the install only runs when the CLI does not start.

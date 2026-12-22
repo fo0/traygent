@@ -55,7 +55,7 @@ fn the_init_block_runs_first_and_the_agent_last() {
 fn the_init_block_follows_the_starter() {
     let init = init_script(AgentId::Opencode, true);
     for part in [
-        "timeout 30 /home/node/.local/bin/docker --version",
+        "timeout -s 9 30 /home/node/.local/bin/docker --version",
         "url=https://download.docker.com/linux/static/stable/$(uname -m)/\nhas_docker || (",
         "echo '[traygent] Installiere Docker CLI ...'",
         "curl -4 -fsSL --connect-timeout 10 --max-time 30 $url 2>/dev/null",
@@ -63,7 +63,7 @@ fn the_init_block_follows_the_starter() {
         "grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz'",
         "[ -n \"$DVER\" ] || DVER=27.5.1",
         "if cd /home/node/.local/bin && flock -x 9 && ! has_docker; then",
-        "| tar xzO docker/docker >.docker && chmod 755 .docker && chown node:node .docker && mv -f .docker docker; then",
+        "| tar xzO docker/docker >.docker && chmod 755 .docker && mv -f .docker docker; then",
         "WARNUNG: Docker CLI konnte nicht installiert werden",
         "if [ -S /var/run/docker.sock ]; then",
         "DSG=$(ls -n /var/run/docker.sock | awk '{print $4}')",

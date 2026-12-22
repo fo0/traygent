@@ -57,7 +57,7 @@ const UNREADABLE: Text = Text::new(
 );
 /// Adds the folder to `trustedWorkspaces` atomically; `{FORMAT}` and `{UNREADABLE}` are its
 /// two warnings. `fs` is a global under `node -e`; short, because it travels in the start.
-const TRUST: &str = "runuser -u node -- node -e 'const p=\"/home/node/.gemini/antigravity-cli/settings.json\",k=\"trustedWorkspaces\",cwd=process.cwd();let d={};try{const raw=fs.existsSync(p)&&fs.readFileSync(p,\"utf8\").trim();if(raw)d=JSON.parse(raw)}catch(e){console.error(\"{UNREADABLE}\",e.message);process.exit()}if(!(d instanceof Object)||Array.isArray(d)){console.error(\"{FORMAT}\");process.exit()}const list=Array.isArray(d[k])?d[k]:[];if(!list.includes(cwd)){d[k]=[...list,cwd];const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true";
+const TRUST: &str = "runuser -u node -- node -e 'const p=\"/home/node/.gemini/antigravity-cli/settings.json\",k=\"trustedWorkspaces\",cwd=process.cwd();let d={};try{if(fs.existsSync(p))d=JSON.parse(fs.readFileSync(p,\"utf8\").trim()||\"{}\")}catch(e){console.error(\"{UNREADABLE}\",e.message);process.exit()}if(!(d instanceof Object)||Array.isArray(d)){console.error(\"{FORMAT}\");process.exit()}const l=d[k]=Array.isArray(d[k])?d[k]:[];if(!l.includes(cwd)){l.push(cwd);const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true";
 
 /// PowerShell 5.1 snippet that builds `$tgAgyMounts` for selective read-only overlays from the
 /// host `%USERPROFILE%\.gemini` directory (`GEMINI.md` file and `config\skills` directory),

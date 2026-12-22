@@ -222,13 +222,13 @@ docker run --rm -it --init --security-opt no-new-privileges
 mkdir -p /home/node/.opencode /home/node/.local/share /home/node/.config/opencode
 chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null
 cli=/home/node/.opencode/bin/opencode
-runs() { v=$(runuser -u node -- timeout --foreground -s 9 30 $cli --version 2>/dev/null </dev/null); [ $? = 137 ] || [ -n "$v" ]; }
+runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x137 ]]; }
 runs || (
   echo '[traygent] Installiere OpenCode V2 ins Volume traygent-opencode-bin ...'
   flock -x 9 || exit 1
   runs && exit
   rm -f $cli
-  runuser -u node -- env PATH="$agent_path" bash -c 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path' || exit 1
+  runuser -u node -- env PATH="$agent_path" bash -c 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path' 9>&- || exit 1
   runs || { echo 'FEHLER: OpenCode Installation fehlgeschlagen'; exit 1; }
 ) 9</home/node/.opencode || exit 1
 export NO_PROXY="${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1"; export no_proxy="$NO_PROXY"
@@ -238,6 +238,8 @@ exec runuser -u node -- /home/node/.opencode/bin/opencode --standalone "$@"
 The probe is a printed version, not `-x`: both this installer and Antigravity's write straight to the final path, so
 a full disk, Ctrl+C or a kill leaves an executable but broken binary (an empty one even exits with 0). It runs as the
 session user and is cut off after 30 s, which counts as running; it costs a start about 0.5 s (measured with 2.6.7).
+It takes the first line and waits for no process the CLI leaves behind, such as the background updater of `agy`, which
+the probe also switches off (§4); neither probe nor installer hands the lock on. The Docker CLI is probed the same way.
 Claude keeps the `-x` test: its installer renames the finished binary into place and links `bin/claude` last, so a
 cut-off install leaves no launcher (checked with 2.1.355: killed three times during the copy, once on a full volume).
 
@@ -322,7 +324,7 @@ works on his Windows machine; no flag below was checked there.
   whose own `agy.exe` child gets a visible console on Windows — a terminal window flashes although the caller is hidden
   (owner's process trace; upstream [#942](https://github.com/google-antigravity/antigravity-cli/issues/942)). Traygent
   sets `AGY_CLI_DISABLE_AUTO_UPDATE=true` on the `agy` processes it starts in the background — the quota read and the
-  detection probes (`detect/runner.rs → NO_BACKGROUND_UPDATE`) — never on a session or on `agy update`. Only the
+  detection probes (`detect/runner.rs → NO_BACKGROUND_UPDATE`) and the version probe in Docker — never on a session or on `agy update`. Only the
   literal `true` counts, `1` is ignored _[third-party reports]_ — UNVERIFIED on the owner's machine.
 - **Detect:** `agy.exe` only — PATH, registry PATH, then `%LOCALAPPDATA%\agy\bin\agy.exe`. **Desktop-app rule:** the
   Antigravity desktop app (a VS Code fork) has shipped its own `agy` / `antigravity` launcher shims that open the IDE
@@ -394,13 +396,13 @@ mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.ge
 chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true
 as_agy() { runuser -u node -- /home/node/.local/bin/agy "$@"; }
 cli=/home/node/.local/bin/agy
-runs() { v=$(runuser -u node -- timeout --foreground -s 9 30 $cli --version 2>/dev/null </dev/null); [ $? = 137 ] || [ -n "$v" ]; }
+runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x137 ]]; }
 runs || (
   echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'
   flock -x 9 || exit 1
   runs && exit
   rm -f $cli
-  runuser -u node -- env PATH="$agent_path" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1
+  runuser -u node -- env PATH="$agent_path" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' 9>&- || exit 1
   runs || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }
 ) 9</home/node/.local || exit 1
 if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi

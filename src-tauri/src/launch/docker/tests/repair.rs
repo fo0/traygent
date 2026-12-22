@@ -6,6 +6,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 /// Each agent whose vendor installer writes straight to the final path.
 const AGENTS: [(AgentId, &str); 2] = [
@@ -138,6 +139,43 @@ fn a_probe_without_an_answer_neither_hangs_nor_repairs() {
     }
 }
 
+/// `agy` starts a detached updater that inherits what the CLI holds open.
+#[test]
+fn a_process_the_cli_leaves_behind_holds_up_neither_the_start_nor_the_lock() {
+    for (agent, cli) in AGENTS {
+        let sandbox = Sandbox::new(&format!("child-{}", agent.id()));
+        let leaves_a_child = r#"mkdir -p "$(dirname "$CLI")"
+cat >"$CLI" <<'X'
+#!/bin/bash
+[ "$1" = --version ] || { echo "started ${AGY_CLI_DISABLE_AUTO_UPDATE-as set by the user}"; exit; }
+echo "$AGY_CLI_DISABLE_AUTO_UPDATE" >"$BOX/probe"
+sleep 20 &
+echo 1.2.3
+X
+chmod 755 "$CLI"
+sleep 20 >/dev/null 2>&1 &
+"#;
+        fs::write(sandbox.0.join("installer"), leaves_a_child).unwrap();
+        let init = init_script(agent, false);
+        let begun = Instant::now();
+        for start in ["installs", "runs"] {
+            let output = sandbox.start(&init, cli);
+            assert!(started(&output), "{agent:?} {start}: {output:?}");
+            let text = String::from_utf8_lossy(&output.stdout);
+            assert!(text.contains("as set by the user"), "{agent:?}: {text}");
+        }
+        assert!(begun.elapsed() < Duration::from_secs(10), "{agent:?}");
+        assert_eq!(sandbox.downloads(), 1, "{agent:?}");
+        let probed = fs::read_to_string(sandbox.0.join("probe")).unwrap();
+        assert_eq!(probed, "true\n", "{agent:?}");
+        let home = sandbox.0.join("home");
+        let volume = home.join(cli.split('/').next().unwrap());
+        let mut lock = Command::new("flock");
+        let free = lock.arg("-n").arg(volume).arg("true").status().unwrap();
+        assert!(free.success(), "{agent:?}: the lock is still held");
+    }
+}
+
 #[test]
 fn parallel_first_starts_install_once() {
     for (agent, cli) in AGENTS {
@@ -218,5 +256,20 @@ fn a_cut_off_docker_download_only_warns_and_leaves_no_docker() {
         fs::remove_file(sandbox.0.join("cut")).unwrap();
         assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
         assert!(docker_runs(&sandbox), "{agent:?}");
+    }
+}
+
+#[test]
+fn a_slow_docker_cli_stays_when_the_network_is_down() {
+    for (agent, cli) in AGENTS {
+        let sandbox = docker_sandbox(&format!("slow-docker-{}", agent.id()), cli);
+        let slow = "#!/bin/bash\nexec sleep 60\n";
+        sandbox.program("home/.local/bin/docker", slow);
+        sandbox.offline();
+        let init = init_script(agent, true).replace(" -s 9 30 ", " -s 9 1 ");
+        assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
+        let docker = sandbox.0.join("home/.local/bin/docker");
+        assert_eq!(fs::read_to_string(docker).unwrap(), slow, "{agent:?}");
+        assert_eq!(sandbox.downloads(), 0, "{agent:?}");
     }
 }
