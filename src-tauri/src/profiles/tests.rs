@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime};
 mod failed_link;
 mod files;
 mod links;
+mod meanwhile;
 mod projects;
 mod running;
 mod settings;

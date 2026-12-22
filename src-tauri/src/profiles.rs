@@ -17,6 +17,7 @@ pub mod marker;
 pub mod merge;
 pub mod node;
 pub mod pair;
+pub mod replace;
 pub mod settings;
 pub mod share;
 pub mod state;

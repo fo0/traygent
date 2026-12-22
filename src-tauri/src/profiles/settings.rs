@@ -68,6 +68,7 @@ impl<'a> Side<'a> {
             seen: &self.seen,
             new: self.merged(shared, rule),
             backup: backup || self.loses(shared),
+            shared: self.parts.as_ref().map_or(&[], |parts| &parts.shared),
         }
     }
 

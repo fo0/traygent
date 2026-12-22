@@ -1,5 +1,6 @@
 //! File primitives of the profile sync: atomic writes, the backup folder and the synced
 //! files (the newest wins, the default home on the first sync).
+use super::replace::Replacement;
 use crate::i18n::Text;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -61,18 +62,24 @@ pub(crate) const CHANGED_MEANWHILE: Text = Text::new(
     "wurde gerade geändert, nächster Versuch beim nächsten Abgleich",
 );
 
-/// Whether `path` still is what `seen` was read from (size and file time; missing stays
-/// missing). The CLI writes its files while a session runs: a rule that merged an older
-/// read must not replace what arrived since.
+/// Whether `path` still is what `seen` was read from: size, file time and content; missing
+/// stays missing. The CLI writes its files while a session runs: a rule that merged an older
+/// read must not replace what arrived since. The content counts because a rewrite of the
+/// same length can carry the same file time (the clock of a file system ticks in
+/// milliseconds, and Windows may set the time only once the writer closes the file). Size
+/// and time are looked at again after the content: reading it takes the longest.
 pub(crate) fn unchanged(path: &Path, seen: Option<&Loaded>) -> bool {
-    match (std::fs::metadata(path), seen) {
-        (Ok(meta), Some(seen)) => {
+    let Some(seen) = seen else {
+        let missing = |error: io::Error| error.kind() == io::ErrorKind::NotFound;
+        return std::fs::metadata(path).is_err_and(missing);
+    };
+    let same_stamp = || {
+        std::fs::metadata(path).is_ok_and(|meta| {
             meta.len() == seen.bytes.len() as u64
                 && meta.modified().unwrap_or(SystemTime::UNIX_EPOCH) == seen.modified
-        }
-        (Err(error), None) => error.kind() == io::ErrorKind::NotFound,
-        _ => false,
-    }
+        })
+    };
+    same_stamp() && std::fs::read(path).is_ok_and(|bytes| bytes == seen.bytes) && same_stamp()
 }
 
 /// Reads `path` when it is a file of at most `cap` bytes. A link is followed (a `CLAUDE.md`
@@ -112,53 +119,58 @@ fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
 }
 
-/// Writes `bytes` to `path` through a temp file in the same directory and a rename, so a
-/// reader never sees half a file. A link at `path` is refused: the rename would replace the
-/// link, not the file behind it.
+/// New content for a file, complete and on disk in a temp file beside it. Dropped without
+/// [`Temp::put`] it is removed.
+pub(super) struct Temp(PathBuf);
+
+impl Temp {
+    /// Writes the temp file for `path` and stamps it with the file time `modified` right
+    /// away, so whatever a session writes after the rename keeps its own, newer time. A link
+    /// at `path` is refused: the rename would replace the link, not the file behind it.
+    pub fn write(
+        path: &Path,
+        bytes: &[u8],
+        modified: Option<SystemTime>,
+    ) -> Result<Self, &'static str> {
+        use std::io::Write;
+        writable(path)?;
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return Err(ACCESS_FAILED.get());
+        };
+        let mut temp_name = std::ffi::OsString::from(".traygent-tmp-");
+        temp_name.push(std::process::id().to_string());
+        temp_name.push("-");
+        temp_name.push(name);
+        let temp = Self(dir.join(temp_name));
+        std::fs::File::create(&temp.0)
+            .and_then(|mut file| {
+                file.write_all(bytes)?;
+                if let Some(modified) = modified {
+                    let _ = file.set_modified(modified);
+                }
+                file.sync_all()
+            })
+            .map_err(|_| ACCESS_FAILED.get())?;
+        Ok(temp)
+    }
+
+    /// The temp file takes the place of `path`, so a reader never sees half a file.
+    pub fn put(&self, path: &Path) -> Result<(), &'static str> {
+        std::fs::rename(&self.0, path).map_err(|_| ACCESS_FAILED.get())
+    }
+}
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        // After the rename there is nothing by that name.
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Writes a file only Traygent writes (the marker, a base, a backup) through a [`Temp`]. A
+/// file the CLI writes too goes through [`Replacement`].
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), &'static str> {
-    write_stamped(path, bytes, None)
-}
-
-/// [`write_atomic`] with the file time `modified`. The temp file is stamped before the
-/// rename, so whatever a session writes right after it keeps its own, newer time.
-pub(crate) fn write_stamped(
-    path: &Path,
-    bytes: &[u8],
-    modified: Option<SystemTime>,
-) -> Result<(), &'static str> {
-    use std::io::Write;
-    if is_link(path) {
-        return Err(IS_A_LINK.get());
-    }
-    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(ACCESS_FAILED.get());
-    };
-    let mut temp_name = std::ffi::OsString::from(".traygent-tmp-");
-    temp_name.push(std::process::id().to_string());
-    temp_name.push("-");
-    temp_name.push(name);
-    let temp = dir.join(temp_name);
-    let written = std::fs::File::create(&temp)
-        .and_then(|mut file| {
-            file.write_all(bytes)?;
-            if let Some(modified) = modified {
-                let _ = file.set_modified(modified);
-            }
-            file.sync_all()
-        })
-        .and_then(|()| std::fs::rename(&temp, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
-        return Err(ACCESS_FAILED.get());
-    }
-    Ok(())
-}
-
-/// Copies a synced file's content and gives the copy the source's file time: the time says
-/// how old the content is, not when it arrived, so the copy never looks newer than a third
-/// profile's own edit.
-fn copy_to(path: &Path, source: &Loaded) -> Result<(), &'static str> {
-    write_stamped(path, &source.bytes, Some(source.modified))
+    Temp::write(path, bytes, None)?.put(path)
 }
 
 /// The folder one sync run moves replaced data into:
@@ -211,16 +223,29 @@ impl Backup {
         Ok(slot)
     }
 
-    /// Copies `loser` into a slot before a rule replaces it.
-    pub(crate) fn keep(&mut self, name: &str, loser: &Loaded) -> Result<(), &'static str> {
+    /// Copies `loser` into a slot before a rule replaces it, with its file time.
+    pub(super) fn keep(&mut self, name: &str, loser: &Loaded) -> Result<PathBuf, &'static str> {
         let slot = self.slot(name).map_err(|_| ACCESS_FAILED.get())?;
-        copy_to(&slot, loser)
+        Temp::write(&slot, &loser.bytes, Some(loser.modified))?.put(&slot)?;
+        Ok(slot)
     }
 
-    /// Hands a moved directory back to `home` and drops the run's folder when that leaves
-    /// it empty (`remove_dir` only ever removes an empty directory).
+    /// Removes a copy [`Backup::keep`] just made of a file that was not replaced after all.
+    pub(super) fn take_back(&mut self, slot: &Path) {
+        let _ = std::fs::remove_file(slot);
+        self.drop_empty();
+    }
+
+    /// Hands a moved directory back to `home`.
     pub(crate) fn give_back(&mut self, slot: &Path, home: &Path) -> io::Result<()> {
         std::fs::rename(slot, home)?;
+        self.drop_empty();
+        Ok(())
+    }
+
+    /// Drops the run's folder when nothing is left in it (`remove_dir` only ever removes an
+    /// empty directory).
+    fn drop_empty(&mut self) {
         if let Some(dir) = self.dir.take() {
             if std::fs::remove_dir(&dir).is_err() {
                 self.dir = Some(dir);
@@ -228,7 +253,6 @@ impl Backup {
                 let _ = std::fs::remove_dir(&self.root);
             }
         }
-        Ok(())
     }
 }
 
@@ -238,10 +262,27 @@ pub struct Backups<'a> {
     pub profile: &'a mut Backup,
 }
 
+/// Puts `source`'s content in the place of the file `seen` was read from, which goes to its
+/// side's backup first. The copy gets the source's file time: the time says how old the
+/// content is, not when it arrived, so the copy never looks newer than a third profile's own
+/// edit.
+fn copy_over(
+    name: &str,
+    path: &Path,
+    seen: Option<&Loaded>,
+    source: &Loaded,
+    backup: &mut Backup,
+) -> Result<(), &'static str> {
+    let mut new = Replacement::prepare(path, seen, &source.bytes, Some(source.modified))?;
+    new.back_up(name, backup)?;
+    new.finish()
+}
+
 /// One synced file of a pair. Until the rule's first sync succeeded (`first`) the default
 /// home's file wins; later the newer one wins in either direction. The file that loses is
 /// copied to its side's backup first, whichever side it is. Equal content writes nothing; a
-/// file on one side only is copied to the other.
+/// file on one side only is copied to the other. A file a session wrote (or removed, or
+/// created) since it was read is left alone for the next sync.
 pub fn sync_file(
     name: &str,
     default: &Path,
@@ -260,31 +301,25 @@ pub fn sync_file(
         default: true,
         ..Change::default()
     };
-    match (ours, theirs) {
+    match (&ours, &theirs) {
         (None, None) => Ok(Change::default()),
-        (Some(ours), None) => {
-            copy_to(profile, &ours).map_err(fail)?;
+        (Some(ours), Some(theirs)) if ours.bytes == theirs.bytes => Ok(Change::default()),
+        (Some(source), None) => {
+            copy_over(name, profile, None, source, backups.profile).map_err(fail)?;
             Ok(to_profile)
         }
-        (None, Some(theirs)) => {
-            copy_to(default, &theirs).map_err(fail)?;
+        (None, Some(source)) => {
+            copy_over(name, default, None, source, backups.default).map_err(fail)?;
             Ok(to_default)
         }
-        (Some(ours), Some(theirs)) if ours.bytes == theirs.bytes => Ok(Change::default()),
+        // A tie goes to the default home.
+        (Some(ours), Some(theirs)) if first || ours.modified >= theirs.modified => {
+            copy_over(name, profile, Some(theirs), ours, backups.profile).map_err(fail)?;
+            Ok(to_profile)
+        }
         (Some(ours), Some(theirs)) => {
-            // A tie goes to the default home.
-            if first || ours.modified >= theirs.modified {
-                // Checked before the backup, so a refused write leaves no backup behind.
-                writable(profile).map_err(fail)?;
-                backups.profile.keep(name, &theirs).map_err(fail)?;
-                copy_to(profile, &ours).map_err(fail)?;
-                Ok(to_profile)
-            } else {
-                writable(default).map_err(fail)?;
-                backups.default.keep(name, &ours).map_err(fail)?;
-                copy_to(default, &theirs).map_err(fail)?;
-                Ok(to_default)
-            }
+            copy_over(name, default, Some(ours), theirs, backups.default).map_err(fail)?;
+            Ok(to_default)
         }
     }
 }

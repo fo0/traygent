@@ -262,6 +262,8 @@ pub struct Merged {
     pub lost_profile: bool,
     /// The shared subset both sides now hold: the next sync's base.
     pub shared: Entries,
+    /// The shared subset of each side as it was read.
+    pub read: [Entries; 2],
     /// Keys merged entry by entry that hold no object on a side: left as they are on both
     /// sides and out of the base.
     pub skipped: Vec<String>,
@@ -327,6 +329,7 @@ pub fn merge_keys(
         lost_default: lost[0],
         lost_profile: lost[1],
         shared: merged,
+        read: [ours.shared, theirs.shared],
         skipped: skipped.iter().map(|key| key.to_string()).collect(),
     })
 }
@@ -399,12 +402,14 @@ pub fn sync_state(
             seen: &ours,
             new: merged.default,
             backup: first || merged.lost_default,
+            shared: &merged.read[0],
         },
         Out {
             path: profile,
             seen: &theirs,
             new: merged.profile,
             backup: first || merged.lost_profile,
+            shared: &merged.read[1],
         },
     ];
     let done = commit(

@@ -4,10 +4,11 @@
 //! sign-in is ever written there — and it exists in profile directories alone, outside
 //! every shared directory: no rule links, syncs or backs it up.
 use super::files::{
-    load, unchanged, writable, write_atomic, write_stamped, Backups, Change, Loaded,
-    CHANGED_MEANWHILE, MAX_FILE_BYTES,
+    load, writable, write_atomic, Backup, Backups, Change, Loaded, CHANGED_MEANWHILE,
+    MAX_FILE_BYTES,
 };
 use super::node::{same_object, to_file, Entries, Node};
+use super::replace::Replacement;
 use crate::i18n::Text;
 use std::path::Path;
 use std::time::SystemTime;
@@ -96,14 +97,43 @@ pub(super) struct Out<'a> {
     pub new: Option<Vec<u8>>,
     /// The merge takes something from this side: its file goes to the backup first.
     pub backup: bool,
+    /// The shared part of the file as it was read.
+    pub shared: &'a [(String, Node)],
 }
 
-/// Writes the sides that changed (the default home's first), then the base. Everything is
-/// checked before the first write, so a refusal leaves both files alone: a link is never
-/// written through, and a file a session wrote since it was read is not replaced — the
-/// base then stays what it was and the next sync merges the new content. A new file
-/// carries the time of the newest content merged into it, not the moment of the sync, so
-/// it never looks newer than a third profile's own edit.
+impl<'a> Out<'a> {
+    /// The new file beside the old one and the old one's backup; `None` when it stays.
+    fn prepare(
+        &self,
+        name: &str,
+        time: Option<SystemTime>,
+        backup: &'a mut Backup,
+    ) -> Result<Option<Replacement<'a>>, &'static str> {
+        let Some(bytes) = &self.new else {
+            return Ok(None);
+        };
+        let mut new = Replacement::prepare(self.path, self.seen.as_ref(), bytes, time)?;
+        if self.backup {
+            new.back_up(name, backup)?;
+        }
+        Ok(Some(new))
+    }
+}
+
+/// Writes the sides that changed (the default home's first), then the base. Both new files
+/// and both backups are ready and everything is checked before the first one takes its
+/// place, so a refusal leaves both files alone: a link is never written through, and a file
+/// a session wrote since it was read is not replaced — the base then stays what it was and
+/// the next sync merges the new content. A new file carries the time of the newest content
+/// merged into it, not the moment of the sync, so it never looks newer than a third
+/// profile's own edit.
+///
+/// Only a profile's file that changes, or cannot be replaced, after the default home's was
+/// leaves the pair halfway: what the profile held when it was read is merged into the
+/// default home already. That becomes the base — against the older one, what the profile
+/// takes back before the next sync would look like something the default home added — and
+/// the profile's backup stays: against that base a value it lost to the default home is no
+/// conflict any more.
 pub(super) fn commit(
     name: &str,
     outs: [Out; 2],
@@ -114,28 +144,28 @@ pub(super) fn commit(
 ) -> Result<(), &'static str> {
     for out in outs.iter().filter(|out| out.new.is_some()) {
         writable(out.path)?;
-        if !unchanged(out.path, out.seen.as_ref()) {
-            return Err(CHANGED_MEANWHILE.get());
-        }
-    }
-    let slots = [&mut *backups.default, &mut *backups.profile];
-    for (out, slot) in outs.iter().zip(slots) {
-        if let (Some(_), Some(seen), true) = (&out.new, out.seen, out.backup) {
-            slot.keep(name, seen)?;
-        }
     }
     let modified = |out: &Out| out.seen.as_ref().map(|seen| seen.modified);
     let time = outs.iter().filter_map(modified).max();
-    let written = [&mut change.default, &mut change.profile];
-    for (out, written) in outs.iter().zip(written) {
-        let Some(bytes) = &out.new else {
-            continue;
-        };
-        if !unchanged(out.path, out.seen.as_ref()) {
-            return Err(CHANGED_MEANWHILE.get());
+    let default = outs[0].prepare(name, time, backups.default)?;
+    let mut profile = outs[1].prepare(name, time, backups.profile)?;
+    let current = |new: &Option<Replacement>| new.as_ref().is_none_or(Replacement::is_current);
+    if !(current(&default) && current(&profile)) {
+        return Err(CHANGED_MEANWHILE.get());
+    }
+    if let Some(new) = default {
+        new.finish()?;
+        change.default = true;
+        profile.iter_mut().for_each(Replacement::hold_backup);
+    }
+    if let Some(new) = profile {
+        if let Err(what) = new.finish() {
+            if change.default {
+                let _ = write_base(profile_dir, name, outs[1].shared);
+            }
+            return Err(what);
         }
-        write_stamped(out.path, bytes, time)?;
-        *written = true;
+        change.profile = true;
     }
     write_base(profile_dir, name, shared).map_err(|()| BASE_FAILED.get())
 }

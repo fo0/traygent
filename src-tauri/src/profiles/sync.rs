@@ -2,8 +2,9 @@
 //! in its sign-in and its own identity keys.
 //!
 //! Std file system only, over paths [`Homes`] built. No file or directory is ever deleted
-//! except an empty directory that makes room for a link and, when that link fails, the
-//! unchanged copies the attempt itself just made; what a rule replaces goes to a
+//! except an empty directory that makes room for a link and the copies an attempt itself
+//! just made when it does not go through (a link that fails, a file a session changed
+//! meanwhile); what a rule replaces goes to a
 //! backup folder first — the one of the home it was in (a profile's directory or the default
 //! home), so nothing crosses profiles. One sync runs at a time.
 use super::files::{problem, sync_file, Backup, Backups, Change, ACCESS_FAILED};

@@ -692,16 +692,17 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      content writes nothing; a file on one side is copied to the other; differing files — until
      the rule's first sync succeeded „Standard“ wins, later the newer modification time (a tie:
      „Standard“). The losing file is copied to its own side's backup before every overwrite,
-     whichever side it is. A copy keeps its source's file time (set before the rename); writes
-     are temp file + rename; a
+     whichever side it is. A copy keeps its source's file time (set before the rename); a
+     target a session wrote, removed or created since the read is left alone (_Replacing a
+     file_ below); a
      link as source is followed, a link as target never replaced (checked before the backup);
      errors as `<name>: …` — „ist eine Verknüpfung und wird nicht überschrieben“, „ist zu groß“
      (over 8 MiB), „ist keine Datei“, „Zugriff fehlgeschlagen“.
   4. `history.jsonl`: both sides become the union of their lines (exact duplicates dropped,
      „Standard“'s order kept, the profile's other lines placed by their numeric `timestamp`). A
-     side whose size or file time changed since the read is not written („history.jsonl: wurde
-     gerade geändert, nächster Versuch beim nächsten Abgleich“), so a line a session just
-     appended survives; over 64 MiB left alone. No backup: nothing is lost.
+     side that changed since the read is not written („history.jsonl: wurde gerade geändert,
+     nächster Versuch beim nächsten Abgleich“; _Replacing a file_ below), so a line a session
+     just appended survives; over 64 MiB left alone. No backup: nothing is lost.
   5. `.claude.json`: a three-way merge (below) of the shared subset — `mcpServers` and
      `projects`, merged entry by entry and, inside an entry, field by field, plus
      `showSpinnerTree` and `claudeInChromeDefaultEnabled`, one value each. Inside a `projects`
@@ -749,13 +750,23 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   and seed this run; in `.claude.json`, the same per entry key (2 or more entries in the base,
   none on one side) unites that key this run. While one file is missing nothing is removed;
   neither present → nothing to do.
-- **Merged writes** (`pair.rs → commit`): everything is checked before the first write — a link
+- **Replacing a file** (`profiles/replace.rs`, steps 2–5): the new content is written and
+  flushed to a temp file beside the target and the replaced file is copied to the backup where
+  the rule backs up; then the target is compared with what the rule read — size, file time and
+  content; a missing file must still be missing — and only the rename follows. A target that
+  changed is left alone („<file>: wurde gerade geändert, nächster Versuch beim nächsten
+  Abgleich“), its temp file and that backup copy are removed. What a session writes in the
+  moment between that comparison and the rename is still replaced.
+- **Merged writes** (`pair.rs → commit`): both temp files and backups are ready and everything is
+  checked before the first rename — a link
   is never written through („<file>: ist eine Verknüpfung und wird nicht überschrieben“), a side
-  whose size or file time changed since the read stops the rule („<file>: wurde gerade geändert,
-  nächster Versuch beim nächsten Abgleich“; neither side written, base unchanged, the next sync
-  merges the new content). A side goes to its own home's backup first on the rule's first sync,
+  that changed since the read stops the rule (neither side written, base unchanged, the next sync
+  merges the new content). When the profile's file changes or cannot be replaced only after
+  „Standard“'s was, the profile's shared part as it was read becomes the base and its backup
+  stays: the next sync finishes the merge, and what the profile took back meanwhile does not
+  return. A side goes to its own home's backup first on the rule's first sync,
   when the merge takes something from it (a key, list item, entry or field, or an object or list
-  replaced by something else) and when it lost a conflict. Writes are temp file + rename, „Standard“
+  replaced by something else) and when it lost a conflict. „Standard“'s file is replaced
   first; a written file gets the newest file time of the two sides read, never the sync's moment,
   set on the temp file before the rename (a session writing right after keeps its newer time).
   The base is written last, only when it changed: „<file>: Abgleichsstand konnte nicht
@@ -778,7 +789,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
 - **Backup** `<home>\.traygent-backup\<UTC yyyymmddThhmmssZ>[-<n>]\<name>[.<n>]`, one folder per
   run and home, created on first use: a profile's losers in the profile's directory, „Standard“'s
   in `%USERPROFILE%\.claude` (also for `.claude.json`, which lives beside it), so no identity
-  crosses profiles. Traygent never deletes a backup.
+  crosses profiles. Traygent never deletes a backup; only the copy of a file that was not
+  replaced after all is taken back in the same run.
 - **Never touched:** `.credentials.json` — never written, linked, copied or synced; it is read in
   place only for `signedIn` and `plan` (#43, the CLI's own rule, no CLI started): signed out when
   the file is missing or empty, has no `claudeAiOauth` object or a blank
