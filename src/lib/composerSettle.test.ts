@@ -83,6 +83,22 @@ describe('a start that settles', () => {
     expect(composer.options.permission).toBe('ask');
   });
 
+  it('keeps a permission cycled back to the sent value', () => {
+    const { composer } = loaded((value) => {
+      value.settings.agents.claude.permission = 'bypass';
+    });
+    composer.cyclePermission();
+    expect(composer.options.permission).toBe('ask');
+    const pressed = composer.pressed();
+    for (let i = 0; i < 3; i++) composer.cyclePermission();
+    expect(composer.options.permission).toBe('ask');
+    composer.launched(pressed);
+    expect(composer.options.permission).toBe('ask');
+    // Untouched since its press, the next start's goes back to the default.
+    composer.launched(composer.pressed());
+    expect(composer.options.permission).toBe('bypass');
+  });
+
   it('never pairs a newer model with a default level it lacks', () => {
     const { composer, snapshot } = loaded((value) => {
       value.settings.agents.claude.effort = 'max';

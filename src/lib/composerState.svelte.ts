@@ -75,6 +75,8 @@ export class Composer {
   #snapshot = $state.raw<Snapshot | null>(null);
   /** Counts `resetOptions`: a settling start sees one that came since. */
   #resets = 0;
+  /** Counts `cyclePermission`: a permission touched since a press stays. */
+  #cycles = 0;
 
   get ready() {
     return this.#snapshot !== null;
@@ -205,6 +207,7 @@ export class Composer {
   }
 
   cyclePermission() {
+    this.#cycles += 1;
     const entry = this.#snapshot && catalogEntry(this.#snapshot, this.agent);
     this.options.permission = nextPermission(
       this.options.permission,
@@ -283,6 +286,7 @@ export class Composer {
   pressed() {
     return {
       reset: this.#resets,
+      cycles: this.#cycles,
       options: $state.snapshot(this.options),
       session: this.session,
       profile: this.profile,
@@ -296,7 +300,9 @@ export class Composer {
   /**
    * After a successful start: the next one begins from the defaults again,
    * except for each field changed since the press. An agent change since then
-   * already reset the agent's own fields; what was picked after it stays.
+   * already reset the agent's own fields; what was picked after it stays. So
+   * does a permission touched since, even back at the sent value: the default
+   * may ask less than the user just chose.
    */
   launched(pressed = this.pressed()) {
     const now = this.pressed();
@@ -305,6 +311,8 @@ export class Composer {
     this.portText = '';
     this.prompt = '';
     const next = rebase(pressed, this.pressed(), now);
+    if (now.cycles !== pressed.cycles)
+      next.options.permission = now.options.permission;
     this.options = fittedOptions(this.#entry, next.options);
     this.session = next.session;
     this.profile = next.profile;
