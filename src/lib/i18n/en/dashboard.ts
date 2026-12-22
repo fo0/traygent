@@ -72,6 +72,8 @@ export const dashboard = {
     refreshedDemo: 'Demo refreshed.',
     refreshed: 'Refreshed.',
     removed: 'Removed from “Workspaces”.',
+    /** A row switched to the agent or environment of another one. */
+    replaced: 'Existing workspace replaced.',
     undo: 'Undo',
     pathCopied: 'Path copied.',
     pathFailed: 'Path could not be copied.',

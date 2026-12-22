@@ -62,6 +62,7 @@ export const dashboard: typeof Source = {
     refreshedDemo: 'Demo aktualisiert.',
     refreshed: 'Aktualisiert.',
     removed: 'Aus „Workspaces“ entfernt.',
+    replaced: 'Vorhandener Workspace ersetzt.',
     undo: 'Rückgängig',
     pathCopied: 'Pfad kopiert.',
     pathFailed: 'Pfad konnte nicht kopiert werden.',

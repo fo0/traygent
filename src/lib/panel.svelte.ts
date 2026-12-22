@@ -53,7 +53,7 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
-  /** „Entfernen“ of a „Workspaces“ row and its „Rückgängig“. */
+  /** Removing and editing a „Workspaces“ row, with „Rückgängig“. */
   readonly #recents: RecentActions;
   #bridge: Bridge;
   #observe: ObserveSnapshots;
@@ -228,8 +228,8 @@ export class Panel {
   }
 
   /**
-   * Ctrl+Z: runs the newest „Rückgängig“ of a removal still on screen;
-   * returns whether one was offered.
+   * Ctrl+Z: runs the newest „Rückgängig“ of a removed or replaced row still
+   * on screen; returns whether one was offered.
    */
   undoRemoval() {
     return this.#recents.undoNewest();
@@ -237,10 +237,10 @@ export class Panel {
 
   /**
    * „Bearbeiten …“ of a „Workspaces“ row; rejects with the message in the app language, so
-   * the dialog stays open and shows it.
+   * the dialog stays open and shows it. A row it replaces gets „Rückgängig“.
    */
   async updateRecent(recent: RecentSession, ...edit: RecentEdit) {
-    this.accept(await this.#bridge.updateRecent(recent.id, ...edit));
+    await this.#recents.update(recent, ...edit);
   }
 
   /** Saves the whole settings object; rejects with the app-language message. */

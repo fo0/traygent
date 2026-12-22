@@ -15,7 +15,7 @@ export const UNDO_TIMEOUT = 8000;
 const LIMIT = 4;
 const REMOVED_PREFIX = 'recent:';
 export const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
-/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
+/** The newest removal or replacement notice: its „Rückgängig“ is the one Ctrl+Z runs. */
 export const undoNotice = (items: readonly Notice[]) =>
   [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
 /** After an install the CLI is detected on demand: the install runs on. */
@@ -97,12 +97,16 @@ export class Notices {
       tone,
     });
   }
-  /** „Entfernt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
-  removed(id: string, undo: () => void) {
+  /** „Entfernt“ or „Ersetzt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
+  removed(
+    id: string,
+    undo: () => void,
+    text: 'removed' | 'replaced' = 'removed',
+  ) {
     return this.show({
       key: removedKey(id),
       get text() {
-        return t().dashboard.notices.removed;
+        return t().dashboard.notices[text];
       },
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,
