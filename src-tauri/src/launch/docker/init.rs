@@ -12,7 +12,8 @@ pub const LANG_VAR: &str = "TRAYGENT_LANG";
 
 /// `DOCKER_CLI_FALLBACK_VERSION` of the starter: used when the listing gives no version.
 pub const DOCKER_CLI_FALLBACK: &str = "27.5.1";
-const DOCKER_STATIC: &str = "https://download.docker.com/linux/static/stable/x86_64/";
+/// The engine's own architecture: the probe would refuse a foreign build on every start.
+const DOCKER_STATIC: &str = "https://download.docker.com/linux/static/stable/$(uname -m)/";
 /// The host socket's path inside the container, and on the engine's side of the mount.
 pub const DOCKER_SOCK: &str = "/var/run/docker.sock";
 
@@ -174,20 +175,25 @@ fn codex() -> Vec<String> {
 /// `INSTALL_DOCKER_LATEST_SH` (static CLI into the agent's `/home/node/.local` volume, so it
 /// persists; a failure only warns, and curl's limits end a dropped or stalled download) and
 /// `DOCKER_SOCK_INIT` (node joins the socket's group, a non-zero GID only; `chmod a+rw` when
-/// node still cannot use it).
+/// node still cannot use it). The CLI is unpacked beside its place and renamed, under a lock,
+/// so a cut-off download leaves no `docker`; one that does not run is replaced.
 fn socket() -> Vec<String> {
     let bin = "/home/node/.local/bin";
     let sock = DOCKER_SOCK;
     vec![
         format!("mkdir -p {bin}"),
-        format!("if [ ! -x {bin}/docker ]; then"),
+        format!("has_docker() {{ [ -n \"$(runuser -u node -- timeout 30 {bin}/docker --version 2>/dev/null)\" ]; }}"),
+        format!("url={DOCKER_STATIC}"),
+        "has_docker || (".into(),
         format!("  echo '{DOCKER_INSTALLING}'"),
-        format!("  DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 {DOCKER_STATIC} 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)"),
-        format!("  [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
-        format!("  if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"{DOCKER_STATIC}docker-$DVER.tgz\" | tar xz --strip-components=1 -C {bin} docker/docker && [ -x {bin}/docker ]; then"),
-        format!("    chown node:node {bin}/docker; echo \"[traygent] Docker CLI $DVER {DOCKER_INSTALLED_TAIL}\""),
-        format!("  else rm -f {bin}/docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
-        "fi".into(),
+        format!("  if cd {bin} && flock -x 9 && ! has_docker; then"),
+        format!("    DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 $url 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)"),
+        format!("    [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
+        format!("    if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"${{url}}docker-$DVER.tgz\" | tar xzO docker/docker >.docker && chmod 755 .docker && chown node:node .docker && mv -f .docker docker; then"),
+        format!("      echo \"[traygent] Docker CLI $DVER {DOCKER_INSTALLED_TAIL}\""),
+        format!("    else rm -f .docker docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
+        "  fi".into(),
+        format!(") 9<{bin}"),
         format!("if [ -S {sock} ]; then"),
         format!("  DSG=$(ls -n {sock} | awk '{{print $4}}')"),
         "  case \"x$DSG\" in x|x0) ;; *)".into(),

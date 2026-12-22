@@ -63,7 +63,8 @@ impl Sandbox {
         let home = self.0.join("home");
         let script = init
             .replace(". /opt/traygent/install-gh.sh", "true")
-            .replace("/home/node", home.to_str().unwrap());
+            .replace("/home/node", home.to_str().unwrap())
+            .replace(DOCKER_SOCK, "/nonexistent/docker.sock");
         let path = std::env::var("PATH").unwrap();
         Command::new("bash")
             .args(["-c", &script, "traygent", "a b"])
@@ -149,5 +150,73 @@ fn parallel_first_starts_install_once() {
             assert!(started(&output), "{agent:?}: {output:?}");
         }
         assert_eq!(sandbox.downloads(), 1, "{agent:?}");
+    }
+}
+
+/// Serves the Docker CLI: `cut` ends the download half-way and notes what is in `bin` then.
+const DOCKER_CURL: &str = r#"#!/bin/bash
+echo "$*" >>"$BOX/curl.log"
+[ ! -e "$BOX/offline" ] || exit 6
+case "$*" in *docker-29.1.0.tgz) ;; *) echo '<a href="docker-29.1.0.tgz">'; exit ;; esac
+[ -e "$BOX/cut" ] || exec cat "$BOX/docker.tgz"
+head -c 1000000 "$BOX/docker.tgz"
+sleep 0.3
+ls -A "$BOX/home/.local/bin" >"$BOX/seen"
+exit 18
+"#;
+
+/// A sandbox whose agent runs already, with the Docker CLI (2 MB, incompressible) to load.
+fn docker_sandbox(name: &str, cli: &str) -> Sandbox {
+    let sandbox = Sandbox::new(name);
+    sandbox.program("bin/curl", DOCKER_CURL);
+    let runs = "#!/bin/bash\n[ \"$1\" = --version ] && echo 1.2.3 || echo started\n";
+    sandbox.program(&format!("home/{cli}"), runs);
+    let pack = "mkdir docker && { printf '#!/bin/bash\\necho Docker version 29.1.0\\nexit\\n'; \
+        head -c 2000000 /dev/urandom; } >docker/docker && chmod 755 docker/docker && \
+        tar czf docker.tgz docker";
+    let mut bash = Command::new("bash");
+    let packed = bash.args(["-c", pack]).current_dir(&sandbox.0).status();
+    assert!(packed.unwrap().success());
+    sandbox
+}
+
+fn docker_runs(sandbox: &Sandbox) -> bool {
+    let docker = sandbox.0.join("home/.local/bin/docker");
+    let output = Command::new(docker).arg("--version").output();
+    output.is_ok_and(|output| output.stdout.starts_with(b"Docker version"))
+}
+
+#[test]
+fn a_docker_cli_left_broken_is_loaded_again_and_a_working_one_kept() {
+    for (agent, cli) in AGENTS {
+        let init = init_script(agent, true);
+        for broken in ["", "#!/bin/bash\nkill -SEGV $$\n"] {
+            let sandbox = docker_sandbox(&format!("docker-{}", agent.id()), cli);
+            sandbox.program("home/.local/bin/docker", broken);
+            assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
+            assert!(docker_runs(&sandbox), "{agent:?} {broken:?}");
+            assert_eq!(sandbox.downloads(), 2, "{agent:?}: listing and archive");
+            sandbox.offline();
+            assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
+            assert!(docker_runs(&sandbox), "{agent:?}");
+            assert_eq!(sandbox.downloads(), 2, "{agent:?}: it runs, so no repair");
+        }
+    }
+}
+
+#[test]
+fn a_cut_off_docker_download_only_warns_and_leaves_no_docker() {
+    for (agent, cli) in AGENTS {
+        let init = init_script(agent, true);
+        let sandbox = docker_sandbox(&format!("cut-{}", agent.id()), cli);
+        fs::write(sandbox.0.join("cut"), "").unwrap();
+        assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
+        let seen = fs::read_to_string(sandbox.0.join("seen")).unwrap();
+        assert!(!seen.lines().any(|name| name == "docker"), "{seen}");
+        let bin = sandbox.0.join("home/.local/bin");
+        assert!(!bin.join("docker").exists() && !bin.join(".docker").exists());
+        fs::remove_file(sandbox.0.join("cut")).unwrap();
+        assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
+        assert!(docker_runs(&sandbox), "{agent:?}");
     }
 }

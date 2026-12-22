@@ -898,8 +898,10 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
   `state.json` all normalize it to false, never an error.
 - On: `-v /var/run/docker.sock:/var/run/docker.sock` (read-write — the agent drives the host's
   daemon, which is host-level access) next to the workspace mount, and a root block before the
-  agent's init script: the static Docker CLI into `/home/node/.local/bin` when missing (latest
-  from `download.docker.com/linux/static/stable/x86_64/`, fallback 27.5.1; a failure only warns;
+  agent's init script: the static Docker CLI into `/home/node/.local/bin` when none runs there
+  (missing, or broken by a download that was cut off; unpacked beside its place and renamed, under
+  a lock; latest from `download.docker.com/linux/static/stable/<uname -m>/`, fallback 27.5.1; a
+  failure only warns;
   curl gives up after 10 s without a connection, after 30 s on the listing and after 30 s below
   1 KiB/s on the tarball, so a slow link still finishes),
   node joins the socket's group (a non-zero GID only), `chmod a+rw` when node still cannot use it,
