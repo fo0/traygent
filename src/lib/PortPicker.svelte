@@ -47,6 +47,10 @@
    * changed since: only then its reason shows. A kept text comes back so.
    */
   let settled = $state(untrack(() => !!text.trim()));
+  /** A pointer is held down, anywhere in the window. */
+  let pressed = false;
+  /** That press took the focus out of the field. */
+  let pressedAway = false;
   const refused = $derived(settled ? typed.problem : '');
   const problem = $derived(refused || portListProblem(value));
   const errorId = $derived(`${id}-error`);
@@ -62,6 +66,20 @@
     onChange(typed.list);
     text = '';
   }
+  /**
+   * The reason moves what stands below the field: shown while the press that
+   * leaves it is still down, it would take the click away from its target.
+   */
+  function leave() {
+    if (pressed) pressedAway = true;
+    else settled = true;
+  }
+  function release() {
+    pressed = false;
+    // The click comes after the release, still in the same task.
+    if (pressedAway) setTimeout(() => (settled = true));
+    pressedAway = false;
+  }
   /** Focus moves to the next chip, else the field: the removed one is gone. */
   function remove(entry: string, index: number) {
     const buttons = list?.querySelectorAll<HTMLElement>('.port-remove');
@@ -76,6 +94,9 @@
   onkeydown={(event) => {
     if (isSaveShortcut(event)) settled = true;
   }}
+  onpointerdowncapture={() => (pressed = true)}
+  onpointerupcapture={release}
+  onpointercancelcapture={release}
 />
 
 <div class="port-picker" role="group" aria-label={label} title={words.bindHint}>
@@ -132,7 +153,7 @@
       aria-invalid={refused ? 'true' : undefined}
       aria-describedby={problem ? errorId : undefined}
       oninput={() => (settled = false)}
-      onblur={() => (settled = true)}
+      onblur={leave}
       onkeydown={(event) => {
         if (event.key !== 'Enter') return;
         // Enter adds here; it never starts the composer's session.

@@ -271,8 +271,8 @@ fn parse_recent(item: &Value) -> Option<RecentSession> {
     serde_json::from_value(Value::Object(row)).ok()
 }
 
-/// The options of an agent's defaults or a row: an unknown value (e.g. a permission a newer build added) resets only
-/// itself (#173).
+/// The options of an agent's defaults or a row: an unknown value (e.g. a permission a newer
+/// build added) resets only itself (#173).
 fn parse_options(object: &Map<String, Value>) -> LaunchOptions {
     let defaults = LaunchOptions::default();
     LaunchOptions {

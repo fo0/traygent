@@ -232,6 +232,39 @@ test('Settings: a typed default port is a staged change „Speichern“ takes', 
   expect(await readCalls(page, 'save_settings')).toHaveLength(1);
 });
 
+test('Settings: a click below the field reaches its switch, then the reason shows', async ({
+  page,
+}) => {
+  await native(page);
+  const dialog = await openDefaults(page);
+  await portField(dialog).fill('80:');
+  const token = dialog.getByRole('checkbox', {
+    name: 'GitHub-Token weitergeben',
+  });
+  const label = dialog.getByText('GitHub-Token weitergeben');
+  await label.scrollIntoViewIfNeeded();
+  const before = await token.isChecked();
+  const box = (await label.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(portField(dialog)).not.toBeFocused();
+  // Two frames: whatever the lost focus changes is on screen by now.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  await page.mouse.up();
+  await expect(token).toBeChecked({ checked: !before });
+  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
+  // The keyboard moves nothing under a pointer: the reason shows at once.
+  await portField(dialog).fill('80:');
+  await expect(portField(dialog)).not.toHaveAttribute('aria-invalid');
+  await page.keyboard.press('Tab');
+  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
+});
+
 test('„Bearbeiten …“: a typed port is saved with Ctrl+S, an invalid one holds it', async ({
   page,
 }) => {
