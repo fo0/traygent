@@ -65,7 +65,7 @@ pub fn path(dir: &Path) -> PathBuf {
 /// refuses forwarding; a helper never repairs, moves or writes the settings file.
 pub(crate) fn docker_github_account_id(dir: &Path) -> Option<u64> {
     let bytes = std::fs::read(path(dir)).ok()?;
-    let state: Value = serde_json::from_slice(&bytes).ok()?;
+    let state: Value = serde_json::from_slice(without_bom(&bytes)).ok()?;
     if state.get("version")?.as_u64()? != VERSION
         || !state.pointer("/settings/docker/ghToken")?.as_bool()?
     {
@@ -86,7 +86,7 @@ pub fn load(dir: &Path) -> Loaded {
             }
         }
     };
-    let parsed = serde_json::from_slice::<Value>(&text).ok();
+    let parsed = serde_json::from_slice::<Value>(without_bom(&text)).ok();
     let object = parsed.as_ref().and_then(Value::as_object);
     let version = object.and_then(|object| object.get("version")?.as_u64());
     match (object, version) {
@@ -97,6 +97,12 @@ pub fn load(dir: &Path) -> Loaded {
         },
         _ => back_up(&file),
     }
+}
+
+/// Windows PowerShell 5.1 and some editors start a UTF-8 file with a byte order mark, which
+/// JSON does not allow; the content behind it is whole (#173).
+fn without_bom(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
 }
 
 /// Moves a corrupt file aside; if that fails, defaults are used but nothing is written.
@@ -205,8 +211,8 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
         ..defaults.clone()
     };
     for agent in AgentId::ALL {
-        if let Some(agents) = agents {
-            *settings.agents.get_mut(agent) = field(agents, agent.id(), LaunchOptions::default());
+        if let Some(options) = agents.and_then(|agents| agents.get(agent.id())?.as_object()) {
+            *settings.agents.get_mut(agent) = parse_options(options);
         }
         if let Some(list) = known_items(quota_bars.and_then(|bars| bars.get(agent.id()))) {
             *settings.quota_bars.get_mut(agent) = list;
@@ -258,6 +264,18 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
             field(cloud, "defaultEnvironment", String::new());
     }
     settings
+}
+
+/// An agent's defaults: an unknown value (e.g. a permission a newer build added) resets only
+/// itself (#173).
+fn parse_options(object: &Map<String, Value>) -> LaunchOptions {
+    let defaults = LaunchOptions::default();
+    LaunchOptions {
+        model: field(object, "model", defaults.model),
+        effort: field(object, "effort", defaults.effort),
+        permission: field(object, "permission", defaults.permission),
+        extra_args: field(object, "extraArgs", defaults.extra_args),
+    }
 }
 
 /// `logLevel` (#109); a file from before it keeps a stored „Debug“ (`debug: true`, #41) as

@@ -386,6 +386,7 @@ mod app_updates;
 mod cloud;
 mod github;
 mod language;
+mod lenient;
 mod log_level;
 mod profiles;
 mod quota;
