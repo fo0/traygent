@@ -207,8 +207,9 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
 4. Footer: Docker state („Docker 27.5 bereit“ / „Docker nicht erreichbar“, only while Docker is
    shown) · „Stand hh:mm“. Right above it, outside the scrolling list, stand the notices, the
    update banner and the warnings: in view wherever the list is scrolled, newest last, at most
-   about three high (more scroll), and no row moves when they come or go. The focused control
-   scrolls out from behind them.
+   about three high (more scroll; a new one scrolls into view), and no row moves when they come
+   or go. The focused control scrolls out from behind them; closing the last one hands focus
+   back to where it came from, never to something scrolled out of view.
 
 ## Settings dialog (staged: „Speichern“ + „Abbrechen“; tabs)
 

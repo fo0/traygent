@@ -5,8 +5,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, neighbourNotice } from './focus';
   import { t } from './i18n';
+  import { focusAfterNotice, neighbourNotice } from './noticeFocus';
   import { noticeStrip } from './noticeStrip';
   import type { Notice } from './notices.svelte';
   import { undoNotice } from './panel.svelte';
@@ -55,7 +55,7 @@
 
 <!-- Between the scrolling content and the footer: in view wherever the list
      is scrolled, and nothing above it moves (noticeStrip.ts). -->
-<div class="notice-strip" use:noticeStrip={notices.at(-1)?.id}>
+<div class="notice-strip" use:noticeStrip>
   {#if update && !demo && dismissedUpdate !== update.version}<div
       class="alert subtle notice-banner"
       role="status"

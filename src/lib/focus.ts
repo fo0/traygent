@@ -22,22 +22,6 @@ export function landing() {
   return document.querySelector<HTMLElement>('[data-focus-landing]');
 }
 
-/** The first control of the notice next to this one, after it first. */
-export function neighbourNotice(node: HTMLElement) {
-  for (const sibling of [node.nextElementSibling, node.previousElementSibling])
-    if (sibling?.matches('.notice-banner'))
-      return sibling.querySelector<HTMLElement>('button');
-  return null;
-}
-
-/**
- * Where focus goes when the notice holding it closes: the neighbour found
- * while it was still listed, if it is still there, else the page's landing.
- */
-export function focusAfterNotice(neighbour: HTMLElement | null) {
-  (neighbour?.isConnected ? neighbour : landing())?.focus();
-}
-
 /** Focus moves only in the panel; the unit tests run without a DOM. */
 export const hasDom = () => typeof document !== 'undefined';
 

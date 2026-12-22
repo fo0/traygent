@@ -33,13 +33,23 @@ export const installWorkspaces = (page: Page, recents: RecentSession[]) =>
       const list = snapshot.recents;
       if (state.fails[cmd]) throw state.fails[cmd];
       if (cmd === 'snapshot') return snapshot;
+      if (cmd === 'refresh_detection') {
+        if (state.notice) snapshot = { ...snapshot, notice: state.notice };
+        return change(list);
+      }
       if (cmd === 'remove_recent')
         return change(list.filter((item) => item.id !== args?.id));
       if (cmd === 'restore_recent') {
         const back = args?.recent as RecentSession;
-        if (list.some((item) => item.id === back.id)) return snapshot;
+        const holder = list.find((item) => item.id === back.id);
+        if (holder && holder.lastStartedAt !== back.lastStartedAt)
+          throw 'Dieser Workspace steht schon in „Workspaces“.';
         const start = (item: RecentSession) => Date.parse(item.lastStartedAt);
-        return change([...list, back].sort((a, b) => start(b) - start(a)));
+        return change(
+          [...list.filter((item) => item !== holder), back].sort(
+            (a, b) => start(b) - start(a),
+          ),
+        );
       }
       if (cmd === 'update_recent') {
         const old = list.find((item) => item.id === args?.id)!;
@@ -60,6 +70,10 @@ export const installWorkspaces = (page: Page, recents: RecentSession[]) =>
     },
     {
       arg: nativeSnapshot({ recents }),
-      state: { fails: {} as Record<string, string> },
+      state: {
+        fails: {} as Record<string, string>,
+        /** The persistent warning the next refresh brings. */
+        notice: '',
+      },
     },
   );

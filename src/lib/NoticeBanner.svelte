@@ -1,8 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
-  import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
+  import { focusLost } from './focus';
   import { t } from './i18n';
+  import { focusAfterNotice, neighbourNotice } from './noticeFocus';
   import { repeatClick } from './rowStart';
 
   let {

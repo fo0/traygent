@@ -22,6 +22,10 @@ async function open(page: Page, count: number, fails = {}) {
   await expect(rows(page)).toHaveCount(count);
   await mock.configure({ fails });
 }
+const scrollStripDown = (page: Page) =>
+  page
+    .locator('.notice-strip')
+    .evaluate((node) => (node.scrollTop = node.scrollHeight));
 /** Removes the focused row by key, the pointer staying where it is. */
 async function removeRow(page: Page, index: number) {
   const left = (await rows(page).count()) - 1;
@@ -108,6 +112,99 @@ test('a notice moves no row, neither when it shows nor when it closes', async ({
       node.querySelector('.recent-list')!.getBoundingClientRect().bottom,
   );
   expect(end).toBeLessThan(20);
+});
+
+test('closing the last notice at the end of the list hands focus back to the row', async ({
+  page,
+}) => {
+  await open(page, 20, { launch_session: FAILED });
+  const start = rows(page).last().locator('.recent-start');
+  await start.click();
+  await expect(failed(page)).toBeVisible();
+  const at = await content(page).evaluate((node) => node.scrollTop);
+  await page.getByRole('button', { name: 'Meldung schließen' }).click();
+  await expect(failed(page)).toHaveCount(0);
+  await expect(start).toBeFocused();
+  await expect(start).toBeInViewport({ ratio: 1 });
+  expect(await content(page).evaluate((node) => node.scrollTop)).toBe(at);
+});
+
+test('focus never lands on something scrolled out of view', async ({
+  page,
+}) => {
+  await open(page, 20, { launch_session: FAILED });
+  const close = page.getByRole('button', { name: 'Meldung schließen' });
+  const focused = page.locator(':focus');
+  // The row is still there, but scrolled away: the list stays where it is.
+  await rows(page).last().locator('.recent-start').click();
+  await expect(failed(page)).toBeVisible();
+  await scrollTo(page, 0);
+  await close.click();
+  await expect(failed(page)).toHaveCount(0);
+  await expect(focused).toBeInViewport({ ratio: 1 });
+  await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+  // The row is gone, and so is the composer's agent from view.
+  const last = rows(page).last();
+  await last.locator('.recent-start').focus();
+  await page.keyboard.press('Delete');
+  await undo(page).focus();
+  await page.evaluate(() =>
+    document.querySelectorAll('.recent-row').forEach((row) => row.remove()),
+  );
+  await page.evaluate(() => {
+    const filler = document.createElement('div');
+    filler.style.height = '3000px';
+    document.querySelector('.dashboard')!.append(filler);
+  });
+  await scrollTo(page, 2000);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(undo(page)).toHaveCount(0);
+  await expect(focused).toBeInViewport({ ratio: 1 });
+  expect(await content(page).evaluate((node) => node.scrollTop)).toBe(2000);
+});
+
+test('a new warning or error comes into view in a full strip', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 560 });
+  const mock = await installWorkspaces(page, workspaces(20));
+  await page.goto('/');
+  for (let index = 0; index < 6; index++) await removeRow(page, 2);
+  const warning = 'Einstellungen und Sessions werden nicht gespeichert.';
+  await mock.configure({ notice: warning });
+  await page.keyboard.press('F5');
+  await expect(
+    page.getByRole('status').filter({ hasText: warning }),
+  ).toBeInViewport({ ratio: 1 });
+  await scrollStripDown(page);
+  await mock.configure({ fails: { refresh_detection: FAILED } });
+  await page.keyboard.press('F5');
+  await expect(failed(page)).toBeInViewport({ ratio: 1 });
+});
+
+test('the strip never cuts a smooth scroll short', async ({ page }) => {
+  await open(page, 20, { launch_session: FAILED });
+  await rows(page).first().locator('.recent-start').click();
+  await expect(failed(page)).toBeVisible();
+  await scrollTo(page, 0);
+  // The notice goes while the list scrolls.
+  await page.evaluate(() => {
+    document
+      .querySelector('.content')!
+      .scrollTo({ top: 300, behavior: 'smooth' });
+    setTimeout(
+      () =>
+        document
+          .querySelector<HTMLElement>('.notice-strip .icon-button')!
+          .click(),
+      100,
+    );
+  });
+  await expect(failed(page)).toHaveCount(0);
+  await expect
+    .poll(() => content(page).evaluate((node) => node.scrollTop))
+    .toBe(300);
 });
 
 test('an undo offer names its row on one line, a long name in the tooltip', async ({
