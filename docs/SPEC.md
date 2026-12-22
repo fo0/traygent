@@ -195,7 +195,8 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    `-c model_reasoning_effort`, OpenCode's `model` key in `OPENCODE_CONFIG_CONTENT`), so the
    agent continues with what it last used (e.g. after `/model` in Claude Code); permission,
    session, extra arguments, profile and ports are unchanged. While „Agent“ is chosen the
-   model and thinking fields are off with their values kept, and the row shows one mark
+   model and thinking fields are off with their values kept and never block „Speichern“ (an
+   invalid one is not stored: the row keeps its last valid pair), and the row shows one mark
    („Modell & Denken vom Agent“, also in ▶'s tooltip) in the model column instead of the model
    badge and the signal bars. `RecentSession.keepAgentModel` changes only through
    `update_recent`; a start never changes it, and a flagged start keeps the stored model and

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoSnapshot } from './demo';
 import { DEFAULT_PROFILE } from './profiles';
 import {
+  agentModeOptions,
   editInvalid,
   stagedEdit,
   storedEdit,
@@ -90,6 +91,49 @@ describe('what „Speichern“ would store', () => {
     expect(
       stagedEdit(snapshot, { ...draft, env: 'local', cloud: undefined }),
     ).toMatchObject({ keepAgentModel: true, options: { extraArgs: '--flag' } });
+  });
+});
+
+describe('the options „Modell & Denken“ = „Agent“ stores', () => {
+  const pick = (model: string, effort: string) => ({
+    model,
+    effort,
+    permission: 'ask' as const,
+    extraArgs: '--flag',
+  });
+  const stored = (typed: string, own: string, effort = 'high') => {
+    const snapshot = demoSnapshot();
+    const recent = rowIn(snapshot, 'local');
+    return agentModeOptions(
+      snapshot,
+      { ...recent, agent: 'claude', options: pick(own, 'low') },
+      'claude',
+      pick(typed, effort),
+    );
+  };
+
+  it('are the typed ones while valid, else the row’s model and level', () => {
+    expect(stored('opus', 'sonnet')).toEqual(pick('opus', 'high'));
+    expect(stored('a b', 'sonnet')).toEqual(pick('sonnet', 'low'));
+    expect(stored('opus', 'sonnet', 'nope')).toEqual(pick('sonnet', 'low'));
+  });
+
+  it('are the defaults of an agent the dialog switched to', () => {
+    const snapshot = demoSnapshot();
+    const recent = { ...rowIn(snapshot, 'local'), agent: 'claude' as const };
+    snapshot.settings.agents.codex.model = 'gpt-5';
+    const next = agentModeOptions(
+      snapshot,
+      recent,
+      'codex',
+      pick('a b', 'high'),
+    );
+    expect(next.model).toBe('gpt-5');
+    expect(next.effort).toBe(snapshot.settings.agents.codex.effort);
+  });
+
+  it('are „Standard“ when neither would be accepted', () => {
+    expect(stored('a b', '-x')).toEqual(pick('default', 'default'));
   });
 });
 

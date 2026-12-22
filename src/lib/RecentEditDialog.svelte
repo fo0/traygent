@@ -25,9 +25,11 @@
   import { typedPorts } from './ports';
   import { recentProfileItems } from './profiles';
   import {
+    agentModeOptions,
     editAgentChoices,
     editEnvChoices,
     editInvalid,
+    loadedOptions,
     modelModes,
     resolvedEditProfile,
     stagedEdit,
@@ -114,10 +116,7 @@
   function selectAgent(nextAgent: AgentId) {
     if (nextAgent === agent) return;
     agent = nextAgent;
-    options =
-      nextAgent === recent.agent
-        ? { ...recent.options }
-        : { ...snapshot.settings.agents[nextAgent] };
+    options = loadedOptions(snapshot, recent, nextAgent);
     profile = resolvedEditProfile(snapshot, recent, nextAgent, env);
   }
 
@@ -137,13 +136,16 @@
   let mode = $state<ModelMode>(
     untrack(() => (recent.keepAgentModel ? 'agent' : 'traygent')),
   );
-  const keepAgentModel = $derived(mode === 'agent');
+  /** Model and thinking are off and not sent; a cloud row has no mode. */
+  const keepAgentModel = $derived(mode === 'agent' && !cloud);
   let error = $state('');
   let saving = $state(false);
   let alive = true;
   onDestroy(() => (alive = false));
 
-  const model = $derived(modelProblem(options.model, agent));
+  const model = $derived(
+    keepAgentModel ? '' : modelProblem(options.model, agent),
+  );
   /** As the row's ▶ checks them: an npm `.cmd` shim re-parses the arguments. */
   const args = $derived(
     argsProblem(options.extraArgs) ||
@@ -151,7 +153,7 @@
         ? shimArgsProblem(options.extraArgs)
         : ''),
   );
-  const effort = $derived(effortProblem(entry, options));
+  const effort = $derived(keepAgentModel ? '' : effortProblem(entry, options));
   const portsProblem = $derived(
     docker ? typed.problem || launchPortsProblem({ env, ports }) : '',
   );
@@ -182,7 +184,9 @@
     stagedEdit(snapshot, {
       agent,
       env,
-      options,
+      options: keepAgentModel
+        ? agentModeOptions(snapshot, recent, agent, options)
+        : options,
       ports: typed.list,
       profile,
       hasProfiles: profiles.length > 0,
@@ -252,7 +256,7 @@
           prefix="recent"
           modelProblem={model}
           argsProblem={args}
-          modelOff={keepAgentModel && !cloud ? text.row.agentModel : ''}
+          modelOff={keepAgentModel ? text.row.agentModel : ''}
           parts={cloud ? cloudParts : 'all'}
         >
           {#snippet lead()}
