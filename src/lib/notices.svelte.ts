@@ -11,10 +11,11 @@ export const LAUNCH_NOTICE = 'launch';
 export const SUCCESS_TIMEOUT = 3000;
 /** An undo offer stays this long (`agent_docs/ux_rules.md` rule 7). */
 export const UNDO_TIMEOUT = 8000;
+/** Notices without an action shown at once; see `show`. */
 const LIMIT = 4;
 const REMOVED_PREFIX = 'recent:';
 export const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
-/** The newest removal notice: its „Rückgängig“ is the one Ctrl+Z runs. */
+/** The newest removal or replacement notice: its „Rückgängig“ is the one Ctrl+Z runs. */
 export const undoNotice = (items: readonly Notice[]) =>
   [...items].reverse().find((item) => item.key.startsWith(REMOVED_PREFIX));
 /** After an install the CLI is detected on demand: the install runs on. */
@@ -40,6 +41,8 @@ export interface Notice {
    */
   key: string;
   text: string;
+  /** The tooltip of an offer's text, when it says more than the text. */
+  title?: string;
   tone: NoticeTone;
   /** One follow-up action, e.g. „Rückgängig“. */
   action?: { label: string; run: () => void };
@@ -74,10 +77,11 @@ export class Notices {
       entry,
     ];
     // Over the limit, the oldest earlier success goes first; warnings and
-    // errors stay until they are closed.
-    while (items.length > LIMIT) {
+    // errors stay until they are closed. An undo offer neither counts nor
+    // goes: evicting it would make its removal final.
+    while (items.filter((item) => !item.action).length > LIMIT) {
       const oldest = items.findIndex(
-        (item) => item.tone === 'subtle' && item !== entry,
+        (item) => item.tone === 'subtle' && !item.action && item !== entry,
       );
       if (oldest < 0) break;
       items.splice(oldest, 1);
@@ -95,12 +99,23 @@ export class Notices {
       tone,
     });
   }
-  /** „Entfernt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
-  removed(id: string, undo: () => void) {
+  /**
+   * „Entfernt“ or „Ersetzt“ with its „Rückgängig“ for `UNDO_TIMEOUT`; `title`
+   * tells rows of one name apart.
+   */
+  removed(
+    id: string,
+    text: () => string,
+    undo: () => void,
+    title: () => string = text,
+  ) {
     return this.show({
       key: removedKey(id),
       get text() {
-        return t().dashboard.notices.removed;
+        return text();
+      },
+      get title() {
+        return title();
       },
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,

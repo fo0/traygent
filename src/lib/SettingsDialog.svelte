@@ -148,7 +148,7 @@
   );
   /** Tabs with staged changes; theme and autostart live on „App“. */
   const staged = $derived.by(() => {
-    const tabs = changedTabs(draft.saved, $state.snapshot(draft.value));
+    const tabs = changedTabs(draft.saved, draft.current());
     if (changed.theme || changed.autostart) tabs.add('app');
     return tabs;
   });

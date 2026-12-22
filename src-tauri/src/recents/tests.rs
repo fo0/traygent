@@ -126,7 +126,8 @@ fn restore_keeps_a_newer_restart_and_recomputes_the_id() {
         &request("C:\\a", AgentId::Claude, EnvId::Local),
         at(5),
     );
-    restore(&mut list, old.clone()).unwrap();
+    // The newer start wins, and the undo says so instead of doing nothing.
+    assert!(restore(&mut list, old.clone()).is_err());
     assert_eq!(list, vec![newer]);
     let mut forged = old;
     forged.id = "anything".into();
@@ -136,6 +137,97 @@ fn restore_keeps_a_newer_restart_and_recomputes_the_id() {
         empty[0].id,
         recent_id("C:\\a", AgentId::Claude, EnvId::Local)
     );
+}
+
+#[test]
+fn restore_says_when_another_row_took_the_place() {
+    let mut list = Vec::new();
+    let removed = upsert(
+        &mut list,
+        &request("C:\\a", AgentId::Claude, EnvId::Local),
+        at(1),
+    );
+    remove(&mut list, &removed.id);
+    // Another row of the folder, switched to the removed row's agent since.
+    let mut switched = upsert(
+        &mut list,
+        &request("C:\\a", AgentId::Codex, EnvId::Local),
+        at(0),
+    );
+    switched.agent = AgentId::Claude;
+    switched.id = removed.id.clone();
+    list = vec![switched.clone()];
+    assert_eq!(
+        restore(&mut list, removed).unwrap_err(),
+        "Dieser Workspace steht schon in „Workspaces“."
+    );
+    assert_eq!(list, vec![switched]);
+}
+
+#[test]
+fn restore_into_a_full_list_keeps_the_restored_row() {
+    let mut list = Vec::new();
+    let start = |list: &mut Vec<_>, minute: u32| {
+        let folder = format!("C:\\f{minute}");
+        upsert(
+            list,
+            &request(&folder, AgentId::Claude, EnvId::Local),
+            at(minute),
+        )
+    };
+    let oldest = start(&mut list, 0);
+    for minute in 1..20 {
+        start(&mut list, minute);
+    }
+    remove(&mut list, &oldest.id);
+    start(&mut list, 20);
+    assert_eq!(list.len(), MAX_RECENTS);
+    // The oldest of the others makes room, never the row the undo brings back.
+    restore(&mut list, oldest.clone()).unwrap();
+    assert_eq!(list.len(), MAX_RECENTS);
+    assert_eq!(list[19], oldest);
+    assert_eq!(list[18].folder, "C:\\f2");
+}
+
+#[test]
+fn restore_replaces_the_same_start_edited_since() {
+    let mut list = Vec::new();
+    let mut original = upsert(
+        &mut list,
+        &request("C:\\a", AgentId::Claude, EnvId::Local),
+        at(1),
+    );
+    original.options.model = "opus".into();
+    original.options.extra_args = "--foo".into();
+    // Switched away and back by hand since: the same start, on default options.
+    restore(&mut list, original.clone()).unwrap();
+    assert_eq!(list, vec![original.clone()]);
+    restore(&mut list, original.clone()).unwrap();
+    assert_eq!(list, vec![original]);
+}
+
+#[test]
+fn restore_into_a_full_list_keeps_the_rows_of_the_same_folder() {
+    let mut list = Vec::new();
+    for minute in 2..21 {
+        let folder = format!("C:\\f{minute}");
+        upsert(
+            &mut list,
+            &request(&folder, AgentId::Claude, EnvId::Local),
+            at(minute),
+        );
+    }
+    let mut pair = Vec::new();
+    for (folder, agent, minute) in [("C:\\a", AgentId::Codex, 0), ("C:\\A", AgentId::Claude, 1)] {
+        upsert(&mut pair, &request(folder, agent, EnvId::Local), at(minute));
+    }
+    // An undone switch brings both rows of the folder back, the two oldest.
+    for row in pair.clone() {
+        restore(&mut list, row).unwrap();
+    }
+    assert_eq!(list.len(), MAX_RECENTS);
+    assert_eq!(list[18..], pair[..]);
+    assert_eq!(list[17].folder, "C:\\f3");
 }
 
 #[test]

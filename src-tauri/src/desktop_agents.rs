@@ -2,6 +2,7 @@
 //! Names and arguments are the contract with `src/lib/ipc.ts` (docs/SPEC.md → IPC contract).
 use crate::desktop::{work, NativeState};
 use crate::desktop_ipc::{logged, logged_own};
+use crate::desktop_updates::EXIT_GATE;
 use tauri::{AppHandle, Emitter, Manager};
 use traygent_core::app_log;
 use traygent_core::detect::{self, Host, RealFs, SystemRunner};
@@ -99,6 +100,9 @@ pub async fn save_settings(
 ) -> Result<traygent_core::Snapshot, String> {
     let handle = app.clone();
     let saved = async move {
+        // Settings are saved whatever the app update does; only their sync needs the gate,
+        // and the start after the update syncs every profile anyway.
+        let pass = EXIT_GATE.enter().ok();
         let (plan, changed, line, language_changed) = work(app.clone(), move |service| {
             let saved = service.save_settings(settings)?;
             if saved.start_detection {
@@ -118,7 +122,7 @@ pub async fn save_settings(
         }
         // A changed profile list is synced at once; the statuses are read anew either way.
         // Without the service lock: the settings are saved, whatever the sync does.
-        let outcome = crate::desktop_profiles::run_plan(plan, changed).await;
+        let outcome = crate::desktop_profiles::run_plan(plan, changed && pass.is_some()).await;
         work(app, move |service| {
             if let Ok(outcome) = outcome {
                 service.apply_profiles(outcome);
@@ -140,10 +144,16 @@ pub async fn launch_session(
 ) -> Result<LaunchOutcome, String> {
     let mut shape = request.clone();
     let mut plan = None;
-    // An automatic app update waits for the start and its start script (ADR-0020).
-    let activity = app.state::<crate::desktop_auto_update::ActivityState>();
-    let _launching = activity.launch();
-    let outcome = logged_own("launch_session", launch(app.clone(), request, &mut plan)).await;
+    // An automatic app update waits for the start and its start script (ADR-0020); once it is
+    // about to exit, the start is refused before anything runs.
+    let started = async {
+        let _pass = EXIT_GATE.enter()?;
+        let activity = app.state::<crate::desktop_auto_update::ActivityState>();
+        // Dropped before the pass, so an update that finds none sees the start's end time.
+        let _launching = activity.launch();
+        launch(app.clone(), request, &mut plan).await
+    };
+    let outcome = logged_own("launch_session", started).await;
     let result = outcome.as_ref().map(drop).map_err(String::as_str);
     // Once built, the line describes the request that was launched (its `repo` filled from
     // the folder's origin) and the terminal that ran (the console after a wt.exe fallback).

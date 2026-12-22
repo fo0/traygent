@@ -7,6 +7,8 @@ use crate::models::{GithubAccount, GithubSource, RepoRef};
 const GIT: &str = r"C:\Program Files\Git\cmd\git.exe";
 const ROOT: &str = r"C:\Users\max\Traygent";
 const FOLDER: &str = r"C:\Users\max\Traygent\fo0\traygent";
+/// Where a clone started with the nonce `n` runs until it is complete.
+const UNFINISHED: &str = r"$tgOwner='C:\Users\max\Traygent\fo0'; $tgClone=$tgOwner+'\trayge+n'; ";
 
 fn repo_request(agent: AgentId, env: EnvId, name: &str) -> LaunchRequest {
     LaunchRequest {
@@ -58,9 +60,9 @@ fn a_restart_whose_folder_is_gone_clones_into_the_current_root() {
         .unwrap();
     assert_eq!(prepared.request.folder, FOLDER);
     assert_eq!(prepared.plan.cwd, ROOT);
-    assert!(script(&prepared.plan).contains(&format!(
-        "'clone' '--' 'https://github.com/fo0/traygent.git' '{FOLDER}'"
-    )));
+    let clone = script(&prepared.plan);
+    assert!(clone.contains(UNFINISHED));
+    assert!(clone.contains("'clone' '--' 'https://github.com/fo0/traygent.git' $tgClone; "));
     assert_eq!(fs.created(), [ROOT]);
     // A clone already under the current root is reused.
     let cloned = FakeFs::with(&[CLAUDE_EXE, WT]).dir(FOLDER);
@@ -117,8 +119,9 @@ fn a_missing_clone_folder_is_cloned_from_the_created_clone_root() {
     );
     assert_eq!(prepared.plan.args[..3], ["new-tab", "-d", ROOT]);
     let script = script(&prepared.plan);
+    assert!(script.contains(UNFINISHED));
     assert!(script.contains(&format!(
-        "& '{GIT}' 'clone' '--' 'https://github.com/fo0/traygent.git' '{FOLDER}'; if ($LASTEXITCODE -ne 0) {{ throw "
+        "& '{GIT}' 'clone' '--' 'https://github.com/fo0/traygent.git' $tgClone; if ($LASTEXITCODE -ne 0) {{ "
     )));
     let fallback = prepared.fallback.unwrap();
     assert_eq!(
@@ -126,6 +129,23 @@ fn a_missing_clone_folder_is_cloned_from_the_created_clone_root() {
         (TerminalId::Console, ROOT)
     );
     assert_eq!(fs.created(), [ROOT]);
+}
+
+/// A start during another start's clone, or after one that was killed: what git left there is
+/// not the repository's folder, so this start clones too, into a folder of its own.
+#[test]
+fn an_unfinished_clone_is_not_reused() {
+    let dir = TempDir::new("service-repo-unfinished");
+    let service = Service::open(&dir.0);
+    let fs = FakeFs::with(&[CLAUDE_EXE, WT, GIT]).dir(r"C:\Users\max\Traygent\fo0\trayge+n");
+    let req = repo_request(AgentId::Claude, EnvId::Local, "traygent");
+    let prepared = service
+        .prepare_launch(&req, &windows_host(), &fs, "m")
+        .unwrap();
+    assert_eq!(prepared.request.folder, FOLDER);
+    let script = script(&prepared.plan);
+    assert!(script.contains(r"$tgClone=$tgOwner+'\trayge+m'; "));
+    assert!(!script.contains("trayge+n"));
 }
 
 #[test]

@@ -224,6 +224,7 @@
         label={text.ports}
         presets={snapshot.portPresets}
         value={settings.docker.ports}
+        bind:text={draft.portText}
         onChange={(next) => (draft.value.docker.ports = next)}
       />
     </div>

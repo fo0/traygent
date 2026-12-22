@@ -50,6 +50,10 @@ function setup(level: LogLevel = 'info', found = true) {
     cancelProfileLogin,
     finish: (value: Snapshot) => finish(value),
     fail: (cause: unknown) => fail(cause),
+    /** What the next `sync_profiles` answers. */
+    answerSync: (value: Snapshot) => {
+      current = value;
+    },
   };
 }
 
@@ -107,6 +111,25 @@ describe('ProfileActions sign-in (#41)', () => {
     expect(await again).toBe('signedIn');
     await actions.sync();
     expect(actions.failure).toBeNull();
+  });
+
+  it('a sync that left a profile behind is a failure, its answer still shown', async () => {
+    const { actions, shown, base, answerSync } = setup();
+    const answer = base(true);
+    answer.profiles = answer.profiles.map((profile) =>
+      profile.id === 'team'
+        ? { ...profile, syncError: 'settings.json: nicht lesbar' }
+        : profile,
+    );
+    answerSync(answer);
+    await expect(actions.sync()).rejects.toThrow(
+      'Nicht vollständig synchronisiert. Claude Code · Team: settings.json: nicht lesbar',
+    );
+    expect(shown.at(-1)).toBe(answer);
+    expect(actions.syncing).toBe(false);
+    // The next complete sync succeeds again.
+    answerSync(base(true));
+    expect(await actions.sync()).toBe(true);
   });
 
   it('a cancel ends the sign-in quietly', async () => {

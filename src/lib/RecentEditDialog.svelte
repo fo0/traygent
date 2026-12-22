@@ -22,11 +22,14 @@
   import { errorMessage } from './format';
   import { t } from './i18n';
   import { same } from './jsonValues';
+  import { typedPorts } from './ports';
   import { recentProfileItems } from './profiles';
   import {
+    agentModeOptions,
     editAgentChoices,
     editEnvChoices,
     editInvalid,
+    loadedOptions,
     modelModes,
     resolvedEditProfile,
     stagedEdit,
@@ -89,6 +92,9 @@
   });
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
+  /** Typed in the custom port field, not added yet; „Speichern“ takes it. */
+  let portText = $state('');
+  const typed = $derived(typedPorts(ports, portText));
   let socket = $state(untrack(() => !!recent.dockerSocket));
   let dockerInit = untrack(() => recent.env === 'docker');
   /** „Standard“ first; `[]` when the entry has no profile to choose. */
@@ -110,10 +116,7 @@
   function selectAgent(nextAgent: AgentId) {
     if (nextAgent === agent) return;
     agent = nextAgent;
-    options =
-      nextAgent === recent.agent
-        ? { ...recent.options }
-        : { ...snapshot.settings.agents[nextAgent] };
+    options = loadedOptions(snapshot, recent, nextAgent);
     profile = resolvedEditProfile(snapshot, recent, nextAgent, env);
   }
 
@@ -133,13 +136,16 @@
   let mode = $state<ModelMode>(
     untrack(() => (recent.keepAgentModel ? 'agent' : 'traygent')),
   );
-  const keepAgentModel = $derived(mode === 'agent');
+  /** Model and thinking are off and not sent; a cloud row has no mode. */
+  const keepAgentModel = $derived(mode === 'agent' && !cloud);
   let error = $state('');
   let saving = $state(false);
   let alive = true;
   onDestroy(() => (alive = false));
 
-  const model = $derived(modelProblem(options.model, agent));
+  const model = $derived(
+    keepAgentModel ? '' : modelProblem(options.model, agent),
+  );
   /** As the row's ▶ checks them: an npm `.cmd` shim re-parses the arguments. */
   const args = $derived(
     argsProblem(options.extraArgs) ||
@@ -147,9 +153,9 @@
         ? shimArgsProblem(options.extraArgs)
         : ''),
   );
-  const effort = $derived(effortProblem(entry, options));
+  const effort = $derived(keepAgentModel ? '' : effortProblem(entry, options));
   const portsProblem = $derived(
-    launchPortsProblem({ env, ports: docker ? ports : [] }),
+    docker ? typed.problem || launchPortsProblem({ env, ports }) : '',
   );
   const shimLabel = $derived(
     shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
@@ -178,8 +184,10 @@
     stagedEdit(snapshot, {
       agent,
       env,
-      options,
-      ports,
+      options: keepAgentModel
+        ? agentModeOptions(snapshot, recent, agent, options)
+        : options,
+      ports: typed.list,
       profile,
       hasProfiles: profiles.length > 0,
       keepAgentModel,
@@ -187,7 +195,9 @@
       cloud: sentCloud,
     }),
   );
-  const dirty = $derived(!same(next, storedEdit(snapshot, recent)));
+  const dirty = $derived(
+    (docker && !!portText.trim()) || !same(next, storedEdit(snapshot, recent)),
+  );
   const blocked = $derived(!dirty || saving || invalid);
 
   async function save() {
@@ -246,7 +256,7 @@
           prefix="recent"
           modelProblem={model}
           argsProblem={args}
-          modelOff={keepAgentModel && !cloud ? text.row.agentModel : ''}
+          modelOff={keepAgentModel ? text.row.agentModel : ''}
           parts={cloud ? cloudParts : 'all'}
         >
           {#snippet lead()}
@@ -357,6 +367,7 @@
               label="Ports"
               presets={snapshot.portPresets}
               value={ports}
+              bind:text={portText}
               onChange={(value) => (ports = value)}
             />
           {/if}

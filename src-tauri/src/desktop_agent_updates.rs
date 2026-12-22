@@ -6,6 +6,7 @@
 //! service lock; the service only commits each status, and every change is emitted.
 use crate::desktop::{work, NativeState, FAILED};
 use crate::desktop_agents::SNAPSHOT_EVENT;
+use crate::desktop_updates::EXIT_GATE;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
@@ -51,6 +52,11 @@ fn schedule(app: &AppHandle) {
         if !service.agent_updates_due(started, Instant::now()) {
             continue;
         }
+        // Held through the run. Refused while Traygent exits for its own update (#203): skip,
+        // the schedule after the restart runs one.
+        let Ok(_pass) = EXIT_GATE.enter() else {
+            continue;
+        };
         // `None` while a detection runs or before the first one (the next tick retries) and
         // without a local CLI (counted as a run, so the next try is an interval later).
         let Some(targets) = service.start_scheduled_agent_updates(Instant::now()) else {
@@ -131,10 +137,14 @@ fn update_all(app: &AppHandle, targets: &[AgentUpdateTarget]) {
 pub async fn update_agents(app: AppHandle) -> Result<Snapshot, String> {
     let handle = app.clone();
     let started = work(app, move |service| {
+        let pass = EXIT_GATE.enter()?;
         let targets = service.start_agent_updates()?;
         let spawned = std::thread::Builder::new()
             .name("traygent-agent-update-run".into())
-            .spawn(move || run(&handle, &targets));
+            .spawn(move || {
+                let _pass = pass;
+                run(&handle, &targets);
+            });
         if spawned.is_err() {
             service.abort_agent_updates();
             return Err(FAILED.to_string());

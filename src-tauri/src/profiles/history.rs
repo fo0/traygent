@@ -1,7 +1,6 @@
 //! The line-based history of a profile pair: both files end as the union of their lines.
-use super::files::{
-    bytes, load, problem, unchanged, write_atomic, Change, Loaded, CHANGED_MEANWHILE,
-};
+use super::files::{bytes, load, problem, Change, Loaded, CHANGED_MEANWHILE};
+use super::replace::Replacement;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -82,12 +81,10 @@ pub fn sync_history(name: &str, default: &Path, profile: &Path) -> Result<Change
         if bytes(side).unwrap_or_default() == merged {
             return Ok(false);
         }
-        if !unchanged(path, side.as_ref()) {
-            skipped = true;
-            return Ok(false);
-        }
-        write_atomic(path, &merged).map_err(fail)?;
-        Ok(true)
+        let new = Replacement::prepare(path, side.as_ref(), &merged, None).map_err(fail)?;
+        let written = new.finish_if_current().map_err(fail)?;
+        skipped |= !written;
+        Ok(written)
     };
     change.default = write(default, &ours)?;
     change.profile = write(profile, &theirs)?;

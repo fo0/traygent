@@ -25,6 +25,7 @@ import type {
   RecentSession,
   Snapshot,
 } from './types';
+import { modelProblem } from './validation';
 
 export type ModelMode = 'traygent' | 'agent';
 
@@ -89,11 +90,57 @@ export function resolvedEditProfile(
     : DEFAULT_PROFILE;
 }
 
-/** What `recent` has stored, in the shape of the dialog's staged `next`. */
+/** What the option fields load for `agent`: the row's own, else its defaults. */
+export const loadedOptions = (
+  snapshot: Snapshot,
+  recent: RecentSession,
+  agent: AgentId,
+): LaunchOptions => ({
+  ...(agent === recent.agent
+    ? recent.options
+    : snapshot.settings.agents[agent]),
+});
+
+/**
+ * The options „Modell & Denken“ = „Agent“ stores: the start sends neither
+ * model nor thinking level, but `update_recent` still checks both. A `typed`
+ * pair it would refuse gives way to the loaded one, else to „Standard“.
+ */
+export function agentModeOptions(
+  snapshot: Snapshot,
+  recent: RecentSession,
+  agent: AgentId,
+  typed: LaunchOptions,
+): LaunchOptions {
+  const entry = catalogEntry(snapshot, agent);
+  const accepted = (item: LaunchOptions) => {
+    const { effort } = sentOptions(entry, item);
+    return (
+      !modelProblem(item.model, agent) &&
+      (effort === 'default' ||
+        !!entry?.efforts.some((choice) => choice.id === effort))
+    );
+  };
+  const { model, effort } = [
+    typed,
+    loadedOptions(snapshot, recent, agent),
+  ].find(accepted) ?? { model: 'default', effort: 'default' };
+  return { ...typed, model, effort };
+}
+
+/**
+ * What `recent` has stored, in the shape of the dialog's staged `next`: a
+ * pair „Agent“ mode would replace counts as replaced, so no row opens changed.
+ */
 export const storedEdit = (snapshot: Snapshot, recent: RecentSession) => ({
   agent: recent.agent,
   env: recent.env,
-  options: sentOptions(catalogEntry(snapshot, recent.agent), recent.options),
+  options: sentOptions(
+    catalogEntry(snapshot, recent.agent),
+    recent.keepAgentModel && recent.env !== 'cloud'
+      ? agentModeOptions(snapshot, recent, recent.agent, recent.options)
+      : recent.options,
+  ),
   ports: recent.ports,
   profile: recent.profile,
   keepAgentModel: !!recent.keepAgentModel,

@@ -4,6 +4,7 @@ use crate::launch::tests::{env_value, request, resolved, script, PS};
 use crate::models::{EnvId, PermissionId, SessionMode, TerminalId};
 
 mod antigravity;
+mod repair;
 mod socket;
 
 #[test]

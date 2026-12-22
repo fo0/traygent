@@ -10,11 +10,10 @@ import {
   Notices,
   type NoticeText,
   PANEL_NOTICE,
-  removedKey,
   startedNotice,
-  undoNotice,
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
+import { RecentActions, type RunningStart } from './recentActions';
 import type {
   AgentId,
   AppSettings,
@@ -54,6 +53,9 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
+  /** Removing and editing a „Workspaces“ row, with „Rückgängig“. */
+  readonly #recents: RecentActions;
+  #starting: RunningStart | null = null;
   #bridge: Bridge;
   #observe: ObserveSnapshots;
   /** Bumped by every load, refresh and cleanup; their stale answers are dropped. */
@@ -74,6 +76,13 @@ export class Panel {
       notices: this.notices,
       accept: (value) => this.accept(value),
       current: () => this.snapshot,
+    });
+    this.#recents = new RecentActions({
+      bridge,
+      notices: this.notices,
+      accept: (value) => this.accept(value),
+      current: () => this.snapshot,
+      starting: () => this.#starting,
     });
     this.profiles = new ProfileActions({
       bridge,
@@ -197,6 +206,9 @@ export class Panel {
   async launch(request: LaunchRequest): Promise<boolean> {
     if (this.launching) return false;
     this.launching = true;
+    let settle = () => {};
+    const settled = new Promise<void>((resolve) => (settle = resolve));
+    this.#starting = { request, settled };
     this.notices.clear(LAUNCH_NOTICE);
     try {
       const outcome = await this.#bridge.launchSession(request);
@@ -212,44 +224,30 @@ export class Panel {
       return false;
     } finally {
       this.launching = false;
+      this.#starting = null;
+      settle();
     }
   }
 
   /** Removes a recent session and offers „Rückgängig“ for 8 s. */
   async removeRecent(recent: RecentSession) {
-    try {
-      this.accept(await this.#bridge.removeRecent(recent.id));
-      this.notices.removed(recent.id, () => void this.restoreRecent(recent));
-    } catch (cause) {
-      this.showNotice(errorMessage(cause), 'danger');
-    }
+    await this.#recents.remove(recent);
   }
 
   /**
-   * Ctrl+Z: runs the newest „Rückgängig“ of a removal still on screen;
-   * returns whether one was offered.
+   * Ctrl+Z: runs the newest „Rückgängig“ of a removed or replaced row still
+   * on screen; returns whether one was offered.
    */
   undoRemoval() {
-    const notice = undoNotice(this.notices.items);
-    notice?.action?.run();
-    return !!notice?.action;
-  }
-
-  async restoreRecent(recent: RecentSession) {
-    this.notices.clear(removedKey(recent.id));
-    try {
-      this.accept(await this.#bridge.restoreRecent(recent));
-    } catch (cause) {
-      this.showNotice(errorMessage(cause), 'danger');
-    }
+    return this.#recents.undoNewest();
   }
 
   /**
    * „Bearbeiten …“ of a „Workspaces“ row; rejects with the message in the app language, so
-   * the dialog stays open and shows it.
+   * the dialog stays open and shows it. A row it replaces gets „Rückgängig“.
    */
   async updateRecent(recent: RecentSession, ...edit: RecentEdit) {
-    this.accept(await this.#bridge.updateRecent(recent.id, ...edit));
+    await this.#recents.update(recent, ...edit);
   }
 
   /** Saves the whole settings object; rejects with the app-language message. */

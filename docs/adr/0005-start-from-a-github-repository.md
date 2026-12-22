@@ -19,6 +19,8 @@ We will let the folder field classify its text, in the panel while typing and in
 
 A start with a repository sends `repo: { owner, name }` instead of a folder _(superseded by ADR-0006)_. Rust derives the folder `<clone root>\<owner>\<name>` (clone root from Settings → GitHub, default `%USERPROFILE%\source\repos` _(superseded by ADR-0006)_). An existing folder is reused as it is; otherwise the session's own PowerShell script runs `git clone -- https://github.com/<owner>/<name>.git <folder>` before the agent, every argument a single-quoted literal (ADR-0003), and stops when the clone fails. The clone uses the user's Git credentials (Git Credential Manager); the GitHub token never reaches a command line, an environment variable or the clone. A Docker session clones on the host and bind-mounts the folder as usual. The recent session keeps the folder and the repository.
 
+**Amended (2026-12-22, #220):** the script clones into a folder beside `<folder>` whose name no repository can have (`…+<nonce>`) and renames it to `<folder>` only after `git clone` succeeded, so a clone that is running, failed or was killed is never reused as a finished one.
+
 We will connect **one** GitHub account, ported from RepoWatch: a personal access token, or the token of a local `gh` sign-in imported after an explicit „Übernehmen“. The token is verified against `/user` and stored in the operating system's credential vault (`keyring`), never in `state.json`; `state.json` keeps only login, user id and source. The account's `/user/repos` listing (owner, collaborator, organisation member; at most 1000, newest push first) is cached in memory, read at startup, after connecting and on demand, and filtered locally.
 
 ## Consequences

@@ -211,3 +211,27 @@ test('natively: a row whose profile was removed names it so and never starts (#6
   await page.waitForTimeout(300);
   expect(await readCalls(page, 'launch_session')).toHaveLength(0);
 });
+
+test('a saved Claude Code default keeps the profile and permission picked for the next start', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await chip(page).click();
+  await page
+    .getByRole('listbox', { name: 'Profil' })
+    .getByRole('option', { name: 'Team' })
+    .click();
+  const permission = composer(page).getByRole('button', {
+    name: /^Freigabe: /,
+  });
+  await permission.click();
+  const picked = (await permission.getAttribute('aria-label'))!;
+  const dialog = await openAgents(page);
+  await dialog.getByLabel('Extra-Argumente').fill('--verbose');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(chip(page)).toHaveAccessibleName(
+    'Profil: Team (Nicht angemeldet)',
+  );
+  await expect(permission).toHaveAccessibleName(picked);
+});

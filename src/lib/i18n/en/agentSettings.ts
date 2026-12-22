@@ -88,6 +88,8 @@ export const agentSettings = {
     syncNow: 'Sync now',
     synced: 'Profiles synced.',
     syncedDemo: 'Profiles synced (demo).',
+    syncIncomplete: (profile: string, reason: string) =>
+      `Not synced completely. ${profile}: ${reason}`,
     defaultProfile: 'Default profile',
     newProfile: 'New profile',
     nameExample: 'Name, e.g. Team',

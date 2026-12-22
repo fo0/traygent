@@ -68,6 +68,7 @@ impl<'a> Side<'a> {
             seen: &self.seen,
             new: self.merged(shared, rule),
             backup: backup || self.loses(shared),
+            shared: self.parts.as_ref().map_or(&[], |parts| &parts.shared),
         }
     }
 
@@ -184,12 +185,5 @@ fn run(
         ours.out(&shared, rule, first || lost[0]),
         theirs.out(&shared, rule, first || lost[1]),
     ];
-    commit(
-        name,
-        outs,
-        profile_dir,
-        &shared,
-        backups,
-        &mut synced.change,
-    )
+    commit(name, outs, profile_dir, &shared, backups, synced)
 }

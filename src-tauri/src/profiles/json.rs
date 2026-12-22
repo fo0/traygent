@@ -2,12 +2,12 @@
 //! value as the bytes it was written in, and the layout a rewrite keeps. What travels
 //! between two profiles is decided in [`super::state`].
 use super::node::Style;
-use super::{OwnFields, Recipe};
-use serde::de::{Deserializer, MapAccess, Visitor};
+use super::{text, OwnFields, Recipe};
+use serde::de::{Deserializer, Error, MapAccess, Visitor};
 use serde_json::value::RawValue;
-use serde_json::Value;
 
-/// A JSON object in file order, every value as the text it was written in.
+/// A JSON object in file order, every value as the text it was written in; the keys are
+/// read by [`text::read`].
 #[derive(Default)]
 pub(super) struct Entries(pub(super) Vec<(String, Box<RawValue>)>);
 
@@ -21,8 +21,9 @@ impl<'de> serde::Deserialize<'de> for Entries {
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Entries, A::Error> {
                 let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry::<String, Box<RawValue>>()? {
-                    entries.push(entry);
+                while let Some((key, value)) = map.next_entry::<Box<RawValue>, _>()? {
+                    let key = text::read(key.get());
+                    entries.push((key.ok_or_else(|| A::Error::custom("no key"))?, value));
                 }
                 Ok(Entries(entries))
             }
@@ -133,7 +134,7 @@ impl Layout {
             let list: Vec<String> = entries
                 .0
                 .iter()
-                .map(|(key, value)| format!("{}:{}", Value::from(key.as_str()), value.get()))
+                .map(|(key, value)| format!("{}:{}", text::token(key), value.get()))
                 .collect();
             return format!("{{{}}}", list.join(","));
         };
@@ -141,7 +142,7 @@ impl Layout {
         let list: Vec<String> = entries
             .0
             .iter()
-            .map(|(key, value)| format!("{inner}{}: {}", Value::from(key.as_str()), value.get()))
+            .map(|(key, value)| format!("{inner}{}: {}", text::token(key), value.get()))
             .collect();
         let between = format!(",{}", self.newline);
         format!(

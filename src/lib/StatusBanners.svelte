@@ -5,8 +5,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, neighbourNotice } from './focus';
   import { t } from './i18n';
+  import { focusAfterNotice, neighbourNotice } from './noticeFocus';
+  import { noticeStrip } from './noticeStrip';
   import type { Notice } from './notices.svelte';
   import { undoNotice } from './panel.svelte';
   import type { UpdateInfo } from './types';
@@ -52,39 +53,44 @@
   }
 </script>
 
-{#if update && !demo && dismissedUpdate !== update.version}<div
-    class="alert subtle notice-banner"
-    role="status"
-  >
-    <Icon name="refresh" size={16} /><span>
-      {text.update(update.version)}
-    </span><button class="text-button" onclick={() => onShowUpdate()}>
-      {text.view}
-    </button><button
-      class="icon-button small"
-      aria-label={text.closeHint}
-      title={text.closeHint}
-      onclick={(event) => dismissUpdate(event, update.version)}
+<!-- Between the scrolling content and the footer: in view wherever the list
+     is scrolled, and nothing above it moves (noticeStrip.ts). -->
+<div class="notice-strip" use:noticeStrip>
+  {#if update && !demo && dismissedUpdate !== update.version}<div
+      class="alert subtle notice-banner"
+      role="status"
     >
-      <Icon name="close" size={13} />
-    </button>
-  </div>{/if}
-{#if error}<div class="alert danger" role="alert">
-    <Icon name="warning" size={16} /><span>{error}</span>
-  </div>{/if}
-{#if notice}<div class="alert warning" role="status">
-    <Icon name="warning" size={16} /><span>{notice}</span>
-  </div>{/if}
-{#each notices as notice (notice.id)}
-  <NoticeBanner
-    text={notice.text}
-    tone={notice.tone}
-    actionLabel={notice.action?.label}
-    onAction={notice.action?.run}
-    keyshortcuts={notice === undo ? 'Control+Z' : undefined}
-    navigates={false}
-    timeout={notice.timeout}
-    {paused}
-    onDismiss={() => onDismissNotice(notice.id)}
-  />
-{/each}
+      <Icon name="refresh" size={16} /><span>
+        {text.update(update.version)}
+      </span><button class="text-button" onclick={() => onShowUpdate()}>
+        {text.view}
+      </button><button
+        class="icon-button small"
+        aria-label={text.closeHint}
+        title={text.closeHint}
+        onclick={(event) => dismissUpdate(event, update.version)}
+      >
+        <Icon name="close" size={13} />
+      </button>
+    </div>{/if}
+  {#if error}<div class="alert danger" role="alert">
+      <Icon name="warning" size={16} /><span>{error}</span>
+    </div>{/if}
+  {#if notice}<div class="alert warning" role="status">
+      <Icon name="warning" size={16} /><span>{notice}</span>
+    </div>{/if}
+  {#each notices as notice (notice.id)}
+    <NoticeBanner
+      text={notice.text}
+      title={notice.title}
+      tone={notice.tone}
+      actionLabel={notice.action?.label}
+      onAction={notice.action?.run}
+      keyshortcuts={notice === undo ? 'Control+Z' : undefined}
+      navigates={false}
+      timeout={notice.timeout}
+      {paused}
+      onDismiss={() => onDismissNotice(notice.id)}
+    />
+  {/each}
+</div>

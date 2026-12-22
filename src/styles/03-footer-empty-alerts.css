@@ -90,6 +90,7 @@
 .alert > span {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .alert.warning,
 .dialog-alert.warning {

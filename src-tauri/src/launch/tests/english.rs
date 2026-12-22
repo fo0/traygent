@@ -194,6 +194,7 @@ fn english_start_scripts_print_their_lines_without_quotes() {
         for expected in [
             "[traygent] Claude Code exited with code ",
             "[traygent] The repository could not be cloned. Check the messages above.",
+            "[traygent] The clone is complete, but its folder could not be renamed to demo. Rename it or start again: ",
             "[traygent] Cloud session opened in the browser.",
             "[traygent] Done. Then refresh the detection in Traygent.",
             "[traygent] Installation failed. Check the messages above.",

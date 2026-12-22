@@ -245,3 +245,17 @@ export function addPorts(
   }
   return { list: next, problem: '' };
 }
+
+/**
+ * `list` with the text still in the custom field, which a start, a save and a
+ * closed popover take along; the list as it is, with the reason, when the
+ * text is refused.
+ */
+export function typedPorts(
+  list: readonly string[],
+  text: string,
+): { list: string[]; problem: string } {
+  if (!text.trim()) return { list: [...list], problem: '' };
+  const { list: next, problem } = addPorts(list, text);
+  return { list: next ?? [...list], problem };
+}

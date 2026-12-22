@@ -71,7 +71,14 @@ export const dashboard = {
     installStarted: 'Install started – refresh afterwards (F5).',
     refreshedDemo: 'Demo refreshed.',
     refreshed: 'Refreshed.',
-    removed: 'Removed from “Workspaces”.',
+    /** The word first: a long folder name is cut at its end. */
+    removed: (name: string) => `Removed: “${name}”`,
+    /** A row switched to the agent or environment of another one. */
+    replaced: (name: string) => `Replaced: “${name}”`,
+    /** An undo brought a row back into the full list. */
+    pushedOut: (name: string, limit: number) =>
+      `List full (${limit}): “${name}” dropped.`,
+    gone: 'This workspace is no longer in “Workspaces”.',
     undo: 'Undo',
     pathCopied: 'Path copied.',
     pathFailed: 'Path could not be copied.',

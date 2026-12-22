@@ -328,19 +328,15 @@ fn a_cloud_repository_start_clones_first_like_a_local_one() {
     assert_eq!((plan.program.as_str(), plan.cwd.as_str()), (WT, root));
     let script = script(&plan);
     let script = script.strip_suffix(&opened()).expect(&script);
-    let statements: Vec<_> = script.split("; ").collect();
-    assert_eq!(
-        statements[1..4],
-        [
-            format!("& '{GIT}' 'clone' '--' 'https://github.com/fo0/traygent.git' '{folder}'"),
-            format!("if ($LASTEXITCODE -ne 0) {{ throw '{CLONE_FAILED}' }}"),
-            format!("Set-Location -LiteralPath '{folder}' -ErrorAction Stop"),
-        ]
-    );
-    assert_eq!(
-        statements.last().unwrap(),
-        &format!("& '{CLAUDE}' '--cloud' 'Fix it'")
-    );
+    let enter = format!("; Set-Location -LiteralPath '{folder}' -ErrorAction Stop; ");
+    let (clone, rest) = script.split_once(&enter).unwrap();
+    assert!(clone.contains(&format!("& '{GIT}' 'clone' '--' ")));
+    assert!(rest.ends_with(&format!("& '{CLAUDE}' '--cloud' 'Fix it'")));
+    let mut local = req.clone();
+    (local.env, local.cloud) = (EnvId::Local, None);
+    let local = clone_plan(&local, &AppSettings::default(), &resolved, root).unwrap();
+    let local = super::script(&local);
+    assert_eq!(local.split_once(&enter).unwrap().0, clone);
     for arg in plan.args.iter().chain([&plan.program, &plan.cwd]) {
         assert!(!arg.is_empty() && !arg.contains('"'), "{arg}");
     }

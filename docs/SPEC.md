@@ -113,15 +113,21 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      initial — _Profiles → Mark_; the list shows each profile's mark too); the label is its
      accessible name and tooltip (`Profil: <label> · <account>`). The chosen profile not signed
      in → warning colour and „Nicht angemeldet“ (tooltip and list). Starts at the agent's saved
-     „Standard-Profil“, back to it after every start and agent change; a removed profile falls
-     back to it. Sent only when it applies and is not `default`.
+     „Standard-Profil“, back to it after every start (unless changed while it ran) and agent
+     change; a removed profile falls back to it. Sent only when it applies and is not `default`.
    - Primary button „Starten“ bottom right; Enter starts — once per press: a held Enter's
      repeats start nothing, in a field, on „Starten“ or on a closed chip. Missing CLI → button becomes
      „Installieren …“ (opens Settings → Agenten for that agent) — never a dead start. While
      blocked, the reason is the button's tooltip; a press shows it as an error line below the
      button until nothing blocks.
    - Options start from the agent's saved defaults; changing them on the dashboard affects the
-     next start only (not the defaults).
+     next start only (not the defaults). A successful start takes what it sent back to the
+     defaults, field by field: agent, options, session, profile, ports, prompt and Codex
+     environment changed while it ran are for the next one and stay — a permission touched
+     meanwhile even at the value it was sent with. A failed start keeps the form. A default
+     saved in Settings replaces its own field in the form only; every other one keeps what was
+     chosen (a removed profile or Codex environment falls back). A new default agent or a hidden
+     selected one loads that agent's defaults.
 3. **Workspaces** (recent sessions — where RepoWatch lists repositories): one single-line row per
    (folder, agent, env), newest first, max 20 kept, in one bordered list card with dividers
    (RepoWatch's list card). Row: clickable agent-switch icon (`RecentAgentSwitch.svelte`, opens
@@ -143,7 +149,7 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    warning colour) — each with its label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
    starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen with 8 s „Rückgängig“ — also Entf on ▶, once per press; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   Pfad kopieren, Entfernen („Entfernt: „name““, path · agent · environment in the tooltip) with 8 s „Rückgängig“ — also Entf on ▶, once per press; the undo brings the row back at its place, in a full list the oldest row of another folder makes room and is named („Liste voll (20): „name“ ist entfallen.“), and a row started again or replaced since stays with the notice „Dieser Workspace steht schon in „Workspaces“.“; an undo that fails otherwise is offered again beside its error, at most three tries in all; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
    „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
@@ -161,7 +167,7 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    or an entry that still stores one, #37) „Profil“ — „Standard“ and the agent's profiles; a
    stored profile removed since shows as „Standard“, and saving stores that. „Speichern“ (or
    Ctrl+S) stores them on the entry without a start
-   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and deduplicating any colliding `(folder, agent, env)` entry when the agent or environment changed), the next ▶
+   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and dropping any colliding `(folder, agent, env)` entry when the agent or environment changed, by the dialog or „Agent wechseln“: „Ersetzt: „name““ with 8 s „Rückgängig“, which restores both rows as they were — a row started since stays, with the notice of a refused undo, and an undo pressed while such a row starts waits for that start, #202), the next ▶
    sends them. The profile follows the start rule (_Profiles_): absent, blank or `default`
    store none; local and Docker entries retain a chosen profile. An id the agent does not list is refused („Profil nicht
    gefunden.“). Only the folder defines the workspace's location and is not editable.
@@ -190,7 +196,8 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    `-c model_reasoning_effort`, OpenCode's `model` key in `OPENCODE_CONFIG_CONTENT`), so the
    agent continues with what it last used (e.g. after `/model` in Claude Code); permission,
    session, extra arguments, profile and ports are unchanged. While „Agent“ is chosen the
-   model and thinking fields are off with their values kept, and the row shows one mark
+   model and thinking fields are off with their values kept and never block „Speichern“ (an
+   invalid one is not stored: the row keeps its last valid pair), and the row shows one mark
    („Modell & Denken vom Agent“, also in ▶'s tooltip) in the model column instead of the model
    badge and the signal bars. `RecentSession.keepAgentModel` changes only through
    `update_recent`; a start never changes it, and a flagged start keeps the stored model and
@@ -198,7 +205,11 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    model and thinking level (no `keepAgentModel`); on the same workspace it keeps the mode and
    stores those options as today.
 4. Footer: Docker state („Docker 27.5 bereit“ / „Docker nicht erreichbar“, only while Docker is
-   shown) · „Stand hh:mm“.
+   shown) · „Stand hh:mm“. Right above it, outside the scrolling list, stand the notices, the
+   update banner and the warnings: in view wherever the list is scrolled, newest last, at most
+   about three high (more scroll; a new one scrolls into view), and no row moves when they come
+   or go. The focused control scrolls out from behind them; closing the last one hands focus
+   back to where it came from, never to something scrolled out of view.
 
 ## Settings dialog (staged: „Speichern“ + „Abbrechen“; tabs)
 
@@ -396,7 +407,7 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 | `save_settings`                    | `{ settings }`                                                                                                         | `Snapshot` (validated; invalid → Err)                                                       |
 | `launch_session`                   | `{ request }`                                                                                                          | `LaunchOutcome` (validates, opens terminal, records recent)                                 |
 | `remove_recent`                    | `{ id }`                                                                                                               | `Snapshot`                                                                                  |
-| `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove)                                                                 |
+| `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove; the row is back, or an error says why not)                      |
 | `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket, cloud: CloudStart \| null }` | `Snapshot` (edit, no start; a row never moves into or out of Cloud)                         |
 | `codex_cloud_environments`         | –                                                                                                                      | `CodexCloudEnvironment[]` (on click; gated, writes nothing — _Cloud sessions_)              |
 | `pick_folder`                      | `{ initial?: string }`                                                                                                 | `string \| null` (native folder dialog)                                                     |
@@ -439,9 +450,15 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   `<cloneRoot>\<owner>\<name>` (validated like any folder; `cloneRoot` `''` →
   `github.defaultCloneRoot` = `%USERPROFILE%\Traygent`, none → „Kein Klon-Ordner verfügbar.
   …“). Existing folder → started as is. Otherwise Rust builds the plan, then creates the clone
-  root, runs the terminal there, and the script runs `& <git> 'clone' '--' 'https://github.com/<owner>/<name>.git' '<folder>'`
-  and stops (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“) on a non-zero
-  exit before `Set-Location`. Git missing → „Git ist nicht installiert.“. The token is never
+  root, runs the terminal there, and the script clones: `& <git> 'clone' '--' 'https://github.com/<owner>/<name>.git'`
+  into a folder beside the final one, named `…+<nonce>` (no repository name holds a `+`), which
+  gets the final name only after git succeeded — so an unfinished clone is never reused, and a
+  start during another one's clone makes its own. If the final folder exists by then, the script
+  uses it and drops its own copy. A non-zero exit drops the copy and stops before
+  `Set-Location` (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“); a rename
+  that keeps failing (10 tries in 5 s) stops there too, keeps the clone and names its path.
+  What a killed clone leaves stays until the user deletes it: another start may still be cloning
+  there. Git missing → „Git ist nicht installiert.“. The token is never
   used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual.
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
@@ -474,16 +491,25 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   setting is off, the candidate is the signed build's (plugin path), not newer than
   `appUpdateAttempt`, its automatic download failed this session or the attempt record cannot be
   written (read-only `state.json`); `deferred` while another update task runs or the app is not
-  idle (`updates/auto.rs → idle`: the panel is shown or has a dialog open, a native folder dialog,
+  idle (`updates/auto.rs → idle`: the panel is shown, was shown since it asked (its `dialogOpen`
+  is stale then; it asks again on the next tick) or has a dialog open, a native folder dialog,
   a `launch_session` runs or ended less than 2 minutes ago — its start script may still call
   `traygent.exe` —, an agent CLI update runs, a profile sync holds its turn, a hidden sign-in
   runs). Sessions already running do not count: they are detached terminal processes.
 - Otherwise it downloads and verifies like `install_update` (progress on the channel), checks
-  idleness again, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
+  idleness again behind the closed exit gate, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
   the installer and runs it with `/S /UPDATE /R /ARGS --autostart`, then exits: the silent NSIS
   installer relaunches Traygent in the tray without the panel (`startup::show_on_launch`); a
   running duplicate gets `--autostart` too and does nothing. A failed download or start is the
   error, shown like a manual one with „Erneut versuchen“.
+- Exit gate (`updates/exit_gate.rs`, #203): a session start, an agent CLI update run, a profile
+  sync and a sign-in hold a pass while they run; an automatic install cannot close the gate while
+  one is held and defers. From the last idle check until the process ends the gate is closed:
+  `launch_session`, `update_agents`, `sync_profiles` and `profile_login` are refused („Traygent
+  startet für ein Update neu. …“), scheduled runs skip, a settings save skips only its profile
+  sync. It opens again when the app is not idle, the attempt record cannot be written or the
+  installer does not start. `install_update` closes it too, right before it starts the installer,
+  but waits for nothing that already runs.
 
 ## Agent updates ([ADR-0008](adr/0008-background-updates-of-the-agent-clis.md))
 
@@ -671,16 +697,17 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      content writes nothing; a file on one side is copied to the other; differing files — until
      the rule's first sync succeeded „Standard“ wins, later the newer modification time (a tie:
      „Standard“). The losing file is copied to its own side's backup before every overwrite,
-     whichever side it is. A copy keeps its source's file time (set before the rename); writes
-     are temp file + rename; a
+     whichever side it is. A copy keeps its source's file time (set before the rename); a
+     target a session wrote, removed or created since the read is left alone (_Replacing a
+     file_ below); a
      link as source is followed, a link as target never replaced (checked before the backup);
      errors as `<name>: …` — „ist eine Verknüpfung und wird nicht überschrieben“, „ist zu groß“
      (over 8 MiB), „ist keine Datei“, „Zugriff fehlgeschlagen“.
   4. `history.jsonl`: both sides become the union of their lines (exact duplicates dropped,
      „Standard“'s order kept, the profile's other lines placed by their numeric `timestamp`). A
-     side whose size or file time changed since the read is not written („history.jsonl: wurde
-     gerade geändert, nächster Versuch beim nächsten Abgleich“), so a line a session just
-     appended survives; over 64 MiB left alone. No backup: nothing is lost.
+     side that changed since the read is not written („history.jsonl: wurde gerade geändert,
+     nächster Versuch beim nächsten Abgleich“; _Replacing a file_ below), so a line a session
+     just appended survives; over 64 MiB left alone. No backup: nothing is lost.
   5. `.claude.json`: a three-way merge (below) of the shared subset — `mcpServers` and
      `projects`, merged entry by entry and, inside an entry, field by field, plus
      `showSpinnerTree` and `claudeInChromeDefaultEnabled`, one value each. Inside a `projects`
@@ -703,8 +730,10 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      change reaches the others in the same run.
 - **Three-way merge** (`settings.json`, `.claude.json`; `profiles/merge.rs`, `pair.rs`): both
   shared parts are compared as values — key order, formatting and two spellings of one number
-  (`1.5` / `1.50`) never differ — against the pair's base, the shared part both sides held after
-  the rule's last successful sync. Objects merge key by key at every depth: a key only one side
+  (`1.5` / `1.50`) or one text (`ä` / `\u00e4`) never differ — against the pair's base, the
+  shared part both sides held after the rule's last successful sync. A text or key with half a surrogate pair (`"cut \ud83d"`, as
+  `JSON.stringify` writes a cut emoji) is one like any other and is written as that escape
+  (`profiles/text.rs`). Objects merge key by key at every depth: a key only one side
   has stays, unless the base holds it with that very value (the other side removed it: it goes);
   a value only one side changed since the base is taken from that side; a value both changed
   differently is a conflict — decided whole for that value by the newer file (a tie:
@@ -728,13 +757,24 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   and seed this run; in `.claude.json`, the same per entry key (2 or more entries in the base,
   none on one side) unites that key this run. While one file is missing nothing is removed;
   neither present → nothing to do.
-- **Merged writes** (`pair.rs → commit`): everything is checked before the first write — a link
+- **Replacing a file** (`profiles/replace.rs`, steps 2–5): the new content is written and
+  flushed to a temp file beside the target and the replaced file is copied to the backup where
+  the rule backs up; then the target is compared with what the rule read — size, file time and
+  content; a missing file must still be missing, a link in its place counts as changed — and
+  only the rename follows. A target that
+  changed is left alone („<file>: wurde gerade geändert, nächster Versuch beim nächsten
+  Abgleich“), its temp file and that backup copy are removed. What a session writes in the
+  moment between that comparison and the rename is still replaced.
+- **Merged writes** (`pair.rs → commit`): both temp files and backups are ready and everything is
+  checked before the first rename — a link
   is never written through („<file>: ist eine Verknüpfung und wird nicht überschrieben“), a side
-  whose size or file time changed since the read stops the rule („<file>: wurde gerade geändert,
-  nächster Versuch beim nächsten Abgleich“; neither side written, base unchanged, the next sync
-  merges the new content). A side goes to its own home's backup first on the rule's first sync,
+  that changed since the read stops the rule (neither side written, base unchanged, the next sync
+  merges the new content). When the profile's file changes or cannot be replaced only after
+  „Standard“'s was, the profile's shared part as it was read becomes the base and its backup
+  stays: the next sync finishes the merge, also of a rule's first sync, and what the profile took back meanwhile does not
+  return. A side goes to its own home's backup first on the rule's first sync,
   when the merge takes something from it (a key, list item, entry or field, or an object or list
-  replaced by something else) and when it lost a conflict. Writes are temp file + rename, „Standard“
+  replaced by something else) and when it lost a conflict. „Standard“'s file is replaced
   first; a written file gets the newest file time of the two sides read, never the sync's moment,
   set on the temp file before the rename (a session writing right after keeps its newer time).
   The base is written last, only when it changed: „<file>: Abgleichsstand konnte nicht
@@ -757,7 +797,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
 - **Backup** `<home>\.traygent-backup\<UTC yyyymmddThhmmssZ>[-<n>]\<name>[.<n>]`, one folder per
   run and home, created on first use: a profile's losers in the profile's directory, „Standard“'s
   in `%USERPROFILE%\.claude` (also for `.claude.json`, which lives beside it), so no identity
-  crosses profiles. Traygent never deletes a backup.
+  crosses profiles. Traygent never deletes a backup; only the copy of a file that was not
+  replaced after all is taken back in the same run.
 - **Never touched:** `.credentials.json` — never written, linked, copied or synced; it is read in
   place only for `signedIn` and `plan` (#43, the CLI's own rule, no CLI started): signed out when
   the file is missing or empty, has no `claudeAiOauth` object or a blank
@@ -768,7 +809,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   keys and variables of `settings.json` and the own project fields of `.claude.json` stay in their
   file; every other key of `.claude.json` (`oauthAccount.emailAddress` /
   `organizationName` are read for `account` / `organization` only, control characters dropped, at
-  most 128 characters, a byte order mark tolerated); any other file of either directory. Nothing
+  most 128 characters, half a surrogate pair shown as `�`, a byte order mark tolerated); any
+  other file of either directory. Nothing
   is deleted but an empty directory that makes room for a link. Other errors: „Benutzerordner
   nicht verfügbar“, „Ordner des Standard-Profils konnte nicht angelegt werden“,
   „.traygent-sync.json: Zugriff fehlgeschlagen“.
@@ -843,6 +885,13 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 - The custom field takes several entries at once, separated by blanks, commas or semicolons
   (`3000, 5173 8080:80`): all are added, or — when one is refused — none, and the field keeps
   the text with the first entry's reason.
+- Text left in the field without Enter or „+“ is never dropped silently (composer, Settings,
+  „Bearbeiten …“): „Starten“, „Speichern“ and closing the popover (a press outside, Tab, the
+  chip) add a valid one; an invalid one stays with its reason and holds a Docker start and
+  „Speichern“. The reason shows once the text is handed over (Enter, „+“, leaving the field, a
+  start or save it held), not while typing. It counts as an unsaved change. Escape in the
+  popover, „Abbrechen“ and a confirmed discard drop it; hiding Docker in Settings keeps a valid
+  one and drops an invalid one.
 - The service inside the container must listen on `0.0.0.0` (tooltip hint, no prose).
 
 ## Docker socket (Docker sessions, #46)
@@ -856,8 +905,10 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
   `state.json` all normalize it to false, never an error.
 - On: `-v /var/run/docker.sock:/var/run/docker.sock` (read-write — the agent drives the host's
   daemon, which is host-level access) next to the workspace mount, and a root block before the
-  agent's init script: the static Docker CLI into `/home/node/.local/bin` when missing (latest
-  from `download.docker.com/linux/static/stable/x86_64/`, fallback 27.5.1; a failure only warns;
+  agent's init script: the static Docker CLI into `/home/node/.local/bin` when none runs there
+  (missing, or broken by a download that was cut off; unpacked beside its place and renamed, under
+  a lock; latest from `download.docker.com/linux/static/stable/<uname -m>/`, fallback 27.5.1; a
+  failure only warns;
   curl gives up after 10 s without a connection, after 30 s on the listing and after 30 s below
   1 KiB/s on the tarball, so a slow link still finishes),
   node joins the socket's group (a non-zero GID only), `chmod a+rw` when node still cannot use it,

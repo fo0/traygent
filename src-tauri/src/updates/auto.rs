@@ -26,6 +26,9 @@ pub enum AutoInstall {
 pub struct Activity {
     /// The tray popup is shown: the user is looking at Traygent.
     pub popup_visible: bool,
+    /// The tray popup was shown since the panel asked: the dialog state it asked with is
+    /// stale, and a dialog opened meanwhile may hold staged changes behind a hidden popup.
+    pub popup_opened: bool,
     /// The panel has a dialog open, or a native folder dialog runs.
     pub dialog_open: bool,
     /// A session start is being prepared (`launch_session` runs).
@@ -47,6 +50,7 @@ pub struct Activity {
 pub fn idle(activity: &Activity) -> bool {
     let Activity {
         popup_visible,
+        popup_opened,
         dialog_open,
         launching,
         since_launch,
@@ -54,7 +58,13 @@ pub fn idle(activity: &Activity) -> bool {
         profile_sync,
         sign_in,
     } = *activity;
-    !(popup_visible || dialog_open || launching || agent_updates || profile_sync || sign_in)
+    !(popup_visible
+        || popup_opened
+        || dialog_open
+        || launching
+        || agent_updates
+        || profile_sync
+        || sign_in)
         && since_launch.is_none_or(|since| since >= LAUNCH_GRACE)
 }
 
@@ -85,6 +95,10 @@ mod tests {
         let busy = [
             Activity {
                 popup_visible: true,
+                ..Activity::default()
+            },
+            Activity {
+                popup_opened: true,
                 ..Activity::default()
             },
             Activity {

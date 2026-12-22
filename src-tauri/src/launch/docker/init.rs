@@ -3,6 +3,7 @@
 //! app language when the plan is built (ADR-0019) and hold neither `"` nor an apostrophe; the
 //! bundled scripts under `/opt/traygent` read the same language from [`LANG_VAR`].
 use super::antigravity;
+use crate::detect::NO_BACKGROUND_UPDATE;
 use crate::i18n::{self, Text};
 use crate::models::AgentId;
 
@@ -12,7 +13,8 @@ pub const LANG_VAR: &str = "TRAYGENT_LANG";
 
 /// `DOCKER_CLI_FALLBACK_VERSION` of the starter: used when the listing gives no version.
 pub const DOCKER_CLI_FALLBACK: &str = "27.5.1";
-const DOCKER_STATIC: &str = "https://download.docker.com/linux/static/stable/x86_64/";
+/// The engine's own architecture: the probe would refuse a foreign build on every start.
+const DOCKER_STATIC: &str = "https://download.docker.com/linux/static/stable/$(uname -m)/";
 /// The host socket's path inside the container, and on the engine's side of the mount.
 pub const DOCKER_SOCK: &str = "/var/run/docker.sock";
 
@@ -67,7 +69,47 @@ const NODE_FAILED: Text = Text::new(
     "[traygent] Linux-Node konnte nicht vorbereitet werden. Bitte die Meldung oben prüfen.",
 );
 
+/// A bash function `name` that tells whether `cli` runs, without ever costing a good install:
+/// only a call that ended without a line of output counts as broken (an empty executable even
+/// exits with 0). One killed after 30 seconds, e.g. on a slow disk, counts as running: 137 from
+/// GNU's `timeout`, 124 from the Rust coreutils of newer Ubuntu images. Run as the session user.
+/// `read` takes the first line and waits for nothing else, so a process the CLI leaves behind
+/// can hold up neither the start nor, with 9 closed, the lock.
+fn probe(name: &str, env: &str, cli: &str) -> String {
+    format!("{name}() {{ read v < <(exec <>/dev/null 2>&0 9>&-; {env}runuser -u node -- timeout -s 9 30 {cli} --version; echo x$?); [[ $v != x* || $v = x@(124|137) ]]; }}")
+}
+
+/// Installs a CLI into the tools volume `$cli` lies in, unless it already runs there: a vendor
+/// installer that was cut off leaves an executable but broken file. The lock keeps parallel
+/// first starts from removing each other's file; the broken one goes first because a vendor
+/// installer may leave an existing file alone.
+pub(super) fn install_unless_it_runs(
+    volume: &str,
+    cli: &str,
+    installing: Text,
+    installer: &str,
+    failed: Text,
+) -> Vec<String> {
+    let (no_update, yes) = NO_BACKGROUND_UPDATE;
+    vec![
+        format!("cli={volume}/bin/{cli}"),
+        probe("runs", &format!("{no_update}={yes} "), "$cli"),
+        "runs || (".into(),
+        format!("  echo '{installing}'"),
+        "  flock -x 9 || exit 1".into(),
+        "  runs && exit".into(),
+        "  rm -f $cli".into(),
+        format!(
+            "  runuser -u node -- env PATH=\"$agent_path\" bash -c '{installer}' 9>&- || exit 1"
+        ),
+        format!("  runs || {{ echo '{failed}'; exit 1; }}"),
+        format!(") 9<{volume} || exit 1"),
+    ]
+}
+
 /// Only the Linux tools volume needs ownership changes. Host files retain their permissions.
+/// `-x` is enough here: the vendor installer moves the finished binary into place and links
+/// `bin/claude` last, so a cut-off install leaves no launcher.
 fn claude() -> Vec<String> {
     vec![
         "mkdir -p /home/node/.local/bin /home/node/.local/share".into(),
@@ -84,17 +126,23 @@ fn claude() -> Vec<String> {
 /// OpenCode V2's official installer into a volume (UNVERIFIED end to end); loopback joins
 /// NO_PROXY because the CLI talks to its own local server (ADR-0005).
 fn opencode() -> Vec<String> {
-    vec![
+    let mut lines = vec![
         "mkdir -p /home/node/.opencode /home/node/.local/share /home/node/.config/opencode".into(),
-        "chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null".into(),
-        "if [ ! -x /home/node/.opencode/bin/opencode ]; then".into(),
-        format!("  echo '{OPENCODE_INSTALLING}'"),
-        "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path' || exit 1".into(),
-        format!("  [ -x /home/node/.opencode/bin/opencode ] || {{ echo '{OPENCODE_FAILED}'; exit 1; }}"),
-        "fi".into(),
+        "chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null"
+            .into(),
+    ];
+    lines.extend(install_unless_it_runs(
+        "/home/node/.opencode",
+        "opencode",
+        OPENCODE_INSTALLING,
+        "curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path",
+        OPENCODE_FAILED,
+    ));
+    lines.extend([
         "export NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1\"; export no_proxy=\"$NO_PROXY\"".into(),
         "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.opencode/bin/opencode --standalone \"$@\"".into(),
-    ]
+    ]);
+    lines
 }
 
 /// An npm shim can survive a missing native package. Probe the binary as the session user
@@ -139,26 +187,33 @@ fn codex() -> Vec<String> {
 /// `INSTALL_DOCKER_LATEST_SH` (static CLI into the agent's `/home/node/.local` volume, so it
 /// persists; a failure only warns, and curl's limits end a dropped or stalled download) and
 /// `DOCKER_SOCK_INIT` (node joins the socket's group, a non-zero GID only; `chmod a+rw` when
-/// node still cannot use it).
+/// node still cannot use it). The CLI is unpacked beside its place and renamed, under a lock,
+/// so a cut-off download leaves no `docker`; one that does not run is replaced, never just
+/// removed. The agent's own part then hands the whole volume to node.
 fn socket() -> Vec<String> {
     let bin = "/home/node/.local/bin";
     let sock = DOCKER_SOCK;
     vec![
         format!("mkdir -p {bin}"),
-        format!("if [ ! -x {bin}/docker ]; then"),
+        probe("has_docker", "", &format!("{bin}/docker")),
+        format!("url={DOCKER_STATIC}"),
+        "has_docker || (".into(),
         format!("  echo '{DOCKER_INSTALLING}'"),
-        format!("  DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 {DOCKER_STATIC} 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)"),
-        format!("  [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
-        format!("  if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"{DOCKER_STATIC}docker-$DVER.tgz\" | tar xz --strip-components=1 -C {bin} docker/docker && [ -x {bin}/docker ]; then"),
-        format!("    chown node:node {bin}/docker; echo \"[traygent] Docker CLI $DVER {DOCKER_INSTALLED_TAIL}\""),
-        format!("  else rm -f {bin}/docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
-        "fi".into(),
+        format!("  if cd {bin} && flock -x 9 && ! has_docker; then"),
+        "    DVER=$(curl -4 -fsSL --connect-timeout 10 --max-time 30 $url 2>/dev/null | grep -oE 'docker-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz' | sed 's/docker-//;s/\\.tgz//' | sort -V | tail -1)".into(),
+        format!("    [ -n \"$DVER\" ] || DVER={DOCKER_CLI_FALLBACK}"),
+        "    if curl -4 -fsSL --connect-timeout 10 --speed-limit 1024 --speed-time 30 \"${url}docker-$DVER.tgz\" | tar xzO docker/docker >.docker && chmod 755 .docker && mv -f .docker docker; then".into(),
+        format!("      echo \"[traygent] Docker CLI $DVER {DOCKER_INSTALLED_TAIL}\""),
+        format!("    else rm -f .docker; echo '{DOCKER_INSTALL_FAILED}'; fi"),
+        "  fi".into(),
+        format!(") 9<{bin}"),
         format!("if [ -S {sock} ]; then"),
         format!("  DSG=$(ls -n {sock} | awk '{{print $4}}')"),
         "  case \"x$DSG\" in x|x0) ;; *)".into(),
-        "    getent group \"$DSG\" >/dev/null 2>&1 || groupadd -g \"$DSG\" hostdocker >/dev/null 2>&1".into(),
-        "    DGN=$(getent group \"$DSG\" | awk -F: '{print $1}')".into(),
-        "    [ -z \"$DGN\" ] || usermod -aG \"$DGN\" node >/dev/null 2>&1;;".into(),
+        // groupadd refuses a GID that has a group already.
+        "    groupadd -g \"$DSG\" hostdocker &>/dev/null".into(),
+        "    DGN=$(getent group \"$DSG\" | cut -d: -f1)".into(),
+        "    [ -z \"$DGN\" ] || usermod -aG \"$DGN\" node &>/dev/null;;".into(),
         "  esac".into(),
         format!("  runuser -u node -- sh -c 'test -r {sock} && test -w {sock}' || chmod a+rw {sock} 2>/dev/null"),
         format!("else echo '{NO_SOCKET}'; fi"),
@@ -186,6 +241,8 @@ pub fn init_script(agent: AgentId, socket: bool) -> String {
     all.push("  agent_path=${node_bin:+$node_bin:}$agent_path".into());
     all.push("fi".into());
     all.extend(lines);
+    // The indentation above is for the reader; the encoded start has a size limit.
+    let all: Vec<&str> = all.iter().map(|line| line.trim_start()).collect();
     let mut script = all.join("\n");
     script.push('\n');
     script

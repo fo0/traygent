@@ -1,5 +1,39 @@
+.notice-strip {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+  /* Three single-line notices and the edge of the next; more scroll. */
+  max-height: min(160px, 40dvh);
+  padding: 0 18px;
+  overflow-y: auto;
+  /* As wide as the cards above: `.content` reserves the same gutter. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+.notice-strip:has(> .alert) {
+  padding-block: 6px 8px;
+}
+@media (max-width: 370px) {
+  .notice-strip {
+    padding-inline: 11px;
+  }
+}
+.notice-strip > .alert {
+  flex-shrink: 0;
+  margin-top: 0;
+}
 .notice-banner {
   align-items: center;
+  padding-block: 3px;
+}
+/* An undo offer stays one line; its tooltip has a long name in full. */
+.notice-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .notice-banner > svg {
   margin-top: 0;

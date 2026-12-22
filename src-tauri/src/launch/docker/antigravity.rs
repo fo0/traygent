@@ -2,6 +2,7 @@
 //! with selective read-only host overlays for `GEMINI.md` and `config/skills` (the host sign-in
 //! sits in the Windows Credential Manager, and host settings/MCP configs carry Windows commands).
 //! UNVERIFIED end to end (docs/AGENT_RECIPES.md §4).
+use super::init::install_unless_it_runs;
 use crate::i18n::Text;
 use crate::launch::quote::ps_literal;
 
@@ -17,19 +18,25 @@ pub fn init() -> Vec<String> {
     let trust = TRUST
         .replace("{FORMAT}", FORMAT_UNEXPECTED.get())
         .replace("{UNREADABLE}", UNREADABLE.get());
-    vec![
+    let mut lines = vec![
         "mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.gemini/config".into(),
         "chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true".into(),
         "as_agy() { runuser -u node -- /home/node/.local/bin/agy \"$@\"; }".into(),
-        "if ! as_agy --version >/dev/null 2>&1; then".into(),
-        format!("  echo '{INSTALLING}'"),
-        "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash' || exit 1".into(),
-        format!("  as_agy --version >/dev/null 2>&1 || {{ echo '{FAILED}'; exit 1; }}"),
-        "fi".into(),
-        "if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi".into(),
+    ];
+    lines.extend(install_unless_it_runs(
+        "/home/node/.local",
+        "agy",
+        INSTALLING,
+        "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        FAILED,
+    ));
+    lines.extend([
+        "if ! as_agy login --status >/dev/null 2>&1; then as_agy login --no-browser || exit 1; fi"
+            .into(),
         trust,
         "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.local/bin/agy \"$@\"".into(),
-    ]
+    ]);
+    lines
 }
 
 const INSTALLING: Text = Text::new(
@@ -49,8 +56,8 @@ const UNREADABLE: Text = Text::new(
     "[traygent] WARNUNG: settings.json nicht lesbar - trustedWorkspaces uebersprungen:",
 );
 /// Adds the folder to `trustedWorkspaces` atomically; `{FORMAT}` and `{UNREADABLE}` are its
-/// two warnings.
-const TRUST: &str = "runuser -u node -- node -e 'const fs=require(\"fs\"),p=\"/home/node/.gemini/antigravity-cli/settings.json\",cwd=process.cwd();let d={};try{if(fs.existsSync(p)){const raw=fs.readFileSync(p,\"utf8\").trim();if(raw){const v=JSON.parse(raw);if(v&&typeof v===\"object\"&&!Array.isArray(v))d=v;else{console.error(\"{FORMAT}\");process.exit(0);}}}}catch(e){console.error(\"{UNREADABLE}\",e.message);process.exit(0);}const list=Array.isArray(d.trustedWorkspaces)?d.trustedWorkspaces:[];if(!list.includes(cwd)){d.trustedWorkspaces=[...list,cwd];const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true";
+/// two warnings. `fs` is a global under `node -e`; short, because it travels in the start.
+const TRUST: &str = "runuser -u node -- node -e 'const p=\"/home/node/.gemini/antigravity-cli/settings.json\",k=\"trustedWorkspaces\",cwd=process.cwd();let d={};try{if(fs.existsSync(p))d=JSON.parse(fs.readFileSync(p,\"utf8\").trim()||\"{}\")}catch(e){console.error(\"{UNREADABLE}\",e.message);process.exit()}if(!(d instanceof Object)||Array.isArray(d)){console.error(\"{FORMAT}\");process.exit()}const l=d[k]=Array.isArray(d[k])?d[k]:[];if(!l.includes(cwd)){l.push(cwd);const tmp=p+\".\"+process.pid+\".tmp\";fs.writeFileSync(tmp,JSON.stringify(d,null,2)+\"\\n\");fs.renameSync(tmp,p);}' || true";
 
 /// PowerShell 5.1 snippet that builds `$tgAgyMounts` for selective read-only overlays from the
 /// host `%USERPROFILE%\.gemini` directory (`GEMINI.md` file and `config\skills` directory),

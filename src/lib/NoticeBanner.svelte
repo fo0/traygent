@@ -1,11 +1,14 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
-  import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
+  import { focusLost } from './focus';
   import { t } from './i18n';
+  import { focusAfterNotice, neighbourNotice } from './noticeFocus';
+  import { repeatClick } from './rowStart';
 
   let {
     text,
+    title = text,
     tone,
     actionLabel,
     onAction,
@@ -16,6 +19,8 @@
     onDismiss,
   }: {
     text: string;
+    /** The tooltip of a notice with an action, whose text is cut to one line. */
+    title?: string | undefined;
     tone: NoticeTone;
     /** Optional follow-up action, e.g. „Rückgängig“. */
     actionLabel?: string | undefined;
@@ -93,8 +98,17 @@
     };
   }
 
+  /**
+   * The rest of a double-click on what was here before the notice (a row at
+   * the end of the list): it neither closes nor undoes an unread notice.
+   */
+  const shownAt = performance.now();
+  const stray = (event: MouseEvent) =>
+    repeatClick(event) && performance.now() - shownAt < 500;
+
   /** Moves focus on first, so closing never drops it to <body>. */
   function close(event: MouseEvent) {
+    if (stray(event)) return;
     const self = event.currentTarget;
     if (self instanceof HTMLElement && self === document.activeElement) {
       const banner = self.closest<HTMLElement>('.notice-banner');
@@ -102,7 +116,8 @@
     }
     onDismiss();
   }
-  function act() {
+  function act(event: MouseEvent) {
+    if (stray(event)) return;
     actionOwnsFocus = true;
     // The action closes the notice within this task, if at all.
     setTimeout(() => (actionOwnsFocus = false));
@@ -118,7 +133,10 @@
   role={tone === 'danger' ? 'alert' : 'status'}
   use:engagement
 >
-  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
+  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span
+    class:notice-line={holds}
+    title={holds ? title : undefined}
+  >
     {text}
   </span>{#if actionLabel && onAction}<button
       class="text-button"

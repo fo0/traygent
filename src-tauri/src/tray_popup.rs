@@ -1,6 +1,9 @@
 //! Main-window lifecycle. Hiding never destroys the webview or cancels a form
 //! or a running operation.
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 #[cfg(not(windows))]
 use tauri::PhysicalPosition;
 use tauri::{tray::TrayIconEvent, Manager, WindowEvent};
@@ -15,6 +18,8 @@ struct State {
     dismissal: Dismissal,
     anchor: Option<Rect>,
     gesture: TrayGesture,
+    /// How often the panel came on screen or got the focus since the app started.
+    openings: u64,
     #[cfg(windows)]
     preferred_size: Option<(f64, f64)>,
     #[cfg(windows)]
@@ -28,6 +33,20 @@ fn invalidate(app: &tauri::AppHandle) -> Option<u64> {
     let popup = app.try_state::<Popup>()?;
     let mut state = popup.0.lock().ok()?;
     Some(state.dismissal.invalidate())
+}
+
+fn count_opening(app: &tauri::AppHandle) {
+    if let Ok(mut state) = app.state::<Popup>().0.lock() {
+        state.openings = state.openings.wrapping_add(1);
+    }
+}
+
+/// Changes whenever the panel is shown or gets the focus (it may come back from minimized
+/// without [`show`]), so two equal readings mean nobody used it in between.
+pub fn openings(app: &tauri::AppHandle) -> u64 {
+    let popup = app.state::<Popup>();
+    let state = popup.0.lock().unwrap_or_else(PoisonError::into_inner);
+    state.openings
 }
 
 fn physical_rect(rect: tauri::Rect) -> Rect {
@@ -123,6 +142,7 @@ pub fn show(app: &tauri::AppHandle) -> Result<(), String> {
 
 fn show_at(app: &tauri::AppHandle, icon: Option<Rect>) -> Result<(), String> {
     invalidate(app);
+    count_opening(app);
     let window = app.get_webview_window("main").ok_or(PANEL_MISSING)?;
     // Position while hidden, before restoring focus. Every open re-queries the
     // icon and its monitor; a remembered desktop position is never authoritative.
@@ -290,6 +310,7 @@ pub fn window_event(window: &tauri::Window, event: &WindowEvent) {
         }
         WindowEvent::Focused(true) => {
             invalidate(window.app_handle());
+            count_opening(window.app_handle());
         }
         WindowEvent::Focused(false) => schedule_dismiss(window.app_handle()),
         WindowEvent::CloseRequested { api, .. } => {

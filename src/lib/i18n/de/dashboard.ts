@@ -61,7 +61,11 @@ export const dashboard: typeof Source = {
     installStarted: 'Installation gestartet – danach aktualisieren (F5).',
     refreshedDemo: 'Demo aktualisiert.',
     refreshed: 'Aktualisiert.',
-    removed: 'Aus „Workspaces“ entfernt.',
+    removed: (name: string) => `Entfernt: „${name}“`,
+    replaced: (name: string) => `Ersetzt: „${name}“`,
+    pushedOut: (name: string, limit: number) =>
+      `Liste voll (${limit}): „${name}“ ist entfallen.`,
+    gone: 'Dieser Workspace steht nicht mehr in „Workspaces“.',
     undo: 'Rückgängig',
     pathCopied: 'Pfad kopiert.',
     pathFailed: 'Pfad konnte nicht kopiert werden.',

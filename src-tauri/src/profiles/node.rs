@@ -4,6 +4,7 @@
 //! settings: two spaces, one entry per line.
 use super::files::without_bom;
 use super::json::Entries as RawEntries;
+use super::text;
 use serde_json::value::RawValue;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ pub enum Node {
     /// A number as the file wrote it: never parsed into a float and printed again, so no
     /// digit of a long fraction or a large integer changes.
     Number(String),
-    /// `null`, a boolean or a string.
+    /// `null`, a boolean or a string (as [`text::read`] reads it, like every key).
     Leaf(Value),
 }
 
@@ -141,10 +142,10 @@ impl Node {
         if depth > MAX_DEPTH {
             return None;
         }
-        let text = raw.get();
-        match text.as_bytes().first()? {
+        let token = raw.get();
+        match token.as_bytes().first()? {
             b'{' => {
-                let fields: RawEntries = serde_json::from_str(text).ok()?;
+                let fields: RawEntries = serde_json::from_str(token).ok()?;
                 let mut entries = Entries::new();
                 let mut places: HashMap<String, usize> = HashMap::new();
                 for (key, value) in fields.0 {
@@ -161,12 +162,13 @@ impl Node {
                 Some(Node::Object(entries))
             }
             b'[' => {
-                let items: Vec<Box<RawValue>> = serde_json::from_str(text).ok()?;
+                let items: Vec<Box<RawValue>> = serde_json::from_str(token).ok()?;
                 let items = items.iter().map(|item| Node::read(item, depth + 1));
                 Some(Node::Array(items.collect::<Option<_>>()?))
             }
-            b'"' | b't' | b'f' | b'n' => Some(Node::Leaf(serde_json::from_str(text).ok()?)),
-            _ => Some(Node::Number(text.to_string())),
+            b'"' => Some(Node::Leaf(Value::String(text::read(token)?))),
+            b't' | b'f' | b'n' => Some(Node::Leaf(serde_json::from_str(token).ok()?)),
+            _ => Some(Node::Number(token.to_string())),
         }
     }
 
@@ -191,6 +193,7 @@ impl Node {
             }
         };
         match self {
+            Node::Leaf(Value::String(value)) => out.push_str(&text::token(value)),
             Node::Leaf(value) => out.push_str(&value.to_string()),
             Node::Number(token) => out.push_str(token),
             Node::Array(items) if items.is_empty() => out.push_str("[]"),
@@ -214,7 +217,7 @@ impl Node {
                         out.push(',');
                     }
                     pad(out, depth + 1);
-                    out.push_str(&Value::from(key.as_str()).to_string());
+                    out.push_str(&text::token(key));
                     out.push_str(if style.indent.is_some() { ": " } else { ":" });
                     value.print(style, depth + 1, out);
                 }

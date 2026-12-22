@@ -6,8 +6,9 @@ import {
   defaultCloudEnv,
 } from './cloudStart';
 import { STANDARD_ENVIRONMENT } from './codexCloud';
+import { fittedOptions, followedOptions } from './composerOptions';
 import { shownEnv, shownEnvs } from './environments';
-import { same } from './jsonValues';
+import { rebase, same } from './jsonValues';
 import {
   DEFAULT_PROFILE,
   agentProfiles,
@@ -15,6 +16,7 @@ import {
   knownProfile,
   profilesApply,
 } from './profiles';
+import { typedPorts } from './ports';
 import { shownAgent, shownAgents } from './shownAgents';
 import { classifyTarget, type Target } from './target';
 import type {
@@ -55,6 +57,8 @@ export class Composer {
    * defaults, back to them after every start.
    */
   ports = $state<string[]>([]);
+  /** Typed in the „Ports“ field, not added yet; a start takes it along. */
+  portText = $state('');
   /**
    * The agent's profile, initialized from its saved default and reset
    * after every start and agent change.
@@ -69,6 +73,10 @@ export class Composer {
   cloudEnvironment = $state(STANDARD_ENVIRONMENT);
   /** The snapshot the form follows; null until the first one. */
   #snapshot = $state.raw<Snapshot | null>(null);
+  /** Counts `resetOptions`: a settling start sees one that came since. */
+  #resets = 0;
+  /** Counts `cyclePermission`: a permission touched since a press stays. */
+  #cycles = 0;
 
   get ready() {
     return this.#snapshot !== null;
@@ -99,12 +107,15 @@ export class Composer {
       this.env = settings.defaultEnv;
     // A saved settings dialog may have hidden the selected environment.
     this.env = shownEnv(this.env, settings.environments);
-    if (
-      hidden ||
-      settings.defaultAgent !== previous.defaultAgent ||
-      !same(settings.agents[this.agent], previous.agents[this.agent])
-    )
+    if (hidden || settings.defaultAgent !== previous.defaultAgent)
       this.resetOptions();
+    else if (!same(settings.agents[this.agent], previous.agents[this.agent]))
+      this.options = followedOptions(
+        this.#entry,
+        $state.snapshot(this.options),
+        previous.agents[this.agent],
+        settings.agents[this.agent],
+      );
     if (!same(settings.docker.ports, previous.docker.ports)) this.resetPorts();
     // A changed default, or the chosen profile removed meanwhile.
     if (
@@ -140,12 +151,20 @@ export class Composer {
     return classifyTarget(this.folder);
   }
 
+  /** The catalog entry of the selected agent. */
+  get #entry() {
+    return this.#snapshot
+      ? catalogEntry(this.#snapshot, this.agent)
+      : undefined;
+  }
+
   #defaults(settings: AppSettings | undefined): LaunchOptions {
     return { ...(settings?.agents[this.agent] ?? FALLBACK) };
   }
 
   /** The agent's saved defaults (its profile too) and a new session. */
   resetOptions() {
+    this.#resets += 1;
     const settings = this.#snapshot?.settings;
     this.options = this.#defaults(settings);
     this.profile = settings
@@ -162,6 +181,21 @@ export class Composer {
     this.ports = [...(this.#snapshot?.settings.docker.ports ?? [])];
   }
 
+  /** Why the typed port holds a Docker start; no other one sends ports. */
+  get portsProblem() {
+    return this.env === 'docker'
+      ? typedPorts(this.ports, this.portText).problem
+      : '';
+  }
+
+  /** Adds the typed port when it is valid; a refused one stays to be fixed. */
+  takePorts() {
+    const { list, problem } = typedPorts(this.ports, this.portText);
+    if (problem) return;
+    this.ports = list;
+    this.portText = '';
+  }
+
   selectAgent(agent: AgentId) {
     if (agent === this.agent) return;
     this.agent = agent;
@@ -173,6 +207,7 @@ export class Composer {
   }
 
   cyclePermission() {
+    this.#cycles += 1;
     const entry = this.#snapshot && catalogEntry(this.#snapshot, this.agent);
     this.options.permission = nextPermission(
       this.options.permission,
@@ -222,10 +257,7 @@ export class Composer {
   request(): LaunchRequest {
     const session = this.sentSession;
     const cloud = this.env === 'cloud';
-    const entry = this.#snapshot
-      ? catalogEntry(this.#snapshot, this.agent)
-      : undefined;
-    const options = sentOptions(entry, $state.snapshot(this.options));
+    const options = sentOptions(this.#entry, $state.snapshot(this.options));
     const target = this.target;
     return {
       agent: this.agent,
@@ -250,10 +282,43 @@ export class Composer {
     };
   }
 
-  /** After a successful start: the next one begins from the defaults again. */
-  launched() {
-    this.resetOptions();
+  /** What a start takes back to the defaults, read at its press. */
+  pressed() {
+    return {
+      reset: this.#resets,
+      cycles: this.#cycles,
+      options: $state.snapshot(this.options),
+      session: this.session,
+      profile: this.profile,
+      cloudEnvironment: this.cloudEnvironment,
+      ports: $state.snapshot(this.ports),
+      portText: this.portText,
+      prompt: this.prompt,
+    };
+  }
+
+  /**
+   * After a successful start: the next one begins from the defaults again,
+   * except for each field changed since the press. An agent change since then
+   * already reset the agent's own fields; what was picked after it stays. So
+   * does a permission touched since, even back at the sent value: the default
+   * may ask less than the user just chose.
+   */
+  launched(pressed = this.pressed()) {
+    const now = this.pressed();
+    if (pressed.reset === now.reset) this.resetOptions();
     this.resetPorts();
+    this.portText = '';
     this.prompt = '';
+    const next = rebase(pressed, this.pressed(), now);
+    if (now.cycles !== pressed.cycles)
+      next.options.permission = now.options.permission;
+    this.options = fittedOptions(this.#entry, next.options);
+    this.session = next.session;
+    this.profile = next.profile;
+    this.cloudEnvironment = next.cloudEnvironment;
+    this.ports = next.ports;
+    this.portText = next.portText;
+    this.prompt = next.prompt;
   }
 }

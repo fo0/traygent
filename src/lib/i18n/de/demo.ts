@@ -54,6 +54,7 @@ export const demo: typeof Source = {
   bridge: {
     cloneRoot: (problem: string) => `Klon-Ordner: ${problem}`,
     notRestorable: 'Eintrag kann nicht wiederhergestellt werden.',
+    alreadyListed: 'Dieser Workspace steht schon in „Workspaces“.',
     tokenMissing: 'Token fehlt.',
     tokenRejected: 'GitHub hat das Token abgelehnt.',
     notImportable: (login: string) =>

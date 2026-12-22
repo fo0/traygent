@@ -63,6 +63,7 @@ export const demo = {
   bridge: {
     cloneRoot: (problem: string) => `Clone folder: ${problem}`,
     notRestorable: 'The entry cannot be restored.',
+    alreadyListed: 'This workspace is already in “Workspaces”.',
     tokenMissing: 'Token missing.',
     tokenRejected: 'GitHub rejected the token.',
     notImportable: (login: string) =>

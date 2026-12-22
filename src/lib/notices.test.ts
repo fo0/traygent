@@ -43,6 +43,22 @@ describe('Notices', () => {
     ]);
   });
 
+  it('never evicts an undo offer, nor lets it evict another success', () => {
+    const notices = new Notices();
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f'])
+      notices.removed(
+        id,
+        () => id,
+        () => {},
+      );
+    for (const key of ['1', '2', '3', '4', '5'])
+      notices.show({ key, text: `Erfolg ${key}`, tone: 'subtle' });
+    expect(notices.items.map((item) => item.key)).toEqual([
+      ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `recent:${id}`),
+      ...['2', '3', '4', '5'],
+    ]);
+  });
+
   it('closes successes after 3 s unless they bring their own timeout; warnings and errors stay', () => {
     const notices = new Notices();
     expect(SUCCESS_TIMEOUT).toBe(3000);

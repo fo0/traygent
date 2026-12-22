@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
   import Icon from './Icon.svelte';
@@ -93,7 +94,9 @@
   const inputs = $derived(
     sent.cloud
       ? cloudStartProblem(sent.agent, sent.cloud, sent.options.model, shimLabel)
-      : optionsProblem(composer, shim) || launchPortsProblem(sent),
+      : optionsProblem(composer, shim) ||
+          composer.portsProblem ||
+          launchPortsProblem(sent),
   );
   /** Why „Starten“ cannot run now; empty when it can. */
   const blocked = $derived(
@@ -176,6 +179,11 @@
   $effect(() => {
     if (!blocked) refused = false;
   });
+  // The typed port's reason waits for the next press, as in its own field.
+  $effect(() => {
+    if (composer.portText && untrack(() => blocked === composer.portsProblem))
+      refused = false;
+  });
 
   /** Enter anywhere in the composer, the button itself, or a menu-less click. */
   function start() {
@@ -185,7 +193,11 @@
       refused = true;
       return;
     }
-    void onLaunch(composer.request()).then((ok) => ok && composer.launched());
+    composer.takePorts();
+    const pressed = composer.pressed();
+    void onLaunch(composer.request()).then(
+      (ok) => ok && composer.launched(pressed),
+    );
   }
   /**
    * One start per press, like a „Workspaces“ row (`rowStart.ts → repeatKey`):

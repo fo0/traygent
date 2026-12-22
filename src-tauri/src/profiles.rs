@@ -17,11 +17,13 @@ pub mod marker;
 pub mod merge;
 pub mod node;
 pub mod pair;
+pub mod replace;
 pub mod settings;
 pub mod share;
 pub mod state;
 pub mod status;
 pub mod sync;
+pub mod text;
 pub mod watch;
 
 pub use links::{system_linker, Linker};

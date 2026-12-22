@@ -1,8 +1,10 @@
 //! What the panel shows about each profile: its directory, whether it is signed in, the
 //! account and plan the CLI recorded and the last sync.
+use super::json::Entries as RawEntries;
+use super::node::{get, Node};
 use super::state::MAX_STATE_BYTES;
 use super::sync::read_marker;
-use super::{recipe, Homes};
+use super::{recipe, text, Homes};
 use crate::models::{
     AgentId, AgentProfile, AppSettings, ProfileStatus, DEFAULT_PROFILE, DEFAULT_PROFILE_LABEL,
 };
@@ -44,20 +46,6 @@ struct Oauth {
     subscription: Option<String>,
 }
 
-#[derive(serde::Deserialize)]
-struct State {
-    #[serde(rename = "oauthAccount")]
-    account: Option<Account>,
-}
-
-#[derive(serde::Deserialize)]
-struct Account {
-    #[serde(rename = "emailAddress")]
-    email: Option<String>,
-    #[serde(rename = "organizationName")]
-    organization: Option<String>,
-}
-
 /// Text from a file the CLI wrote: control characters dropped, capped, blank → none.
 fn shown(text: Option<String>) -> Option<String> {
     let text: String = text?
@@ -69,12 +57,14 @@ fn shown(text: Option<String>) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-fn account(state_file: &Path) -> Option<Account> {
+/// The e-mail address and the organization the CLI recorded in its state file.
+fn account(state_file: &Path) -> Option<[Option<String>; 2]> {
     let small = std::fs::metadata(state_file).is_ok_and(|meta| meta.len() <= MAX_STATE_BYTES);
     let bytes = small.then(|| std::fs::read(state_file).ok()).flatten()?;
-    serde_json::from_slice::<State>(super::files::without_bom(&bytes))
-        .ok()?
-        .account
+    let state: RawEntries = serde_json::from_slice(super::files::without_bom(&bytes)).ok()?;
+    let account = Node::from_raw(state.get("oauthAccount")?)?;
+    let field = |name: &str| get(account.as_object()?, name)?.as_str().map(text::shown);
+    Some(["emailAddress", "organizationName"].map(field))
 }
 
 /// Whether the credentials file holds a sign-in, and its plan (the CLI's own rule, #43): no
@@ -131,13 +121,10 @@ pub fn read(homes: &Homes, agent: AgentId, id: &str) -> Facts {
     };
     let dir = Path::new(&dir);
     let (signed_in, plan) = credentials(&dir.join(recipe.credentials));
-    let account = homes
+    let [email, organization] = homes
         .state_file(agent, id)
-        .and_then(|file| account(Path::new(&file)));
-    let (email, organization) = match account {
-        Some(account) => (account.email, account.organization),
-        None => (None, None),
-    };
+        .and_then(|file| account(Path::new(&file)))
+        .unwrap_or_default();
     let synced_at = (id != DEFAULT_PROFILE)
         .then(|| read_marker(dir)?.synced_at)
         .flatten()

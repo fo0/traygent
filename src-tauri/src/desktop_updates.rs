@@ -15,7 +15,12 @@ use tauri::{ipc::Channel, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use traygent_core::app_log;
 use traygent_core::i18n::Text;
+use traygent_core::updates::exit_gate::{Closing, ExitGate};
 use traygent_core::updates::{self, installer, Installer, UpdateInfo, CHECK_FAILED};
+
+/// Closed while an installer starts and Traygent exits for it (#203): the entry points whose
+/// work the exit would cut short hold a pass while they run and are refused once it closed.
+pub(crate) static EXIT_GATE: ExitGate = ExitGate::new();
 
 /// What the last successful check found; `install_update` installs only this.
 #[derive(Clone)]
@@ -248,8 +253,10 @@ async fn install_release(
     on_progress: Channel<DownloadProgress>,
 ) -> Result<(), String> {
     let bytes = download_release(&asset, on_progress.clone()).await?;
+    // The user's click does not wait for what runs, but nothing new begins from here on.
     start_release(
         app,
+        EXIT_GATE.close(),
         asset,
         bytes,
         &installer::NSIS_UPDATE_ARGS,
@@ -285,9 +292,11 @@ pub(crate) async fn download_release(
 
 /// Writes verified bytes to the temp dir, starts the installer with `args` and exits
 /// Traygent; the manual install passes [`installer::NSIS_UPDATE_ARGS`], the automatic one
-/// [`installer::NSIS_SILENT_UPDATE_ARGS`].
+/// [`installer::NSIS_SILENT_UPDATE_ARGS`]. `closing` opens the gate again when the installer
+/// does not start.
 pub(crate) async fn start_release(
     app: &tauri::AppHandle,
+    closing: Closing<'static>,
     asset: Installer,
     bytes: Vec<u8>,
     args: &'static [&'static str],
@@ -310,6 +319,7 @@ pub(crate) async fn start_release(
     })
     .await
     .map_err(|_| START_FAILED.to_string())??;
+    closing.stay_closed();
     // Nothing prevents `ExitRequested`, so this ends the process and frees the EXE; the
     // installer would otherwise close the running app itself.
     app.exit(0);
@@ -345,9 +355,13 @@ async fn install_signed(
     // download() verifies the complete package before returning installable bytes.
     let _ = on_progress.send(DownloadProgress::stage("installing"));
     app_log::info("update install: verified, starting the installer");
+    // Opens again when the installer does not start.
+    let closing = EXIT_GATE.close();
     // On Windows the plugin starts the installer and exits the process itself.
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await
         .map_err(|_| START_FAILED)?
-        .map_err(|_| START_FAILED.to_string())
+        .map_err(|_| START_FAILED.to_string())?;
+    closing.stay_closed();
+    Ok(())
 }
