@@ -22,7 +22,8 @@ fn antigravity_installs_into_its_tools_volume_checks_login_trusts_cwd_and_ends_i
         .unwrap();
     // Probed as the session user first; the install only runs when the CLI does not start.
     assert!(before.contains("as_agy() { runuser -u node -- /home/node/.local/bin/agy \"$@\"; }"));
-    assert!(before.contains("if ! as_agy --version >/dev/null 2>&1; then"));
+    assert!(before.contains("cli=/home/node/.local/bin/agy\nruns() { "));
+    assert!(before.contains("\nruns || (\n"));
     assert!(before.contains(
         "echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'"
     ));
@@ -32,7 +33,7 @@ fn antigravity_installs_into_its_tools_volume_checks_login_trusts_cwd_and_ends_i
         )
         .unwrap();
     assert!(after_verify.contains(
-        "as_agy --version >/dev/null 2>&1 || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }"
+        "runs || { echo 'FEHLER: Antigravity CLI Installation fehlgeschlagen'; exit 1; }"
     ));
     // Automatic folder trust runs atomically as node after login and before exec.
     assert!(after_login.contains("runuser -u node -- node -e "));

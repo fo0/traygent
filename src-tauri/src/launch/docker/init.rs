@@ -67,7 +67,36 @@ const NODE_FAILED: Text = Text::new(
     "[traygent] Linux-Node konnte nicht vorbereitet werden. Bitte die Meldung oben prüfen.",
 );
 
+/// Installs a CLI into the tools volume `$cli` lies in, unless it already runs there. The
+/// probe is a printed version, as the session user: an installer that was cut off leaves an
+/// executable but broken file, and an empty one even exits with 0. A probe killed after 30
+/// seconds counts as running, so a slow disk never costs a good install. The lock keeps
+/// parallel first starts from removing each other's file; the broken one goes first because
+/// a vendor installer may leave an existing file alone.
+pub(super) fn install_unless_it_runs(
+    volume: &str,
+    cli: &str,
+    installing: Text,
+    installer: &str,
+    failed: Text,
+) -> Vec<String> {
+    vec![
+        format!("cli={volume}/bin/{cli}"),
+        "runs() { v=$(runuser -u node -- timeout --foreground -s 9 30 $cli --version 2>/dev/null </dev/null); [ $? = 137 ] || [ -n \"$v\" ]; }".into(),
+        "runs || (".into(),
+        format!("  echo '{installing}'"),
+        "  flock -x 9 || exit 1".into(),
+        "  runs && exit".into(),
+        "  rm -f $cli".into(),
+        format!("  runuser -u node -- env PATH=\"$agent_path\" bash -c '{installer}' || exit 1"),
+        format!("  runs || {{ echo '{failed}'; exit 1; }}"),
+        format!(") 9<{volume} || exit 1"),
+    ]
+}
+
 /// Only the Linux tools volume needs ownership changes. Host files retain their permissions.
+/// `-x` is enough here: the vendor installer moves the finished binary into place and links
+/// `bin/claude` last, so a cut-off install leaves no launcher.
 fn claude() -> Vec<String> {
     vec![
         "mkdir -p /home/node/.local/bin /home/node/.local/share".into(),
@@ -84,17 +113,23 @@ fn claude() -> Vec<String> {
 /// OpenCode V2's official installer into a volume (UNVERIFIED end to end); loopback joins
 /// NO_PROXY because the CLI talks to its own local server (ADR-0005).
 fn opencode() -> Vec<String> {
-    vec![
+    let mut lines = vec![
         "mkdir -p /home/node/.opencode /home/node/.local/share /home/node/.config/opencode".into(),
-        "chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null".into(),
-        "if [ ! -x /home/node/.opencode/bin/opencode ]; then".into(),
-        format!("  echo '{OPENCODE_INSTALLING}'"),
-        "  runuser -u node -- env PATH=\"$agent_path\" bash -c 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path' || exit 1".into(),
-        format!("  [ -x /home/node/.opencode/bin/opencode ] || {{ echo '{OPENCODE_FAILED}'; exit 1; }}"),
-        "fi".into(),
+        "chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null"
+            .into(),
+    ];
+    lines.extend(install_unless_it_runs(
+        "/home/node/.opencode",
+        "opencode",
+        OPENCODE_INSTALLING,
+        "curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path",
+        OPENCODE_FAILED,
+    ));
+    lines.extend([
         "export NO_PROXY=\"${NO_PROXY:+$NO_PROXY,}localhost,127.0.0.1,::1\"; export no_proxy=\"$NO_PROXY\"".into(),
         "exec runuser -u node -- env PATH=\"$agent_path\" /home/node/.opencode/bin/opencode --standalone \"$@\"".into(),
-    ]
+    ]);
+    lines
 }
 
 /// An npm shim can survive a missing native package. Probe the binary as the session user
@@ -186,6 +221,8 @@ pub fn init_script(agent: AgentId, socket: bool) -> String {
     all.push("  agent_path=${node_bin:+$node_bin:}$agent_path".into());
     all.push("fi".into());
     all.extend(lines);
+    // The indentation above is for the reader; the encoded start has a size limit.
+    let all: Vec<&str> = all.iter().map(|line| line.trim_start()).collect();
     let mut script = all.join("\n");
     script.push('\n');
     script
