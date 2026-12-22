@@ -109,9 +109,10 @@ pub fn remove(list: &mut Vec<RecentSession>, id: &str) -> Option<RecentSession> 
 }
 
 /// Undo of [`remove`]: re-inserts the entry in time order, never silently without it. In a
-/// full list the oldest other entry makes room, as for a start. An id held since the removal
-/// by another start — the entry started again, or another row switched to it — keeps its
-/// holder and is refused; restoring an entry that is back already changes nothing.
+/// full list the oldest entry of another folder makes room: an undone switch brings two rows
+/// of one folder back, and neither may push out the other. An id held since the removal by
+/// another start — the entry started again, or another row switched to it — keeps its holder
+/// and is refused; the same start, edited since or back already, becomes the given entry.
 pub fn restore(list: &mut Vec<RecentSession>, recent: RecentSession) -> Result<(), String> {
     if started(&recent).is_none() || recent.starts == 0 {
         return Err(NOT_RESTORABLE.into());
@@ -120,13 +121,21 @@ pub fn restore(list: &mut Vec<RecentSession>, recent: RecentSession) -> Result<(
         id: recent_id(&recent.folder, recent.agent, recent.env),
         ..recent
     };
-    if let Some(holder) = list.iter().find(|entry| entry.id == recent.id) {
-        let back =
-            holder.last_started_at == recent.last_started_at && holder.starts == recent.starts;
-        return back.then_some(()).ok_or(ALREADY_LISTED.into());
+    if let Some(holder) = list.iter_mut().find(|entry| entry.id == recent.id) {
+        if holder.last_started_at != recent.last_started_at || holder.starts != recent.starts {
+            return Err(ALREADY_LISTED.into());
+        }
+        *holder = recent;
+        return Ok(());
     }
     sort(list);
-    list.truncate(MAX_RECENTS - 1);
+    let folder = recent.folder.to_lowercase();
+    while list.len() >= MAX_RECENTS {
+        let other = list
+            .iter()
+            .rposition(|entry| entry.folder.to_lowercase() != folder);
+        list.remove(other.unwrap_or(list.len() - 1));
+    }
     list.push(recent);
     sort(list);
     Ok(())

@@ -129,6 +129,30 @@ describe('recents', () => {
     expect(next.at(-2)?.folder).toBe(`C:\\f${RECENT_LIMIT - 2}`);
   });
 
+  it('replaces the same start edited since with the entry as it was', () => {
+    const removed = list[1]!;
+    const edited = { ...removed, options: { ...options, model: 'opus' } };
+    const current = [list[0]!, edited, list[2]!];
+    expect(restored(current, removed)).toEqual(list);
+    expect(restored(list, removed)).toEqual(list);
+  });
+
+  it('keeps the rows of the same folder in a full list', () => {
+    const full = Array.from({ length: RECENT_LIMIT - 1 }, (_, index) =>
+      recent(`C:\\f${index}`, index),
+    );
+    const claude = recent('C:\\A', RECENT_LIMIT + 5);
+    const codex: RecentSession = {
+      ...recent('C:\\a', RECENT_LIMIT + 6),
+      id: recentId('C:\\a', 'codex', 'local'),
+      agent: 'codex',
+    };
+    const next = restored(restored(full, claude), codex);
+    expect(next).toHaveLength(RECENT_LIMIT);
+    expect(next.slice(-2)).toEqual([claude, codex]);
+    expect(next.at(-3)?.folder).toBe(`C:\\f${RECENT_LIMIT - 3}`);
+  });
+
   it('refuses an entry without a readable time or start count', () => {
     expect(
       restoreRecent([], { ...list[0]!, lastStartedAt: 'yesterday' }),

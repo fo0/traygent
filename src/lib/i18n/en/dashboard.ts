@@ -74,6 +74,9 @@ export const dashboard = {
     removed: 'Removed from “Workspaces”.',
     /** A row switched to the agent or environment of another one. */
     replaced: 'Existing workspace replaced.',
+    /** An undo brought a row back into the full list. */
+    pushedOut: (name: string, limit: number) =>
+      `List full (${limit}): “${name}” dropped.`,
     undo: 'Undo',
     pathCopied: 'Path copied.',
     pathFailed: 'Path could not be copied.',

@@ -1,12 +1,14 @@
 import type { Bridge, RecentEdit } from './bridgeTypes';
+import { folderName } from './folderPath';
 import { errorMessage } from './format';
+import { t } from './i18n';
 import {
   type Notices,
   PANEL_NOTICE,
   removedKey,
   undoNotice,
 } from './notices.svelte';
-import { recentId, sameStart } from './recents';
+import { RECENT_LIMIT, recentId, sameStart } from './recents';
 import type { RecentSession, Snapshot } from './types';
 
 /** How often one undo may be tried: a row refused for good is not offered forever. */
@@ -109,12 +111,27 @@ export class RecentActions {
     const { notices } = this.#deps;
     notices.clear(removedKey(undo.id));
     notices.clear(failedKey(undo.id));
+    const before = this.#list;
     try {
       await undo.run();
     } catch (cause) {
       notices.say(failedKey(undo.id), errorMessage(cause), 'danger');
       if (tries > 0 && !this.#taken(undo.rows)) this.#offer(undo, tries);
     }
+    this.#namePushedOut(before, undo.rows);
+  }
+
+  /** The full list made room for `rows`: a warning names each row that went. */
+  #namePushedOut(before: RecentSession[], rows: RecentSession[]) {
+    const kept = new Set([...this.#list, ...rows].map((item) => item.id));
+    for (const { id, folder } of before)
+      if (!kept.has(id))
+        this.#deps.notices.say(
+          `full:${id}`,
+          () =>
+            t().dashboard.notices.pushedOut(folderName(folder), RECENT_LIMIT),
+          'warning',
+        );
   }
 
   async #restore(recent: RecentSession) {

@@ -20,6 +20,28 @@ async function demoPanel(over: (demo: Bridge) => Partial<Bridge> = () => ({})) {
   panel.accept(await demo.snapshot());
   return { demo, panel };
 }
+/** Fills the list to 20 with rows `C:\f…`, each older or newer than the ones before. */
+async function fill(
+  panel: Panel,
+  demo: Bridge,
+  side: 'older' | 'newer' = 'older',
+) {
+  const last = recents(panel).at(side === 'older' ? -1 : 0)!;
+  for (let index = recents(panel).length; index < 20; index++)
+    panel.accept(
+      await demo.restoreRecent({
+        ...last,
+        agent: 'claude',
+        env: 'local',
+        folder: `C:\\f${index}`,
+        ports: [],
+        lastStartedAt: new Date(
+          Date.parse(last.lastStartedAt) +
+            index * (side === 'older' ? -3_600_000 : 1000),
+        ).toISOString(),
+      }),
+    );
+}
 const texts = (panel: Panel) => panel.notices.items.map((item) => item.text);
 const recents = (panel: Panel) => panel.snapshot!.recents;
 
@@ -54,6 +76,31 @@ describe('„Rückgängig“ of a removal', () => {
     }
     expect(tries).toBe(3);
     expect(texts(panel)).toEqual([REFUSED]);
+  });
+
+  it('names the row it pushes out of the full list', async () => {
+    const { demo, panel } = await demoPanel();
+    await fill(panel, demo);
+    const [older, oldest] = recents(panel).slice(-2);
+    await panel.removeRecent(oldest!);
+    await panel.removeRecent(older!);
+    await panel.launch({
+      agent: 'claude',
+      env: 'local',
+      folder: 'C:\\neu',
+      options: older!.options,
+      session: 'new',
+      ports: [],
+    });
+    panel.undoRemoval();
+    await vi.waitFor(() => expect(recents(panel).at(-1)).toEqual(older));
+    expect(recents(panel)).toHaveLength(20);
+    expect(texts(panel).filter((text) => /Liste voll/.test(text))).toEqual([]);
+    panel.undoRemoval();
+    await vi.waitFor(() => expect(recents(panel).at(-1)).toEqual(oldest));
+    expect(recents(panel)).toHaveLength(20);
+    // The undo before it had just brought this row back.
+    expect(texts(panel)).toContain('Liste voll (20): „f18“ ist entfallen.');
   });
 
   it('is not offered again once another start holds the row’s place', async () => {
@@ -117,6 +164,39 @@ describe('„Rückgängig“ of a switch onto another row’s place (#202)', () 
     expect(panel.undoRemoval()).toBe(true);
     await vi.waitFor(() => expect(recents(panel)).toEqual(before));
     expect(texts(panel)).toEqual([]);
+  });
+
+  it('brings the options back after a switch back by hand', async () => {
+    const { panel, before, switched, dropped } = await twoRows();
+    await switchTo(panel, switched, 'codex');
+    const there = recents(panel).find((row) => row.id === dropped.id)!;
+    await switchTo(panel, there, 'claude');
+    expect(recents(panel).find((row) => row.id === switched.id)).not.toEqual(
+      switched,
+    );
+    panel.undoRemoval();
+    await vi.waitFor(() => expect(recents(panel)).toEqual(before));
+  });
+
+  it('keeps both rows in a full list, even as the oldest, and names the one that goes', async () => {
+    const { demo, panel, switched, dropped } = await twoRows();
+    for (const row of recents(panel))
+      if (row.folder !== switched.folder) await panel.removeRecent(row);
+    await fill(panel, demo, 'newer');
+    await switchTo(panel, switched, 'codex');
+    const { options } = switched;
+    await panel.launch({
+      ...{ agent: 'claude', env: 'local', folder: 'C:\\neu', options },
+      session: 'new',
+      ports: [],
+    });
+    expect(recents(panel)).toHaveLength(20);
+    panel.undoRemoval();
+    await vi.waitFor(() =>
+      expect(texts(panel)).toContain('Liste voll (20): „f2“ ist entfallen.'),
+    );
+    expect(recents(panel)).toHaveLength(20);
+    expect(recents(panel).slice(-2)).toEqual([switched, dropped]);
   });
 
   it('is not offered when no other row is replaced', async () => {

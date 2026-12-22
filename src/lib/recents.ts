@@ -95,9 +95,11 @@ export const sameStart = (a: RecentSession, b: RecentSession) =>
 /**
  * The undo of a removal, as natively (src-tauri/src/recents.rs → restore):
  * back at its place by start time under its recomputed id; in a full list the
- * oldest other entry makes room. `taken` when another start holds the id since
- * the removal (the entry started again, or another row switched to it): the
- * holder stays. `cloud` is kept for a Cloud entry only. Null for an entry
+ * oldest entry of another folder makes room, so the two rows of an undone
+ * switch never push each other out. `taken` when another start holds the id
+ * since the removal (the entry started again, or another row switched to it):
+ * the holder stays; the same start, edited since, becomes the given entry.
+ * `cloud` is kept for a Cloud entry only. Null for an entry
  * without a readable time or start count.
  */
 export function restoreRecent(
@@ -114,8 +116,20 @@ export function restoreRecent(
     ...(cloud && { cloud }),
   };
   const holder = list.find((item) => item.id === entry.id);
-  if (holder) return sameStart(holder, entry) ? [...list] : 'taken';
-  const others = [...list].sort(newestFirst).slice(0, RECENT_LIMIT - 1);
+  if (holder)
+    return sameStart(holder, entry)
+      ? list.map((item) => (item === holder ? entry : item))
+      : 'taken';
+  const others = [...list].sort(newestFirst);
+  const folder = entry.folder.toLowerCase();
+  while (others.length >= RECENT_LIMIT)
+    // -1 (every row of this folder) removes the last one.
+    others.splice(
+      others
+        .map((item) => item.folder.toLowerCase() !== folder)
+        .lastIndexOf(true),
+      1,
+    );
   return [...others, entry].sort(newestFirst);
 }
 

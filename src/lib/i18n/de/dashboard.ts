@@ -63,6 +63,8 @@ export const dashboard: typeof Source = {
     refreshed: 'Aktualisiert.',
     removed: 'Aus „Workspaces“ entfernt.',
     replaced: 'Vorhandener Workspace ersetzt.',
+    pushedOut: (name: string, limit: number) =>
+      `Liste voll (${limit}): „${name}“ ist entfallen.`,
     undo: 'Rückgängig',
     pathCopied: 'Pfad kopiert.',
     pathFailed: 'Pfad konnte nicht kopiert werden.',
