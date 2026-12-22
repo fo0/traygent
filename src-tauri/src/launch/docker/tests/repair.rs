@@ -52,6 +52,14 @@ impl Sandbox {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// `timeout` reports a killed program with `code`: 137 from GNU, 124 from the Rust
+    /// coreutils (Ubuntu 26.04).
+    fn killed_as(&self, code: u8) {
+        let timeout = "/usr/bin/timeout \"$@\"\ns=$?\n[ $s != 124 ] && [ $s != 137 ]";
+        let text = format!("#!/bin/bash\n{timeout} || s={code}\nexit $s\n");
+        self.program("bin/timeout", &text);
+    }
+
     fn offline(&self) {
         fs::write(self.0.join("offline"), "").unwrap();
     }
@@ -127,15 +135,17 @@ fn a_failed_repair_ends_the_start() {
 
 #[test]
 fn a_probe_without_an_answer_neither_hangs_nor_repairs() {
-    for (agent, cli) in AGENTS {
+    for ((agent, cli), code) in AGENTS.into_iter().flat_map(|a| [(a, 124), (a, 137)]) {
         let sandbox = Sandbox::new(&format!("slow-{}", agent.id()));
         let slow = "#!/bin/bash\n[ \"$1\" != --version ] || exec sleep 60\necho started\n";
         sandbox.program(&format!("home/{cli}"), slow);
+        sandbox.killed_as(code);
         let init = init_script(agent, false);
         let quick = init.replace(" -s 9 30 ", " -s 9 1 ");
         assert_ne!(quick, init, "{agent:?}");
-        assert!(started(&sandbox.start(&quick, cli)), "{agent:?}");
-        assert_eq!(sandbox.downloads(), 0, "{agent:?}");
+        let output = sandbox.start(&quick, cli);
+        assert!(started(&output), "{agent:?} {code}: {output:?}");
+        assert_eq!(sandbox.downloads(), 0, "{agent:?} {code}");
     }
 }
 
@@ -261,15 +271,16 @@ fn a_cut_off_docker_download_only_warns_and_leaves_no_docker() {
 
 #[test]
 fn a_slow_docker_cli_stays_when_the_network_is_down() {
-    for (agent, cli) in AGENTS {
+    for ((agent, cli), code) in AGENTS.into_iter().flat_map(|a| [(a, 124), (a, 137)]) {
         let sandbox = docker_sandbox(&format!("slow-docker-{}", agent.id()), cli);
         let slow = "#!/bin/bash\nexec sleep 60\n";
         sandbox.program("home/.local/bin/docker", slow);
         sandbox.offline();
+        sandbox.killed_as(code);
         let init = init_script(agent, true).replace(" -s 9 30 ", " -s 9 1 ");
         assert!(started(&sandbox.start(&init, cli)), "{agent:?}");
         let docker = sandbox.0.join("home/.local/bin/docker");
         assert_eq!(fs::read_to_string(docker).unwrap(), slow, "{agent:?}");
-        assert_eq!(sandbox.downloads(), 0, "{agent:?}");
+        assert_eq!(sandbox.downloads(), 0, "{agent:?} {code}");
     }
 }

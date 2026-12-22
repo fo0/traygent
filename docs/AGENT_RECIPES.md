@@ -222,7 +222,7 @@ docker run --rm -it --init --security-opt no-new-privileges
 mkdir -p /home/node/.opencode /home/node/.local/share /home/node/.config/opencode
 chown -R node:node /home/node/.opencode /home/node/.local /home/node/.config 2>/dev/null
 cli=/home/node/.opencode/bin/opencode
-runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x137 ]]; }
+runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x@(124|137) ]]; }
 runs || (
   echo '[traygent] Installiere OpenCode V2 ins Volume traygent-opencode-bin ...'
   flock -x 9 || exit 1
@@ -396,7 +396,7 @@ mkdir -p /home/node/.local/bin /home/node/.gemini/antigravity-cli /home/node/.ge
 chown -R node:node /home/node/.local /home/node/.gemini 2>/dev/null || true
 as_agy() { runuser -u node -- /home/node/.local/bin/agy "$@"; }
 cli=/home/node/.local/bin/agy
-runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x137 ]]; }
+runs() { read v < <(exec <>/dev/null 2>&0 9>&-; AGY_CLI_DISABLE_AUTO_UPDATE=true runuser -u node -- timeout -s 9 30 $cli --version; echo x$?); [[ $v != x* || $v = x@(124|137) ]]; }
 runs || (
   echo '[traygent] Installiere die Antigravity CLI ins Volume traygent-antigravity-tools ...'
   flock -x 9 || exit 1

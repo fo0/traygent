@@ -71,11 +71,12 @@ const NODE_FAILED: Text = Text::new(
 
 /// A bash function `name` that tells whether `cli` runs, without ever costing a good install:
 /// only a call that ended without a line of output counts as broken (an empty executable even
-/// exits with 0), one killed after 30 seconds (137, a slow disk) counts as running. Run as the
-/// session user. `read` takes the first line and waits for nothing else, so a process the CLI
-/// leaves behind can hold up neither the start nor, with 9 closed, the lock.
+/// exits with 0). One killed after 30 seconds, e.g. on a slow disk, counts as running: 137 from
+/// GNU's `timeout`, 124 from the Rust coreutils of newer Ubuntu images. Run as the session user.
+/// `read` takes the first line and waits for nothing else, so a process the CLI leaves behind
+/// can hold up neither the start nor, with 9 closed, the lock.
 fn probe(name: &str, env: &str, cli: &str) -> String {
-    format!("{name}() {{ read v < <(exec <>/dev/null 2>&0 9>&-; {env}runuser -u node -- timeout -s 9 30 {cli} --version; echo x$?); [[ $v != x* || $v = x137 ]]; }}")
+    format!("{name}() {{ read v < <(exec <>/dev/null 2>&0 9>&-; {env}runuser -u node -- timeout -s 9 30 {cli} --version; echo x$?); [[ $v != x* || $v = x@(124|137) ]]; }}")
 }
 
 /// Installs a CLI into the tools volume `$cli` lies in, unless it already runs there: a vendor
