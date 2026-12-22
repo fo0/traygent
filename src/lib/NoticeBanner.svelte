@@ -129,7 +129,10 @@
   role={tone === 'danger' ? 'alert' : 'status'}
   use:engagement
 >
-  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
+  <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span
+    class:notice-line={holds}
+    title={holds ? text : undefined}
+  >
     {text}
   </span>{#if actionLabel && onAction}<button
       class="text-button"

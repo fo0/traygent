@@ -100,7 +100,7 @@ test('a start turns „Bearbeiten …“ and „Entfernen“ off on every row un
   await expect(rows(page)).toHaveCount(6);
   expect(await readCalls(page, 'remove_recent')).toEqual([]);
   await expect(
-    page.getByRole('status').filter({ hasText: 'Aus „Workspaces“ entfernt.' }),
+    page.getByRole('status').filter({ hasText: 'Entfernt: „' }),
   ).toHaveCount(0);
 
   // Once the start settled, both work again.

@@ -445,11 +445,13 @@ describe('Panel notices across a language switch (ADR-0019)', () => {
     });
     panel.accept(english());
     panel.announceInstall();
-    await panel.removeRecent(panel.snapshot!.recents[1]!);
+    const removed = panel.snapshot!.recents[1]!;
+    const name = removed.folder.split('\\').at(-1);
+    await panel.removeRecent(removed);
     await panel.launch(request);
     expect(texts(panel)).toEqual([
       'Install started – refresh afterwards (F5).',
-      'Removed from “Workspaces”.',
+      `Removed: “${name}”`,
       'Claude Code started. Profil „Team“ nicht synchronisiert.',
     ]);
     expect(undoNotice(panel.notices.items)?.action?.label).toBe('Undo');
@@ -457,7 +459,7 @@ describe('Panel notices across a language switch (ADR-0019)', () => {
     // The panel's own words switch in place; Rust's warning stays as it came.
     expect(texts(panel)).toEqual([
       'Installation gestartet – danach aktualisieren (F5).',
-      'Aus „Workspaces“ entfernt.',
+      `Entfernt: „${name}“`,
       'Claude Code gestartet. Profil „Team“ nicht synchronisiert.',
     ]);
     expect(undoNotice(panel.notices.items)?.action?.label).toBe('Rückgängig');

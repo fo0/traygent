@@ -148,9 +148,7 @@ test('„Entfernen“ offers „Rückgängig“, which puts the row back', async
       name: 'Aktionen für agent-tools',
     }),
   ).toBeFocused();
-  const notice = page
-    .getByRole('status')
-    .filter({ hasText: 'Aus „Workspaces“ entfernt.' });
+  const notice = page.getByRole('status').filter({ hasText: 'Entfernt: „' });
   await notice.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(rows(page)).toHaveCount(6);
   await expect(rows(page).nth(2).locator('.recent-name')).toHaveText(
@@ -176,9 +174,7 @@ test('Entf on a row’s start removes it once; „Rückgängig“ puts it back',
   await expect(row(page, 'kunden-portal')).toHaveCount(0);
   // Focus moved on to the next row's start, never to <body>.
   await expect(start('agent-tools')).toBeFocused();
-  const notice = page
-    .getByRole('status')
-    .filter({ hasText: 'Aus „Workspaces“ entfernt.' });
+  const notice = page.getByRole('status').filter({ hasText: 'Entfernt: „' });
   await notice.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(rows(page)).toHaveCount(6);
   await expect(rows(page).nth(2).locator('.recent-name')).toHaveText(
@@ -207,15 +203,16 @@ test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its o
 }) => {
   await page.goto('/');
   const start = (name: string) => row(page, name).locator('.recent-start');
-  const notices = page
-    .getByRole('status')
-    .filter({ hasText: 'Aus „Workspaces“ entfernt.' });
+  const notices = page.getByRole('status').filter({ hasText: 'Entfernt: „' });
   await start('kunden-portal').focus();
   await page.keyboard.press('Delete');
   await expect(start('agent-tools')).toBeFocused();
   await page.keyboard.press('Delete');
   await expect(rows(page)).toHaveCount(4);
-  await expect(notices).toHaveCount(2);
+  await expect(notices.locator('span')).toHaveText([
+    'Entfernt: „kunden-portal“',
+    'Entfernt: „agent-tools“',
+  ]);
   await expect(row(page, 'agent-tools')).toHaveCount(0);
   // Only the newest „Rückgängig“, the one Ctrl+Z runs, names the shortcut.
   const undo = notices.getByRole('button', { name: 'Rückgängig' });

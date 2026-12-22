@@ -2,19 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Bridge } from './bridgeTypes';
 import { type Panel, UNDO_TIMEOUT, undoNotice } from './panel.svelte';
 import {
-  REMOVED,
   TAKEN,
   UNWRITABLE,
   demoPanel,
   fill,
   recents,
+  removedText,
   texts,
 } from './recentActions.fixture';
 import { agentSwitchEdit } from './rowAgent';
 import type { AgentId, RecentSession } from './types';
 
 describe('„Rückgängig“ of a switch onto another row’s place (#202)', () => {
-  const REPLACED = 'Vorhandener Workspace ersetzt.';
+  const REPLACED = 'Ersetzt: „kunden-portal“';
   /**
    * Two rows of one folder: Claude Code in Docker with its own options, a
    * profile and ports, and an older Codex one.
@@ -247,7 +247,7 @@ describe('„Rückgängig“ of a switch onto another row’s place (#202)', () 
     await panel.removeRecent(
       recents(panel).find((row) => row.id === dropped.id)!,
     );
-    expect(texts(panel)).toEqual([REMOVED, REMOVED]);
+    expect(texts(panel)).toEqual([removedText(dropped), removedText(dropped)]);
     panel.notices.items[0]!.action!.run();
     await vi.waitFor(() =>
       expect(recents(panel)).toEqual(
@@ -295,7 +295,7 @@ describe('„Rückgängig“ of a switch onto another row’s place (#202)', () 
       await panel.removeRecent(
         recents(panel).find((row) => row.id === dropped.id)!,
       );
-      expect(texts(panel)).toEqual([REPLACED, REMOVED]);
+      expect(texts(panel)).toEqual([REPLACED, removedText(dropped)]);
       if (presses === 2) {
         // Newest first: the removal, then the switch.
         panel.undoRemoval();

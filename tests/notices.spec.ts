@@ -110,6 +110,27 @@ test('a notice moves no row, neither when it shows nor when it closes', async ({
   expect(end).toBeLessThan(20);
 });
 
+test('an undo offer names its row on one line, a long name in the tooltip', async ({
+  page,
+}) => {
+  const [first, second] = workspaces(2);
+  const name = 'ein-sehr-langer-ordnername-'.repeat(4);
+  await installWorkspaces(page, [
+    { ...first!, folder: `C:\\proj\\${name}` },
+    second!,
+  ]);
+  await page.goto('/');
+  await removeRow(page, 0);
+  await removeRow(page, 0);
+  const lines = page.locator('.notice-line');
+  await expect(lines).toHaveText([`Entfernt: „${name}“`, 'Entfernt: „r2“']);
+  await expect(lines.first()).toHaveAttribute('title', `Entfernt: „${name}“`);
+  const heights = await lines.evaluateAll((all) =>
+    all.map((line) => line.clientHeight),
+  );
+  expect(heights[0]).toBe(heights[1]);
+});
+
 test('many notices stay bounded, the newest in view, „Starten“ free', async ({
   page,
 }) => {

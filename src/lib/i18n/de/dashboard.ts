@@ -61,8 +61,8 @@ export const dashboard: typeof Source = {
     installStarted: 'Installation gestartet – danach aktualisieren (F5).',
     refreshedDemo: 'Demo aktualisiert.',
     refreshed: 'Aktualisiert.',
-    removed: 'Aus „Workspaces“ entfernt.',
-    replaced: 'Vorhandener Workspace ersetzt.',
+    removed: (name: string) => `Entfernt: „${name}“`,
+    replaced: (name: string) => `Ersetzt: „${name}“`,
     pushedOut: (name: string, limit: number) =>
       `Liste voll (${limit}): „${name}“ ist entfallen.`,
     undo: 'Rückgängig',

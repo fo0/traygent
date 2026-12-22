@@ -29,6 +29,12 @@
   align-items: center;
   padding-block: 3px;
 }
+/* An undo offer stays one line; its tooltip has a long name in full. */
+.notice-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .notice-banner > svg {
   margin-top: 0;
 }

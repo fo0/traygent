@@ -35,9 +35,7 @@ test('„Agent wechseln“ onto another row’s agent is undone for both rows', 
     .click();
   await page.getByRole('option', { name: 'Codex' }).click();
   await expect(rows(page)).toHaveCount(2);
-  const notice = page
-    .getByRole('status')
-    .filter({ hasText: 'Vorhandener Workspace ersetzt.' });
+  const notice = page.getByRole('status').filter({ hasText: 'Ersetzt: „r1“' });
   await notice.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(rows(page)).toHaveCount(3);
   expect(await ids(page)).toEqual(before);

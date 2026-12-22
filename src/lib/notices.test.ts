@@ -46,7 +46,11 @@ describe('Notices', () => {
   it('never evicts an undo offer, nor lets it evict another success', () => {
     const notices = new Notices();
     for (const id of ['a', 'b', 'c', 'd', 'e', 'f'])
-      notices.removed(id, () => {});
+      notices.removed(
+        id,
+        () => id,
+        () => {},
+      );
     for (const key of ['1', '2', '3', '4', '5'])
       notices.show({ key, text: `Erfolg ${key}`, tone: 'subtle' });
     expect(notices.items.map((item) => item.key)).toEqual([

@@ -109,10 +109,11 @@ export class RecentActions {
     const { notices } = this.#deps;
     let id = undo.id;
     while (notices.get(removedKey(id))) id += '+';
+    const name = folderName(undo.rows[0]!.folder);
     notices.removed(
       id,
+      () => t().dashboard.notices[undo.text](name),
       () => void this.#undo({ ...undo, id }, tries - 1),
-      undo.text,
     );
   }
 

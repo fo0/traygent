@@ -98,15 +98,11 @@ export class Notices {
     });
   }
   /** „Entfernt“ or „Ersetzt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
-  removed(
-    id: string,
-    undo: () => void,
-    text: 'removed' | 'replaced' = 'removed',
-  ) {
+  removed(id: string, text: () => string, undo: () => void) {
     return this.show({
       key: removedKey(id),
       get text() {
-        return t().dashboard.notices[text];
+        return text();
       },
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,

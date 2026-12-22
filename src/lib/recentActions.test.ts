@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UNDO_TIMEOUT, undoNotice } from './panel.svelte';
 import {
-  REMOVED,
   TAKEN,
   UNWRITABLE,
   demoPanel,
   fill,
   recents,
+  removedText,
   texts,
 } from './recentActions.fixture';
 
@@ -22,7 +22,9 @@ describe('„Rückgängig“ of a removal', () => {
     const before = recents(panel);
     await panel.removeRecent(before[1]!);
     expect(panel.undoRemoval()).toBe(true);
-    await vi.waitFor(() => expect(texts(panel)).toEqual([UNWRITABLE, REMOVED]));
+    await vi.waitFor(() =>
+      expect(texts(panel)).toEqual([UNWRITABLE, removedText(before[1]!)]),
+    );
     expect(undoNotice(panel.notices.items)?.timeout).toBe(UNDO_TIMEOUT);
     expect(panel.undoRemoval()).toBe(true);
     await vi.waitFor(() => expect(recents(panel)).toEqual(before));

@@ -1,10 +1,14 @@
 import type { Bridge } from './bridgeTypes';
 import { createDemoBridge } from './demo';
+import { folderName } from './folderPath';
 import { Panel } from './panel.svelte';
+import type { RecentSession } from './types';
 
 /* Shared by recentActions.test.ts and recentSwitch.test.ts. */
 export const UNWRITABLE = 'state.json konnte nicht geschrieben werden.';
-export const REMOVED = 'Aus „Workspaces“ entfernt.';
+/** What the notice of a removed or replaced row says. */
+export const removedText = (row: RecentSession) =>
+  `Entfernt: „${folderName(row.folder)}“`;
 export const TAKEN = 'Dieser Workspace steht schon in „Workspaces“.';
 
 /** The panel over the demo bridge, which keeps the native list rules. */
