@@ -179,8 +179,8 @@ export function menu(node: HTMLElement, options: MenuOptions) {
 export interface PopoverOptions {
   /** The button that opened it: Escape returns focus to it. */
   trigger: HTMLElement | undefined;
-  /** Closes the popover; called at most once per opening. */
-  onClose: () => void;
+  /** Closes the popover, by Escape or not; called at most once per opening. */
+  onClose: (escaped: boolean) => void;
 }
 
 /**
@@ -200,7 +200,7 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
     if (closed) return;
     closed = true;
     if (refocus) current.trigger?.focus();
-    current.onClose();
+    current.onClose(refocus);
   };
   const onEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;

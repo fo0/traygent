@@ -22,6 +22,7 @@
   import { errorMessage } from './format';
   import { t } from './i18n';
   import { same } from './jsonValues';
+  import { typedPorts } from './ports';
   import { recentProfileItems } from './profiles';
   import {
     editAgentChoices,
@@ -89,6 +90,9 @@
   });
   let options = $state<LaunchOptions>(untrack(() => ({ ...recent.options })));
   let ports = $state<string[]>(untrack(() => [...recent.ports]));
+  /** Typed in the custom port field, not added yet; „Speichern“ takes it. */
+  let portText = $state('');
+  const typed = $derived(typedPorts(ports, portText));
   let socket = $state(untrack(() => !!recent.dockerSocket));
   let dockerInit = untrack(() => recent.env === 'docker');
   /** „Standard“ first; `[]` when the entry has no profile to choose. */
@@ -149,7 +153,7 @@
   );
   const effort = $derived(effortProblem(entry, options));
   const portsProblem = $derived(
-    launchPortsProblem({ env, ports: docker ? ports : [] }),
+    docker ? typed.problem || launchPortsProblem({ env, ports }) : '',
   );
   const shimLabel = $derived(
     shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
@@ -179,7 +183,7 @@
       agent,
       env,
       options,
-      ports,
+      ports: typed.list,
       profile,
       hasProfiles: profiles.length > 0,
       keepAgentModel,
@@ -187,7 +191,9 @@
       cloud: sentCloud,
     }),
   );
-  const dirty = $derived(!same(next, storedEdit(snapshot, recent)));
+  const dirty = $derived(
+    (docker && !!portText.trim()) || !same(next, storedEdit(snapshot, recent)),
+  );
   const blocked = $derived(!dirty || saving || invalid);
 
   async function save() {
@@ -357,6 +363,7 @@
               label="Ports"
               presets={snapshot.portPresets}
               value={ports}
+              bind:text={portText}
               onChange={(value) => (ports = value)}
             />
           {/if}

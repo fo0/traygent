@@ -16,6 +16,7 @@ import {
   knownProfile,
   profilesApply,
 } from './profiles';
+import { typedPorts } from './ports';
 import { shownAgent, shownAgents } from './shownAgents';
 import { classifyTarget, type Target } from './target';
 import type {
@@ -56,6 +57,8 @@ export class Composer {
    * defaults, back to them after every start.
    */
   ports = $state<string[]>([]);
+  /** Typed in the „Ports“ field, not added yet; a start takes it along. */
+  portText = $state('');
   /**
    * The agent's profile, initialized from its saved default and reset
    * after every start and agent change.
@@ -176,6 +179,21 @@ export class Composer {
     this.ports = [...(this.#snapshot?.settings.docker.ports ?? [])];
   }
 
+  /** Why the typed port holds a Docker start; no other one sends ports. */
+  get portsProblem() {
+    return this.env === 'docker'
+      ? typedPorts(this.ports, this.portText).problem
+      : '';
+  }
+
+  /** Adds the typed port when it is valid; a refused one stays to be fixed. */
+  takePorts() {
+    const { list, problem } = typedPorts(this.ports, this.portText);
+    if (problem) return;
+    this.ports = list;
+    this.portText = '';
+  }
+
   selectAgent(agent: AgentId) {
     if (agent === this.agent) return;
     this.agent = agent;
@@ -270,6 +288,7 @@ export class Composer {
       profile: this.profile,
       cloudEnvironment: this.cloudEnvironment,
       ports: $state.snapshot(this.ports),
+      portText: this.portText,
       prompt: this.prompt,
     };
   }
@@ -283,6 +302,7 @@ export class Composer {
     const now = this.pressed();
     if (pressed.reset === now.reset) this.resetOptions();
     this.resetPorts();
+    this.portText = '';
     this.prompt = '';
     const next = rebase(pressed, this.pressed(), now);
     this.options = fittedOptions(this.#entry, next.options);
@@ -290,6 +310,7 @@ export class Composer {
     this.profile = next.profile;
     this.cloudEnvironment = next.cloudEnvironment;
     this.ports = next.ports;
+    this.portText = next.portText;
     this.prompt = next.prompt;
   }
 }

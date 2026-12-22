@@ -204,7 +204,9 @@
     <PortsChip
       {presets}
       value={composer.ports}
+      bind:text={composer.portText}
       onChange={(next) => (composer.ports = next)}
+      onTake={() => composer.takePorts()}
     />
   {/if}
 </div>

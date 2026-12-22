@@ -863,6 +863,12 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 - The custom field takes several entries at once, separated by blanks, commas or semicolons
   (`3000, 5173 8080:80`): all are added, or — when one is refused — none, and the field keeps
   the text with the first entry's reason.
+- Text left in the field without Enter or „+“ is never dropped silently (composer, Settings,
+  „Bearbeiten …“): „Starten“, „Speichern“ and closing the popover (a press outside, Tab, the
+  chip) add a valid one; an invalid one stays with its reason and holds a Docker start and
+  „Speichern“. It counts as an unsaved change. Escape in the popover, „Abbrechen“ and a
+  confirmed discard drop it; hiding Docker in Settings keeps a valid one and drops an invalid
+  one.
 - The service inside the container must listen on `0.0.0.0` (tooltip hint, no prose).
 
 ## Docker socket (Docker sessions, #46)

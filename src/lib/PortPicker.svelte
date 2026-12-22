@@ -2,11 +2,11 @@
   import Icon from './Icon.svelte';
   import { t } from './i18n';
   import {
-    addPorts,
     exposedIp,
     exposedText,
     portListProblem,
     presetPort,
+    typedPorts,
   } from './ports';
   import type { PortPreset } from './types';
 
@@ -18,6 +18,7 @@
     label,
     presets,
     value,
+    text = $bindable(''),
     onChange,
   }: {
     /** Prefix of the element ids; unique per picker on the page. */
@@ -27,19 +28,19 @@
     presets: readonly PortPreset[];
     /** Normalized entries, e.g. `127.0.0.1:3000:3000`. */
     value: readonly string[];
+    /** Typed but not added yet: whoever starts or saves takes it along. */
+    text?: string;
     onChange: (next: string[]) => void;
   } = $props();
 
-  let text = $state('');
-  /** Why the typed entry cannot be added; cleared on every keystroke. */
-  let typed = $state('');
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLUListElement>();
   const presetEntries = $derived(
     new Set(presets.map((p) => presetPort(p.port))),
   );
   const custom = $derived(value.filter((entry) => !presetEntries.has(entry)));
-  const problem = $derived(typed || portListProblem(value));
+  const typed = $derived(typedPorts(value, text));
+  const problem = $derived(typed.problem || portListProblem(value));
   const errorId = $derived(`${id}-error`);
   const words = $derived(t().composer.ports);
 
@@ -48,15 +49,9 @@
     onChange(on ? [...rest, entry] : rest);
   }
   function add() {
-    if (!text.trim()) return;
-    const result = addPorts(value, text);
-    if (!result.list) {
-      typed = result.problem;
-      return;
-    }
-    onChange(result.list);
+    if (typed.problem) return;
+    onChange(typed.list);
     text = '';
-    typed = '';
   }
   /** Focus moves to the next chip, else the field: the removed one is gone. */
   function remove(entry: string, index: number) {
@@ -118,9 +113,8 @@
       title={words.customHint}
       spellcheck="false"
       autocomplete="off"
-      aria-invalid={typed ? 'true' : undefined}
+      aria-invalid={typed.problem ? 'true' : undefined}
       aria-describedby={problem ? errorId : undefined}
-      oninput={() => (typed = '')}
       onkeydown={(event) => {
         if (event.key !== 'Enter') return;
         // Enter adds here; it never starts the composer's session.

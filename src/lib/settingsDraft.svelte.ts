@@ -4,6 +4,7 @@ import { errorMessage } from './format';
 import { t } from './i18n';
 import { rebase, same } from './jsonValues';
 import { emptyShare, type ShareKind } from './profileShare';
+import { typedPorts } from './ports';
 import { DEFAULT_PROFILE, newProfileProblem, profileId } from './profiles';
 import {
   MAX_QUOTA_PROFILES,
@@ -31,6 +32,8 @@ export class SettingsDraft {
   /** The baseline: the settings as last saved. */
   saved: AppSettings;
   value: AppSettings;
+  /** Typed in the „Standard-Ports“ field, not added yet; staged like it. */
+  portText = $state('');
   readonly problems: Partial<Record<SettingsField, string>>;
   readonly dirty: boolean;
   readonly invalid: boolean;
@@ -50,8 +53,14 @@ export class SettingsDraft {
   ) {
     this.saved = $state.raw(settings);
     this.value = $state(structuredClone(settings));
-    this.problems = $derived(settingsProblems(this.value, labels));
-    this.dirty = $derived(!same($state.snapshot(this.value), this.saved));
+    this.problems = $derived.by(() => {
+      const problems = settingsProblems(this.value, labels);
+      const typed = typedPorts(this.value.docker.ports, this.portText).problem;
+      return typed ? { ...problems, 'docker.ports': typed } : problems;
+    });
+    this.dirty = $derived(
+      !!this.portText.trim() || !same($state.snapshot(this.value), this.saved),
+    );
     this.invalid = $derived(Object.keys(this.problems).length > 0);
   }
 
@@ -78,13 +87,17 @@ export class SettingsDraft {
    * Shows or hides one environment. Hiding Docker resets each invalid Docker
    * field to its saved value and keeps the valid edits staged, so a hidden
    * field never blocks „Speichern“ and nothing half-typed is saved. The
-   * default ports are one field: a list with a conflict resets as a whole.
+   * default ports are one field: a list with a conflict resets as a whole;
+   * a typed port joins it when valid and is dropped otherwise.
    * Hiding Cloud does the same for the staged Codex Cloud list.
    */
   toggleEnv(env: EnvId, on: boolean) {
     toggleEnv(this.value, env, on);
-    if (env === 'docker' && !on)
+    if (env === 'docker' && !on) {
+      this.value.docker.ports = this.current().docker.ports;
+      this.portText = '';
       resetDocker(this.value, this.saved, this.problems);
+    }
     if (
       env === 'cloud' &&
       !on &&
@@ -310,13 +323,16 @@ export class SettingsDraft {
     (this.value.profileShare[agent] ??= emptyShare())[kind] = names;
   }
 
-  /** A plain copy for `save_settings`. */
+  /** A plain copy for `save_settings`, the typed port added when valid. */
   current(): AppSettings {
-    return $state.snapshot(this.value);
+    const value = $state.snapshot(this.value);
+    value.docker.ports = typedPorts(value.docker.ports, this.portText).list;
+    return value;
   }
 
   commit(settings: AppSettings) {
     this.cloudRenamed = {};
+    this.portText = '';
     this.saved = settings;
     this.value = structuredClone(settings);
   }

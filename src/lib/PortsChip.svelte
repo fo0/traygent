@@ -4,7 +4,7 @@
   import PortPicker from './PortPicker.svelte';
   import { popover } from './menu';
   import { t } from './i18n';
-  import { exposedIp, exposedText, portListProblem } from './ports';
+  import { exposedIp, exposedText, portListProblem, typedPorts } from './ports';
   import type { PortPreset } from './types';
 
   // The composer's „Ports“ chip (Docker only): opens the picker in a popover;
@@ -12,11 +12,17 @@
   let {
     presets,
     value,
+    text = $bindable(),
     onChange,
+    onTake,
   }: {
     presets: readonly PortPreset[];
     value: readonly string[];
+    /** The custom field's text (`PortPicker`), kept while refused. */
+    text: string;
     onChange: (next: string[]) => void;
+    /** The popover closed other than by Escape: adds the text when valid. */
+    onTake: () => void;
   } = $props();
 
   /** Space kept between the popover and the content area's edge. */
@@ -34,12 +40,22 @@
   const short = $derived(
     `${value.length || ''}${exposed ? ` · ${exposed}` : ''}`,
   );
-  const text = $derived(`Ports${short ? ` ${short}` : ''}`);
-  const problem = $derived(portListProblem(value));
+  const name = $derived(`Ports${short ? ` ${short}` : ''}`);
+  /** While open the picker itself names a refused text. */
+  const problem = $derived(
+    portListProblem(value) || (open ? '' : typedPorts(value, text).problem),
+  );
   const title = $derived(
     problem ||
       `Ports: ${value.length ? value.join(', ') : t().composer.ports.none}${exposed ? ` · ${exposedText()}` : ''}`,
   );
+
+  /** Escape drops the typed text; any other way out takes it along. */
+  function close(escaped: boolean) {
+    open = false;
+    if (escaped) text = '';
+    else onTake();
+  }
 
   /**
    * Keeps the popover inside the scrolling content area, above the footer:
@@ -94,11 +110,11 @@
     class={['chip', 'chip-button', !short && 'chip-icon']}
     data-invalid={problem ? 'true' : undefined}
     data-warn={exposed && !problem ? 'true' : undefined}
-    aria-label={exposed ? `${text}, ${exposedText()}` : text}
+    aria-label={exposed ? `${name}, ${exposedText()}` : name}
     aria-haspopup="dialog"
     aria-expanded={open}
     {title}
-    onclick={() => (open = !open)}
+    onclick={() => (open ? close(false) : (open = true))}
   >
     <Icon name="ports" size={14} />{#if short}<span>{short}</span>{/if}
   </button>
@@ -108,13 +124,14 @@
       role="dialog"
       aria-label="Ports"
       use:place={value}
-      use:popover={{ trigger, onClose: () => (open = false) }}
+      use:popover={{ trigger, onClose: close }}
     >
       <PortPicker
         id="composer-ports"
         label="Ports"
         {presets}
         {value}
+        bind:text
         {onChange}
       />
     </div>

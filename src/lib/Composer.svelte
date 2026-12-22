@@ -93,7 +93,9 @@
   const inputs = $derived(
     sent.cloud
       ? cloudStartProblem(sent.agent, sent.cloud, sent.options.model, shimLabel)
-      : optionsProblem(composer, shim) || launchPortsProblem(sent),
+      : optionsProblem(composer, shim) ||
+          composer.portsProblem ||
+          launchPortsProblem(sent),
   );
   /** Why „Starten“ cannot run now; empty when it can. */
   const blocked = $derived(
@@ -185,6 +187,7 @@
       refused = true;
       return;
     }
+    composer.takePorts();
     const pressed = composer.pressed();
     void onLaunch(composer.request()).then(
       (ok) => ok && composer.launched(pressed),
