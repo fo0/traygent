@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
   import Icon from './Icon.svelte';
@@ -177,6 +178,11 @@
   let refused = $state(false);
   $effect(() => {
     if (!blocked) refused = false;
+  });
+  // The typed port's reason waits for the next press, as in its own field.
+  $effect(() => {
+    if (composer.portText && untrack(() => blocked === composer.portsProblem))
+      refused = false;
   });
 
   /** Enter anywhere in the composer, the button itself, or a menu-less click. */

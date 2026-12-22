@@ -137,6 +137,39 @@ test('an invalid typed port holds the start and names the reason', async ({
   await expect.poll(() => launched(page)).toEqual([['127.0.0.1:80:8080']]);
 });
 
+test('a valid port shows no reason while it is typed', async ({ page }) => {
+  await native(page);
+  await typed(page, '');
+  const field = portField(popover(page));
+  const error = popover(page).locator('.field-error');
+  for (const char of '127.0.0.1:8080:80') {
+    await field.press(char);
+    await expect(error).toHaveCount(0);
+    await expect(field).not.toHaveAttribute('aria-invalid');
+  }
+  // Enter names a refused one; the next keystroke hides it again.
+  await field.fill('80:');
+  await field.press('Enter');
+  await expect(error).toHaveText(INVALID);
+  await field.press('x');
+  await expect(error).toHaveCount(0);
+  await popover(page).getByRole('checkbox').first().focus();
+  await expect(error).toHaveText('Port „80:x“ ist ungültig.');
+  // So does the composer's line once a start was held.
+  await start(page).click({ force: true });
+  await expect(composer(page).getByRole('alert')).toBeVisible();
+  await portsChip(page).click();
+  await expect(error).toBeVisible();
+  await field.press('End');
+  await field.press('y');
+  await expect(error).toHaveCount(0);
+  await expect(composer(page).getByRole('alert')).toHaveCount(0);
+  await start(page).click({ force: true });
+  await expect(composer(page).getByRole('alert')).toHaveText(
+    'Port „80:xy“ ist ungültig.',
+  );
+});
+
 test('Escape closes the popover and drops the typed text only', async ({
   page,
 }) => {
@@ -169,10 +202,13 @@ test('Settings: a typed default port is a staged change „Speichern“ takes', 
   await native(page);
   let dialog = await openDefaults(page);
   await portField(dialog).fill('80:');
-  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
   await expect(saveIn(dialog)).toHaveAttribute('aria-disabled', 'true');
+  await expect(portField(dialog)).not.toHaveAttribute('aria-invalid');
+  // The save it blocked names the reason, focus still in the field.
   await page.keyboard.press('Control+s');
+  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
   await expect(dialog).toBeVisible();
+  await expect(portField(dialog)).toBeFocused();
   // Escape asks before it drops the text.
   await page.keyboard.press('Escape');
   await expect(dialog.locator('.modal-discard')).toBeVisible();
@@ -207,9 +243,14 @@ test('„Bearbeiten …“: a typed port is saved with Ctrl+S, an invalid one ho
   const dialog = page.getByRole('dialog', { name: 'kunden-portal' });
   await expect(saveIn(dialog)).toHaveAttribute('aria-disabled', 'true');
   await portField(dialog).fill('80:');
-  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
   await page.keyboard.press('Control+s');
+  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
   await expect(dialog).toBeVisible();
+  // A press on „Speichern“ does too: the field lost focus.
+  await portField(dialog).fill('80:');
+  await expect(portField(dialog)).not.toHaveAttribute('aria-invalid');
+  await saveIn(dialog).click({ force: true });
+  await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
   await page.keyboard.press('Escape');
   await expect(dialog.locator('.modal-discard')).toBeVisible();
   await dialog.locator('.modal-discard .secondary-button').click();

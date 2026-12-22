@@ -885,9 +885,10 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
 - Text left in the field without Enter or „+“ is never dropped silently (composer, Settings,
   „Bearbeiten …“): „Starten“, „Speichern“ and closing the popover (a press outside, Tab, the
   chip) add a valid one; an invalid one stays with its reason and holds a Docker start and
-  „Speichern“. It counts as an unsaved change. Escape in the popover, „Abbrechen“ and a
-  confirmed discard drop it; hiding Docker in Settings keeps a valid one and drops an invalid
-  one.
+  „Speichern“. The reason shows once the text is handed over (Enter, „+“, leaving the field, a
+  start or save it held), not while typing. It counts as an unsaved change. Escape in the
+  popover, „Abbrechen“ and a confirmed discard drop it; hiding Docker in Settings keeps a valid
+  one and drops an invalid one.
 - The service inside the container must listen on `0.0.0.0` (tooltip hint, no prose).
 
 ## Docker socket (Docker sessions, #46)

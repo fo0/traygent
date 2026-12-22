@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n';
   import {
@@ -8,6 +9,7 @@
     presetPort,
     typedPorts,
   } from './ports';
+  import { isSaveShortcut } from './shortcuts';
   import type { PortPreset } from './types';
 
   // Published ports of a Docker session: the presets as checkboxes, custom
@@ -40,7 +42,13 @@
   );
   const custom = $derived(value.filter((entry) => !presetEntries.has(entry)));
   const typed = $derived(typedPorts(value, text));
-  const problem = $derived(typed.problem || portListProblem(value));
+  /**
+   * The text was handed over (Enter, „+“, the field left, a save key) and not
+   * changed since: only then its reason shows. A kept text comes back so.
+   */
+  let settled = $state(untrack(() => !!text.trim()));
+  const refused = $derived(settled ? typed.problem : '');
+  const problem = $derived(refused || portListProblem(value));
   const errorId = $derived(`${id}-error`);
   const words = $derived(t().composer.ports);
 
@@ -49,6 +57,7 @@
     onChange(on ? [...rest, entry] : rest);
   }
   function add() {
+    settled = true;
     if (typed.problem) return;
     onChange(typed.list);
     text = '';
@@ -61,6 +70,13 @@
     toggle(entry, false);
   }
 </script>
+
+<!-- A save it holds back must say why, with the focus still in the field. -->
+<svelte:window
+  onkeydown={(event) => {
+    if (isSaveShortcut(event)) settled = true;
+  }}
+/>
 
 <div class="port-picker" role="group" aria-label={label} title={words.bindHint}>
   <div class="port-presets">
@@ -113,8 +129,10 @@
       title={words.customHint}
       spellcheck="false"
       autocomplete="off"
-      aria-invalid={typed.problem ? 'true' : undefined}
+      aria-invalid={refused ? 'true' : undefined}
       aria-describedby={problem ? errorId : undefined}
+      oninput={() => (settled = false)}
+      onblur={() => (settled = true)}
       onkeydown={(event) => {
         if (event.key !== 'Enter') return;
         // Enter adds here; it never starts the composer's session.
