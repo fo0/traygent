@@ -79,7 +79,8 @@ export const agentSettings: typeof Source = {
     syncNow: 'Jetzt synchronisieren',
     synced: 'Profile synchronisiert.',
     syncedDemo: 'Profile synchronisiert (Demo).',
-    syncIncomplete: 'Profile konnten nicht vollständig synchronisiert werden.',
+    syncIncomplete: (profile: string, reason: string) =>
+      `Nicht vollständig synchronisiert. ${profile}: ${reason}`,
     defaultProfile: 'Standard-Profil',
     newProfile: 'Neues Profil',
     nameExample: 'Name, z. B. Team',

@@ -123,7 +123,7 @@ describe('ProfileActions sign-in (#41)', () => {
     );
     answerSync(answer);
     await expect(actions.sync()).rejects.toThrow(
-      'Profile konnten nicht vollständig synchronisiert werden.',
+      'Nicht vollständig synchronisiert. Claude Code · Team: settings.json: nicht lesbar',
     );
     expect(shown.at(-1)).toBe(answer);
     expect(actions.syncing).toBe(false);

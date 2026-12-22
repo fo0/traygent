@@ -1,3 +1,4 @@
+import { agentLabel } from './agents';
 import type { Bridge } from './bridgeTypes';
 import { errorMessage } from './format';
 import { t } from './i18n';
@@ -78,8 +79,9 @@ export class ProfileActions {
 
   /**
    * Syncs every profile now; false when one was already running. A profile
-   * that could not be synced completely rejects like a failed call: its row
-   * names the reason (`syncError`), the answer is shown all the same.
+   * that could not be synced completely rejects like a failed call, the answer
+   * is shown all the same. The first one is named with its reason: it may be
+   * another agent's than the one the dialog shows.
    */
   async sync() {
     if (this.syncing) return false;
@@ -88,8 +90,14 @@ export class ProfileActions {
     try {
       const answer = await this.#deps.bridge.syncProfiles();
       this.#deps.accept(answer);
-      if (answer.profiles.some((profile) => profile.syncError))
-        throw new Error(t().agentSettings.profileSettings.syncIncomplete);
+      const failed = answer.profiles.find((profile) => profile.syncError);
+      if (failed?.syncError)
+        throw new Error(
+          t().agentSettings.profileSettings.syncIncomplete(
+            `${agentLabel(answer, failed.agent)} · ${failed.label}`,
+            failed.syncError,
+          ),
+        );
       return true;
     } finally {
       this.syncing = false;
