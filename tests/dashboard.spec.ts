@@ -251,6 +251,25 @@ test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its o
   await expect(rows(page)).toHaveCount(6);
 });
 
+test('five quick removals all come back with Ctrl+Z', async ({ page }) => {
+  await page.goto('/');
+  await expect(rows(page)).toHaveCount(6);
+  const names = await rows(page).locator('.recent-name').allTextContents();
+  await rows(page).first().locator('.recent-start').focus();
+  for (let left = names.length - 1; left > 0; left--) {
+    await page.keyboard.press('Delete');
+    await expect(rows(page)).toHaveCount(left);
+  }
+  await expect(
+    page.getByRole('button', { name: 'Rückgängig', exact: true }),
+  ).toHaveCount(names.length - 1);
+  for (let back = 2; back <= names.length; back++) {
+    await page.keyboard.press('Control+z');
+    await expect(rows(page)).toHaveCount(back);
+  }
+  await expect(rows(page).locator('.recent-name')).toHaveText(names);
+});
+
 test('a quoted path pastes into the folder field without its quotes', async ({
   page,
 }) => {

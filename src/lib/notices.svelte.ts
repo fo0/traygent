@@ -11,6 +11,7 @@ export const LAUNCH_NOTICE = 'launch';
 export const SUCCESS_TIMEOUT = 3000;
 /** An undo offer stays this long (`agent_docs/ux_rules.md` rule 7). */
 export const UNDO_TIMEOUT = 8000;
+/** Notices without an action shown at once; see `show`. */
 const LIMIT = 4;
 const REMOVED_PREFIX = 'recent:';
 export const removedKey = (id: string) => `${REMOVED_PREFIX}${id}`;
@@ -74,10 +75,11 @@ export class Notices {
       entry,
     ];
     // Over the limit, the oldest earlier success goes first; warnings and
-    // errors stay until they are closed.
-    while (items.length > LIMIT) {
+    // errors stay until they are closed. An undo offer neither counts nor
+    // goes: evicting it would make its removal final.
+    while (items.filter((item) => !item.action).length > LIMIT) {
       const oldest = items.findIndex(
-        (item) => item.tone === 'subtle' && item !== entry,
+        (item) => item.tone === 'subtle' && !item.action && item !== entry,
       );
       if (oldest < 0) break;
       items.splice(oldest, 1);
