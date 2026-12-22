@@ -41,6 +41,8 @@ export interface Notice {
    */
   key: string;
   text: string;
+  /** The tooltip of an offer's text, when it says more than the text. */
+  title?: string;
   tone: NoticeTone;
   /** One follow-up action, e.g. „Rückgängig“. */
   action?: { label: string; run: () => void };
@@ -97,12 +99,23 @@ export class Notices {
       tone,
     });
   }
-  /** „Entfernt“ or „Ersetzt“ with its „Rückgängig“ for `UNDO_TIMEOUT`. */
-  removed(id: string, text: () => string, undo: () => void) {
+  /**
+   * „Entfernt“ or „Ersetzt“ with its „Rückgängig“ for `UNDO_TIMEOUT`; `title`
+   * tells rows of one name apart.
+   */
+  removed(
+    id: string,
+    text: () => string,
+    undo: () => void,
+    title: () => string = text,
+  ) {
     return this.show({
       key: removedKey(id),
       get text() {
         return text();
+      },
+      get title() {
+        return title();
       },
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,

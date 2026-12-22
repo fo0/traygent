@@ -13,6 +13,35 @@ import {
 const REFUSED = 'Eintrag kann nicht wiederhergestellt werden.';
 
 describe('„Rückgängig“ of a removal', () => {
+  it('names no row as pushed out that was removed while the undo ran', async () => {
+    let release = () => {};
+    const { panel } = await demoPanel((demo) => ({
+      restoreRecent: async (recent) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return demo.restoreRecent(recent);
+      },
+    }));
+    const [first, second] = recents(panel);
+    await panel.removeRecent(first!);
+    panel.undoRemoval();
+    await vi.waitFor(() => expect(texts(panel)).toEqual([]));
+    const removal = panel.removeRecent(second!);
+    await new Promise((resolve) => setTimeout(resolve));
+    release();
+    await removal;
+    expect(texts(panel)).toEqual([removedText(second!)]);
+    expect(recents(panel).map((item) => item.id)).toContain(first!.id);
+  });
+
+  it('tells rows of one folder name apart in the tooltip', async () => {
+    const { panel } = await demoPanel();
+    const [row] = recents(panel);
+    await panel.removeRecent(row!);
+    const [notice] = panel.notices.items;
+    expect(notice!.text).toBe(removedText(row!));
+    expect(notice!.title).toBe(`${row!.folder} · Claude Code · Lokal`);
+  });
+
   it('is offered again beside the error when it failed; a later success clears both', async () => {
     const { panel } = await demoPanel((demo) => ({
       restoreRecent: vi

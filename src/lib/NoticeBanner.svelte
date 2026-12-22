@@ -8,6 +8,7 @@
 
   let {
     text,
+    title = text,
     tone,
     actionLabel,
     onAction,
@@ -18,6 +19,8 @@
     onDismiss,
   }: {
     text: string;
+    /** The tooltip of a notice with an action, whose text is cut to one line. */
+    title?: string | undefined;
     tone: NoticeTone;
     /** Optional follow-up action, e.g. „Rückgängig“. */
     actionLabel?: string | undefined;
@@ -132,7 +135,7 @@
 >
   <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span
     class:notice-line={holds}
-    title={holds ? text : undefined}
+    title={holds ? title : undefined}
   >
     {text}
   </span>{#if actionLabel && onAction}<button

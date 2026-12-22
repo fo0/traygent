@@ -1,4 +1,6 @@
+import { agentLabel } from './agents';
 import type { Bridge, RecentEdit } from './bridgeTypes';
+import { envInfo } from './envInfo';
 import { folderName } from './folderPath';
 import { errorMessage } from './format';
 import { t } from './i18n';
@@ -46,7 +48,7 @@ interface Undo {
 /** Removing and editing „Workspaces“ rows, and taking that back. */
 export class RecentActions {
   #deps: RecentDeps;
-  /** Undos run one after the other: each reads what the one before left. */
+  /** Changes run one after the other: each reads what the one before left. */
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(deps: RecentDeps) {
@@ -57,11 +59,20 @@ export class RecentActions {
     return this.#deps.current()?.recents ?? [];
   }
 
+  /** Runs `change` after every change of the list asked for before it. */
+  #next<T>(change: () => Promise<T>): Promise<T> {
+    const turn = this.#queue.then(change);
+    this.#queue = turn.catch(() => {});
+    return turn;
+  }
+
   /** Removes the row and offers „Rückgängig“ for 8 s. */
   async remove(recent: RecentSession) {
     const { accept, bridge, notices } = this.#deps;
     try {
-      accept(await bridge.removeRecent(recent.id));
+      await this.#next(async () =>
+        accept(await bridge.removeRecent(recent.id)),
+      );
       this.#offer({
         id: recent.id,
         text: 'removed',
@@ -82,19 +93,21 @@ export class RecentActions {
     const { accept, bridge } = this.#deps;
     const [agent, env] = edit;
     const target = recentId(recent.folder, agent, env);
-    const dropped = this.#list.find(
-      (item) =>
-        item.id !== recent.id &&
-        recentId(item.folder, item.agent, item.env) === target,
-    );
-    accept(await bridge.updateRecent(recent.id, ...edit));
-    if (dropped)
-      this.#offer({
-        id: dropped.id,
-        text: 'replaced',
-        rows: [recent, dropped],
-        run: () => this.#undoSwitch(recent, dropped),
-      });
+    await this.#next(async () => {
+      const dropped = this.#list.find(
+        (item) =>
+          item.id !== recent.id &&
+          recentId(item.folder, item.agent, item.env) === target,
+      );
+      accept(await bridge.updateRecent(recent.id, ...edit));
+      if (dropped)
+        this.#offer({
+          id: dropped.id,
+          text: 'replaced',
+          rows: [recent, dropped],
+          run: () => this.#undoSwitch(recent, dropped),
+        });
+    });
   }
 
   /** Runs the newest „Rückgängig“ still on screen; whether there was one. */
@@ -109,11 +122,19 @@ export class RecentActions {
     const { notices } = this.#deps;
     let id = undo.id;
     while (notices.get(removedKey(id))) id += '+';
-    const name = folderName(undo.rows[0]!.folder);
+    // The row that went: the dropped one of a switch.
+    const { folder, agent, env } = undo.rows.at(-1)!;
+    const snapshot = this.#deps.current();
     notices.removed(
       id,
-      () => t().dashboard.notices[undo.text](name),
+      () => t().dashboard.notices[undo.text](folderName(folder)),
       () => void this.#undo({ ...undo, id }, tries - 1),
+      () =>
+        [
+          folder,
+          snapshot ? agentLabel(snapshot, agent) : agent,
+          envInfo(env).label,
+        ].join(' · '),
     );
   }
 
@@ -126,7 +147,7 @@ export class RecentActions {
     notices.clear(removedKey(undo.id));
     notices.clear(failedKey(undo.id));
     await this.#started(undo.rows);
-    const turn = this.#queue.then(async () => {
+    await this.#next(async () => {
       const before = this.#list;
       try {
         await undo.run();
@@ -136,8 +157,6 @@ export class RecentActions {
       }
       this.#namePushedOut(before, undo.rows);
     });
-    this.#queue = turn;
-    await turn;
   }
 
   /**

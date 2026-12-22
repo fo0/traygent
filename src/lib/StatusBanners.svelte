@@ -82,6 +82,7 @@
   {#each notices as notice (notice.id)}
     <NoticeBanner
       text={notice.text}
+      title={notice.title}
       tone={notice.tone}
       actionLabel={notice.action?.label}
       onAction={notice.action?.run}

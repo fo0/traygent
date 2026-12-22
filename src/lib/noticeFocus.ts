@@ -3,10 +3,14 @@ import { landing, usable } from './focus';
 /** What had the focus before it moved into the notice strip. */
 let before: HTMLElement | null = null;
 
-/** Remembers it for `focusAfterNotice`; the strip calls this on `focusin`. */
+/**
+ * Remembers it for `focusAfterNotice`; the strip calls this on `focusin`.
+ * Focus that came from nowhere forgets what an earlier notice remembered.
+ */
 export function rememberFocus(strip: HTMLElement, event: FocusEvent) {
   const from = event.relatedTarget;
-  if (from instanceof HTMLElement && !strip.contains(from)) before = from;
+  if (!(from instanceof HTMLElement)) before = null;
+  else if (!strip.contains(from)) before = from;
 }
 
 /** The first control of the notice next to this one, after it first. */

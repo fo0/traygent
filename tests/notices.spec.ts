@@ -11,8 +11,21 @@ const rows = (page: Page) => page.locator('.recent-row');
 const content = (page: Page) => page.locator('.content');
 const failed = (page: Page) => page.getByRole('alert');
 const undo = (page: Page) => page.getByRole('button', { name: 'Rückgängig' });
+/**
+ * Scrolls the content and waits for its `scroll` event, which the browser
+ * sends with the next frame: the strip knows the new position from then on.
+ */
 const scrollTo = (page: Page, top: number) =>
-  content(page).evaluate((node, top) => (node.scrollTop = top), top);
+  content(page).evaluate(
+    (node, top) =>
+      new Promise<void>((resolve) => {
+        const before = node.scrollTop;
+        node.addEventListener('scroll', () => resolve(), { once: true });
+        node.scrollTop = top;
+        if (node.scrollTop === before) resolve();
+      }),
+    top,
+  );
 const top = async (page: Page, index: number) =>
   Math.round((await rows(page).nth(index).boundingBox())!.y);
 
@@ -129,6 +142,28 @@ test('closing the last notice at the end of the list hands focus back to the row
   expect(await content(page).evaluate((node) => node.scrollTop)).toBe(at);
 });
 
+test('focus that came from nowhere does not go to the row of an earlier notice', async ({
+  page,
+}) => {
+  await open(page, 4, { launch_session: FAILED });
+  const start = rows(page).last().locator('.recent-start');
+  const close = page.getByRole('button', { name: 'Meldung schließen' });
+  await start.click();
+  await close.click();
+  await expect(start).toBeFocused();
+  await start.evaluate((node: HTMLElement) => node.blur());
+  // A notice of its own accord: no control had the focus before it.
+  await page.evaluate(() =>
+    (
+      document.querySelector('.recent-row .recent-start') as HTMLElement
+    ).dispatchEvent(new MouseEvent('click', { bubbles: true })),
+  );
+  await expect(failed(page)).toBeVisible();
+  await close.click();
+  await expect(failed(page)).toHaveCount(0);
+  await expect(start).not.toBeFocused();
+});
+
 test('focus never lands on something scrolled out of view', async ({
   page,
 }) => {
@@ -221,7 +256,10 @@ test('an undo offer names its row on one line, a long name in the tooltip', asyn
   await removeRow(page, 0);
   const lines = page.locator('.notice-line');
   await expect(lines).toHaveText([`Entfernt: „${name}“`, 'Entfernt: „r2“']);
-  await expect(lines.first()).toHaveAttribute('title', `Entfernt: „${name}“`);
+  await expect(lines.first()).toHaveAttribute(
+    'title',
+    `C:\\proj\\${name} · Claude Code · Lokal`,
+  );
   const heights = await lines.evaluateAll((all) =>
     all.map((line) => line.clientHeight),
   );
