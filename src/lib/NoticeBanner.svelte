@@ -3,6 +3,7 @@
   import type { NoticeTone } from './StatusBanners.svelte';
   import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
   import { t } from './i18n';
+  import { repeatClick } from './rowStart';
 
   let {
     text,
@@ -93,8 +94,17 @@
     };
   }
 
+  /**
+   * The rest of a double-click on what was here before the notice (a row at
+   * the end of the list): it neither closes nor undoes an unread notice.
+   */
+  const shownAt = performance.now();
+  const stray = (event: MouseEvent) =>
+    repeatClick(event) && performance.now() - shownAt < 500;
+
   /** Moves focus on first, so closing never drops it to <body>. */
   function close(event: MouseEvent) {
+    if (stray(event)) return;
     const self = event.currentTarget;
     if (self instanceof HTMLElement && self === document.activeElement) {
       const banner = self.closest<HTMLElement>('.notice-banner');
@@ -102,7 +112,8 @@
     }
     onDismiss();
   }
-  function act() {
+  function act(event: MouseEvent) {
+    if (stray(event)) return;
     actionOwnsFocus = true;
     // The action closes the notice within this task, if at all.
     setTimeout(() => (actionOwnsFocus = false));

@@ -19,7 +19,7 @@ The module-level diagram is [ARCHITECTURE.mmd](ARCHITECTURE.mmd) (Mermaid). Deci
 
 ## Panel (`src/`)
 
-`App.svelte` wires the app bar, the status banners, the dashboard, the footer, the settings dialog, keyboard shortcuts and the update timer. State and mutations live in controllers under `src/lib/`, so dialogs keep only form state:
+`App.svelte` wires the app bar, the dashboard, the status banners between it and the footer (`noticeStrip.ts`: in view wherever the list is scrolled, at most about three high, no row moves), the footer, the settings dialog, keyboard shortcuts and the update timer. State and mutations live in controllers under `src/lib/`, so dialogs keep only form state:
 
 | Controller                 | Responsibility                                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

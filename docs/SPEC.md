@@ -204,7 +204,10 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    model and thinking level (no `keepAgentModel`); on the same workspace it keeps the mode and
    stores those options as today.
 4. Footer: Docker state („Docker 27.5 bereit“ / „Docker nicht erreichbar“, only while Docker is
-   shown) · „Stand hh:mm“.
+   shown) · „Stand hh:mm“. Right above it, outside the scrolling list, stand the notices, the
+   update banner and the warnings: in view wherever the list is scrolled, newest last, at most
+   about three high (more scroll), and no row moves when they come or go. The focused control
+   scrolls out from behind them.
 
 ## Settings dialog (staged: „Speichern“ + „Abbrechen“; tabs)
 

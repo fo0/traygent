@@ -137,7 +137,9 @@
   min-height: 32px;
 }
 .content {
-  padding: 16px 18px 15px;
+  /* The room a closed notice strip leaves until the next scroll up
+     (noticeStrip.ts). */
+  padding: 16px 18px calc(15px + var(--strip-room, 0px));
   overflow: auto;
   flex: 1;
   min-height: 0;

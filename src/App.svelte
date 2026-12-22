@@ -140,16 +140,6 @@
     />
 
     <div class="content">
-      <StatusBanners
-        update={updater.info}
-        {demo}
-        error={panel.error}
-        notice={snapshot?.notice}
-        notices={panel.notices.items}
-        paused={modals.kind !== null}
-        onShowUpdate={() => modals.openSettings('updates')}
-        onDismissNotice={(id) => panel.notices.dismiss(id)}
-      />
       <Dashboard
         {snapshot}
         {panel}
@@ -158,6 +148,16 @@
         onConnectGithub={() => modals.openSettings('github')}
       />
     </div>
+    <StatusBanners
+      update={updater.info}
+      {demo}
+      error={panel.error}
+      notice={snapshot?.notice}
+      notices={panel.notices.items}
+      paused={modals.kind !== null}
+      onShowUpdate={() => modals.openSettings('updates')}
+      onDismissNotice={(id) => panel.notices.dismiss(id)}
+    />
 
     <AppFooter
       {demo}
