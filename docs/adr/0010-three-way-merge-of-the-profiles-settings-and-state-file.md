@@ -40,7 +40,7 @@ The shared directories gain `hooks`, `todos` and `session-env`, and `settings.pr
 ### Neutral
 
 - The merge runs in Rust over std only (`profiles/merge.rs`, `node.rs`, `pair.rs`); no new dependency.
-- Numbers keep the token the file wrote; two spellings of one number compare equal.
+- Numbers keep the token the file wrote; two spellings of one number compare equal. A text with half a surrogate pair (a cut emoji) is merged like any other (#220).
 - **Amended (2026-12-22, #220):** a file is compared with what was read (content included) right before it is replaced. When a profile's file changes only after the Standard home's was replaced, the base is the profile's shared part as it was read, not the state of the last successful sync, so the next sync finishes the merge without bringing back what the profile removed meanwhile.
 
 ## Alternatives Considered

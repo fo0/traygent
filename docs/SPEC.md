@@ -725,8 +725,10 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      change reaches the others in the same run.
 - **Three-way merge** (`settings.json`, `.claude.json`; `profiles/merge.rs`, `pair.rs`): both
   shared parts are compared as values — key order, formatting and two spellings of one number
-  (`1.5` / `1.50`) never differ — against the pair's base, the shared part both sides held after
-  the rule's last successful sync. Objects merge key by key at every depth: a key only one side
+  (`1.5` / `1.50`) or one text (`ä` / `\u00e4`) never differ — against the pair's base, the
+  shared part both sides held after the rule's last successful sync. A text or key with half a surrogate pair (`"cut \ud83d"`, as
+  `JSON.stringify` writes a cut emoji) is one like any other and is written as that escape
+  (`profiles/text.rs`). Objects merge key by key at every depth: a key only one side
   has stays, unless the base holds it with that very value (the other side removed it: it goes);
   a value only one side changed since the base is taken from that side; a value both changed
   differently is a conflict — decided whole for that value by the newer file (a tie:
@@ -801,7 +803,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   keys and variables of `settings.json` and the own project fields of `.claude.json` stay in their
   file; every other key of `.claude.json` (`oauthAccount.emailAddress` /
   `organizationName` are read for `account` / `organization` only, control characters dropped, at
-  most 128 characters, a byte order mark tolerated); any other file of either directory. Nothing
+  most 128 characters, half a surrogate pair shown as `�`, a byte order mark tolerated); any
+  other file of either directory. Nothing
   is deleted but an empty directory that makes room for a link. Other errors: „Benutzerordner
   nicht verfügbar“, „Ordner des Standard-Profils konnte nicht angelegt werden“,
   „.traygent-sync.json: Zugriff fehlgeschlagen“.
