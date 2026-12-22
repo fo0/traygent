@@ -759,7 +759,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
 - **Replacing a file** (`profiles/replace.rs`, steps 2–5): the new content is written and
   flushed to a temp file beside the target and the replaced file is copied to the backup where
   the rule backs up; then the target is compared with what the rule read — size, file time and
-  content; a missing file must still be missing — and only the rename follows. A target that
+  content; a missing file must still be missing, a link in its place counts as changed — and
+  only the rename follows. A target that
   changed is left alone („<file>: wurde gerade geändert, nächster Versuch beim nächsten
   Abgleich“), its temp file and that backup copy are removed. What a session writes in the
   moment between that comparison and the rename is still replaced.
@@ -769,7 +770,7 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   that changed since the read stops the rule (neither side written, base unchanged, the next sync
   merges the new content). When the profile's file changes or cannot be replaced only after
   „Standard“'s was, the profile's shared part as it was read becomes the base and its backup
-  stays: the next sync finishes the merge, and what the profile took back meanwhile does not
+  stays: the next sync finishes the merge, also of a rule's first sync, and what the profile took back meanwhile does not
   return. A side goes to its own home's backup first on the rule's first sync,
   when the merge takes something from it (a key, list item, entry or field, or an object or list
   replaced by something else) and when it lost a conflict. „Standard“'s file is replaced

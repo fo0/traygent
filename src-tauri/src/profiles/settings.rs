@@ -185,12 +185,5 @@ fn run(
         ours.out(&shared, rule, first || lost[0]),
         theirs.out(&shared, rule, first || lost[1]),
     ];
-    commit(
-        name,
-        outs,
-        profile_dir,
-        &shared,
-        backups,
-        &mut synced.change,
-    )
+    commit(name, outs, profile_dir, &shared, backups, synced)
 }

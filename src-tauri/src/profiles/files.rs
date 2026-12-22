@@ -68,13 +68,14 @@ pub(crate) const CHANGED_MEANWHILE: Text = Text::new(
 /// same length can carry the same file time (the clock of a file system ticks in
 /// milliseconds, and Windows may set the time only once the writer closes the file). Size
 /// and time are looked at again after the content: reading it takes the longest.
+/// A link that took the file's place is a change, too: the rename would replace the link.
 pub(crate) fn unchanged(path: &Path, seen: Option<&Loaded>) -> bool {
     let Some(seen) = seen else {
         let missing = |error: io::Error| error.kind() == io::ErrorKind::NotFound;
-        return std::fs::metadata(path).is_err_and(missing);
+        return std::fs::symlink_metadata(path).is_err_and(missing);
     };
     let same_stamp = || {
-        std::fs::metadata(path).is_ok_and(|meta| {
+        std::fs::symlink_metadata(path).is_ok_and(|meta| {
             meta.len() == seen.bytes.len() as u64
                 && meta.modified().unwrap_or(SystemTime::UNIX_EPOCH) == seen.modified
         })

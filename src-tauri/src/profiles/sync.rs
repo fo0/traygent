@@ -341,6 +341,9 @@ impl Pair {
         match synced.error {
             Some(error) => {
                 self.note(Some(name), Err(error));
+                if synced.halfway && self.first(name) {
+                    self.done.push(name.to_string());
+                }
             }
             None if synced.skipped => {}
             None => {

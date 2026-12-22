@@ -418,7 +418,7 @@ pub fn sync_state(
         profile_dir,
         &merged.shared,
         backups,
-        &mut synced.change,
+        &mut synced,
     );
     synced.error = done.err().map(fail);
     if synced.error.is_none() {

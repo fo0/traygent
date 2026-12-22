@@ -27,6 +27,9 @@ pub struct Synced {
     /// A side is being written right now (an empty file): nothing was done, the rule has
     /// neither succeeded nor failed.
     pub skipped: bool,
+    /// Only the default home's file was replaced and the base says what the profile's held:
+    /// the next sync merges against it, so the rule has had its first sync.
+    pub halfway: bool,
     pub error: Option<String>,
     /// The rule went through, but had to leave parts alone: reported like errors, yet
     /// the rule has had its sync.
@@ -140,7 +143,7 @@ pub(super) fn commit(
     profile_dir: &Path,
     shared: &[(String, Node)],
     backups: &mut Backups,
-    change: &mut Change,
+    synced: &mut Synced,
 ) -> Result<(), &'static str> {
     for out in outs.iter().filter(|out| out.new.is_some()) {
         writable(out.path)?;
@@ -155,17 +158,17 @@ pub(super) fn commit(
     }
     if let Some(new) = default {
         new.finish()?;
-        change.default = true;
+        synced.change.default = true;
         profile.iter_mut().for_each(Replacement::hold_backup);
     }
     if let Some(new) = profile {
         if let Err(what) = new.finish() {
-            if change.default {
-                let _ = write_base(profile_dir, name, outs[1].shared);
+            if synced.change.default {
+                synced.halfway = write_base(profile_dir, name, outs[1].shared).is_ok();
             }
             return Err(what);
         }
-        change.profile = true;
+        synced.change.profile = true;
     }
     write_base(profile_dir, name, shared).map_err(|()| BASE_FAILED.get())
 }

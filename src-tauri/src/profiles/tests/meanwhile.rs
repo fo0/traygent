@@ -262,3 +262,58 @@ fn a_value_that_lost_before_the_session_wrote_is_in_the_backup() {
     }
     assert!(read(&world.backup("team").join("settings.json")).contains("lost-one"));
 }
+
+/// The very first sync of a file both sides already have stops after the default home's file
+/// was replaced: the next one merges against the base it left, not as a first sync again, so
+/// what the profile changed since wins over its own older value in the default home.
+#[test]
+fn a_first_sync_stopped_halfway_does_not_start_over() {
+    let world = World::new("meanwhile-first-halfway");
+    let file = |id: &str| world.dir(id).join("settings.json");
+    own(&world, "team");
+    write(&file("default"), r#"{"verbose":true}"#);
+    write(&file("team"), r#"{"model":"old","theme":"dark"}"#);
+    touch(&file("default"), 10);
+    touch(&file("team"), 20);
+    let (default, team) = (file("default"), file("team"));
+    let errors = sync_during(
+        &world,
+        1,
+        move |path| path.ends_with(".claude-team/settings.json") && read(&default).contains("old"),
+        move || write(&team, r#"{"model":"NEW"}"#),
+    );
+    assert_eq!(errors, [format!("settings.json: {NEXT_TIME}")]);
+    world.synced(&["team"], 2);
+    let both = json!({"model": "NEW", "verbose": true});
+    assert_eq!(parsed(&file("team")), both);
+    assert_eq!(parsed(&file("default")), both);
+}
+
+/// The user moves `CLAUDE.md` away and links it, content and time unchanged, right before it
+/// would be replaced: the link stays.
+#[cfg(unix)]
+#[test]
+fn a_file_turned_into_a_link_during_the_sync_stays_a_link() {
+    let world = World::new("meanwhile-link");
+    let file = |id: &str| world.dir(id).join("CLAUDE.md");
+    world.synced(&["team"], 1);
+    write(&file("default"), "default");
+    touch(&file("default"), 100);
+    write(&file("team"), "mine");
+    touch(&file("team"), 10);
+    let (team, moved) = (file("team"), world.home().join("dotfiles.md"));
+    let target = moved.clone();
+    let errors = sync_during(
+        &world,
+        2,
+        |path| path.ends_with(".claude-team/CLAUDE.md"),
+        move || {
+            std::fs::rename(&team, &target).unwrap();
+            std::os::unix::fs::symlink(&target, &team).unwrap();
+        },
+    );
+    assert_eq!(errors, [format!("CLAUDE.md: {NEXT_TIME}")]);
+    assert_eq!(std::fs::read_link(file("team")).unwrap(), moved);
+    assert_eq!(read(&moved), "mine");
+    nothing_half_done(&world, &[]);
+}
