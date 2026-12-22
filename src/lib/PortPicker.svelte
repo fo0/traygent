@@ -47,10 +47,14 @@
    * changed since: only then its reason shows. A kept text comes back so.
    */
   let settled = $state(untrack(() => !!text.trim()));
-  /** A pointer is held down, anywhere in the window. */
+  /**
+   * A press is on, anywhere in the window. The mouse events count too: a tap
+   * takes the focus with them, after its pointer is up.
+   */
   let pressed = false;
   /** That press took the focus out of the field. */
   let pressedAway = false;
+  const press = () => (pressed = true);
   const refused = $derived(settled ? typed.problem : '');
   const problem = $derived(refused || portListProblem(value));
   const errorId = $derived(`${id}-error`);
@@ -94,9 +98,11 @@
   onkeydown={(event) => {
     if (isSaveShortcut(event)) settled = true;
   }}
-  onpointerdowncapture={() => (pressed = true)}
+  onpointerdowncapture={press}
+  onmousedowncapture={press}
   onpointerupcapture={release}
   onpointercancelcapture={release}
+  onmouseupcapture={release}
 />
 
 <div class="port-picker" role="group" aria-label={label} title={words.bindHint}>

@@ -56,6 +56,27 @@ describe('„Rückgängig“ of a switch onto another row’s place (#202)', () 
     expect(texts(panel)).toEqual([]);
   });
 
+  it('keeps a removal or an edit asked for while it runs off the row it brings back', async () => {
+    const GONE = 'Dieser Workspace steht nicht mehr in „Workspaces“.';
+    const slow = (demo: Bridge) => ({
+      restoreRecent: async (row: RecentSession) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return demo.restoreRecent(row);
+      },
+    });
+    for (const change of ['removal', 'edit'] as const) {
+      const { panel, before, switched, dropped } = await twoRows(slow);
+      await switchTo(panel, switched, 'codex');
+      const there = recents(panel).find((row) => row.id === dropped.id)!;
+      panel.undoRemoval();
+      if (change === 'removal') await panel.removeRecent(there);
+      else
+        await expect(switchTo(panel, there, 'opencode')).rejects.toThrow(GONE);
+      await vi.waitFor(() => expect(recents(panel)).toEqual(before));
+      expect(texts(panel)).toEqual([]);
+    }
+  });
+
   it('brings the options back after a switch back by hand', async () => {
     const { panel, before, switched, dropped } = await twoRows();
     await switchTo(panel, switched, 'codex');

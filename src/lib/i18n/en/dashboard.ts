@@ -78,6 +78,7 @@ export const dashboard = {
     /** An undo brought a row back into the full list. */
     pushedOut: (name: string, limit: number) =>
       `List full (${limit}): “${name}” dropped.`,
+    gone: 'This workspace is no longer in “Workspaces”.',
     undo: 'Undo',
     pathCopied: 'Path copied.',
     pathFailed: 'Path could not be copied.',

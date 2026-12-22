@@ -38,7 +38,13 @@ function inView(target: HTMLElement | null) {
  * control after the strip, takes it then.
  */
 export function focusAfterNotice(neighbour: HTMLElement | null) {
-  if (neighbour?.isConnected) return neighbour.focus();
+  if (neighbour?.isConnected) {
+    // Moving on inside the strip: where the focus came from stays known.
+    const from = before;
+    neighbour.focus();
+    before = from;
+    return;
+  }
   const back = before?.isConnected ? before : landing();
   const footer = document.querySelector<HTMLElement>('.app-footer button');
   const next = [back, footer].find(inView);

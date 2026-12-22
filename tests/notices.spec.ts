@@ -142,6 +142,25 @@ test('closing the last notice at the end of the list hands focus back to the row
   expect(await content(page).evaluate((node) => node.scrollTop)).toBe(at);
 });
 
+test('closing one notice after the other hands focus back to the row', async ({
+  page,
+}) => {
+  await open(page, 4, { launch_session: FAILED });
+  const start = rows(page).first().locator('.recent-start');
+  await start.click();
+  await expect(failed(page)).toBeVisible();
+  await removeRow(page, 3);
+  await start.focus();
+  const close = page.getByRole('button', { name: 'Meldung schließen' });
+  await close.last().focus();
+  await page.keyboard.press('Enter');
+  await expect(close).toHaveCount(1);
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(close).toHaveCount(0);
+  await expect(start).toBeFocused();
+});
+
 test('focus that came from nowhere does not go to the row of an earlier notice', async ({
   page,
 }) => {

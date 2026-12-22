@@ -265,6 +265,24 @@ test('Settings: a click below the field reaches its switch, then the reason show
   await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
 });
 
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  test('Settings: a tap below the field reaches its switch too', async ({
+    page,
+  }) => {
+    await native(page);
+    const dialog = await openDefaults(page);
+    const token = dialog.getByRole('checkbox', {
+      name: 'GitHub-Token weitergeben',
+    });
+    const before = await token.isChecked();
+    await portField(dialog).fill('80:');
+    await dialog.getByText('GitHub-Token weitergeben').tap();
+    await expect(token).toBeChecked({ checked: !before });
+    await expect(portField(dialog)).toHaveAccessibleDescription(INVALID);
+  });
+});
+
 test('„Bearbeiten …“: a typed port is saved with Ctrl+S, an invalid one holds it', async ({
   page,
 }) => {

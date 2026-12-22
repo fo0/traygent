@@ -66,18 +66,33 @@ export class RecentActions {
     return turn;
   }
 
+  /**
+   * As `#next`, for a change of `row`: false, and nothing changed, when an
+   * undo that ran before it brought another row back under that id.
+   */
+  #change(row: RecentSession, change: () => Promise<void>): Promise<boolean> {
+    const find = () => this.#list.find((item) => item.id === row.id);
+    const asked = find();
+    return this.#next(async () => {
+      const now = find();
+      if (asked && !(now && sameStart(now, asked))) return false;
+      await change();
+      return true;
+    });
+  }
+
   /** Removes the row and offers „Rückgängig“ for 8 s. */
   async remove(recent: RecentSession) {
     const { accept, bridge, notices } = this.#deps;
     try {
-      await this.#next(async () =>
-        accept(await bridge.removeRecent(recent.id)),
-      );
-      this.#offer({
-        id: recent.id,
-        text: 'removed',
-        rows: [recent],
-        run: () => this.#restore(recent),
+      await this.#change(recent, async () => {
+        accept(await bridge.removeRecent(recent.id));
+        this.#offer({
+          id: recent.id,
+          text: 'removed',
+          rows: [recent],
+          run: () => this.#restore(recent),
+        });
       });
     } catch (cause) {
       notices.say(PANEL_NOTICE, errorMessage(cause), 'danger');
@@ -93,7 +108,7 @@ export class RecentActions {
     const { accept, bridge } = this.#deps;
     const [agent, env] = edit;
     const target = recentId(recent.folder, agent, env);
-    await this.#next(async () => {
+    const changed = await this.#change(recent, async () => {
       const dropped = this.#list.find(
         (item) =>
           item.id !== recent.id &&
@@ -108,6 +123,7 @@ export class RecentActions {
           run: () => this.#undoSwitch(recent, dropped),
         });
     });
+    if (!changed) throw new Error(t().dashboard.notices.gone);
   }
 
   /** Runs the newest „Rückgängig“ still on screen; whether there was one. */
@@ -146,7 +162,9 @@ export class RecentActions {
     const { notices } = this.#deps;
     notices.clear(removedKey(undo.id));
     notices.clear(failedKey(undo.id));
-    await this.#started(undo.rows);
+    // Without a start it queues at once: a change asked for next stays behind.
+    let start;
+    while ((start = this.#startOf(undo.rows))) await start.settled;
     await this.#next(async () => {
       const before = this.#list;
       try {
@@ -160,22 +178,17 @@ export class RecentActions {
   }
 
   /**
-   * Waits for a running start that may be one of `rows`: it would write its
-   * options over the row the undo brings back. Agent and environment decide,
-   * as the request's folder may be typed differently or not be known yet.
+   * A running start that may be one of `rows`: it would write its options over
+   * the row the undo brings back. Agent and environment decide, as the
+   * request's folder may be typed differently or not be known yet.
    */
-  async #started(rows: RecentSession[]) {
-    let start = this.#deps.starting();
-    while (
-      start &&
-      rows.some(
-        ({ agent, env }) =>
-          agent === start?.request.agent && env === start.request.env,
-      )
-    ) {
-      await start.settled;
-      start = this.#deps.starting();
-    }
+  #startOf(rows: RecentSession[]) {
+    const start = this.#deps.starting();
+    const may = rows.some(
+      ({ agent, env }) =>
+        agent === start?.request.agent && env === start.request.env,
+    );
+    return may ? start : null;
   }
 
   /** The full list made room for `rows`: a warning names each row that went. */
