@@ -76,13 +76,20 @@ export class ProfileActions {
     return this.hiddenRuns.includes(keyOf(agent, profile));
   }
 
-  /** Syncs every profile now; false when one was already running. */
+  /**
+   * Syncs every profile now; false when one was already running. A profile
+   * that could not be synced completely rejects like a failed call: its row
+   * names the reason (`syncError`), the answer is shown all the same.
+   */
   async sync() {
     if (this.syncing) return false;
     this.syncing = true;
     this.failure = null;
     try {
-      this.#deps.accept(await this.#deps.bridge.syncProfiles());
+      const answer = await this.#deps.bridge.syncProfiles();
+      this.#deps.accept(answer);
+      if (answer.profiles.some((profile) => profile.syncError))
+        throw new Error(t().agentSettings.profileSettings.syncIncomplete);
       return true;
     } finally {
       this.syncing = false;
