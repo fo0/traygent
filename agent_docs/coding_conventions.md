@@ -4,7 +4,7 @@ Repo-wide conventions the linter does not enforce, moved out of `CLAUDE.md → C
 
 - Launching builds an argv, never a shell string; every argument is a quoted literal (rules: `docs/SPEC.md → Launch rules`).
 - The panel never spawns processes or reaches the network; both live in Rust.
-- Docker mounts host Claude and Codex config read-write. Linux tools and OpenCode state use named volumes (ADR-0011).
+- Docker mounts host Claude and Codex config read-write. Linux tools and the OpenCode and Antigravity state use named volumes (ADR-0011, ADR-0017).
 - Texts exist in English and German ([ADR-0019](../docs/adr/0019-app-language-english-by-default.md)); English is the default and the source, sentence case, as terse as the German.
   - **Panel:** no user-visible literal in a `.svelte` or `.ts` file. Add the key to `src/lib/i18n/en/<area>.ts`, its German to `de/<area>.ts`, read it as `t().<area>.<key>` (`import { t } from './i18n'`); a text with values is a function. Never keep a text in a module-level constant — build it in a function, so it follows a language change. Examples: `LanguageSetting.svelte`, `languageOptions.ts`.
   - **Rust:** `const X: Text = Text::new("English", "Deutsch")` and `tr!(en: "…", de: "…", args)` (`src-tauri/src/i18n.rs`); a text stored for later is stored as `Text`, not rendered. Examples: `service.rs → RECENT_GONE`, `→ update_recent`.
