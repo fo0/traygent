@@ -178,14 +178,13 @@ Pre-flight:
 1. `gh pr view --json state,statusCheckRollup,reviewDecision,mergeable` — verify mergeable.
 2. CI must be green. If not → stop: `Cannot merge: CI failing.`
 3. If `reviewDecision != APPROVED` and repo requires approval → stop: `Cannot merge: review approval required.`
-4. Merge strategy: read from CLAUDE.md "Git Conventions → Merge Strategy". Default `--squash` if undefined.
-5. Merge subject/body carry no release marker unless the user ordered a release — CLAUDE.md → _Deployment_.
+4. Merge strategy: read the `**Merge:**` field of the Branches line in CLAUDE.md → _Git Conventions_. Default `--squash` if undefined.
 
 ```bash
 gh pr merge <number> --merge --delete-branch  # this repo merges with merge commits (CLAUDE.md → Git Conventions)
 ```
 
-6. **Base is not the default branch** (`gh pr view --json baseRefName` against `gh repo view --json defaultBranchRef`): GitHub ignores `Closes #n` there, so comment on the work's issue in **English** (what was merged into which base) and close it; every other issue the body closes gets the same comment and is closed too (`agent_docs/autonomy.md → Issue-based work`).
+5. **Base is not the default branch** (`gh pr view --json baseRefName` against `gh repo view --json defaultBranchRef`): GitHub ignores `Closes #n` there, so comment on the work's issue in **English** (what was merged into which base) and close it; every other issue the body closes gets the same comment and is closed too (`agent_docs/autonomy.md → Issue-based work`).
 
 Report: `Merged PR #N (<strategy>). Branch deleted.`
 
