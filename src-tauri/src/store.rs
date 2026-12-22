@@ -139,11 +139,7 @@ fn parse(object: &Map<String, Value>) -> Persisted {
     let recents = object
         .get("recents")
         .and_then(Value::as_array)
-        .map(|list| {
-            list.iter()
-                .filter_map(|item| serde_json::from_value::<RecentSession>(item.clone()).ok())
-                .collect()
-        })
+        .map(|list| list.iter().filter_map(parse_recent).collect())
         .unwrap_or_default();
     Persisted {
         settings: settings::sanitize(settings),
@@ -266,7 +262,16 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
     settings
 }
 
-/// An agent's defaults: an unknown value (e.g. a permission a newer build added) resets only
+/// A „Workspaces“ row; one without a readable folder, agent, environment or start is dropped,
+/// an unknown option costs only itself.
+fn parse_recent(item: &Value) -> Option<RecentSession> {
+    let mut row = item.as_object()?.clone();
+    let options = parse_options(row.get("options")?.as_object()?);
+    row.insert("options".into(), serde_json::to_value(options).ok()?);
+    serde_json::from_value(Value::Object(row)).ok()
+}
+
+/// The options of an agent's defaults or a row: an unknown value (e.g. a permission a newer build added) resets only
 /// itself (#173).
 fn parse_options(object: &Map<String, Value>) -> LaunchOptions {
     let defaults = LaunchOptions::default();

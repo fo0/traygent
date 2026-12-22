@@ -65,3 +65,17 @@ fn an_invalid_agent_option_resets_only_itself() {
         }
     );
 }
+
+#[test]
+fn an_invalid_option_does_not_drop_the_workspaces_row() {
+    let dir = TempDir::new("row-option");
+    save(&dir.0, &sample()).unwrap();
+    let mut state: Value = serde_json::from_slice(&std::fs::read(path(&dir.0)).unwrap()).unwrap();
+    let row = state["recents"][0].clone();
+    state["recents"][0]["options"]["permission"] = json!("plan");
+    dir.write(&state.to_string());
+    let recents = load(&dir.0).state.recents;
+    let mut expected: RecentSession = serde_json::from_value(row).unwrap();
+    expected.options.permission = LaunchOptions::default().permission;
+    assert_eq!(recents.first(), Some(&expected));
+}
