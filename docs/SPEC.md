@@ -167,7 +167,7 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    or an entry that still stores one, #37) „Profil“ — „Standard“ and the agent's profiles; a
    stored profile removed since shows as „Standard“, and saving stores that. „Speichern“ (or
    Ctrl+S) stores them on the entry without a start
-   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and dropping any colliding `(folder, agent, env)` entry when the agent or environment changed, by the dialog or „Agent wechseln“: „Vorhandener Workspace ersetzt.“ with 8 s „Rückgängig“, which restores both rows as they were — a row started since stays, with the notice of a refused undo, #202), the next ▶
+   (`update_recent`, validated like a start; the dialog also applies the npm-shim argument rule) — place, start time and count stay (recomputing `id` and dropping any colliding `(folder, agent, env)` entry when the agent or environment changed, by the dialog or „Agent wechseln“: „Vorhandener Workspace ersetzt.“ with 8 s „Rückgängig“, which restores both rows as they were — a row started since stays, with the notice of a refused undo, and an undo pressed while such a row starts waits for that start, #202), the next ▶
    sends them. The profile follows the start rule (_Profiles_): absent, blank or `default`
    store none; local and Docker entries retain a chosen profile. An id the agent does not list is refused („Profil nicht
    gefunden.“). Only the folder defines the workspace's location and is not editable.

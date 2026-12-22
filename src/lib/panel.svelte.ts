@@ -13,7 +13,7 @@ import {
   startedNotice,
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
-import { RecentActions } from './recentActions';
+import { RecentActions, type RunningStart } from './recentActions';
 import type {
   AgentId,
   AppSettings,
@@ -55,6 +55,7 @@ export class Panel {
   readonly profiles: ProfileActions;
   /** Removing and editing a „Workspaces“ row, with „Rückgängig“. */
   readonly #recents: RecentActions;
+  #starting: RunningStart | null = null;
   #bridge: Bridge;
   #observe: ObserveSnapshots;
   /** Bumped by every load, refresh and cleanup; their stale answers are dropped. */
@@ -81,6 +82,7 @@ export class Panel {
       notices: this.notices,
       accept: (value) => this.accept(value),
       current: () => this.snapshot,
+      starting: () => this.#starting,
     });
     this.profiles = new ProfileActions({
       bridge,
@@ -204,6 +206,9 @@ export class Panel {
   async launch(request: LaunchRequest): Promise<boolean> {
     if (this.launching) return false;
     this.launching = true;
+    let settle = () => {};
+    const settled = new Promise<void>((resolve) => (settle = resolve));
+    this.#starting = { request, settled };
     this.notices.clear(LAUNCH_NOTICE);
     try {
       const outcome = await this.#bridge.launchSession(request);
@@ -219,6 +224,8 @@ export class Panel {
       return false;
     } finally {
       this.launching = false;
+      this.#starting = null;
+      settle();
     }
   }
 

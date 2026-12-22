@@ -9,7 +9,7 @@ import {
   undoNotice,
 } from './notices.svelte';
 import { RECENT_LIMIT, recentId, sameStart } from './recents';
-import type { RecentSession, Snapshot } from './types';
+import type { LaunchRequest, RecentSession, Snapshot } from './types';
 
 /** How often one undo may be tried: a row refused for good is not offered forever. */
 const UNDO_TRIES = 3;
@@ -23,10 +23,19 @@ export interface RecentDeps {
   accept: (snapshot: Snapshot) => boolean;
   /** The snapshot the panel shows. */
   current: () => Snapshot | null;
+  /** The start that runs, if any. */
+  starting: () => RunningStart | null;
+}
+
+/** A start on its way: it records its row when it settles. */
+export interface RunningStart {
+  request: LaunchRequest;
+  settled: Promise<void>;
 }
 
 /** What one „Rückgängig“ brings back. */
 interface Undo {
+  /** The row whose place is empty or was taken over. */
   id: string;
   text: 'removed' | 'replaced';
   /** The rows as they were. */
@@ -37,6 +46,8 @@ interface Undo {
 /** Removing and editing „Workspaces“ rows, and taking that back. */
 export class RecentActions {
   #deps: RecentDeps;
+  /** Undos run one after the other: each reads what the one before left. */
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(deps: RecentDeps) {
     this.#deps = deps;
@@ -79,9 +90,7 @@ export class RecentActions {
     accept(await bridge.updateRecent(recent.id, ...edit));
     if (dropped)
       this.#offer({
-        // Not the dropped row's id: the switched row has it now, and may be
-        // removed with an offer of its own.
-        id: `${recent.id}>${dropped.id}`,
+        id: dropped.id,
         text: 'replaced',
         rows: [recent, dropped],
         run: () => this.#undoSwitch(recent, dropped),
@@ -95,10 +104,14 @@ export class RecentActions {
     return !!notice?.action;
   }
 
+  /** Several rows may have lost the same place: each keeps its own offer. */
   #offer(undo: Undo, tries = UNDO_TRIES) {
-    this.#deps.notices.removed(
-      undo.id,
-      () => void this.#undo(undo, tries - 1),
+    const { notices } = this.#deps;
+    let id = undo.id;
+    while (notices.get(removedKey(id))) id += '+';
+    notices.removed(
+      id,
+      () => void this.#undo({ ...undo, id }, tries - 1),
       undo.text,
     );
   }
@@ -111,14 +124,38 @@ export class RecentActions {
     const { notices } = this.#deps;
     notices.clear(removedKey(undo.id));
     notices.clear(failedKey(undo.id));
-    const before = this.#list;
-    try {
-      await undo.run();
-    } catch (cause) {
-      notices.say(failedKey(undo.id), errorMessage(cause), 'danger');
-      if (tries > 0 && !this.#taken(undo.rows)) this.#offer(undo, tries);
+    await this.#started(undo.rows);
+    const turn = this.#queue.then(async () => {
+      const before = this.#list;
+      try {
+        await undo.run();
+      } catch (cause) {
+        notices.say(failedKey(undo.id), errorMessage(cause), 'danger');
+        if (tries > 0 && !this.#taken(undo.rows)) this.#offer(undo, tries);
+      }
+      this.#namePushedOut(before, undo.rows);
+    });
+    this.#queue = turn;
+    await turn;
+  }
+
+  /**
+   * Waits for a running start that may be one of `rows`: it would write its
+   * options over the row the undo brings back. Agent and environment decide,
+   * as the request's folder may be typed differently or not be known yet.
+   */
+  async #started(rows: RecentSession[]) {
+    let start = this.#deps.starting();
+    while (
+      start &&
+      rows.some(
+        ({ agent, env }) =>
+          agent === start?.request.agent && env === start.request.env,
+      )
+    ) {
+      await start.settled;
+      start = this.#deps.starting();
     }
-    this.#namePushedOut(before, undo.rows);
   }
 
   /** The full list made room for `rows`: a warning names each row that went. */
@@ -144,7 +181,8 @@ export class RecentActions {
    * next one fails, and a second run finishes what the first one left. Not
    * `update_recent` back: it refuses a row whose profile is gone and would
    * itself replace a row started on the old agent since. A row started since
-   * the switch stays; the refused restore then says so.
+   * the switch stays; the refused restore then says so — unless the switched
+   * row is still there under another agent, where a later switch put it.
    */
   async #undoSwitch(recent: RecentSession, dropped: RecentSession) {
     const { accept, bridge } = this.#deps;
@@ -154,7 +192,10 @@ export class RecentActions {
     if (switched && sameStart(switched, recent))
       accept(await bridge.removeRecent(switched.id));
     await this.#restore(dropped);
-    if (taken) await this.#restore(recent);
+    const moved = this.#list.some(
+      (item) => item.folder === recent.folder && sameStart(item, recent),
+    );
+    if (taken && !moved) await this.#restore(recent);
   }
 
   /** A start that is none of `rows` holds the place of one of them. */
