@@ -10,11 +10,10 @@ import {
   Notices,
   type NoticeText,
   PANEL_NOTICE,
-  removedKey,
   startedNotice,
-  undoNotice,
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
+import { RecentActions } from './recentActions';
 import type {
   AgentId,
   AppSettings,
@@ -54,6 +53,8 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
+  /** „Entfernen“ of a „Workspaces“ row and its „Rückgängig“. */
+  readonly #recents: RecentActions;
   #bridge: Bridge;
   #observe: ObserveSnapshots;
   /** Bumped by every load, refresh and cleanup; their stale answers are dropped. */
@@ -70,6 +71,12 @@ export class Panel {
     this.native = native;
     this.#observe = observe;
     this.github = new GithubActions({
+      bridge,
+      notices: this.notices,
+      accept: (value) => this.accept(value),
+      current: () => this.snapshot,
+    });
+    this.#recents = new RecentActions({
       bridge,
       notices: this.notices,
       accept: (value) => this.accept(value),
@@ -217,12 +224,7 @@ export class Panel {
 
   /** Removes a recent session and offers „Rückgängig“ for 8 s. */
   async removeRecent(recent: RecentSession) {
-    try {
-      this.accept(await this.#bridge.removeRecent(recent.id));
-      this.notices.removed(recent.id, () => void this.restoreRecent(recent));
-    } catch (cause) {
-      this.showNotice(errorMessage(cause), 'danger');
-    }
+    await this.#recents.remove(recent);
   }
 
   /**
@@ -230,18 +232,7 @@ export class Panel {
    * returns whether one was offered.
    */
   undoRemoval() {
-    const notice = undoNotice(this.notices.items);
-    notice?.action?.run();
-    return !!notice?.action;
-  }
-
-  async restoreRecent(recent: RecentSession) {
-    this.notices.clear(removedKey(recent.id));
-    try {
-      this.accept(await this.#bridge.restoreRecent(recent));
-    } catch (cause) {
-      this.showNotice(errorMessage(cause), 'danger');
-    }
+    return this.#recents.undoNewest();
   }
 
   /**
