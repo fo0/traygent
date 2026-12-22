@@ -33,6 +33,8 @@ We will add `settings.autoInstallUpdates` („Updates automatisch installieren�
 - `appUpdateAttempt` is store-internal like `knownAgents`, never part of the IPC contract; only a `MAJOR.MINOR.PATCH` of digits is read. A read-only `state.json` declines the automatic install, because the record could not be kept.
 - The manual install keeps `/P /R /UPDATE` and its panel after the restart (`docs/RELEASES.md`).
 
+- **Amended (2026-12-22, #220):** An automatic install also defers when the panel was shown at any time after it asked, even if it is hidden again: `dialogOpen` is the panel's answer from before the download, and a dialog opened meanwhile may hold staged settings. The panel asks again with a fresh `dialogOpen`; while that dialog stays open the check before the download defers, so nothing is downloaded again.
+
 ## Alternatives Considered
 
 - **Write the record before the download** — rejected: a deferral after the download, or a short network failure, would block that version for good.

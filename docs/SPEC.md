@@ -480,7 +480,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   setting is off, the candidate is the signed build's (plugin path), not newer than
   `appUpdateAttempt`, its automatic download failed this session or the attempt record cannot be
   written (read-only `state.json`); `deferred` while another update task runs or the app is not
-  idle (`updates/auto.rs → idle`: the panel is shown or has a dialog open, a native folder dialog,
+  idle (`updates/auto.rs → idle`: the panel is shown, was shown since it asked (its `dialogOpen`
+  is stale then; it asks again on the next tick) or has a dialog open, a native folder dialog,
   a `launch_session` runs or ended less than 2 minutes ago — its start script may still call
   `traygent.exe` —, an agent CLI update runs, a profile sync holds its turn, a hidden sign-in
   runs). Sessions already running do not count: they are detached terminal processes.

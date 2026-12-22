@@ -63,9 +63,10 @@ impl Drop for InFlight<'_> {
 }
 
 /// Installs the checked update by itself when the setting is on, the version was never
-/// attempted and Traygent is idle; `dialog_open` is the panel's own dialog state. Answers
-/// `deferred` while not idle and `declined` when it will not install this candidate; a failed
-/// download or check is the error, as for „Installieren“, and is not retried this session.
+/// attempted and Traygent is idle; `dialog_open` is the panel's own dialog state when it
+/// asked. Answers `deferred` while not idle or once the panel was shown meanwhile, and
+/// `declined` when it will not install this candidate; a failed download or check is the
+/// error, as for „Installieren“, and is not retried this session.
 #[tauri::command]
 pub async fn auto_install_update(
     app: tauri::AppHandle,
@@ -85,6 +86,10 @@ async fn install(
     dialog_open: bool,
     on_progress: Channel<DownloadProgress>,
 ) -> Result<AutoInstall, String> {
+    let asked = Asked {
+        dialog_open,
+        openings: crate::tray_popup::openings(&app),
+    };
     if desktop_updates::supported().is_err() {
         return Ok(AutoInstall::Declined);
     }
@@ -115,7 +120,7 @@ async fn install(
         ));
         return Ok(AutoInstall::Declined);
     }
-    if !auto::idle(&activity(&app, dialog_open).await?) {
+    if !auto::idle(&activity(&app, &asked).await?) {
         return Ok(AutoInstall::Deferred);
     }
     app_log::info(&format!("update auto-install: start version {version}"));
@@ -126,8 +131,10 @@ async fn install(
             return Err(error);
         }
     };
-    // The download took a while: someone may have opened the panel meanwhile.
-    if !auto::idle(&activity(&app, dialog_open).await?) {
+    // The download took a while: someone may have opened the panel meanwhile, and closed it
+    // again over a dialog with staged changes. The panel then asks anew on its next tick;
+    // with that dialog still open the check above defers before another download.
+    if !auto::idle(&activity(&app, &asked).await?) {
         app_log::info("update auto-install: deferred after the download");
         return Ok(AutoInstall::Deferred);
     }
@@ -152,8 +159,14 @@ async fn install(
     Ok(AutoInstall::Started)
 }
 
+/// The panel as it was when it asked for the automatic install.
+struct Asked {
+    dialog_open: bool,
+    openings: u64,
+}
+
 /// The inputs of [`auto::idle`] as they are right now.
-async fn activity(app: &tauri::AppHandle, dialog_open: bool) -> Result<Activity, String> {
+async fn activity(app: &tauri::AppHandle, asked: &Asked) -> Result<Activity, String> {
     let agent_updates = work(app.clone(), |service| Ok(service.agent_updates_running())).await?;
     let own = app.state::<ActivityState>();
     // The count first: a start that ends in between has written its time before it left
@@ -166,7 +179,9 @@ async fn activity(app: &tauri::AppHandle, dialog_open: bool) -> Result<Activity,
         .map(|at| at.elapsed());
     Ok(Activity {
         popup_visible: crate::tray_popup::visible(app),
-        dialog_open: dialog_open || own.dialogs.load(Ordering::SeqCst) > 0,
+        // After `visible`: a panel shown between the two readings counts as opened.
+        popup_opened: crate::tray_popup::openings(app) != asked.openings,
+        dialog_open: asked.dialog_open || own.dialogs.load(Ordering::SeqCst) > 0,
         launching,
         since_launch,
         agent_updates,
