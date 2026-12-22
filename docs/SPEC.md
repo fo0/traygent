@@ -124,7 +124,9 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      next start only (not the defaults). A successful start takes what it sent back to the
      defaults, field by field: agent, options, session, profile, ports, prompt and Codex
      environment changed while it ran are for the next one and stay. A failed start keeps the
-     form.
+     form. A default saved in Settings replaces its own field in the form only; every other one
+     keeps what was chosen (a removed profile or Codex environment falls back). A new default
+     agent or a hidden selected one loads that agent's defaults.
 3. **Workspaces** (recent sessions — where RepoWatch lists repositories): one single-line row per
    (folder, agent, env), newest first, max 20 kept, in one bordered list card with dividers
    (RepoWatch's list card). Row: clickable agent-switch icon (`RecentAgentSwitch.svelte`, opens

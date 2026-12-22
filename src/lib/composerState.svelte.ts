@@ -6,7 +6,7 @@ import {
   defaultCloudEnv,
 } from './cloudStart';
 import { STANDARD_ENVIRONMENT } from './codexCloud';
-import { fittedOptions } from './composerOptions';
+import { fittedOptions, followedOptions } from './composerOptions';
 import { shownEnv, shownEnvs } from './environments';
 import { rebase, same } from './jsonValues';
 import {
@@ -102,12 +102,15 @@ export class Composer {
       this.env = settings.defaultEnv;
     // A saved settings dialog may have hidden the selected environment.
     this.env = shownEnv(this.env, settings.environments);
-    if (
-      hidden ||
-      settings.defaultAgent !== previous.defaultAgent ||
-      !same(settings.agents[this.agent], previous.agents[this.agent])
-    )
+    if (hidden || settings.defaultAgent !== previous.defaultAgent)
       this.resetOptions();
+    else if (!same(settings.agents[this.agent], previous.agents[this.agent]))
+      this.options = followedOptions(
+        this.#entry,
+        $state.snapshot(this.options),
+        previous.agents[this.agent],
+        settings.agents[this.agent],
+      );
     if (!same(settings.docker.ports, previous.docker.ports)) this.resetPorts();
     // A changed default, or the chosen profile removed meanwhile.
     if (

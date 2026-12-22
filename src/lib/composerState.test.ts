@@ -92,7 +92,7 @@ describe('Composer', () => {
     expect(composer.env).toBe('wsl');
     expect(composer.folder).toBe('D:\\Arbeit\\neu');
     expect(composer.options.permission).toBe('bypass');
-    expect(composer.options.effort).toBe('default');
+    expect(composer.options.effort).toBe('max');
   });
 
   it('starts in the first shown environment when the default is hidden', () => {
