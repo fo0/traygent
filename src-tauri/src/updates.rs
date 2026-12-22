@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 pub mod auto;
+pub mod exit_gate;
 pub mod installer;
 pub use installer::Installer;
 

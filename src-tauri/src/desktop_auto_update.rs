@@ -3,7 +3,7 @@
 //! installer runs silently and relaunches Traygent in the tray — but only while the app is
 //! idle ([`auto::idle`]) and never twice for one version ([`auto::may_attempt`]).
 use crate::desktop::work;
-use crate::desktop_updates::{self, Candidate, DownloadProgress, UpdateState};
+use crate::desktop_updates::{self, Candidate, DownloadProgress, UpdateState, EXIT_GATE};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Mutex, PoisonError,
@@ -134,10 +134,16 @@ async fn install(
     // The download took a while: someone may have opened the panel meanwhile, and closed it
     // again over a dialog with staged changes. The panel then asks anew on its next tick;
     // with that dialog still open the check above defers before another download.
-    if !auto::idle(&activity(&app, &asked).await?) {
+    // The gate closes before the activity is read (#203): whatever begins from here on is
+    // refused, and every return but the installer's start opens it again.
+    let closing = match EXIT_GATE.try_close() {
+        Some(closing) => closing.if_idle(&activity(&app, &asked).await?),
+        None => None,
+    };
+    let Some(closing) = closing else {
         app_log::info("update auto-install: deferred after the download");
         return Ok(AutoInstall::Deferred);
-    }
+    };
     let record = version.clone();
     let recorded = work(app.clone(), move |service| {
         service.record_app_update_attempt(&record)
@@ -151,8 +157,9 @@ async fn install(
         return Ok(AutoInstall::Declined);
     }
     let args = &installer::NSIS_SILENT_UPDATE_ARGS;
-    if let Err(error) = desktop_updates::start_release(&app, asset, bytes, args, &on_progress).await
-    {
+    let started =
+        desktop_updates::start_release(&app, closing, asset, bytes, args, &on_progress).await;
+    if let Err(error) = started {
         state.fail_auto(&version);
         return Err(error);
     }

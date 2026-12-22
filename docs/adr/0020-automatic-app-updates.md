@@ -34,6 +34,7 @@ We will add `settings.autoInstallUpdates` (â€žUpdates automatisch installierenâ€
 - The manual install keeps `/P /R /UPDATE` and its panel after the restart (`docs/RELEASES.md`).
 
 - **Amended (2026-12-22, #220):** An automatic install also defers when the panel was shown at any time after it asked, even if it is hidden again: `dialogOpen` is the panel's answer from before the download, and a dialog opened meanwhile may hold staged settings. The panel asks again with a fresh `dialogOpen`; while that dialog stays open the check before the download defers, so nothing is downloaded again.
+- **Amended (2026-12-22, #203):** The final idle check now runs behind a shell-wide exit gate (`updates/exit_gate.rs`) that closes first: a session start, an agent CLI update, a profile sync or a sign-in either holds a pass and the install defers, or it asks after the gate closed and is refused (a scheduled run skips). Any end of the install without an exit opens the gate again. The manual install closes the same gate right before it starts the installer, without waiting for what already runs: the click decides, as before.
 
 ## Alternatives Considered
 

@@ -486,11 +486,19 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   `traygent.exe` —, an agent CLI update runs, a profile sync holds its turn, a hidden sign-in
   runs). Sessions already running do not count: they are detached terminal processes.
 - Otherwise it downloads and verifies like `install_update` (progress on the channel), checks
-  idleness again, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
+  idleness again behind the closed exit gate, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
   the installer and runs it with `/S /UPDATE /R /ARGS --autostart`, then exits: the silent NSIS
   installer relaunches Traygent in the tray without the panel (`startup::show_on_launch`); a
   running duplicate gets `--autostart` too and does nothing. A failed download or start is the
   error, shown like a manual one with „Erneut versuchen“.
+- Exit gate (`updates/exit_gate.rs`, #203): a session start, an agent CLI update run, a profile
+  sync and a sign-in hold a pass while they run; an automatic install cannot close the gate while
+  one is held and defers. From the last idle check until the process ends the gate is closed:
+  `launch_session`, `update_agents`, `sync_profiles` and `profile_login` are refused („Traygent
+  startet für ein Update neu. …“), scheduled runs skip, a settings save skips only its profile
+  sync. It opens again when the app is not idle, the attempt record cannot be written or the
+  installer does not start. `install_update` closes it too, right before it starts the installer,
+  but waits for nothing that already runs.
 
 ## Agent updates ([ADR-0008](adr/0008-background-updates-of-the-agent-clis.md))
 

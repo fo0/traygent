@@ -4,6 +4,7 @@
 //! with `src/lib/ipc.ts` (docs/SPEC.md → IPC contract).
 use crate::desktop::{work, NativeState, FAILED};
 use crate::desktop_agents::SNAPSHOT_EVENT;
+use crate::desktop_updates::EXIT_GATE;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use traygent_core::app_log::{self, Level};
@@ -17,10 +18,14 @@ use traygent_core::{AgentId, Snapshot};
 /// detection after the app started also syncs the profiles. The file system work runs
 /// without the service lock; a panic in it only keeps the previous statuses.
 pub(crate) fn read_or_sync(state: &NativeState) {
+    // Without a pass Traygent exits for its own update: read only, the sync stays due.
+    let pass = EXIT_GATE.enter().ok();
     let (plan, sync) = {
         let mut service = state.lock();
-        (service.profile_plan(), service.take_startup_profile_sync())
+        let sync = pass.is_some() && service.take_startup_profile_sync();
+        (service.profile_plan(), sync)
     };
+    let _pass = pass.filter(|_| sync);
     let outcome = std::panic::catch_unwind(|| if sync { run(&plan) } else { plan.read() });
     if let Ok(outcome) = outcome {
         state.lock().apply_profiles(outcome);
@@ -46,7 +51,7 @@ fn schedule(app: &AppHandle) {
     loop {
         std::thread::sleep(PROFILE_SYNC_TICK);
         let state = app.state::<NativeState>();
-        let plan = {
+        let (_pass, plan) = {
             let service = state.lock();
             // Another sync in flight would leave this plan stale behind it, then repeat its
             // work: skip the tick; that sync's commit restarts the interval.
@@ -55,7 +60,11 @@ fn schedule(app: &AppHandle) {
             {
                 continue;
             }
-            service.profile_plan()
+            // Traygent exits for its own update: skip; its next start syncs.
+            let Ok(pass) = EXIT_GATE.enter() else {
+                continue;
+            };
+            (pass, service.profile_plan())
         };
         let outcome = std::panic::catch_unwind(|| run(&plan));
         let mut service = state.lock();
@@ -94,6 +103,7 @@ pub(crate) async fn run_plan(plan: SyncPlan, sync: bool) -> Result<SyncOutcome, 
 #[tauri::command]
 pub async fn sync_profiles(app: AppHandle) -> Result<Snapshot, String> {
     let synced = async move {
+        let _pass = EXIT_GATE.enter()?;
         let plan = work(app.clone(), |service| Ok(service.profile_plan())).await?;
         let outcome = run_plan(plan, true).await?;
         work(app, move |service| {
@@ -149,6 +159,7 @@ async fn sign_in(
     profile: String,
     visible: bool,
 ) -> Result<(Snapshot, bool), String> {
+    let _pass = EXIT_GATE.enter()?;
     let key = (agent, profile.clone());
     // A hidden sign-in is registered before any work, so a cancel can never miss it; it also
     // refuses a second one of the profile while it runs and ends with the worker, also on a
