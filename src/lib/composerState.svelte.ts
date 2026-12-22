@@ -6,8 +6,9 @@ import {
   defaultCloudEnv,
 } from './cloudStart';
 import { STANDARD_ENVIRONMENT } from './codexCloud';
+import { fittedOptions } from './composerOptions';
 import { shownEnv, shownEnvs } from './environments';
-import { same } from './jsonValues';
+import { rebase, same } from './jsonValues';
 import {
   DEFAULT_PROFILE,
   agentProfiles,
@@ -69,6 +70,8 @@ export class Composer {
   cloudEnvironment = $state(STANDARD_ENVIRONMENT);
   /** The snapshot the form follows; null until the first one. */
   #snapshot = $state.raw<Snapshot | null>(null);
+  /** Counts `resetOptions`: a settling start sees one that came since. */
+  #resets = 0;
 
   get ready() {
     return this.#snapshot !== null;
@@ -140,12 +143,20 @@ export class Composer {
     return classifyTarget(this.folder);
   }
 
+  /** The catalog entry of the selected agent. */
+  get #entry() {
+    return this.#snapshot
+      ? catalogEntry(this.#snapshot, this.agent)
+      : undefined;
+  }
+
   #defaults(settings: AppSettings | undefined): LaunchOptions {
     return { ...(settings?.agents[this.agent] ?? FALLBACK) };
   }
 
   /** The agent's saved defaults (its profile too) and a new session. */
   resetOptions() {
+    this.#resets += 1;
     const settings = this.#snapshot?.settings;
     this.options = this.#defaults(settings);
     this.profile = settings
@@ -222,10 +233,7 @@ export class Composer {
   request(): LaunchRequest {
     const session = this.sentSession;
     const cloud = this.env === 'cloud';
-    const entry = this.#snapshot
-      ? catalogEntry(this.#snapshot, this.agent)
-      : undefined;
-    const options = sentOptions(entry, $state.snapshot(this.options));
+    const options = sentOptions(this.#entry, $state.snapshot(this.options));
     const target = this.target;
     return {
       agent: this.agent,
@@ -250,10 +258,35 @@ export class Composer {
     };
   }
 
-  /** After a successful start: the next one begins from the defaults again. */
-  launched() {
-    this.resetOptions();
+  /** What a start takes back to the defaults, read at its press. */
+  pressed() {
+    return {
+      reset: this.#resets,
+      options: $state.snapshot(this.options),
+      session: this.session,
+      profile: this.profile,
+      cloudEnvironment: this.cloudEnvironment,
+      ports: $state.snapshot(this.ports),
+      prompt: this.prompt,
+    };
+  }
+
+  /**
+   * After a successful start: the next one begins from the defaults again,
+   * except for each field changed since the press. An agent change since then
+   * already reset the agent's own fields; what was picked after it stays.
+   */
+  launched(pressed = this.pressed()) {
+    const now = this.pressed();
+    if (pressed.reset === now.reset) this.resetOptions();
     this.resetPorts();
     this.prompt = '';
+    const next = rebase(pressed, this.pressed(), now);
+    this.options = fittedOptions(this.#entry, next.options);
+    this.session = next.session;
+    this.profile = next.profile;
+    this.cloudEnvironment = next.cloudEnvironment;
+    this.ports = next.ports;
+    this.prompt = next.prompt;
   }
 }

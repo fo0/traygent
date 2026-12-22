@@ -113,15 +113,18 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      initial — _Profiles → Mark_; the list shows each profile's mark too); the label is its
      accessible name and tooltip (`Profil: <label> · <account>`). The chosen profile not signed
      in → warning colour and „Nicht angemeldet“ (tooltip and list). Starts at the agent's saved
-     „Standard-Profil“, back to it after every start and agent change; a removed profile falls
-     back to it. Sent only when it applies and is not `default`.
+     „Standard-Profil“, back to it after every start (unless changed while it ran) and agent
+     change; a removed profile falls back to it. Sent only when it applies and is not `default`.
    - Primary button „Starten“ bottom right; Enter starts — once per press: a held Enter's
      repeats start nothing, in a field, on „Starten“ or on a closed chip. Missing CLI → button becomes
      „Installieren …“ (opens Settings → Agenten for that agent) — never a dead start. While
      blocked, the reason is the button's tooltip; a press shows it as an error line below the
      button until nothing blocks.
    - Options start from the agent's saved defaults; changing them on the dashboard affects the
-     next start only (not the defaults).
+     next start only (not the defaults). A successful start takes what it sent back to the
+     defaults, field by field: agent, options, session, profile, ports, prompt and Codex
+     environment changed while it ran are for the next one and stay. A failed start keeps the
+     form.
 3. **Workspaces** (recent sessions — where RepoWatch lists repositories): one single-line row per
    (folder, agent, env), newest first, max 20 kept, in one bordered list card with dividers
    (RepoWatch's list card). Row: clickable agent-switch icon (`RecentAgentSwitch.svelte`, opens

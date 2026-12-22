@@ -185,7 +185,10 @@
       refused = true;
       return;
     }
-    void onLaunch(composer.request()).then((ok) => ok && composer.launched());
+    const pressed = composer.pressed();
+    void onLaunch(composer.request()).then(
+      (ok) => ok && composer.launched(pressed),
+    );
   }
   /**
    * One start per press, like a „Workspaces“ row (`rowStart.ts → repeatKey`):
