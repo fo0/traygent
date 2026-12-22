@@ -136,23 +136,26 @@ describe('a resumed cloud session', () => {
 });
 
 describe('restoring a removed row', () => {
+  const restoredRow = (removed: RecentSession) =>
+    (restoreRecent([], removed) as RecentSession[])[0]!;
+
   it('keeps cloud for a Cloud row, reduced to what its agent takes', () => {
-    expect(restoreRecent([], row())![0]!.cloud).toEqual({
+    expect(restoredRow(row()).cloud).toEqual({
       prompt: 'Fix it',
       environment: 'env_api',
     });
-    expect(restoreRecent([], row({ agent: 'claude' }))![0]!.cloud).toEqual({
+    expect(restoredRow(row({ agent: 'claude' })).cloud).toEqual({
       prompt: 'Fix it',
     });
-    expect(restoreRecent([], row({ agent: 'antigravity' }))![0]!.cloud).toEqual(
-      { prompt: '' },
-    );
+    expect(restoredRow(row({ agent: 'antigravity' })).cloud).toEqual({
+      prompt: '',
+    });
   });
 
   it('drops cloud from any other row', () => {
-    const restored = restoreRecent([], row({ env: 'local' }))!;
-    expect(restored[0]).not.toHaveProperty('cloud');
-    expect(restored[0]!.id).toBe(recentId(FOLDER, 'codex', 'local'));
+    const restored = restoredRow(row({ env: 'local' }));
+    expect(restored).not.toHaveProperty('cloud');
+    expect(restored.id).toBe(recentId(FOLDER, 'codex', 'local'));
   });
 });
 

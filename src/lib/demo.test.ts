@@ -234,10 +234,11 @@ describe('demo bridge', () => {
         options: removed.options,
       }),
     );
-    const restored = await bridge.restoreRecent(removed);
-    expect(restored.recents.filter((r) => r.id === removed.id)).toEqual([
-      again.recent,
-    ]);
+    await expect(bridge.restoreRecent(removed)).rejects.toThrow(
+      'Dieser Workspace steht schon in „Workspaces“.',
+    );
+    const { recents } = await bridge.snapshot();
+    expect(recents.filter((r) => r.id === removed.id)).toEqual([again.recent]);
     await expect(
       bridge.restoreRecent({ ...removed, lastStartedAt: 'gestern' }),
     ).rejects.toThrow('Eintrag kann nicht wiederhergestellt werden.');

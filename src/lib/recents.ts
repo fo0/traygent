@@ -88,17 +88,22 @@ export function withoutRecent(
   return list.filter((item) => item.id !== id);
 }
 
+/** The same start of a row: neither started again nor another row's. */
+export const sameStart = (a: RecentSession, b: RecentSession) =>
+  a.lastStartedAt === b.lastStartedAt && a.starts === b.starts;
+
 /**
  * The undo of a removal, as natively (src-tauri/src/recents.rs → restore):
- * back at its place by start time under its recomputed id; an entry started
- * again since the removal is newer and wins. The oldest falls off beyond the
- * limit; `cloud` is kept for a Cloud entry only. Null for an entry without a
- * readable time or start count.
+ * back at its place by start time under its recomputed id; in a full list the
+ * oldest other entry makes room. `taken` when another start holds the id since
+ * the removal (the entry started again, or another row switched to it): the
+ * holder stays. `cloud` is kept for a Cloud entry only. Null for an entry
+ * without a readable time or start count.
  */
 export function restoreRecent(
   list: readonly RecentSession[],
   recent: RecentSession,
-): RecentSession[] | null {
+): RecentSession[] | 'taken' | null {
   if (Number.isNaN(Date.parse(recent.lastStartedAt)) || recent.starts < 1)
     return null;
   const { cloud: given, ...rest } = recent;
@@ -108,8 +113,10 @@ export function restoreRecent(
     id: recentId(recent.folder, recent.agent, recent.env),
     ...(cloud && { cloud }),
   };
-  if (list.some((item) => item.id === entry.id)) return [...list];
-  return [...list, entry].sort(newestFirst).slice(0, RECENT_LIMIT);
+  const holder = list.find((item) => item.id === entry.id);
+  if (holder) return sameStart(holder, entry) ? [...list] : 'taken';
+  const others = [...list].sort(newestFirst).slice(0, RECENT_LIMIT - 1);
+  return [...others, entry].sort(newestFirst);
 }
 
 /**

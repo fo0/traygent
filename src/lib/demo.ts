@@ -164,6 +164,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       await delay();
       const restored = restoreRecent(data.recents, structuredClone(recent));
       if (!restored) throw new Error(t().demo.bridge.notRestorable);
+      if (restored === 'taken') throw new Error(t().demo.bridge.alreadyListed);
       change({ recents: restored });
       return copy();
     },

@@ -1,4 +1,5 @@
 //! Recent sessions: one entry per (folder, agent, env), newest first, at most [`MAX_RECENTS`].
+use crate::i18n::Text;
 use crate::models::{
     AgentId, CloudStart, EnvId, LaunchRequest, RecentSession, RepoRef, SessionMode,
 };
@@ -7,6 +8,14 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use sha2::{Digest, Sha256};
 
 pub const MAX_RECENTS: usize = 20;
+const NOT_RESTORABLE: Text = Text::new(
+    "The entry cannot be restored.",
+    "Eintrag kann nicht wiederhergestellt werden.",
+);
+const ALREADY_LISTED: Text = Text::new(
+    "This workspace is already in “Workspaces”.",
+    "Dieser Workspace steht schon in „Workspaces“.",
+);
 
 /// Stable id: the first 16 hex digits of SHA-256 over the lowercased folder, agent and env.
 pub fn recent_id(folder: &str, agent: AgentId, env: EnvId) -> String {
@@ -99,25 +108,27 @@ pub fn remove(list: &mut Vec<RecentSession>, id: &str) -> Option<RecentSession> 
     Some(list.remove(index))
 }
 
-/// Undo of [`remove`]: re-inserts the entry in time order. An entry started again since the
-/// removal is newer and wins.
+/// Undo of [`remove`]: re-inserts the entry in time order, never silently without it. In a
+/// full list the oldest other entry makes room, as for a start. An id held since the removal
+/// by another start — the entry started again, or another row switched to it — keeps its
+/// holder and is refused; restoring an entry that is back already changes nothing.
 pub fn restore(list: &mut Vec<RecentSession>, recent: RecentSession) -> Result<(), String> {
     if started(&recent).is_none() || recent.starts == 0 {
-        return Err(crate::i18n::Text::new(
-            "The entry cannot be restored.",
-            "Eintrag kann nicht wiederhergestellt werden.",
-        )
-        .into());
+        return Err(NOT_RESTORABLE.into());
     }
     let recent = RecentSession {
         id: recent_id(&recent.folder, recent.agent, recent.env),
         ..recent
     };
-    if list.iter().all(|existing| existing.id != recent.id) {
-        list.push(recent);
-        sort(list);
-        list.truncate(MAX_RECENTS);
+    if let Some(holder) = list.iter().find(|entry| entry.id == recent.id) {
+        let back =
+            holder.last_started_at == recent.last_started_at && holder.starts == recent.starts;
+        return back.then_some(()).ok_or(ALREADY_LISTED.into());
     }
+    sort(list);
+    list.truncate(MAX_RECENTS - 1);
+    list.push(recent);
+    sort(list);
     Ok(())
 }
 

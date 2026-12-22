@@ -33,6 +33,9 @@ function recent(folder: string, minutesAgo: number): RecentSession {
 }
 const list = [recent('C:\\a', 1), recent('C:\\b', 5), recent('C:\\c', 9)];
 const ids = (items: RecentSession[]) => items.map((item) => item.folder);
+/** The list after an undo that brings the entry back. */
+const restored = (...given: Parameters<typeof restoreRecent>) =>
+  restoreRecent(...given) as RecentSession[];
 
 describe('recents', () => {
   it('ids one entry per lowercased folder, agent and env', () => {
@@ -81,9 +84,9 @@ describe('recents', () => {
     const removed = list[1]!;
     const without = withoutRecent(list, removed.id);
     expect(ids(without)).toEqual(['C:\\a', 'C:\\c']);
-    expect(ids(restoreRecent(without, removed)!)).toEqual(ids(list));
+    expect(ids(restored(without, removed))).toEqual(ids(list));
     // A second restore never duplicates the entry.
-    expect(ids(restoreRecent(list, removed)!)).toEqual(ids(list));
+    expect(ids(restored(list, removed))).toEqual(ids(list));
   });
 
   it('keeps an entry started again since the removal, like the native core', () => {
@@ -94,13 +97,36 @@ describe('recents', () => {
       starts: 2,
     };
     const current = upsertRecent(withoutRecent(list, removed.id), restarted);
-    expect(restoreRecent(current, removed)).toEqual(current);
+    // It wins, and the undo says so instead of doing nothing.
+    expect(restoreRecent(current, removed)).toBe('taken');
     // The id is recomputed from folder, agent and env, never trusted.
     const forged = { ...removed, id: 'anything' };
-    expect(restoreRecent(current, forged)).toEqual(current);
+    expect(restoreRecent(current, forged)).toBe('taken');
     expect(
-      restoreRecent(withoutRecent(list, removed.id), forged)?.map((r) => r.id),
+      restored(withoutRecent(list, removed.id), forged).map((r) => r.id),
     ).toEqual(list.map((r) => r.id));
+  });
+
+  it('says when another row took the place, whichever started last', () => {
+    const removed = list[1]!;
+    for (const lastStartedAt of [
+      '2026-11-01T08:00:00.000Z',
+      '2026-11-03T12:30:00.000Z',
+    ])
+      expect(restoreRecent([{ ...removed, lastStartedAt }], removed)).toBe(
+        'taken',
+      );
+  });
+
+  it('keeps the restored row in a full list: the oldest other makes room', () => {
+    const full = Array.from({ length: RECENT_LIMIT }, (_, index) =>
+      recent(`C:\\f${index}`, index),
+    );
+    const removed = recent('C:\\oldest', RECENT_LIMIT + 5);
+    const next = restored(full, removed);
+    expect(next).toHaveLength(RECENT_LIMIT);
+    expect(next.at(-1)).toEqual(removed);
+    expect(next.at(-2)?.folder).toBe(`C:\\f${RECENT_LIMIT - 2}`);
   });
 
   it('refuses an entry without a readable time or start count', () => {
