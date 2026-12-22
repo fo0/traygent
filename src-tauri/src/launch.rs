@@ -13,6 +13,7 @@ use crate::models::{AgentId, AppSettings, EnvId, LaunchRequest, TerminalId};
 use crate::{ports, settings};
 
 pub mod agents;
+mod clone;
 pub mod cloud;
 pub mod docker;
 pub mod folder;
@@ -30,8 +31,7 @@ pub use login::{
 use quote::{encode_command, invoke, ps_literal, set_env_base64};
 pub use texts::{CLONE_FAILED, GIT_MISSING, INSTALL_DONE, INSTALL_FAILED, WSL_SOON};
 use texts::{
-    COMMAND_TOO_LONG, DOCKER_MISSING, DOCKER_NETWORK_PATH, NO_REPO, PROFILE_NOT_ABSOLUTE,
-    PROFILE_UNRESOLVED,
+    COMMAND_TOO_LONG, DOCKER_MISSING, DOCKER_NETWORK_PATH, PROFILE_NOT_ABSOLUTE, PROFILE_UNRESOLVED,
 };
 
 /// Windows caps a command line at 32767 characters; the program and wt options need room too.
@@ -107,7 +107,8 @@ pub fn plan(
 
 /// The terminal for a start in `request.repo` whose folder (`request.folder`, derived by the
 /// caller) does not exist yet: it opens in `root`, the clone root the caller creates, and the
-/// script clones into the folder before it enters it. A failed clone ends the script.
+/// script clones and enters the folder once the clone is complete ([`clone`]). A failed clone
+/// ends the script.
 pub fn clone_plan(
     request: &LaunchRequest,
     settings: &AppSettings,
@@ -152,7 +153,7 @@ fn build(
     let mut script = vec![format!("$Host.UI.RawUI.WindowTitle={}", ps_literal(&title))];
     let cwd = match clone_root {
         Some(root) => {
-            script.extend(clone(request, &folder, resolved)?);
+            script.extend(clone::steps(request, &folder, resolved)?);
             normalize_folder(root)?
         }
         None => folder.clone(),
@@ -326,30 +327,6 @@ fn profile_env(agent: AgentId, resolved: &Resolved, clear: bool) -> Result<Optio
         ))),
         None => Ok(None),
     }
-}
-
-/// `git clone -- <url> <folder>` by absolute path, then a stop on a non-zero exit (also when
-/// git could not run: `$LASTEXITCODE` is then unset). Git uses the user's own credentials;
-/// no token is involved.
-fn clone(
-    request: &LaunchRequest,
-    folder: &str,
-    resolved: &Resolved,
-) -> Result<[String; 2], String> {
-    let repo = request.repo.as_ref().ok_or(NO_REPO)?;
-    let repo = crate::repo::validate(repo)?;
-    let git = resolved.git.as_deref().ok_or(GIT_MISSING)?;
-    if !is_windows_absolute(git) {
-        return Err(texts::not_absolute("Git"));
-    }
-    let args = ["clone", "--", &crate::repo::clone_url(&repo), folder].map(String::from);
-    Ok([
-        invoke(git, &args),
-        format!(
-            "if ($LASTEXITCODE -ne 0) {{ throw {} }}",
-            ps_literal(CLONE_FAILED.get())
-        ),
-    ])
 }
 
 /// The request's ports, normalized; only a Docker session publishes any (WSL 2 forwards

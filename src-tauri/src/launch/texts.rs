@@ -73,6 +73,14 @@ pub fn exit_head(label: &str) -> String {
     )
 }
 
+/// Ends with the path of the finished clone; `name` is a validated repository name.
+pub fn clone_not_renamed(name: &str) -> String {
+    crate::tr!(
+        en: "[traygent] The clone is complete, but its folder could not be renamed to {name}. Rename it or start again: ",
+        de: "[traygent] Der Klon ist fertig, sein Ordner ließ sich aber nicht in {name} umbenennen. Bitte umbenennen oder erneut starten: "
+    )
+}
+
 pub fn install_title(label: &str) -> String {
     crate::tr!(en: "Install {label}", de: "{label} installieren")
 }

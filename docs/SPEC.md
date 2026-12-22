@@ -439,9 +439,15 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   `<cloneRoot>\<owner>\<name>` (validated like any folder; `cloneRoot` `''` →
   `github.defaultCloneRoot` = `%USERPROFILE%\Traygent`, none → „Kein Klon-Ordner verfügbar.
   …“). Existing folder → started as is. Otherwise Rust builds the plan, then creates the clone
-  root, runs the terminal there, and the script runs `& <git> 'clone' '--' 'https://github.com/<owner>/<name>.git' '<folder>'`
-  and stops (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“) on a non-zero
-  exit before `Set-Location`. Git missing → „Git ist nicht installiert.“. The token is never
+  root, runs the terminal there, and the script clones: `& <git> 'clone' '--' 'https://github.com/<owner>/<name>.git'`
+  into a folder beside the final one, named `…+<nonce>` (no repository name holds a `+`), which
+  gets the final name only after git succeeded — so an unfinished clone is never reused, and a
+  start during another one's clone makes its own. If the final folder exists by then, the script
+  uses it and drops its own copy. A non-zero exit drops the copy and stops before
+  `Set-Location` (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“); a rename
+  that keeps failing (10 tries in 5 s) stops there too, keeps the clone and names its path.
+  What a killed clone leaves stays until the user deletes it: another start may still be cloning
+  there. Git missing → „Git ist nicht installiert.“. The token is never
   used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual.
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
