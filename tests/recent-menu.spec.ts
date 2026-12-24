@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
+import { RESTART_COOLDOWN } from '../src/lib/rowStart';
 import type { LaunchRequest, Snapshot } from '../src/lib/types';
 
 /*
@@ -277,20 +278,28 @@ test('„Fortsetzen“ sends what ▶ sends, with the last session', async ({
 });
 
 test('„Fortsetzen“ and ▶ share the gate of the row', async ({ page }) => {
+  // The test moves the time: the cooldown never runs out between the clicks.
+  await page.clock.install();
   await serve(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const sessions = async () =>
+    (await requests(page)).map((request) => request.session);
   const target = row(page, 'terraform-module');
   await more(target).click();
   await item(page, 'Fortsetzen').click();
   await expect(
     page.getByRole('status').filter({ hasText: 'gestartet.' }),
   ).toBeVisible();
-  // Within the cooldown of the start that just succeeded.
+  // To the last moment of the cooldown of the start that just succeeded.
+  await page.clock.runFor(RESTART_COOLDOWN - 1);
   await start(target).click();
   await more(target).click();
   await item(page, 'Fortsetzen').click();
-  expect((await requests(page)).map((request) => request.session)).toEqual([
-    'continue',
-  ]);
+  expect(await sessions()).toEqual(['continue']);
+  // It alone refused them: once it is over, the same click starts.
+  await page.clock.runFor(1);
+  await start(target).click();
+  await expect.poll(sessions).toEqual(['continue', 'new']);
 });
 
 test('a held Enter that opened the menu starts nothing', async ({ page }) => {
