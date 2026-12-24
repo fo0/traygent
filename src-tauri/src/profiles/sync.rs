@@ -176,6 +176,8 @@ struct Pair {
     /// Per merged file, the base of another profile as of the start of the run: what a
     /// pair without a base of its own learns the default home's removals from.
     seeds: Vec<(&'static str, Entries)>,
+    /// The number of errors from before the file rules: no rule settles those.
+    before_rules: usize,
 }
 
 /// Another profile's base of the file `name`, as of the start of the run.
@@ -258,17 +260,20 @@ impl Pair {
             state,
             usable,
             seeds: Vec::new(),
+            before_rules: 0,
         }
     }
 
-    /// Notes a rule's result; a rule that succeeded has had its first sync.
-    fn note(&mut self, rule: Option<&str>, result: Result<Change, String>) -> Change {
+    /// Notes the result of the rule for the file `name`. One that went through settles what
+    /// the first pass of the run had to report for that file.
+    fn note(&mut self, name: &str, result: Result<Change, String>) -> Change {
         match result {
             Ok(change) => {
                 self.report.changed |= change.any();
-                if let Some(rule) = rule.filter(|rule| !self.done.iter().any(|done| done == rule)) {
-                    self.done.push(rule.to_string());
-                }
+                let (errors, settled) = (&mut self.report.errors, problem(name, ""));
+                let mut of_rules = errors.split_off(self.before_rules);
+                of_rules.retain(|error| !error.starts_with(&settled));
+                errors.append(&mut of_rules);
                 change
             }
             Err(error) => {
@@ -282,6 +287,12 @@ impl Pair {
 
     fn first(&self, rule: &str) -> bool {
         !self.done.iter().any(|done| done == rule)
+    }
+
+    fn had_first(&mut self, rule: &str) {
+        if self.first(rule) {
+            self.done.push(rule.to_string());
+        }
     }
 
     /// The file rules of the pair; says whether the default home's side changed. A rule is
@@ -307,11 +318,18 @@ impl Pair {
                 profile: &mut self.backup,
             };
             let result = sync_file(name, &ours, &theirs, first, &mut backups);
-            change.merge(self.note(Some(name), result));
+            if result.is_ok() {
+                self.had_first(name);
+            }
+            change.merge(self.note(name, result));
         }
         if let Some(name) = recipe.history {
-            let result = sync_history(name, &default_dir.join(name), &self.dir.join(name));
-            change.merge(self.note(None, result));
+            let (ours, theirs) = (default_dir.join(name), self.dir.join(name));
+            let mut written = Change::default();
+            let result = sync_history(name, &ours, &theirs, &mut written);
+            self.report.changed |= written.any();
+            self.note(name, result.map(|()| written));
+            change.merge(written);
         }
         let name = recipe.state_file;
         let first = self.first(name);
@@ -340,14 +358,15 @@ impl Pair {
         self.report.changed |= synced.change.any();
         match synced.error {
             Some(error) => {
-                self.note(Some(name), Err(error));
-                if synced.halfway && self.first(name) {
-                    self.done.push(name.to_string());
+                self.note(name, Err(error));
+                if synced.halfway {
+                    self.had_first(name);
                 }
             }
             None if synced.skipped => {}
             None => {
-                self.note(Some(name), Ok(synced.change));
+                self.note(name, Ok(synced.change));
+                self.had_first(name);
                 let errors = &mut self.report.errors;
                 let new = |partial: &String| !errors.contains(partial);
                 let partial: Vec<String> = synced.partial.into_iter().filter(new).collect();
@@ -488,6 +507,7 @@ pub fn sync_agent(
     }
     let mut default_changed = false;
     for pair in pairs.iter_mut().filter(|pair| pair.usable) {
+        pair.before_rules = pair.report.errors.len();
         default_changed |= pair.files(&sharing, &default_dir, &default_state, &mut default_backup);
     }
     // What one profile handed to the default home reaches the others in the same run.

@@ -729,7 +729,9 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      recorded entry only one side still holds counts as removed on the other side; a key with 2
      or more recorded names of which one side holds none gets no base (reset).
   6. When one profile changed „Standard“ and there are several, steps 2–5 run once more, so the
-     change reaches the others in the same run.
+     change reaches the others in the same run. That second pass also follows when
+     the profile that handed something over was itself refused, and what it makes good is no
+     error any more.
 - **Three-way merge** (`settings.json`, `.claude.json`; `profiles/merge.rs`, `pair.rs`): both
   shared parts are compared as values — key order, formatting and two spellings of one number
   (`1.5` / `1.50`) or one text (`ä` / `\u00e4`) never differ — against the pair's base, the

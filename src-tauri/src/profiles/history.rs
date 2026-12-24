@@ -65,8 +65,14 @@ pub fn union<'a>(first: &'a [u8], second: &'a [u8]) -> Vec<u8> {
 
 /// Writes the union to each side whose content differs from it. A side a session wrote to
 /// since it was read is skipped with a note — the line it appended must not be lost — and
-/// merged by the next sync.
-pub fn sync_history(name: &str, default: &Path, profile: &Path) -> Result<Change, String> {
+/// merged by the next sync. `change` names the sides written, also when the other one was
+/// refused: its lines are in the default home by then and still have to reach the others.
+pub fn sync_history(
+    name: &str,
+    default: &Path,
+    profile: &Path,
+    change: &mut Change,
+) -> Result<(), String> {
     let fail = |what: &str| problem(name, what);
     let ours = load(default, MAX_HISTORY_BYTES).map_err(fail)?;
     let theirs = load(profile, MAX_HISTORY_BYTES).map_err(fail)?;
@@ -74,7 +80,6 @@ pub fn sync_history(name: &str, default: &Path, profile: &Path) -> Result<Change
         bytes(&ours).unwrap_or_default(),
         bytes(&theirs).unwrap_or_default(),
     );
-    let mut change = Change::default();
     let mut skipped = false;
     // A missing side counts as empty, so an empty union creates no file.
     let mut write = |path: &Path, side: &Option<Loaded>| -> Result<bool, String> {
@@ -91,5 +96,5 @@ pub fn sync_history(name: &str, default: &Path, profile: &Path) -> Result<Change
     if skipped {
         return Err(fail(CHANGED_MEANWHILE.get()));
     }
-    Ok(change)
+    Ok(())
 }
