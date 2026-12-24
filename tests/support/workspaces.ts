@@ -22,7 +22,11 @@ export const workspaces = (count: number): RecentSession[] =>
   }));
 
 /** The labelled native mock with „Workspaces“ that remove, restore and edit. */
-export const installWorkspaces = (page: Page, recents: RecentSession[]) =>
+export const installWorkspaces = (
+  page: Page,
+  recents: RecentSession[],
+  language: 'de' | 'en' = 'de',
+) =>
   installTauriMock(
     page,
     (snapshot, state) => (cmd, args) => {
@@ -69,7 +73,7 @@ export const installWorkspaces = (page: Page, recents: RecentSession[]) =>
       return null;
     },
     {
-      arg: nativeSnapshot({ recents }),
+      arg: nativeSnapshot({ recents, language }),
       state: {
         fails: {} as Record<string, string>,
         /** The persistent warning the next refresh brings. */

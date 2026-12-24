@@ -280,8 +280,11 @@
         <span class="recent-digit" aria-hidden="true">{shortcut}</span>
       {:else}<Icon name="play" size={12} />{/if}
     </button>
-    <!-- The start's description: the folder alone. The long tooltip repeats
-         what the row's labelled icons and the name already say. -->
-    <span id={`${uid}-folder`} hidden>{recent.folder}</span>
+    <!-- The start's description: the folder, and a port the network reaches,
+         whose warning a narrow row shows by colour alone. The long tooltip
+         repeats what the row's labelled icons and the name already say. -->
+    <span id={`${uid}-folder`} hidden>
+      {recent.folder}{ports.exposed ? ` · ${ports.title}` : ''}
+    </span>
   </span>
 </li>

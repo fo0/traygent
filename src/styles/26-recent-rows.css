@@ -388,8 +388,27 @@
   bottom: calc(100% + 2px);
 }
 
-/* Narrow windows keep the folder name: the columns close up, the ports
-   chip shrinks to its icon. Every column stays, so icons stay aligned. */
+/* Narrower than the default window, the ports chip shrinks to its icon, so the
+   folder name keeps its room; the ports stay in the tooltip. */
+@media (max-width: 479px) {
+  .recent-ports,
+  .recent-ports[data-warn='true'] {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .recent-ports > span {
+    display: none;
+  }
+  /* A port the network reaches keeps the warning colour; forced colours drop
+     it and draw this line instead. */
+  .recent-ports[data-warn='true'] {
+    outline: 1px solid transparent;
+    outline-offset: 1px;
+  }
+}
+/* Narrow windows keep the folder name: the columns close up. Every column
+   stays, so icons stay aligned. */
 @media (max-width: 420px) {
   .recent-row {
     gap: 5px;
@@ -397,15 +416,6 @@
   }
   .recent-meta {
     column-gap: 2px;
-  }
-  .recent-ports {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  /* A port the network reaches keeps its IP in view. */
-  .recent-ports:not([data-warn='true']) > span {
-    display: none;
   }
 }
 /* The 360 px minimum: „⋯“ and ▶ narrow to 24 px targets and row spacing

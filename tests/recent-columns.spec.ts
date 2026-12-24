@@ -1,5 +1,6 @@
 import { LAYOUT_FONTS, pinFont } from './support/fonts';
 import { expect, test, type Page } from './support/test';
+import { installWorkspaces, workspaces } from './support/workspaces';
 
 /*
  * „Workspaces“ keeps its fixed-size parts in fixed columns (owner request,
@@ -125,6 +126,61 @@ for (const { lang, locale, longest } of LANGUAGES)
         );
       expect(cut).toEqual([]);
     });
+
+    // Exposed ports and extra arguments once left the name no room.
+    for (const width of [360, 421, 479])
+      test(`a port the network reaches leaves the folder name its room at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 760 });
+        const [plain, exposed] = workspaces(2);
+        plain!.folder = 'C:\\proj\\kunden-portal-a';
+        exposed!.folder = 'C:\\proj\\kunden-portal-b';
+        exposed!.options.extraArgs = '--verbose';
+        exposed!.ports = ['0.0.0.0:49152:49152', '127.0.0.1:5173:5173'];
+        await installWorkspaces(page, [plain!, exposed!], lang);
+        await page.goto('/');
+        await pinFont(page, 'Liberation Sans');
+        const row = page.locator('.recent-row').nth(1);
+        const name = (index: number) =>
+          page
+            .locator('.recent-name')
+            .nth(index)
+            .evaluate((node) => node.clientWidth);
+        // Both names are longer than their room at 360 px; two bare icons and
+        // their gaps are all the second one gives up.
+        expect(await name(1)).toBeGreaterThanOrEqual((await name(0)) - 32);
+        expect(await name(1)).toBeGreaterThanOrEqual(45);
+        const card = (await page.locator('.recent-list').boundingBox())!;
+        const start = (await row.locator('.recent-start').boundingBox())!;
+        expect(start.x + start.width).toBeLessThanOrEqual(card.x + card.width);
+        expect(
+          await page
+            .locator('.content')
+            .evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBe(0);
+        // The icon alone, in the warning colour, and its text for everyone.
+        const chip = row.locator('.recent-ports');
+        await expect(chip.locator('span')).toBeHidden();
+        const wait = await page.evaluate(() => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--wait)';
+          document.body.append(probe);
+          const value = getComputedStyle(probe).color;
+          probe.remove();
+          return value;
+        });
+        await expect(chip.locator('svg')).toHaveCSS('color', wait);
+        const text = `${exposed!.ports.join(', ')} · ${
+          lang === 'de' ? 'im Netzwerk erreichbar' : 'reachable on the network'
+        }`;
+        await expect(chip).toHaveAccessibleName(`Ports: ${text}`);
+        const play = row.locator('.recent-start');
+        await expect(play).toHaveAttribute('title', new RegExp(text));
+        await expect(play).toHaveAccessibleDescription(
+          `${exposed!.folder} · Ports: ${text}`,
+        );
+      });
 
     for (const font of LAYOUT_FONTS)
       for (const width of [480, 360])
