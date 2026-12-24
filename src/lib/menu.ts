@@ -3,11 +3,12 @@
  * pattern): arrow keys, Home and End move focus between the items, Escape
  * closes and returns focus to the menu button (or the field that opened it),
  * Tab closes and lets focus move on from there, and a click or focus outside
- * closes the menu. Typed text may go on in a field (`onType`).
+ * closes the menu. Typed letters move focus to the next item starting with
+ * them, like in the „Workspaces“ list, or go on in a field (`onType`).
  */
 
 import { hasDom } from './focus';
-import { typesText } from './typing';
+import { Typeahead, typeaheadIndex, typesText } from './typing';
 
 /** Where focus goes when the menu opens. */
 export type MenuFocus = 'first' | 'last';
@@ -125,6 +126,7 @@ function items(node: HTMLElement) {
 export function menu(node: HTMLElement, options: MenuOptions) {
   let current = options;
   let closed = false;
+  const typeahead = new Typeahead();
   const inside = (target: EventTarget | null) =>
     target instanceof Node &&
     (node.contains(target) || !!current.trigger?.contains(target));
@@ -154,14 +156,20 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     }
     const list = items(node);
     const active = document.activeElement;
-    const next = menuIndex(
-      event.key,
-      list.findIndex((item) => item === active),
-      list.length,
-    );
-    if (next === null) return;
+    const focused = list.findIndex((item) => item === active);
+    const query = current.onType ? null : typeahead.add(event);
+    const next =
+      query === null
+        ? menuIndex(event.key, focused, list.length)
+        : typeaheadIndex(
+            list.map((item) => item.textContent.trim()),
+            focused,
+            query,
+          );
+    if (next === null && query === null) return;
+    // A Space inside a search must not press the item, found or not.
     event.preventDefault();
-    list[next]?.focus();
+    if (next !== null) list[next]?.focus();
   };
   const onPointer = (event: PointerEvent) => {
     if (inside(event.target)) return;

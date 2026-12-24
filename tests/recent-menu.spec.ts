@@ -353,6 +353,75 @@ test('„Fortsetzen“ is off with the reason where the row cannot start', async
   expect(await requests(page)).toHaveLength(1);
 });
 
+test('typed letters move through the menu and press nothing', async ({
+  page,
+}) => {
+  await serve(page);
+  // A pause ends a search; the clock stands still in between.
+  await page.clock.install();
+  const pause = () => page.clock.runFor(1000);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await more(row(page, 'repo-watch')).click();
+  await expect(item(page, 'Fortsetzen')).toBeFocused();
+  await page.keyboard.press('o');
+  await expect(item(page, 'Ordner öffnen')).toBeFocused();
+  // Several letters are one search; its Space neither opens the folder …
+  await page.keyboard.type('rdner ');
+  await expect(item(page, 'Ordner öffnen')).toBeFocused();
+  // … nor does a letter that finds nothing leave the item.
+  await page.keyboard.type('x');
+  await expect(item(page, 'Ordner öffnen')).toBeFocused();
+  await pause();
+  // From there on, round the end, and case does not matter.
+  await page.keyboard.press('Shift+B');
+  await expect(item(page, 'Bearbeiten …')).toBeFocused();
+  await pause();
+  for (const key of ['Control+p', 'Alt+p']) {
+    await page.keyboard.press(key);
+    await expect(item(page, 'Bearbeiten …')).toBeFocused();
+  }
+  await expect(menu(page)).toBeVisible();
+  expect(await readCalls(page, 'open_folder')).toEqual([]);
+  // Outside a search Space presses the item.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(' ');
+  await expect(menu(page)).toHaveCount(0);
+  await expect
+    .poll(async () => (await readCalls(page, 'open_folder')).length)
+    .toBe(1);
+  expect(await requests(page)).toEqual([]);
+});
+
+test('a typed letter reaches an item that is off', async ({ page }) => {
+  const mock = await serve(page);
+  await mock.configure({ hold: true });
+  await start(row(page, 'Notizen')).click();
+  await expect.poll(async () => (await requests(page)).length).toBe(1);
+  await more(row(page, 'traygent')).click();
+  await page.keyboard.press('e');
+  await expect(item(page, 'Entfernen')).toBeFocused();
+  await expect(item(page, 'Entfernen')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await mock.configure({ hold: false });
+});
+
+test.describe('in English', () => {
+  test.use({ locale: 'en-US' });
+  test('the same letter again steps to the next item with it', async ({
+    page,
+  }) => {
+    await serve(page, nativeSnapshot({ language: 'en' }));
+    await more(row(page, 'repo-watch')).click();
+    await expect(item(page, 'Continue')).toBeFocused();
+    for (const name of ['Copy path', 'Continue', 'Copy path']) {
+      await page.keyboard.press('c');
+      await expect(item(page, name)).toBeFocused();
+    }
+  });
+});
+
 test('„Fortsetzen“ is absent on a cloud row and where the agent has no such mode', async ({
   page,
 }) => {
