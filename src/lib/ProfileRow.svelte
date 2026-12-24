@@ -156,7 +156,7 @@
       aria-controls={open ? detail : undefined}
       aria-label={text.detailsOf(shown)}
       aria-describedby={problem ? `${detail}-why` : undefined}
-      title={problem || (open ? text.closeDetails : text.details)}
+      title={`${shown} · ${problem || (open ? text.closeDetails : text.details)}`}
       bind:this={toggle}
       onclick={onToggle}
     >

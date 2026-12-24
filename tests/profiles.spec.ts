@@ -117,6 +117,33 @@ test('„Workspaces“ shows a profile on the agent tile, taking no width from t
   );
 });
 
+test('a cut profile name reads in full in its tooltip, before what the press does', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.goto('/');
+  const dialog = await openAgents(page);
+  const toggle = dialog.locator('.profile-toggle').nth(1);
+  await expect(toggle).toHaveAttribute('title', 'Team · Details');
+  await toggle.click();
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('Kunde Nordwind');
+  await expect(toggle).toHaveAttribute(
+    'title',
+    'Kunde Nordwind · Details schließen',
+  );
+  expect(
+    await toggle
+      .locator('.profile-name')
+      .evaluate((node) => node.scrollWidth > node.clientWidth),
+  ).toBe(true);
+  // The accessible name already carries both.
+  await expect(toggle).toHaveAccessibleName('Kunde Nordwind Details');
+  // A refused name still says why.
+  await name.fill('');
+  await expect(toggle).toHaveAttribute('title', 'Team · Name fehlt.');
+});
+
 test('natively: ▶ restarts with the stored profile, a warning stays, sign-in names the profile', async ({
   page,
 }) => {
