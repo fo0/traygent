@@ -100,6 +100,21 @@ test('Shift+Enter and Shift+Space on ▶ continue, whichever key goes up first',
   }
 });
 
+test('a Space let go elsewhere leaves no Shift for the next start', async ({
+  page,
+}) => {
+  await serve(page);
+  await start(page, 'Notizen').focus();
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('Space');
+  await page.getByRole('combobox', { name: 'Ordner oder Repo' }).click();
+  await page.keyboard.up('Space');
+  await page.keyboard.up('Shift');
+  expect(await sessions(page)).toEqual([]);
+  await page.keyboard.press('Control+6');
+  await expect.poll(() => sessions(page)).toEqual(['Notizen new']);
+});
+
 test('Shift starts once per press, and nothing with a press that closes a menu', async ({
   page,
 }) => {

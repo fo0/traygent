@@ -189,7 +189,7 @@
     if (target.kind === 'install') onInstall(recent.agent);
     else if (target.kind === 'ready') onRestart(recent, session);
   }
-  /** Space clicks when it is let go: Shift counts as it was pressed with. */
+  /** Space clicks when it is let go: Shift held as it went down counts too. */
   let shifted = false;
   /** ▶ and the row: a new session, with Shift what „Fortsetzen“ does. */
   function restart(event: MouseEvent) {
@@ -287,6 +287,7 @@
         : undefined}
       onclick={restart}
       onkeydown={startKey}
+      onblur={() => (shifted = false)}
     >
       {#if digits && shortcut}
         <span class="recent-digit" aria-hidden="true">{shortcut}</span>
