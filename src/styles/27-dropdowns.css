@@ -127,7 +127,8 @@
 }
 
 @media (forced-colors: active) {
-  .choice[aria-selected='true'] {
+  /* `.choice-list` outranks the menu items' hover tint (19-controls.css). */
+  .choice-list .choice[aria-selected='true'] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

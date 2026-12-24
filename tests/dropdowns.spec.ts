@@ -222,6 +222,29 @@ test('in forced colours the whole active suggestion takes the colour of the mark
   expect(await marked(repos.last())).toEqual([true, true, true, true, true]);
 });
 
+test('in forced colours the option under the pointer keeps the colours of the mark', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  await composer(page).getByRole('combobox', { name: 'Denken' }).click();
+  const option = page
+    .getByRole('listbox', { name: 'Denken' })
+    .getByRole('option')
+    .nth(1);
+  const colours = () =>
+    option.evaluate((node) => {
+      const { backgroundColor, color } = getComputedStyle(node);
+      return [backgroundColor, color];
+    });
+  await page.keyboard.press('ArrowDown');
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  const marked = await colours();
+  await option.hover();
+  expect(await hovered(option)).toBe(true);
+  expect(await colours()).toEqual(marked);
+});
+
 test('the GitHub button lists recent repositories; a pick fills the field', async ({
   page,
 }) => {
