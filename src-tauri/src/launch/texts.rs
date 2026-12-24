@@ -81,6 +81,14 @@ pub fn clone_not_renamed(name: &str) -> String {
     )
 }
 
+/// The clone's path follows; git has said above which file it could not write.
+pub fn clone_not_checked_out(name: &str) -> String {
+    crate::tr!(
+        en: "[traygent] The checkout is incomplete. To use the clone anyway, rename its folder to {name}: ",
+        de: "[traygent] Der Checkout ist unvollständig. Um den Klon trotzdem zu nutzen, seinen Ordner in {name} umbenennen: "
+    )
+}
+
 pub fn install_title(label: &str) -> String {
     crate::tr!(en: "Install {label}", de: "{label} installieren")
 }
