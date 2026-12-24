@@ -98,7 +98,8 @@ export const appSettings: typeof Source = {
     optionHint: 'Startet nach der Anmeldung im Tray.',
     check: 'Status prüfen',
     openWindows: 'Windows-Autostart öffnen',
-    remove: 'Autostarteintrag entfernen',
+    remove: 'Eintrag entfernen',
+    removeHint: 'Autostarteintrag entfernen',
     reading: 'Status wird gelesen …',
     unknown: 'Status unbekannt.',
     disabledByWindows:

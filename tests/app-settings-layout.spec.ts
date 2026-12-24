@@ -68,7 +68,9 @@ for (const lang of ['de', 'en'] as const)
             });
 
           await page.getByRole('tab', { name: /^App/ }).click();
-          await expect(panel.locator('.startup-actions button')).toHaveCount(3);
+          const actions = panel.locator('.startup-actions');
+          await expect(actions.getByRole('button')).toHaveCount(2);
+          await expect(panel.locator('.startup-row button')).toHaveCount(1);
           await expect(panel.locator('.field-label')).toHaveText(LABELS[lang]);
           await expect(panel.locator('h3')).toHaveCount(0);
           expect(await cut()).toEqual([]);
@@ -102,6 +104,22 @@ for (const lang of ['de', 'en'] as const)
             for (const offset of rows.level)
               expect(offset).toBeLessThanOrEqual(1);
           } else expect(rows.controls).toEqual(rows.labels);
+          // One row for the repairs, the removal at its right end; only a
+          // font wider than Segoe UI wraps it.
+          const repairs = await actions.evaluate((node) => {
+            const [open, remove] = [...node.children].map((item) =>
+              item.getBoundingClientRect(),
+            );
+            return {
+              level: Math.abs(
+                open!.top + open!.height / 2 - remove!.top - remove!.height / 2,
+              ),
+              right: node.getBoundingClientRect().right - remove!.right,
+            };
+          });
+          expect(repairs.right).toBeLessThanOrEqual(0.5);
+          if (font === 'Liberation Sans')
+            expect(repairs.level).toBeLessThanOrEqual(1);
 
           await page.getByRole('tab', { name: /^Updates/ }).click();
           const row = panel.locator('.agent-updates-row');

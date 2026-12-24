@@ -163,9 +163,12 @@ test('Windows veto is shown at 360px, can open Windows settings and remove only 
   await expect
     .poll(async () => (await readCalls(page, 'open_startup_settings')).length)
     .toBe(1);
-  await page
-    .getByRole('button', { name: 'Autostarteintrag entfernen' })
-    .click();
+  const remove = page.getByRole('button', {
+    name: 'Eintrag entfernen',
+    exact: true,
+  });
+  await expect(remove).toHaveAttribute('title', 'Autostarteintrag entfernen');
+  await remove.click();
   await expect(checkbox).toBeEnabled();
   await expect(checkbox).not.toBeChecked();
   // The repair buttons are gone: the switch takes the focus, not <body>.
@@ -187,7 +190,7 @@ test('external removal and Task Manager changes refresh on focus and explicit re
   await page.getByRole('button', { name: 'Status prüfen' }).click();
   await expect(checkbox).toBeEnabled();
   await expect(
-    page.getByRole('button', { name: 'Autostarteintrag entfernen' }),
+    page.getByRole('button', { name: 'Eintrag entfernen' }),
   ).toHaveCount(0);
   // „Status prüfen“ left with the repair block: the switch takes the focus.
   await expect(checkbox).toBeFocused();
@@ -241,7 +244,7 @@ test('foreign registrations cannot be edited; future Windows formats stay unknow
   await expect(checkbox).toBeDisabled();
   await expect(page.getByText(/Es wird nichts überschrieben/)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Autostarteintrag entfernen' }),
+    page.getByRole('button', { name: 'Eintrag entfernen' }),
   ).toHaveCount(0);
   await mock.configure({
     status: 'unknownApproval',
@@ -255,6 +258,73 @@ test('foreign registrations cannot be edited; future Windows formats stay unknow
   await expect(check).toBeFocused();
   await expect(checkbox).toBeDisabled();
   expect(await mutations(page)).toBe(0);
+});
+
+test('„Status prüfen“ ends the switch’s row and moves nothing; each state offers its own repairs', async ({
+  page,
+}) => {
+  const mock = await setup(page);
+  const panel = page.getByRole('region', { name: 'Autostart' });
+  const checkbox = page.getByRole('checkbox', { name: 'Mit Windows starten' });
+  const check = panel.getByRole('button', { name: 'Status prüfen' });
+  const open = panel.getByRole('button', { name: 'Windows-Autostart öffnen' });
+  const remove = panel.getByRole('button', { name: 'Eintrag entfernen' });
+  const label = panel.locator('.switch-row');
+  const place = () =>
+    label.evaluate((node) =>
+      [node.querySelector('.switch')!, node.lastElementChild!].map((part) => {
+        const { x, y } = part.getBoundingClientRect();
+        return { x, y };
+      }),
+    );
+  await expect(checkbox).toBeEnabled();
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  const still = await place();
+  for (const [status, registered, buttons] of [
+    ['disabledByWindows', true, [check, open, remove]],
+    ['disabledByWindows', false, [check, open]],
+    ['unknownApproval', true, [check, open, remove]],
+    ['conflict', true, [check]],
+  ] as const) {
+    await mock.configure({ status, registered });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(checkbox).toBeDisabled();
+    await expect(panel.getByRole('button')).toHaveCount(buttons.length);
+    for (const button of buttons) await expect(button).toBeVisible();
+    expect(await place(), status).toEqual(still);
+  }
+  await expect(check).toHaveAttribute('title', 'Status prüfen');
+  // The disabled switch is dimmed, its neighbour is not.
+  expect(
+    await check.evaluate((node) => {
+      const opacities = [];
+      for (let at: Element | null = node; at; at = at.parentElement)
+        opacities.push(getComputedStyle(at).opacity);
+      return [...new Set(opacities)];
+    }),
+  ).toEqual(['1']);
+  await expect(label).toHaveCSS('opacity', '0.42');
+  const row = (await panel.boundingBox())!;
+  const icon = (await check.boundingBox())!;
+  expect(icon.x + icon.width).toBeCloseTo(row.x + row.width, 0);
+  expect(icon.y).toBeCloseTo((await label.boundingBox())!.y, 0);
+});
+
+test('the focus goes to „Status prüfen“ when „Eintrag entfernen“ leaves alone', async ({
+  page,
+}) => {
+  const mock = await setup(page, 'disabledByWindows');
+  const remove = page.getByRole('button', { name: 'Eintrag entfernen' });
+  await remove.focus();
+  await mock.configure({ registered: false, readDelay: 300 });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  // Off while the read runs, with the focus kept.
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  await expect(remove).toBeFocused();
+  await expect(remove).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Status prüfen' }),
+  ).toBeFocused();
 });
 
 test('browser preview makes no Windows changes', async ({ page }) => {

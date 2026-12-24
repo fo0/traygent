@@ -170,6 +170,20 @@
   color: var(--text-2);
   font-size: var(--font-size-meta);
 }
+/* „Status prüfen“ ends the switch's row: outside the label, whose dimming
+   would cover it, and no taller, so nothing moves when it comes or goes. */
+.startup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.startup-row .switch-row {
+  flex: 1;
+  min-width: 0;
+}
+.startup-row .icon-button {
+  flex: none;
+}
 /* „Autostart“ under its switch: what Windows reports and how to repair it. */
 .startup-panel .switch-row:has(input:disabled) {
   opacity: 0.42;
@@ -193,9 +207,9 @@
   gap: 8px;
   margin-top: 8px;
 }
-/* On a line of its own its text, not its padding, meets the column's edge. */
+/* The removal stands apart, last on the right. */
 .startup-actions .text-button {
-  margin-left: -6px;
+  margin-left: auto;
 }
 /* Labels stay level with the first line of a control that grows. */
 @media (min-width: 421px) {

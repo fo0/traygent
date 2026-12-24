@@ -111,7 +111,9 @@ export const appSettings = {
     optionHint: 'Starts in the tray after sign-in.',
     check: 'Check status',
     openWindows: 'Open Windows autostart',
-    remove: 'Remove autostart entry',
+    remove: 'Remove entry',
+    /** The tooltip of „remove“. */
+    removeHint: 'Remove autostart entry',
     reading: 'Reading status…',
     unknown: 'Status unknown.',
     disabledByWindows:

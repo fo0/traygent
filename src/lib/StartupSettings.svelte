@@ -17,10 +17,10 @@
   onMount(() => void autostart.read());
 
   // The repair buttons leave once Windows reports an editable state (or
-  // „Autostarteintrag entfernen“ alone once the entry is gone): the focus
-  // moves to a remaining repair button, else to the now usable switch,
-  // instead of dropping to <body>.
-  let actions: HTMLDivElement | undefined = $state();
+  // „Eintrag entfernen“ alone once the entry is gone): the focus moves to a
+  // remaining repair button, else to the now usable switch, instead of
+  // dropping to <body>.
+  let panel: HTMLElement | undefined = $state();
   let checkbox: HTMLInputElement | undefined = $state();
   /** A repair button had the focus right before the buttons changed. */
   let refocus = false;
@@ -31,7 +31,11 @@
   ]);
   $effect.pre(() => {
     void repairs;
-    refocus = untrack(() => !!actions?.contains(document.activeElement));
+    refocus = untrack(
+      () =>
+        document.activeElement instanceof HTMLButtonElement &&
+        !!panel?.contains(document.activeElement),
+    );
   });
   $effect(() => {
     void repairs;
@@ -40,10 +44,7 @@
     void tick().then(() => {
       const focused = document.activeElement;
       if (focused && focused !== document.body) return;
-      const repair = actions?.isConnected
-        ? actions.querySelector('button')
-        : null;
-      (repair ?? checkbox)?.focus();
+      (panel?.querySelector('button') ?? checkbox)?.focus();
     });
   });
 </script>
@@ -55,6 +56,7 @@
   class="field-cell startup-panel"
   aria-label={text.heading}
   aria-busy={autostart.busy}
+  bind:this={panel}
 >
   {#if !native}
     <p class="startup-off">{text.demo}</p>
@@ -63,57 +65,62 @@
   {:else}
     <!-- A read or write is off via aria-disabled: switch and buttons keep
          focus meanwhile (a read also runs whenever the window gets focus). -->
-    <label class="switch-row" title={text.optionHint}>
-      <input
-        type="checkbox"
-        class="switch-input"
-        bind:this={checkbox}
-        checked={autostart.checked}
-        disabled={!autostart.editable}
-        aria-disabled={autostart.busy ? 'true' : undefined}
-        aria-describedby={note ? 'startup-hint startup-status' : 'startup-hint'}
-        onclick={(event) => autostart.busy && event.preventDefault()}
-        onchange={(event) => {
-          autostart.stage(event.currentTarget.checked);
-          event.currentTarget.checked = autostart.checked;
-        }}
-      />
-      <span class="switch" aria-hidden="true"></span>
-      <span>{text.option}</span>
-    </label>
+    <div class="startup-row">
+      <label class="switch-row" title={text.optionHint}>
+        <input
+          type="checkbox"
+          class="switch-input"
+          bind:this={checkbox}
+          checked={autostart.checked}
+          disabled={!autostart.editable}
+          aria-disabled={autostart.busy ? 'true' : undefined}
+          aria-describedby={note
+            ? 'startup-hint startup-status'
+            : 'startup-hint'}
+          onclick={(event) => autostart.busy && event.preventDefault()}
+          onchange={(event) => {
+            autostart.stage(event.currentTarget.checked);
+            event.currentTarget.checked = autostart.checked;
+          }}
+        />
+        <span class="switch" aria-hidden="true"></span>
+        <span>{text.option}</span>
+      </label>
+      {#if autostart.loaded && !autostart.editable}<button
+          type="button"
+          class="icon-button small"
+          aria-label={text.check}
+          aria-disabled={autostart.busy ? 'true' : undefined}
+          title={text.check}
+          onclick={() => void autostart.read()}
+        >
+          <Icon name="refresh" size={14} />
+        </button>{/if}
+    </div>
     <span id="startup-hint" hidden>{text.optionHint}</span>
     {#if note}<p id="startup-status" class="startup-status" role="status">
         {note}
       </p>{/if}
-    {#if autostart.loaded && !autostart.editable}
-      <div class="startup-actions" bind:this={actions}>
+    {#if vetoed}
+      <div class="startup-actions">
         <button
           type="button"
           class="secondary-button"
           aria-disabled={autostart.busy ? 'true' : undefined}
-          onclick={() => void autostart.read()}
+          onclick={() =>
+            !autostart.busy && void autostart.openWindowsSettings()}
         >
-          <Icon name="refresh" size={14} />{text.check}
+          {text.openWindows}
         </button>
-        {#if vetoed}
-          <button
+        {#if autostart.current?.registered}<button
             type="button"
-            class="secondary-button"
+            class="text-button"
             aria-disabled={autostart.busy ? 'true' : undefined}
-            onclick={() =>
-              !autostart.busy && void autostart.openWindowsSettings()}
+            title={text.removeHint}
+            onclick={() => !autostart.busy && void autostart.remove()}
           >
-            {text.openWindows}
-          </button>
-          {#if autostart.current?.registered}<button
-              type="button"
-              class="text-button"
-              aria-disabled={autostart.busy ? 'true' : undefined}
-              onclick={() => !autostart.busy && void autostart.remove()}
-            >
-              {text.remove}
-            </button>{/if}
-        {/if}
+            {text.remove}
+          </button>{/if}
       </div>
     {/if}
     {#if autostart.error}<div class="alert danger" role="alert">
