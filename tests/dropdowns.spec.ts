@@ -1,5 +1,5 @@
 import { choose } from './support/dropdown';
-import { expect, test, type Page } from './support/test';
+import { expect, test, type Locator, type Page } from './support/test';
 
 /*
  * The composer's dropdowns (#5): one styled list for model, „Denken“ and
@@ -115,6 +115,38 @@ test('a dropdown chip: keys pick, Escape closes only the list, Enter starts', as
       .getByRole('status')
       .filter({ hasText: 'Claude Code gestartet (Demo).' }),
   ).toBeVisible();
+});
+
+/** The ring an option draws, or `none`. */
+const ring = (option: Locator) =>
+  option.evaluate((node) => getComputedStyle(node).boxShadow);
+
+test('the option the keys are on carries a ring, the hovered one the tint alone', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await composer(page).getByRole('combobox', { name: 'Denken' }).focus();
+  await page.keyboard.press('ArrowDown');
+  const efforts = page
+    .getByRole('listbox', { name: 'Denken' })
+    .getByRole('option');
+  await page.keyboard.press('ArrowDown');
+  await expect(efforts.nth(1)).toHaveAttribute('aria-selected', 'true');
+  expect(await ring(efforts.nth(1))).toContain('inset');
+  expect(await ring(efforts.nth(0))).toBe('none');
+  await efforts.nth(2).hover();
+  await expect(efforts.nth(2)).toHaveAttribute('aria-selected', 'true');
+  expect(await ring(efforts.nth(2))).toBe('none');
+  await page.keyboard.press('Escape');
+  // The folder field's suggestions mark theirs the same way.
+  await page.mouse.move(0, 0);
+  await composer(page)
+    .getByRole('combobox', { name: 'Ordner oder Repo' })
+    .fill('tray');
+  const repos = page.locator('.repo-suggestions [role=option]');
+  await expect(repos.first()).toHaveAttribute('aria-selected', 'true');
+  expect(await ring(repos.first())).toContain('inset');
+  expect(await ring(repos.last())).toBe('none');
 });
 
 test('the GitHub button lists recent repositories; a pick fills the field', async ({

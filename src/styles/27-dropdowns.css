@@ -96,10 +96,14 @@
   padding: 5px 8px 5px 10px;
   cursor: pointer;
 }
-/* The pointer or the arrow keys mark the active option; focus stays on the
-   control, so the hover colour is the only cue. */
+/* The pointer or the arrow keys mark the active option. Focus stays on the
+   control, so the option the keys are on carries the ring; under the pointer
+   the hover colour says enough. */
 .choice[aria-selected='true'] {
   background: var(--hover);
+}
+.choice[aria-selected='true']:not(:hover) {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .choice-label {
   flex: 1 1 auto;
