@@ -306,6 +306,11 @@
   .profile-builtin {
     grid-column: 1;
   }
+  /* Too narrow for „Nicht angemeldet“: the red dot and „Anmelden“ say it, the
+     words stay for assistive tech. */
+  .profile-account[data-out='true'] {
+    clip-path: inset(50%);
+  }
   /* Narrow: the account keeps the room, „Neu anmelden“ the right edge. */
   .profile-account-value .text-button {
     margin-right: 0;
