@@ -150,6 +150,8 @@
   aria-expanded={open}
   onclick={() => (open ? (open = false) : show('first'))}
   onkeydown={(event) => {
+    // Still down from the item it chose, which gave the focus back.
+    if (repeatKey(event)) return event.preventDefault();
     const focus = openingFocus(event.key);
     if (!focus) return;
     event.preventDefault();

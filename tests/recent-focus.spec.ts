@@ -64,6 +64,44 @@ for (const { how, from, keys, back } of KEYS)
     await expect(row(page, 'r1').getByRole('combobox').first()).toBeFocused();
   });
 
+// Choosing an item hands the focus to „⋯“ while the key is still down.
+for (const name of ['r1', 'r2'])
+  test(`a held Enter on „Fortsetzen“ of ${name} starts once and opens no menu again`, async ({
+    page,
+  }) => {
+    await open(page);
+    await more(page, name).click();
+    const item = page.getByRole('menuitem', { name: 'Fortsetzen' });
+    await expect(item).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(500);
+    for (let repeat = 0; repeat < 8; repeat++) {
+      await page.keyboard.down('Enter');
+      await page.waitForTimeout(33);
+    }
+    await page.keyboard.up('Enter');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(names(page).first()).toHaveText(name);
+    await expect(more(page, name)).toBeFocused();
+    expect(await readCalls(page, 'launch_session')).toHaveLength(1);
+    // A new press opens it as before.
+    await page.keyboard.press('Enter');
+    await expect(item).toBeFocused();
+  });
+
+test('a held Enter on „Pfad kopieren“ opens no menu again', async ({
+  page,
+}) => {
+  await open(page);
+  await more(page, 'r1').click();
+  await page.getByRole('menuitem', { name: 'Pfad kopieren' }).focus();
+  await page.keyboard.down('Enter');
+  await expect(more(page, 'r1')).toBeFocused();
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
 for (const viaMenu of [false, true])
   test(`a start by mouse keeps the focus and never scrolls the list${viaMenu ? ', from a right-click too' : ''}`, async ({
     page,
