@@ -34,6 +34,7 @@
   let {
     recent,
     shortcut,
+    digits,
     snapshot,
     now,
     profile,
@@ -52,6 +53,8 @@
     recent: RecentSession;
     /** Its Ctrl+digit start (1–9), 0 for none. */
     shortcut: number;
+    /** Shows that digit in place of the ▶ glyph (`ctrlHeld.ts`). */
+    digits: boolean;
     snapshot: Snapshot;
     /** The shared minute clock, for the relative time. */
     now: number;
@@ -273,7 +276,9 @@
       onclick={restart}
       onkeydown={(event) => repeatKey(event) && event.preventDefault()}
     >
-      <Icon name="play" size={12} />
+      {#if digits && shortcut}
+        <span class="recent-digit" aria-hidden="true">{shortcut}</span>
+      {:else}<Icon name="play" size={12} />{/if}
     </button>
     <!-- The start's description: the folder alone. The long tooltip repeats
          what the row's labelled icons and the name already say. -->

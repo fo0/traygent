@@ -1,6 +1,7 @@
 <script lang="ts">
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
+  import { ctrlHeld } from './ctrlHeld';
   import {
     profileLabel,
     profileMark,
@@ -36,12 +37,17 @@
     onAgent: (recent: RecentSession, agent: AgentId) => void;
     onProfile: (recent: RecentSession, profile: string) => void;
   } = $props();
+
+  let list = $state<HTMLElement>();
+  /** Ctrl is held: the rows show their digits, never behind a dialog. */
+  const digits = $derived($ctrlHeld && !list?.closest('[inert]'));
 </script>
 
 {#if snapshot.recents.length}
   <!-- ↑ / ↓, Home and End move between the rows' starts, Entf removes a row
        (rowStart.ts). -->
   <ul
+    bind:this={list}
     class="recent-list"
     use:rowKeys={{
       onDelete: async (index) => {
@@ -56,6 +62,7 @@
       <RecentRow
         {recent}
         shortcut={index < 9 ? index + 1 : 0}
+        {digits}
         {snapshot}
         now={$minuteClock}
         profile={profileRemoved
