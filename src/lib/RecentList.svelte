@@ -8,6 +8,7 @@
     profileRemoved as removedLabel,
     recentProfileRemoved,
   } from './profiles';
+  import { keepRowFocus } from './focusHandoff.svelte';
   import { t } from './i18n';
   import { rowKeys } from './rowStart';
   import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
@@ -41,6 +42,10 @@
   let list = $state<HTMLElement>();
   /** Ctrl is held: the rows show their digits, never behind a dialog. */
   const digits = $derived($ctrlHeld && !list?.closest('[inert]'));
+  keepRowFocus(
+    () => list,
+    () => snapshot.recents,
+  );
 </script>
 
 {#if snapshot.recents.length}

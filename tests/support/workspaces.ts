@@ -35,11 +35,17 @@ export const installWorkspaces = (
         return snapshot;
       };
       const list = snapshot.recents;
+      /** A start brings its row to the top, as `record_launch` does. */
+      const toTop = (folder: string) => {
+        const recent = list.find((item) => item.folder === folder) ?? list[0]!;
+        change([recent, ...list.filter((item) => item !== recent)]);
+        return { recent, snapshot };
+      };
       if (state.fails[cmd]) throw state.fails[cmd];
       if (cmd === 'snapshot') return snapshot;
       if (cmd === 'refresh_detection') {
         if (state.notice) snapshot = { ...snapshot, notice: state.notice };
-        return change(list);
+        return state.started ? toTop(state.started).snapshot : change(list);
       }
       if (cmd === 'remove_recent')
         return change(list.filter((item) => item.id !== args?.id));
@@ -65,11 +71,8 @@ export const installWorkspaces = (
             .map((item) => (item === old ? edited : item)),
         );
       }
-      if (cmd === 'launch_session') {
-        const { folder } = args?.request as LaunchRequest;
-        const recent = list.find((item) => item.folder === folder) ?? list[0]!;
-        return { recent, snapshot };
-      }
+      if (cmd === 'launch_session')
+        return toTop((args?.request as LaunchRequest).folder);
       return null;
     },
     {
@@ -78,6 +81,8 @@ export const installWorkspaces = (
         fails: {} as Record<string, string>,
         /** The persistent warning the next refresh brings. */
         notice: '',
+        /** The folder a start elsewhere brings to the top by then. */
+        started: '',
       },
     },
   );
