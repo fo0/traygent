@@ -97,12 +97,10 @@
   cursor: pointer;
 }
 /* The pointer or the arrow keys mark the active option. Focus stays on the
-   control, so the option the keys are on carries the ring; under the pointer
-   the hover colour says enough. */
+   control, so the option Enter takes carries the ring, also where the pointer
+   rests on it: the tint alone hardly shows. */
 .choice[aria-selected='true'] {
   background: var(--hover);
-}
-.choice[aria-selected='true']:not(:hover) {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 .choice-label {

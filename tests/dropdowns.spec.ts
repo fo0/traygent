@@ -139,33 +139,87 @@ test('a dropdown chip: keys pick, Escape closes only the list, Enter starts', as
 /** The ring an option draws, or `none`. */
 const ring = (option: Locator) =>
   option.evaluate((node) => getComputedStyle(node).boxShadow);
+/** Whether the pointer is on the option. */
+const hovered = (option: Locator) =>
+  option.evaluate((node) => node.matches(':hover'));
 
-test('the option the keys are on carries a ring, the hovered one the tint alone', async ({
+for (const [colorScheme, accent] of [
+  ['dark', 'rgb(185, 165, 255)'],
+  ['light', 'rgb(91, 63, 196)'],
+] as const)
+  test(`the active option alone carries a ring, under a resting pointer too (${colorScheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const effort = composer(page).getByRole('combobox', { name: 'Denken' });
+    await effort.focus();
+    await page.keyboard.press('ArrowDown');
+    const efforts = page
+      .getByRole('listbox', { name: 'Denken' })
+      .getByRole('option');
+    await page.keyboard.press('ArrowDown');
+    await expect(efforts.nth(1)).toHaveAttribute('aria-selected', 'true');
+    expect(await ring(efforts.nth(1))).toBe(`${accent} 0px 0px 0px 1px inset`);
+    expect(await ring(efforts.nth(0))).toBe('none');
+    // The pointer moves the mark along with its ring …
+    await efforts.nth(2).hover();
+    await expect(efforts.nth(2)).toHaveAttribute('aria-selected', 'true');
+    expect(await ring(efforts.nth(2))).toBe(`${accent} 0px 0px 0px 1px inset`);
+    expect(await ring(efforts.nth(1))).toBe('none');
+    // … and, resting, neither holds it nor hides it when the keys come back.
+    await page.keyboard.press('ArrowDown');
+    expect(await ring(efforts.nth(2))).toBe('none');
+    await page.keyboard.press('ArrowUp');
+    await expect(efforts.nth(2)).toHaveAttribute('aria-selected', 'true');
+    expect(await hovered(efforts.nth(2))).toBe(true);
+    expect(await ring(efforts.nth(2))).toBe(`${accent} 0px 0px 0px 1px inset`);
+    await page.keyboard.press('Escape');
+
+    // The folder field's suggestions, opened by typing under the pointer.
+    const field = composer(page).getByRole('combobox', {
+      name: 'Ordner oder Repo',
+    });
+    const box = (await composer(page).locator('.folder-field').boundingBox())!;
+    await page.mouse.move(box.x + 150, box.y + box.height + 22);
+    await field.focus();
+    await page.keyboard.type('trag');
+    const repos = page.locator('.repo-suggestions [role=option]');
+    await expect(repos.first()).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => hovered(repos.first())).toBe(true);
+    expect(await ring(repos.first())).toBe(`${accent} 0px 0px 0px 1px inset`);
+    expect(await ring(repos.last())).toBe('none');
+  });
+
+test('in forced colours the whole active suggestion takes the colour of the mark', async ({
   page,
 }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
-  await composer(page).getByRole('combobox', { name: 'Denken' }).focus();
-  await page.keyboard.press('ArrowDown');
-  const efforts = page
-    .getByRole('listbox', { name: 'Denken' })
-    .getByRole('option');
-  await page.keyboard.press('ArrowDown');
-  await expect(efforts.nth(1)).toHaveAttribute('aria-selected', 'true');
-  expect(await ring(efforts.nth(1))).toContain('inset');
-  expect(await ring(efforts.nth(0))).toBe('none');
-  await efforts.nth(2).hover();
-  await expect(efforts.nth(2)).toHaveAttribute('aria-selected', 'true');
-  expect(await ring(efforts.nth(2))).toBe('none');
-  await page.keyboard.press('Escape');
-  // The folder field's suggestions mark theirs the same way.
-  await page.mouse.move(0, 0);
-  await composer(page)
-    .getByRole('combobox', { name: 'Ordner oder Repo' })
-    .fill('tray');
+  const field = composer(page).getByRole('combobox', {
+    name: 'Ordner oder Repo',
+  });
+  await field.fill('tray');
   const repos = page.locator('.repo-suggestions [role=option]');
-  await expect(repos.first()).toHaveAttribute('aria-selected', 'true');
-  expect(await ring(repos.first())).toContain('inset');
-  expect(await ring(repos.last())).toBe('none');
+  /** Whether the option and each of its parts have the mark's text colour. */
+  const marked = (option: Locator) =>
+    option.evaluate((node) => {
+      const probe = document.createElement('i');
+      probe.style.color = 'HighlightText';
+      document.body.append(probe);
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return [node, ...node.querySelectorAll('span, svg')].map(
+        (part) => getComputedStyle(part).color === color,
+      );
+    });
+  await expect(repos.first().locator('.repo-owner')).toHaveCount(1);
+  expect(await marked(repos.first())).toEqual([true, true, true, true]);
+  // The recent folder at the end, with its path.
+  await field.press('ArrowUp');
+  await expect(repos.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(repos.last().locator('.menu-meta')).toHaveCount(1);
+  expect(await marked(repos.last())).toEqual([true, true, true, true, true]);
 });
 
 test('the GitHub button lists recent repositories; a pick fills the field', async ({
