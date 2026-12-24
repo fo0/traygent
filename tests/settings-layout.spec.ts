@@ -1,3 +1,4 @@
+import { pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock } from './support/tauriMock';
 import { expect, test, type Page } from './support/test';
@@ -78,6 +79,61 @@ for (const [width, height] of [
     // The content ends where „Speichern“ ends.
     const save = footer.at(-1)!;
     expect(first.still.content).toBeCloseTo(save.x + save.width - footer[0]!.x);
+  });
+
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(locale, () => {
+    test.use({ locale });
+    for (const width of [360, 480])
+      test(`a tab's state dot moves no label and stands clear of it at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 760 });
+        await page.goto('/');
+        await pinFont(page, 'Liberation Sans');
+        await page
+          .getByRole('button', { name: /^(Einstellungen|Settings)$/ })
+          .click();
+        const dialog = page.getByRole('dialog');
+        const tab = dialog.getByRole('tab').first();
+        const dot = tab.locator('.tab-update-dot');
+        const labels = () =>
+          dialog.getByRole('tab').evaluateAll((tabs) =>
+            tabs.map((tab) => {
+              const text = [...tab.childNodes].find((node) =>
+                node.nodeName === '#text' ? node.textContent!.trim() : false,
+              )!;
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              const { x, y, right } = range.getBoundingClientRect();
+              return { x, y, right };
+            }),
+          );
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(dot).toHaveCount(0);
+        const still = await labels();
+        const args = dialog.getByRole('textbox', {
+          name: /^Extra(-Argumente| arguments)$/,
+        });
+        for (const [value, tone] of [
+          ['--verbose', 'staged'],
+          ['', null],
+          ['--name "x"', 'danger'],
+        ] as const) {
+          await args.fill(value);
+          await expect(dot).toHaveCount(tone ? 1 : 0);
+          expect(await labels(), value).toEqual(still);
+          if (!tone) continue;
+          await expect(dot).toHaveAttribute('data-tone', tone);
+          await expect(dot).toHaveAttribute('title', /./);
+          const box = (await dot.boundingBox())!;
+          const edge = (await tab.boundingBox())!;
+          // Over the label, inside the selected tab's border.
+          expect(box.y + box.height).toBeLessThanOrEqual(still[0]!.y);
+          expect(box.y - edge.y).toBeGreaterThan(1);
+          expect(edge.x + edge.width - box.x - box.width).toBeGreaterThan(1);
+        }
+      });
   });
 
 test('a long error and the discard question keep the footer in view at 360 × 560', async ({

@@ -19,6 +19,7 @@
 /* Each tab sizes to its label first, then the strip shares the rest, so the
    longest label never spills over its neighbour. */
 .settings-tabs button {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -37,9 +38,12 @@
   border-color: var(--accent-line);
   color: var(--text);
 }
-/* `flex: none`: a full five-tab strip shrinks its tabs, never the dot. */
+/* In the tab's corner, above the label and inside the border: it comes and
+   goes without moving a label. */
 .tab-update-dot {
-  flex: none;
+  position: absolute;
+  top: 2px;
+  right: 2px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
