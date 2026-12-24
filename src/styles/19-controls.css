@@ -165,6 +165,27 @@
   margin: 0;
   opacity: 0;
 }
+/* These lines are lower than 24 px: a press just above or below one counts
+   too, up to that height, and nothing moves for it. */
+.text-button,
+.profile-toggle,
+.profile-builtin summary {
+  position: relative;
+}
+:is(
+  .switch-row,
+  .text-button,
+  .profile-toggle,
+  .profile-builtin summary
+)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: max(100%, 24px);
+  transform: translateY(-50%);
+}
 .switch-input:checked + .switch {
   background: var(--accent);
   border-color: var(--accent);
