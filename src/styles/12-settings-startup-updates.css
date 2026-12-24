@@ -1,10 +1,12 @@
-/* Top-aligned so the tab strip keeps its position when panels of different
-   heights are shown; the max-height leaves room for the top offset. */
+/* One height for every tab, so neither the tab strip nor the footer moves on a
+   switch: all the window has below the top offset, at most the panel's own
+   default height. A container: the panels size to its width (`cqi`). */
 .modal.settings-modal {
   --settings-modal-top: min(6dvh, 48px);
   align-self: flex-start;
   margin-top: var(--settings-modal-top);
-  max-height: calc(100% - var(--settings-modal-top));
+  height: min(760px, calc(100% - var(--settings-modal-top)));
+  container-type: inline-size;
 }
 /* The tabs sit centred between the heading's divider and their own. */
 .settings-tabs {

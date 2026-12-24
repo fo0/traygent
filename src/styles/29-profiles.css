@@ -105,6 +105,8 @@
 }
 .profile-list {
   display: grid;
+  /* Long accounts shorten: the rows never push the tab sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0 0 8px;
   padding: 0;
