@@ -223,7 +223,9 @@ test('the staged „Protokoll“ level „Debug“ under App makes the sign-in o
   await expect(debug).toBeChecked();
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  // It reopens on „App“, the tab shown last.
   dialog = await openAgents(page);
+  await dialog.getByRole('tab', { name: 'Agenten' }).click();
   const team = rowOf(page, 'Team');
   await team.getByRole('button', { name: 'Team anmelden' }).click();
   await expect(dialog.locator('.profiles .install-note')).toHaveText(

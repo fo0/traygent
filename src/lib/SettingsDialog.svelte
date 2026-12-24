@@ -41,7 +41,7 @@
     appVersion,
     snapshot,
     quotas,
-    initialTab = 'agents',
+    tab = $bindable('agents'),
     initialAgent = null,
     closeAfterInstall = false,
     returnFocus,
@@ -63,7 +63,8 @@
     /** Catalog and probes; its settings are the staged baseline. */
     snapshot: Snapshot;
     quotas: AgentQuotas;
-    initialTab?: SettingsTab;
+    /** The tab shown; written back, so the next opening finds it again. */
+    tab?: SettingsTab;
     /** The agent „Agenten“ opens at; the default agent otherwise. */
     initialAgent?: AgentId | null;
     /**
@@ -99,7 +100,6 @@
   // once. A new tab adds its entry to SETTINGS_TABS, its panel below and its
   // staged changes to `changed`, `staged` and `save()`; a new setting names
   // its tab in `settingsTabs.ts`.
-  let tab = $state<SettingsTab>(untrack(() => initialTab));
   let agent = $state<AgentId>(
     untrack(() => initialAgent ?? snapshot.settings.defaultAgent),
   );

@@ -184,7 +184,7 @@
     {updater}
     {appVersion}
     {snapshot}
-    initialTab={modals.settingsTab}
+    bind:tab={modals.settingsTab}
     initialAgent={modals.settingsAgent}
     closeAfterInstall={modals.installFlow}
     returnFocus={modals.returnFocus}

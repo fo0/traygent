@@ -118,6 +118,38 @@ test('Ctrl+, opens the settings from the folder field and hands focus back', asy
   await expect(field).toHaveValue('');
 });
 
+test('the gear and Ctrl+, reopen the last tab; an opener that names one wins', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const gear = page.getByRole('button', { name: 'Einstellungen', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  const chosen = dialog.getByRole('tab', { selected: true });
+  await gear.click();
+  await expect(chosen).toHaveText('Agenten');
+  await dialog.getByRole('tab', { name: 'App', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.keyboard.press('Control+Comma');
+  await expect(chosen).toHaveText('App');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // „Installieren …“ names „Agenten“ and its agent.
+  const composer = page.locator('form.composer');
+  await composer.getByRole('radio', { name: 'OpenCode' }).check();
+  await composer.getByRole('button', { name: 'Installieren …' }).click();
+  await expect(chosen).toHaveText('Agenten');
+  const picker = dialog.getByRole('radiogroup', { name: 'Agent' });
+  await expect(picker.getByRole('radio', { name: 'OpenCode' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await gear.click();
+  await expect(chosen).toHaveText('Agenten');
+  // A restart starts over.
+  await dialog.getByRole('tab', { name: 'Updates', exact: true }).click();
+  await page.reload();
+  await gear.click();
+  await expect(chosen).toHaveText('Agenten');
+});
+
 test('settings open on „Agenten“ and „Abbrechen“ closes without saving', async ({
   page,
 }) => {
