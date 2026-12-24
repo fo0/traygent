@@ -15,7 +15,7 @@ use std::path::Path;
 
 /// A state file beyond this is left alone.
 pub const MAX_STATE_BYTES: u64 = 64 * 1024 * 1024;
-const UNREADABLE: Text = Text::new(
+pub(super) const UNREADABLE: Text = Text::new(
     "is no readable JSON and stays unchanged",
     "ist kein lesbares JSON und bleibt unverändert",
 );

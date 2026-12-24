@@ -1,20 +1,7 @@
+//! Hooks and the path mapping they share with the MCP servers.
+use super::super::hooks::*;
 use super::*;
-use crate::testing::TempDir;
-use serde_json::json;
-
-const STANDARD: &str = r"C:\Users\max\.claude";
-const TEAM: &str = r"C:\Users\max\.claude-team";
-const WORKSPACE: &str = r"D:\Repos\Shop";
-const LINUX: &str = "/workspace/shop-1234abcd";
-const PINNED: &str = "C:/Users/max/AppData/Local/nvm/v24.21.0/node.exe";
-
-fn team() -> Roots {
-    Roots::new(TEAM, STANDARD, WORKSPACE, LINUX).unwrap()
-}
-
-fn standard() -> Roots {
-    Roots::new(STANDARD, STANDARD, WORKSPACE, LINUX).unwrap()
-}
+use crate::profiles::files::MAX_FILE_BYTES;
 
 fn hook(command: &str, args: &[&str]) -> Value {
     json!({ "type": "command", "command": command, "args": args })
@@ -27,8 +14,8 @@ fn settings(handlers: &[Value]) -> Vec<u8> {
 
 /// The first group's handlers after projection; `None` when nothing was projected.
 fn projected(bytes: &[u8], roots: &Roots, mise: bool) -> Option<Value> {
-    let out = project(bytes, roots, mise).unwrap()?;
-    let value: Value = serde_json::from_slice(&out.settings).unwrap();
+    let out = project(bytes, roots, mise, &mut Needs::default()).unwrap()?;
+    let value: Value = serde_json::from_slice(&out).unwrap();
     Some(value["hooks"]["PreToolUse"][0]["hooks"].clone())
 }
 
@@ -56,9 +43,11 @@ fn a_pinned_nvm_hook_runs_its_exact_version_through_mise_and_keeps_everything_el
   "permissions": { "allow": ["Bash(git status)"] },
   "cleanupPeriodDays": 30.50
 }"#;
-    let out = project(input.as_bytes(), &team(), true).unwrap().unwrap();
-    assert_eq!(out.pins.into_iter().collect::<Vec<_>>(), ["24.21.0"]);
-    let text = String::from_utf8(out.settings).unwrap();
+    let mut needs = Needs::default();
+    let out = project(input.as_bytes(), &team(), true, &mut needs);
+    assert_eq!(needs.pins.into_iter().collect::<Vec<_>>(), ["24.21.0"]);
+    assert!(needs.mounts.is_empty());
+    let text = String::from_utf8(out.unwrap().unwrap()).unwrap();
     let mut expected: Value = serde_json::from_str(input).unwrap();
     let handler = &mut expected["hooks"]["PreToolUse"][0]["hooks"][0];
     handler["command"] = json!(NODE_HOOK);
@@ -175,6 +164,86 @@ fn eval_code_stays_untouched_and_script_arguments_still_map() {
     }
 }
 
+/// A folder is mounted for a script that is there, never for what else an argument names.
+#[test]
+fn every_existing_script_mounts_its_standard_folder_and_nothing_else_does() {
+    let temp = TempDir::new("claude-hooks-mounts");
+    let files = [
+        "tools/run.MJS",
+        "tools/lib/deep.cts",
+        "tools/data.json",
+        "tools/plain",
+        "chrome/state.json",
+        "mcp/server.mjs",
+    ];
+    let roots = team_beside(&temp.0, &files);
+    std::fs::create_dir(temp.0.join("tools/dir.mjs")).unwrap();
+    #[cfg(unix)]
+    {
+        let link =
+            |to: &str, at: &str| std::os::unix::fs::symlink(temp.0.join(to), temp.0.join(at));
+        link("tools/run.MJS", "tools/link.mjs").unwrap();
+        link("tools", "chrome/linked").unwrap();
+    }
+    let path = |name: &str| format!(r"{STANDARD}\{}", name.replace('/', r"\"));
+    let start = |args: &[&str]| {
+        let mut needs = Needs::default();
+        let bytes = settings(&[hook("node", args)]);
+        let out = project(&bytes, &roots, true, &mut needs).unwrap().unwrap();
+        let mounts: Vec<String> = needs.mounts.into_iter().collect();
+        (String::from_utf8(out).unwrap(), mounts)
+    };
+    let (run, data) = (path("tools/run.MJS"), path("chrome/state.json"));
+    for args in [
+        &[run.as_str()][..],
+        &["--no-warnings", &run, &data],
+        &[&path("tools/lib/deep.cts")],
+        // An option's value before it, the script of a script, one after code.
+        &["--import", "tsx", &run],
+        &["--env-file", &data, &run],
+        &["-C", "development", &run],
+        &["plain.mjs", &run],
+        &["-e", "0", &run],
+    ] {
+        assert_eq!(start(args).1, ["tools"], "{args:?}");
+    }
+    let (out, mounts) = start(&["--require", &run, &path("mcp/server.mjs")]);
+    assert_eq!(mounts, ["mcp", "tools"]);
+    assert!(out.contains("/home/node/.claude-standard/mcp/server.mjs"));
+    // Data goes with a folder that some entry brings, else into the profile's home.
+    let (out, _) = start(&[&run, &path("tools/data.json"), &data]);
+    assert!(out.contains("/home/node/.claude-standard/tools/data.json"));
+    assert!(out.contains("/home/node/.claude/chrome/state.json"));
+    let beside = settings(&[
+        hook("node", &[&run]),
+        hook("node", &["plain.mjs", &path("tools/data.json")]),
+    ]);
+    let handlers = projected(&beside, &roots, true).unwrap();
+    let data_beside = "/home/node/.claude-standard/tools/data.json";
+    assert_eq!(handlers[1]["args"][1], data_beside);
+    for script in [
+        "tools/missing.mjs",
+        "tools/data.json",
+        "tools/plain",
+        "tools/dir.mjs",
+        "tools/link.mjs",
+        "chrome/linked/run.MJS",
+        "tools",
+        "tools/C:/run.mjs",
+    ] {
+        assert_eq!(start(&[&path(script)]).1, Vec::<String>::new(), "{script}");
+    }
+    // Code is no path, even when it looks like one.
+    let handlers = projected(
+        &settings(&[hook("node", &["-e", &run, &data])]),
+        &roots,
+        true,
+    );
+    let home = "/home/node/.claude/chrome/state.json";
+    assert_eq!(handlers.unwrap()[0]["args"], json!(["-e", run, home]));
+    assert!(start(&["-e", &run, &data]).1.is_empty());
+}
+
 #[test]
 fn hooks_that_need_no_projection_stay_byte_for_byte_and_alone_give_nothing() {
     let untouched = [
@@ -191,10 +260,7 @@ fn hooks_that_need_no_projection_stay_byte_for_byte_and_alone_give_nothing() {
         hook("node", &["-e", "process.exit(0)", "--", "plain"]),
         json!("not a handler"),
     ];
-    assert_eq!(
-        project(&settings(&untouched), &team(), false).unwrap(),
-        None
-    );
+    assert_eq!(projected(&settings(&untouched), &team(), false), None);
     let odd_shapes = [
         json!({}),
         json!({ "model": "opus" }),
@@ -205,7 +271,7 @@ fn hooks_that_need_no_projection_stay_byte_for_byte_and_alone_give_nothing() {
     ];
     for shape in odd_shapes {
         let bytes = serde_json::to_vec(&shape).unwrap();
-        assert_eq!(project(&bytes, &team(), true).unwrap(), None, "{shape}");
+        assert_eq!(projected(&bytes, &team(), true), None, "{shape}");
     }
     let mut mixed = untouched.to_vec();
     mixed.push(hook(PINNED, &[]));
@@ -217,7 +283,8 @@ fn hooks_that_need_no_projection_stay_byte_for_byte_and_alone_give_nothing() {
 #[test]
 fn a_document_that_is_no_json_object_is_refused_and_a_bom_is_read() {
     for bad in [&b"not json"[..], b"[1]", b"{\"a\":1", b""] {
-        assert_eq!(project(bad, &team(), true), Err(NOT_AN_OBJECT.into()));
+        let refused = project(bad, &team(), true, &mut Needs::default());
+        assert_eq!(refused, Err(NOT_AN_OBJECT.into()));
     }
     let mut bom = b"\xEF\xBB\xBF".to_vec();
     bom.extend(settings(&[hook(PINNED, &[])]));
@@ -269,147 +336,15 @@ fn roots_accept_drive_paths_and_a_clean_linux_workspace_only() {
 }
 
 #[test]
-fn the_file_step_reads_the_original_and_writes_only_the_output() {
-    let temp = TempDir::new("claude-hooks");
-    let original = temp.0.join("settings.json");
-    let output = temp.0.join("projected.json");
-    let roots = team();
-    std::fs::write(&output, b"stale").unwrap();
-    assert_eq!(
-        project_file(&original, &output, &roots, true),
-        Ok(Vec::new())
-    );
-    assert_eq!(std::fs::read(&output).unwrap(), b"");
-    assert!(!original.exists());
-
-    let input = settings(&[hook(PINNED, &[r"C:\Users\max\.claude\hooks\a.mjs"])]);
-    std::fs::write(&original, &input).unwrap();
-    assert_eq!(
-        project_file(&original, &output, &roots, true),
-        Ok(vec!["24.21.0".into()])
-    );
-    let want = project(&input, &roots, true).unwrap().unwrap();
-    assert_eq!(std::fs::read(&output).unwrap(), want.settings);
-    assert_eq!(std::fs::read(&original).unwrap(), input);
-
-    std::fs::write(&original, settings(&[hook("bash", &["x"])])).unwrap();
-    assert_eq!(
-        project_file(&original, &output, &roots, true),
-        Ok(Vec::new())
-    );
-    assert_eq!(std::fs::read(&output).unwrap(), b"");
-
-    let same = project_file(&original, &original, &roots, true);
-    assert_eq!(same, Err(SAME_FILE.into()));
-    assert_eq!(
-        std::fs::read(&original).unwrap(),
-        settings(&[hook("bash", &["x"])])
-    );
-}
-
-#[test]
-fn the_file_step_fails_without_quoting_or_writing_anything() {
-    let temp = TempDir::new("claude-hooks-fail");
-    let original = temp.0.join("settings.json");
-    let output = temp.0.join("projected.json");
-    std::fs::write(&output, b"keep").unwrap();
-    std::fs::write(&original, b"{\"env\":{\"TOKEN\":\"SECRET-MARKER\"").unwrap();
-    let error = project_file(&original, &output, &team(), true).unwrap_err();
-    assert_eq!(error, NOT_AN_OBJECT);
-    assert!(!error.contains("SECRET-MARKER"));
-    std::fs::remove_file(&original).unwrap();
-    let file = std::fs::File::create(&original).unwrap();
+fn unreadable_settings_are_refused_without_quoting_them() {
+    let temp = TempDir::new("claude-hooks-read");
+    let path = temp.0.join("settings.json");
+    assert_eq!(read(&path), Ok(None));
+    let file = std::fs::File::create(&path).unwrap();
     file.set_len(MAX_FILE_BYTES + 1).unwrap();
     drop(file);
-    let error = project_file(&original, &output, &team(), true);
-    assert_eq!(error, Err(TOO_LARGE.into()));
-    std::fs::remove_file(&original).unwrap();
-    std::fs::create_dir(&original).unwrap();
-    let error = project_file(&original, &output, &team(), true);
-    assert_eq!(error, Err(READ_FAILED.into()));
-    assert_eq!(std::fs::read(&output).unwrap(), b"keep");
-}
-
-fn cli(args: &[&str]) -> (Option<i32>, String) {
-    let mut stderr = Vec::new();
-    let code = handle(
-        args.iter().map(OsString::from),
-        &mut Vec::new(),
-        &mut stderr,
-    );
-    (code, String::from_utf8(stderr).unwrap())
-}
-
-#[test]
-fn the_cli_answers_only_its_own_flag_and_reports_errors_in_german() {
-    assert_eq!(cli(&[]), (None, String::new()));
-    assert_eq!(cli(&["--other", "x"]), (None, String::new()));
-    let usage = (Some(1), format!("{USAGE}\n"));
-    assert_eq!(cli(&[CLI_ARG]), usage);
-    assert_eq!(
-        cli(&[CLI_ARG, TEAM, STANDARD, WORKSPACE, LINUX, "out"]),
-        usage
-    );
-    let extra = [CLI_ARG, TEAM, STANDARD, WORKSPACE, LINUX, "out", "1", "x"];
-    assert_eq!(cli(&extra), usage);
-    assert_eq!(
-        cli(&[CLI_ARG, TEAM, STANDARD, WORKSPACE, LINUX, "out", "2"]),
-        usage
-    );
-    let bad_root = cli(&[CLI_ARG, "x", STANDARD, WORKSPACE, LINUX, "out", "1"]);
-    assert_eq!(
-        bad_root,
-        (Some(1), "Ungültiger Claude-Profilordner.\n".into())
-    );
-}
-
-#[test]
-fn the_cli_writes_an_empty_output_when_the_profile_has_no_settings() {
-    let temp = TempDir::new("claude-hooks-cli");
-    let output = temp.0.join("projected.json");
-    std::fs::write(&output, b"stale").unwrap();
-    let selected = r"C:\traygent-test-missing-profile-6d1f\.claude-team";
-    let out = output.to_str().unwrap();
-    let result = cli(&[CLI_ARG, selected, STANDARD, WORKSPACE, LINUX, out, "1"]);
-    assert_eq!(result, (Some(0), String::new()));
-    assert_eq!(std::fs::read(&output).unwrap(), b"");
-}
-
-/// The real Windows path: the selected directory is a drive path the CLI reads from.
-#[cfg(windows)]
-#[test]
-fn the_cli_projects_a_real_profile_on_windows() {
-    let temp = TempDir::new("claude-hooks-windows");
-    let selected = temp.0.join(".claude-team");
-    std::fs::create_dir(&selected).unwrap();
-    let dir = selected.to_str().unwrap();
-    let script = format!(r"{dir}\hooks\a.mjs");
-    let input = settings(&[hook(PINNED, &[&script])]);
-    std::fs::write(selected.join("settings.json"), &input).unwrap();
-    let output = temp.0.join("projected.json");
-    let out = output.to_str().unwrap();
-    let mut pins = Vec::new();
-    let result = handle(
-        [CLI_ARG, dir, STANDARD, WORKSPACE, LINUX, out, "1"].map(OsString::from),
-        &mut pins,
-        &mut Vec::new(),
-    );
-    assert_eq!(result, Some(0));
-    assert_eq!(pins, b"24.21.0\n");
-    let value: Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
-    let want = hook(NODE_HOOK, &["24.21.0", "/home/node/.claude/hooks/a.mjs"]);
-    assert_eq!(value["hooks"]["PreToolUse"][0]["hooks"][0], want);
-    assert_eq!(
-        std::fs::read(selected.join("settings.json")).unwrap(),
-        input
-    );
-    std::fs::write(selected.join("settings.json"), b"{\"k\":\"SECRET-MARKER\"").unwrap();
-    let (code, stderr) = cli(&[CLI_ARG, dir, STANDARD, WORKSPACE, LINUX, out, "0"]);
-    assert_eq!(
-        (code, stderr.as_str()),
-        (
-            Some(2),
-            "Die Claude-Einstellungen (settings.json) sind kein gültiges JSON-Objekt.\n"
-        )
-    );
+    assert_eq!(read(&path), Err(TOO_LARGE.into()));
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    assert_eq!(read(&path), Err(READ_FAILED.into()));
 }

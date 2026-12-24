@@ -210,8 +210,8 @@ fn english_start_scripts_print_their_lines_without_quotes() {
         for line in [
             "+ $tgCode + '.')",
             "throw 'The Docker files of the Traygent installation are missing. Reinstall Traygent.'",
-            "Write-Warning 'Claude uses the existing settings without path adjustment.'",
-            "throw 'The Claude hooks for Docker could not be prepared.'",
+            "Write-Warning 'Part of the Claude configuration could not be prepared for Docker.'",
+            "throw 'The Claude configuration could not be prepared for Docker.'",
             "$env:TRAYGENT_LANG='en'",
         ] {
             assert!(all.contains(line), "{line}");
