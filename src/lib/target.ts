@@ -101,45 +101,108 @@ export function targetProblem(target: Target) {
   return '';
 }
 
+const wordsOf = (query: string) =>
+  query.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** A shorter word would find too much by its letters alone. */
+const MIN_LETTERS = 3;
+/** Where a word of a name starts: its start, after `-_.` or a space, a hump. */
+const WORD_START =
+  /(?<=^|[-_. ])[^-_. ]|(?<=[\p{Ll}\d])\p{Lu}|(?<=\p{Lu})\p{Lu}(?=\p{Ll})/gu;
+
+/**
+ * Whether `name` has the letters of `word` in order, the first one at a word
+ * start: „rwatch“ finds `repo-watch`. `word` is lower case.
+ */
+function spells(name: string, word: string) {
+  if (word.length < MIN_LETTERS) return false;
+  // The earliest start leaves the most letters behind it: no other one helps.
+  const start = [...name.matchAll(WORD_START)].find(
+    ([letter]) => letter.toLowerCase() === word[0],
+  );
+  if (!start) return false;
+  let next = 0;
+  for (const letter of name.slice(start.index).toLowerCase())
+    if (letter === word[next]) next += 1;
+  return next === word.length;
+}
+
+/**
+ * The first `limit` items whose `text` holds every word of the query,
+ * case-insensitive, in their order. When none does and `letters` allows it,
+ * those whose `name` has every word's letters in order (`spells`).
+ */
+function matching<T>(
+  items: readonly T[],
+  query: string,
+  { text, name = text }: { text: (item: T) => string; name?: typeof text },
+  limit: number,
+  letters: boolean,
+): T[] {
+  const words = wordsOf(query);
+  const found: T[] = [];
+  for (const item of items) {
+    if (found.length >= limit) return found;
+    const part = text(item).toLowerCase();
+    if (words.every((word) => part.includes(word))) found.push(item);
+  }
+  if (found.length || !letters) return found;
+  return items
+    .filter((item) => words.every((word) => spells(name(item), word)))
+    .slice(0, limit);
+}
+
 /**
  * The listing's repositories whose `owner/name` holds every word of the
- * query, case-insensitive, in listing order (newest push first).
+ * query, else whose name spells it, in listing order (newest push first).
  */
-export function matchRepos(
+export const matchRepos = (
   repos: readonly RepoSummary[],
   query: string,
   limit = SUGGESTION_LIMIT,
-): RepoSummary[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const found: RepoSummary[] = [];
-  for (const repo of repos) {
-    if (found.length >= limit) break;
-    const text = repoLabel(repo).toLowerCase();
-    if (words.every((word) => text.includes(word))) found.push(repo);
-  }
-  return found;
-}
+  letters = true,
+) =>
+  matching(
+    repos,
+    query,
+    { text: repoLabel, name: (repo) => repo.name },
+    limit,
+    letters,
+  );
 
 /** At most this many recent folders under the repository suggestions. */
 const FOLDER_SUGGESTION_LIMIT = 3;
 
 /**
  * The recent folders whose folder name (the last segment, rule 3) holds
- * every word of the query, case-insensitive, in their order (newest first).
+ * every word of the query, else spells it, in their order (newest first).
  */
-export function matchFolders(
+export const matchFolders = (
   folders: readonly string[],
   query: string,
   limit = FOLDER_SUGGESTION_LIMIT,
-): string[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return folders
-    .filter((folder) => {
-      const name = folderName(folder).toLowerCase();
-      return words.every((word) => name.includes(word));
-    })
-    .slice(0, limit);
+  letters = true,
+) =>
+  query.trim()
+    ? matching(folders, query, { text: folderName }, limit, letters)
+    : [];
+
+/**
+ * What search text suggests: repositories, then recent folders. A folder that
+ * holds the words never stands under repositories that only spell them (Enter
+ * picks the first), nor the other way round.
+ */
+export function matchTargets(
+  repos: readonly RepoSummary[],
+  folders: readonly string[],
+  query: string,
+) {
+  const pick = (letters: boolean) => ({
+    repos: matchRepos(repos, query, undefined, letters),
+    folders: matchFolders(folders, query, undefined, letters),
+  });
+  const held = pick(false);
+  return held.repos.length || held.folders.length ? held : pick(true);
 }
 
 /** A connected account whose listing is older than 15 minutes and not loading. */

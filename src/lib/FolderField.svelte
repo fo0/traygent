@@ -6,8 +6,7 @@
   import { menu, openingFocus, pressClosedPopup, type MenuFocus } from './menu';
   import {
     classifyTarget,
-    matchFolders,
-    matchRepos,
+    matchTargets,
     pasteUnquoted,
     repoLabel,
   } from './target';
@@ -52,17 +51,16 @@
   let active = $state(0);
 
   const target = $derived(classifyTarget(value));
-  const matches = $derived(
-    target.kind === 'search' && connected
-      ? matchRepos(repos, target.query)
-      : [],
+  const found = $derived(
+    target.kind === 'search'
+      ? matchTargets(connected ? repos : [], recents, target.query)
+      : { repos: [], folders: [] },
   );
+  const matches = $derived(found.repos);
   /** Search text without an account offers „GitHub verbinden …“. */
   const connect = $derived(target.kind === 'search' && !connected);
   /** Recent folders whose name matches, after the repositories. */
-  const folderMatches = $derived(
-    target.kind === 'search' ? matchFolders(recents, target.query) : [],
-  );
+  const folderMatches = $derived(found.folders);
   const head = $derived(connect ? 1 : matches.length);
   const count = $derived(head + folderMatches.length);
   const expanded = $derived(suggest && count > 0);
