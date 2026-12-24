@@ -2,10 +2,12 @@
 //! start Windows Node.js, with the Linux command and paths a hook gets ([`super::hooks`]).
 //! Claude Code reads them from a file of their own (`--mcp-config`); the state file keeps its
 //! Windows paths. That file outranks every scope, so a server the folder or its project
-//! defines under the same name is left out here and wins as it does on Windows.
+//! defines under the same name is left out here and wins as it does on Windows. The way to
+//! Chrome on this PC joins as one more server (ADR-0022).
 use super::hooks::{project_start, strings};
 use super::paths::{project_file, Roots};
 use super::Needs;
+use crate::chrome_bridge::{self, Access};
 use crate::i18n::Text;
 use crate::profiles::files::load;
 use crate::profiles::node::{get, to_file, Entries, Node};
@@ -40,19 +42,21 @@ fn servers(config: &Entries) -> &[(String, Node)] {
 }
 
 /// The user-scope servers of the state file that change, as an MCP configuration file; empty
-/// when none does or the file is missing. One whose name the folder defines itself, in the
-/// state file or in the `.mcp.json` of `workspace`, is left out.
+/// when none does. One whose name the folder defines itself, in the state file or in the
+/// `.mcp.json` of `workspace`, is left out. The server of `chrome` takes the place of the
+/// user's own of that name, by the same rule.
 pub(super) fn project(
     state: &Path,
     workspace: &Path,
     roots: &Roots,
     mise: bool,
+    chrome: Option<&Access>,
     needs: &mut Needs,
 ) -> Result<Vec<u8>, String> {
-    let Some(loaded) = load(state, MAX_STATE_BYTES).map_err(|_| UNREADABLE)? else {
-        return Ok(Vec::new());
+    let entries = match load(state, MAX_STATE_BYTES).map_err(|_| UNREADABLE)? {
+        Some(loaded) => Node::parse_object(&loaded.bytes).ok_or(UNREADABLE)?,
+        None => Entries::new(),
     };
-    let entries = Node::parse_object(&loaded.bytes).ok_or(UNREADABLE)?;
     let own = project_file(workspace, PROJECT_FILE);
     let local = get(&entries, "projects")
         .and_then(Node::as_object)
@@ -63,8 +67,13 @@ pub(super) fn project(
             || local.is_some_and(|local| get(servers(local), name).is_some())
     };
     let mut changed = Entries::new();
+    let chrome = chrome.map(|access| (chrome_bridge::name(&entries), access));
+    let chrome = chrome.filter(|(name, _)| !defined(name));
+    if let Some((name, access)) = chrome {
+        changed.push((name.to_string(), access.server()));
+    }
     for (name, server) in servers(&entries) {
-        if defined(name) {
+        if defined(name) || chrome.is_some_and(|(taken, _)| taken == name) {
             continue;
         }
         let Some(mut server) = server.as_object().cloned() else {

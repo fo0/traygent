@@ -63,7 +63,8 @@
       "ghToken": false,
       "ports": [],
       "socket": false,
-      "manageNode": true
+      "manageNode": true,
+      "chrome": false
     },
     "github": {
       "cloneRoot": ""

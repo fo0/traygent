@@ -107,14 +107,42 @@ fn the_users_arguments_keep_servers_and_plugins_out() {
     }
 }
 
+fn with_chrome() -> crate::launch::Resolved {
+    crate::launch::Resolved {
+        chrome: Some(crate::chrome_bridge::Access {
+            port: 65535,
+            token: "0123456789abcdef0123456789abcdef".into(),
+        }),
+        ..resolved(None)
+    }
+}
+
 #[test]
 fn only_claude_prepares_a_configuration() {
     for agent in [AgentId::Opencode, AgentId::Codex, AgentId::Antigravity] {
         let req = request(agent, EnvId::Docker, r"C:\Code\RepoWatch");
-        let text = script(&plan(&req, &console(), &resolved(None)).unwrap());
+        let text = script(&plan(&req, &console(), &with_chrome()).unwrap());
         assert!(
             !text.contains("tgLease") && !text.contains("tgClaudeArgs"),
             "{agent:?}"
         );
+        assert!(!text.contains("--chrome"), "{agent:?}");
     }
+}
+
+/// The ticket goes to Traygent's own CLI, never to `docker run`, whose arguments every
+/// process with the Docker socket can read.
+#[test]
+fn chrome_is_one_short_argument_of_the_configuration() {
+    let argument = " '--chrome=65535:0123456789abcdef0123456789abcdef'";
+    for (extra, flags) in [("--verbose", ""), ("--strict-mcp-config", " '--no-mcp'")] {
+        let (without, call) = claude_start_with(&resolved(None), &console(), extra);
+        let (with, same_call) = claude_start_with(&with_chrome(), &console(), extra);
+        let end = format!("$tgMcpLease.Name '1'{flags}{argument} | Out-String)");
+        assert!(with.contains(&end), "{with}");
+        assert_eq!(with.replace(argument, ""), without);
+        assert_eq!(call, same_call);
+    }
+    // The largest start is close to the limit of an encoded command.
+    assert!(argument.len() <= 60, "{}", argument.len());
 }

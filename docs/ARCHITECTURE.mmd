@@ -43,6 +43,7 @@ flowchart TD
         ServiceGithubRs["service/github.rs account and listing commits"]
         ServiceProfilesRs["service/profiles.rs statuses, sync before a local start, background sync due"]
         ProfilesRs["profiles.rs and profiles/* recipe, Homes, links, three-way merge, file sync, status, hidden sign-in, status watch"]
+        ChromeRs["chrome_bridge.rs and chrome_bridge/* listener, tickets, filter, Playwright server"]
         AgentUpdatesRs["agent_updates.rs in-use check, update commands, schedule rule"]
         RepoRs["repo.rs classification, clone folder and URL"]
         OriginRs["repo/origin.rs one git config read of a cloud folder's origin"]
@@ -147,6 +148,8 @@ flowchart TD
     ServiceRs --> RecentsRs
     ServiceRs --> CatalogRs
     ServiceRs --> LaunchPrepRs
+    ServiceRs --> ChromeRs
+    Docker -- "MCP over loopback, ticket first" --> ChromeRs
     ServiceRs --> ServiceCloudRs
     ServiceCloudRs --> OriginRs
     ServiceRs --> ServiceGithubRs

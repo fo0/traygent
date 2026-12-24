@@ -177,11 +177,22 @@ describe('golden snapshot fixture', () => {
     }
     expectShape(
       settings.docker,
-      { required: ['images', 'ghToken', 'ports', 'socket', 'manageNode'] },
+      {
+        required: [
+          'images',
+          'ghToken',
+          'ports',
+          'socket',
+          'manageNode',
+          'chrome',
+        ],
+      },
       'docker',
     );
     // mise supplies the Linux Node unless switched off.
     expect(settings.docker.manageNode).toBe(true);
+    // Chrome with the user's sign-ins stays out of reach unless switched on.
+    expect(settings.docker.chrome).toBe(false);
     expect(portListProblem(settings.docker.ports), 'docker.ports').toBe('');
     expect(Object.keys(settings.docker.images).sort()).toEqual(
       [...AGENTS].sort(),

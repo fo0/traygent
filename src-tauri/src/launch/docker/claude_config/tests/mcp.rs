@@ -1,6 +1,7 @@
 //! User-scope MCP servers of the state file.
 use super::super::mcp::{project, UNREADABLE};
 use super::*;
+use crate::chrome_bridge::Access;
 
 /// The projected servers (`null`: an empty file) and what they need.
 fn servers(state: &Value, roots: &Roots, mise: bool) -> (Value, Needs) {
@@ -8,7 +9,7 @@ fn servers(state: &Value, roots: &Roots, mise: bool) -> (Value, Needs) {
     let path = temp.0.join(".claude.json");
     std::fs::write(&path, serde_json::to_vec(state).unwrap()).unwrap();
     let mut needs = Needs::default();
-    let out = project(&path, &temp.0, roots, mise, &mut needs).unwrap();
+    let out = project(&path, &temp.0, roots, mise, None, &mut needs).unwrap();
     if out.is_empty() {
         return (Value::Null, needs);
     }
@@ -108,7 +109,7 @@ fn a_server_the_folder_or_its_project_defines_itself_wins() {
     };
     let kept = || {
         let mut needs = Needs::default();
-        let out = project(&state, &temp.0, &roots, true, &mut needs).unwrap();
+        let out = project(&state, &temp.0, &roots, true, None, &mut needs).unwrap();
         // A server left out needs neither its Node.js version nor its folder.
         assert_eq!(out.is_empty(), needs == Needs::default());
         !out.is_empty()
@@ -137,10 +138,88 @@ fn a_server_the_folder_or_its_project_defines_itself_wins() {
 fn a_missing_state_file_has_no_servers_and_a_broken_one_is_refused() {
     let temp = TempDir::new("claude-mcp-broken");
     let path = temp.0.join(".claude.json");
-    let read = || project(&path, &temp.0, &team(), true, &mut Needs::default());
-    assert_eq!(read(), Ok(Vec::new()));
+    let read = |chrome| project(&path, &temp.0, &team(), true, chrome, &mut Needs::default());
+    assert_eq!(read(None), Ok(Vec::new()));
+    let access = access();
+    let alone = read(Some(&access)).unwrap();
+    let alone: Value = serde_json::from_slice(&alone).unwrap();
+    assert!(alone["mcpServers"]["playwright"].is_object());
     for bad in ["", "[]", "{\"mcpServers\":"] {
         std::fs::write(&path, bad).unwrap();
-        assert_eq!(read(), Err(UNREADABLE.into()), "{bad}");
+        // Whether the folder has a server of that name stays unknown, so Chrome is left out.
+        for chrome in [None, Some(&access)] {
+            assert_eq!(read(chrome), Err(UNREADABLE.into()), "{bad}");
+        }
     }
+}
+
+fn access() -> Access {
+    Access {
+        port: 54321,
+        token: "0123456789abcdef0123456789abcdef".into(),
+    }
+}
+
+#[test]
+fn chrome_takes_the_place_of_the_users_own_entry() {
+    let temp = TempDir::new("claude-mcp-chrome");
+    let roots = team_beside(&temp.0.join("standard"), &["mcp/server.mjs"]);
+    let state = temp.0.join(".claude.json");
+    let servers = |value: Value| {
+        std::fs::write(&state, value.to_string()).unwrap();
+        let mut needs = Needs::default();
+        let out = project(&state, &temp.0, &roots, true, Some(&access()), &mut needs).unwrap();
+        let out = if out.is_empty() {
+            b"{}"
+        } else {
+            out.as_slice()
+        };
+        let mut out: Value = serde_json::from_slice(out).unwrap();
+        (out["mcpServers"].take(), needs)
+    };
+    let own = |env: Value| json!({ "command": PINNED, "args": [format!(r"{STANDARD}\mcp\server.mjs")], "env": env });
+    let token = json!({ "PLAYWRIGHT_MCP_EXTENSION_TOKEN": "SECRET-MARKER" });
+
+    // It has the name of the entry with the extension's token, and nothing else of it.
+    let named =
+        json!({ "mcpServers": { "playwright": own(json!({})), "browser": own(token.clone()) } });
+    let (found, needs) = servers(named);
+    assert_eq!(
+        found["browser"]["env"],
+        json!({
+            "TRAYGENT_CHROME_PORT": "54321",
+            "TRAYGENT_CHROME_TOKEN": "0123456789abcdef0123456789abcdef"
+        })
+    );
+    assert_eq!(found["browser"]["command"], "node");
+    assert_eq!(found["browser"]["args"][0], "-e");
+    assert!(!found.to_string().contains("SECRET-MARKER"));
+    assert!(found["playwright"]["env"]
+        .get("TRAYGENT_CHROME_PORT")
+        .is_none());
+    assert_eq!(needs.pins.len(), 1, "of the other entry");
+
+    // Without such an entry it is „playwright“, and what that one needed is not prepared.
+    let (found, needs) = servers(json!({ "mcpServers": { "playwright": own(json!({})) } }));
+    assert_eq!(found["playwright"]["command"], "node");
+    assert_eq!(
+        (found.as_object().unwrap().len(), needs),
+        (1, Needs::default())
+    );
+    let (found, _) = servers(json!({}));
+    assert_eq!(found.as_object().unwrap().len(), 1);
+
+    // A server of the folder under that name stays the only one.
+    let projects = |name: &str| json!({ LINUX: { "mcpServers": { name: { "type": "http" } } } });
+    let named = json!({ "browser": own(token) });
+    let (found, _) = servers(json!({ "mcpServers": named, "projects": projects("browser") }));
+    assert_eq!(found, Value::Null);
+    let (found, _) = servers(json!({ "mcpServers": named, "projects": projects("playwright") }));
+    assert!(found["browser"]["env"]["TRAYGENT_CHROME_PORT"].is_string());
+    std::fs::write(
+        temp.0.join(".mcp.json"),
+        r#"{"mcpServers":{"playwright":{}}}"#,
+    )
+    .unwrap();
+    assert_eq!(servers(json!({})).0, Value::Null);
 }

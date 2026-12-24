@@ -51,6 +51,9 @@ export const appSettings: typeof Source = {
     socket: 'Docker-Socket durchreichen',
     socketHint:
       'Mountet den Docker-Socket des Hosts in den Container – der Agent steuert damit den Host-Docker und kann jeden Host-Ordner einbinden',
+    chrome: 'Chrome auf diesem PC',
+    chromeHint:
+      'Claude in Docker steuert Chrome über die Playwright-Erweiterung, mit allen deinen Anmeldungen. Traygent muss dafür weiterlaufen.',
   },
   github: {
     account: 'Konto',

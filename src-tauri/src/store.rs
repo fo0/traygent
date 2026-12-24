@@ -247,6 +247,7 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
         settings.docker.socket = field(docker, "socket", false);
         // Absent (a file from before the setting) or unreadable: on, like a fresh install.
         settings.docker.manage_node = field(docker, "manageNode", defaults.docker.manage_node);
+        settings.docker.chrome = field(docker, "chrome", false);
     }
     if let Some(github) = object.get("github").and_then(Value::as_object) {
         settings.github.clone_root = field(github, "cloneRoot", String::new());

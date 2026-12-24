@@ -22,6 +22,7 @@ fn defaults_match_the_spec() {
     }
     assert!(!settings.docker.gh_token);
     assert!(settings.docker.manage_node);
+    assert!(!settings.docker.chrome);
     assert_eq!(validate(&settings), Ok(()));
 }
 

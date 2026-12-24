@@ -168,6 +168,7 @@ fn relative_env_dirs_yield_no_candidates() {
     }
     assert!(host::docker_candidates(&host).is_empty());
     assert!(host::gh_candidates(&host).is_empty() && host::git_candidates(&host).is_empty());
+    assert!(host::npx_candidates(&host).is_empty());
     assert!(host::wt_candidates(&host).is_empty() && host.gitconfig().is_none());
     assert_eq!(host.powershell(), "powershell.exe");
     assert_eq!(host.taskkill(), r"C:\Windows\System32\taskkill.exe");
@@ -190,6 +191,15 @@ fn tool_candidates_cover_the_known_locations() {
         r"C:\Users\max\AppData\Local\Microsoft\WindowsApps\wt.exe"
     );
     assert!(host::gh_candidates(&host).contains(&r"C:\Program Files\GitHub CLI\gh.exe".to_string()));
+    // Never the file without an extension: Windows does not start it.
+    assert_eq!(
+        host::npx_candidates(&host),
+        [
+            r"C:\Windows\system32\npx.cmd",
+            r"C:\Users\max\AppData\Roaming\npm\npx.cmd",
+            r"C:\Program Files\nodejs\npx.cmd",
+        ]
+    );
     assert_eq!(
         host.powershell(),
         r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"

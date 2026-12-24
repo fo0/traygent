@@ -70,6 +70,7 @@ impl Default for DockerSettings {
             ports: Vec::new(),
             socket: false,
             manage_node: true,
+            chrome: false,
         }
     }
 }

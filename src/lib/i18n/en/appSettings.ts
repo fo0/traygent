@@ -59,6 +59,9 @@ export const appSettings = {
     socket: 'Pass through Docker socket',
     socketHint:
       'Mounts the Docker socket of the host into the container – the agent then controls the host Docker and can mount any host folder',
+    chrome: 'Chrome on this PC',
+    chromeHint:
+      'Claude in Docker controls Chrome through the Playwright extension, with all your sign-ins. Traygent has to keep running.',
   },
   /** `GithubSettings.svelte`. */
   github: {

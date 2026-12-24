@@ -32,6 +32,7 @@ fn sample() -> Persisted {
     settings.docker.ports = vec!["127.0.0.1:5173:5173".into()];
     settings.docker.socket = true;
     settings.docker.manage_node = false;
+    settings.docker.chrome = true;
     settings.agents.get_mut(AgentId::Codex).permission = PermissionId::Bypass;
     settings.github.clone_root = r"D:\src".into();
     settings.profiles.claude = vec![
@@ -121,6 +122,7 @@ fn save_then_load_round_trips_with_a_version() {
     assert!(value["settings"].get("debug").is_none());
     assert_eq!(value["settings"]["docker"]["socket"], true);
     assert_eq!(value["settings"]["docker"]["manageNode"], false);
+    assert_eq!(value["settings"]["docker"]["chrome"], true);
     assert_eq!(value["recents"][0]["dockerSocket"], true);
     assert_eq!(
         value["settings"]["profiles"],
@@ -438,4 +440,21 @@ fn node_management_defaults_on_and_keeps_an_explicit_off() {
     assert!(settings.docker.manage_node && settings.docker.socket);
     dir.write(r#"{"version":1,"settings":{"docker":{"manageNode":false}}}"#);
     assert!(!load(&dir.0).state.settings.docker.manage_node);
+}
+
+#[test]
+fn chrome_is_on_only_when_the_file_says_so() {
+    let dir = TempDir::new("chrome");
+    for (docker, on) in [
+        (r#"{"socket":true}"#, false),
+        (r#"{"chrome":"yes","socket":true}"#, false),
+        (r#"{"chrome":true,"socket":true}"#, true),
+    ] {
+        dir.write(&format!(
+            r#"{{"version":1,"settings":{{"docker":{docker}}}}}"#
+        ));
+        let settings = load(&dir.0).state.settings;
+        assert_eq!(settings.docker.chrome, on, "{docker}");
+        assert!(settings.docker.socket);
+    }
 }

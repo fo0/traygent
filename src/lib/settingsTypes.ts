@@ -25,6 +25,11 @@ export interface DockerSettings {
    * Claude's NVM hooks; off uses the Node of the chosen image. On by default.
    */
   manageNode: boolean;
+  /**
+   * Let Claude Code in Docker use Chrome on Windows through the Playwright
+   * extension, with every sign-in of the user (ADR-0022). Off by default.
+   */
+  chrome: boolean;
 }
 
 /** A well-known dev-server port the panel offers as a checkbox. */

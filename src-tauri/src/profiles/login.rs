@@ -88,8 +88,9 @@ pub fn run_hidden(
 }
 
 /// The command of a hidden process, shared with the quota read of the Claude Code CLI
-/// (`quota/claude_cli.rs`): absolute program only (`None` otherwise), no window, stdin
-/// closed, stderr to the null device. The caller chooses stdout.
+/// (`quota/claude_cli.rs`) and the Playwright server (`chrome_bridge/server.rs`): absolute
+/// program only (`None` otherwise), no window, stdin closed, stderr to the null device. The
+/// caller chooses stdout, and stdin if it writes.
 pub(crate) fn hidden_command(program: &Path, args: &[String], cwd: &str) -> Option<Command> {
     if !program.is_absolute() {
         return None;
@@ -110,11 +111,11 @@ pub(crate) fn hidden_command(program: &Path, args: &[String], cwd: &str) -> Opti
 }
 
 /// Waits for a started hidden process: its end, `cancel` or `limit`; the last two end the
-/// process tree ([`stop`]).
+/// process tree ([`end_tree`]).
 pub(crate) fn watch_child(child: &mut Child, cancel: &AtomicBool, limit: Duration) -> LoginEnd {
     let deadline = Instant::now() + limit;
     let poll = |child: &mut Child| child.try_wait().map(|status| status.map(|s| s.code()));
-    watch(child, poll, stop, cancel, deadline)
+    watch(child, poll, end_tree, cancel, deadline)
 }
 
 /// The wait loop of [`run_hidden`]: `poll` first — a process that ended in the same tick as
@@ -149,8 +150,9 @@ fn watch<P>(
 
 /// Ends the process and everything it started (the CLI under PowerShell): the tree through
 /// [`crate::detect::runner::kill_tree`] on Windows (absolute `taskkill`, bounded wait), then
-/// the process itself.
-fn stop(child: &mut Child) {
+/// the process itself. The Playwright server of a Docker session ends the same way
+/// (`chrome_bridge/server.rs`).
+pub(crate) fn end_tree(child: &mut Child) {
     #[cfg(windows)]
     crate::detect::runner::kill_tree(child.id());
     let _ = child.kill();

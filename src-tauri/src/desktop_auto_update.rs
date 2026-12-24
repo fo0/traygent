@@ -174,7 +174,10 @@ struct Asked {
 
 /// The inputs of [`auto::idle`] as they are right now.
 async fn activity(app: &tauri::AppHandle, asked: &Asked) -> Result<Activity, String> {
-    let agent_updates = work(app.clone(), |service| Ok(service.agent_updates_running())).await?;
+    let (agent_updates, chrome) = work(app.clone(), |service| {
+        Ok((service.agent_updates_running(), service.chrome_in_use()))
+    })
+    .await?;
     let own = app.state::<ActivityState>();
     // The count first: a start that ends in between has written its time before it left
     // the count (`InFlight::drop`), so it is seen either running or just ended.
@@ -194,5 +197,6 @@ async fn activity(app: &tauri::AppHandle, asked: &Asked) -> Result<Activity, Str
         agent_updates,
         profile_sync: sync::busy(),
         sign_in: login::any_running(),
+        chrome,
     })
 }

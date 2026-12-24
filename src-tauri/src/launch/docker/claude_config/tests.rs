@@ -85,6 +85,7 @@ impl World {
             mise: true,
             with_mcp: true,
             with_plugins: true,
+            chrome: None,
         }
     }
 
@@ -364,6 +365,34 @@ fn the_cli_ends_with_2_when_something_was_left_as_it_is() {
     assert_eq!((code, stdout.as_str()), (Some(2), "nodes \n"));
     assert_eq!(stderr.lines().count(), 1);
     assert!(stderr.contains("„projects“ ist kein Objekt") && !stderr.contains("SECRET"));
+}
+
+#[test]
+fn the_cli_adds_chrome_only_with_mcp_servers() {
+    let world = World::new("claude-config-chrome");
+    let path = |name: &str| world.path(name).to_str().unwrap().to_string();
+    let (state, out, mcp) = (path(".claude.json"), path("settings.out"), path("mcp.out"));
+    let selected = r"C:\traygent-test-missing-profile-6d1f\.claude-team";
+    let args = [
+        CLI_ARG, selected, STANDARD, &state, WORKSPACE, LINUX, &out, &mcp, "1",
+    ];
+    let chrome = "--chrome=54321:0123456789abcdef0123456789abcdef";
+    let run = |more: &[&str]| {
+        std::fs::write(&mcp, "").unwrap();
+        let answer = cli(&[&args[..], more].concat());
+        assert_eq!(answer, (Some(0), "nodes \n".into(), String::new()));
+        world.text("mcp.out")
+    };
+    assert!(run(&[chrome]).contains("TRAYGENT_CHROME_PORT"));
+    assert!(run(&[NO_PLUGINS, chrome]).contains("TRAYGENT_CHROME_PORT"));
+    assert_eq!(run(&[]), "");
+    assert_eq!(run(&[NO_MCP, chrome]), "");
+    // The ticket reaches the container only through that file.
+    assert!(!world.text(".claude.json").contains("0123456789abcdef"));
+    for bad in ["--chrome=1", "--chrome=0:0123456789abcdef0123456789abcdef"] {
+        let (code, _, stderr) = cli(&[&args[..], &[bad]].concat());
+        assert_eq!((code, stderr), (Some(1), format!("{}\n", USAGE.get())));
+    }
 }
 
 /// The real Windows paths: a named profile with its own state file beside a Standard home.

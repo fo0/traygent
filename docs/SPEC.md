@@ -368,12 +368,13 @@ The dot sits in the tab's upper right corner and moves no label.
   the shown agents; it moves to the first shown one, the row hides with a single one), terminal
   (Windows Terminal / Konsole; with Windows Terminal, `sharedWindow` (default off) opens every
   start as a tab of one window named `traygent`), Docker: image per shown agent (defaults from research), forward the connected Traygent account’s token to Git and gh in the container (off by default), „Docker-Socket durchreichen“ (`docker.socket`, off by default, tooltip
-  only; _Docker socket_). Rust stores the list each once in `local` · `docker` · `wsl` · `cloud` order and
+  only; _Docker socket_), „Chrome auf diesem PC“ (`docker.chrome`, off by default, tooltip only;
+  _Chrome on this PC_). Rust stores the list each once in `local` · `docker` · `wsl` · `cloud` order and
   refuses one without Lokal or Docker („Mindestens eine Umgebung muss aktiv sein.“, „WSL ist noch
   nicht verfügbar.“) or without the default („Die Standard-Umgebung ist deaktiviert.“) and Cloud as the default
   („Cloud kann nicht die Standard-Umgebung sein.“); a
   `state.json` without the field shows Lokal, Docker and WSL, an unknown id is dropped. While the staged list
-  hides Docker, the Docker section (images, default ports, gh token, socket) and the Agenten tab's Docker
+  hides Docker, the Docker section (images, default ports, gh token, socket, Chrome) and the Agenten tab's Docker
   readiness are hidden too, their values kept; unticking Docker resets each invalid Docker field to
   its saved value, valid edits stay staged; the default ports count as one field, so a list with a
   conflict resets as a whole
@@ -444,7 +445,7 @@ icon? }` — `icon` absent when none, #119),
 empty lists by default and for an agent without `profiles`),
 `LaunchRequest.profile` and `RecentSession.profile` (optional, absent for `default`),
 `LaunchRequest.keepAgentModel` and `RecentSession.keepAgentModel` (optional, absent = false,
-#43 — _Dashboard_ → Workspaces), `DockerSettings.socket` (default false) and
+#43 — _Dashboard_ → Workspaces), `DockerSettings.socket` and `.chrome` (default false) and
 `LaunchRequest.dockerSocket` / `RecentSession.dockerSocket` (optional, absent = false, Docker
 only — _Docker socket_), `LaunchRequest.cloud` / `RecentSession.cloud` (`CloudStart`, `{ prompt,
 environment? }`, Cloud only, else absent) and `AppSettings.codexCloud` (`{ environments: { id, name }[],
@@ -561,7 +562,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   is stale then; it asks again on the next tick) or has a dialog open, a native folder dialog,
   a `launch_session` runs or ended less than 2 minutes ago — its start script may still call
   `traygent.exe` —, an agent CLI update runs, a profile sync holds its turn, a hidden sign-in
-  runs). Sessions already running do not count: they are detached terminal processes.
+  runs, a Docker session is connected to Chrome (_Chrome on this PC_)). Other sessions already
+  running do not count: they are detached terminal processes.
 - Otherwise it downloads and verifies like `install_update` (progress on the channel), checks
   idleness again behind the closed exit gate, writes `appUpdateAttempt` (store-internal, top level of `state.json`), stages
   the installer and runs it with `/S /UPDATE /R /ARGS --autostart`, then exits: the silent NSIS
@@ -987,6 +989,39 @@ The same rule covers user-scope stdio MCP servers in the selected profile's `.cl
   keeps it). `/home/node/.local` is a named volume for every agent, so the CLI persists.
 - No probe before the start (the starter runs a throwaway container): an engine without the
   socket shows the in-container notice instead (`docs/VALIDATION.md`).
+
+## Chrome on this PC (Docker sessions, [ADR-0022](adr/0022-let-claude-in-docker-use-chrome-on-windows.md), #235)
+
+- Settings → Umgebung → Docker „Chrome auf diesem PC“ (`docker.chrome`, app-wide, off by default,
+  staged; no chip and nothing in a recent). It applies to every new Docker start of Claude Code;
+  any other agent or environment ignores it.
+- On: Claude in the container gets an MCP server that controls the user's Chrome through the
+  Playwright extension, with all sign-ins. It is named like the user-scope server whose `env` has
+  `PLAYWRIGHT_MCP_EXTENSION_TOKEN`, else `playwright`, and takes that server's place in the
+  session. A server of that name that the folder or its project defines wins, then there is none
+  of ours. What drops `--mcp-config` (`--strict-mcp-config`, `--bare`, `--setting-sources`
+  without `user`) drops it too.
+- The running app starts `npx -y @playwright/mcp@0.0.88 --extension` on Windows, hidden, one per
+  connection, with `--session-name <folder name>`, `--close-tabs-on-disconnect` and, when a token
+  of the extension is known, `--resume-session`. The token comes from the user's own entry, else
+  from Traygent's environment; without one Chrome asks the user. The folder name is cut to 40
+  letters, digits, `.`, `_` and `-`.
+- Offered: `browser_click`, `_close`, `_console_messages`, `_drag`, `_emulate_media`, `_evaluate`,
+  `_file_upload`, `_fill_form`, `_find`, `_handle_dialog`, `_hover`, `_navigate`,
+  `_navigate_back`, `_network_requests`, `_press_key`, `_resize`, `_select_option`, `_snapshot`,
+  `_tabs`, `_take_screenshot`, `_type` and `_wait_for`, without file names. `_file_upload` takes
+  no paths and only closes a file chooser, which blocks the other tools. Not offered:
+  `browser_run_code_unsafe`, `_drop` and `_network_request`. An address must start with `http://` or `https://` or be `about:blank`. Anything else is refused with a message
+  Claude can read (`chrome_bridge/tools.rs`, `filter.rs`).
+- Limits: the first line (the ticket) within 5 s and at most 128 bytes, a line of at most 1 MiB
+  from the container and 32 MiB from the server, four connections per start, 32 connections
+  without a ticket. A ticket without a connection for 24 h is void. A side that takes no data
+  for 30 s ends the connection.
+- The end: when either side closes, the server gets 10 s to end, then its process tree is ended;
+  its private temp folder is deleted. Until then the connection holds an automatic app update back.
+  A folder left behind because Traygent was closed first goes at the next start that needs Chrome.
+- Without `npx` on Windows the start goes on without the server and `LaunchOutcome.warning` says so
+  („Ohne Chrome auf diesem PC gestartet: …“), after a warning of the profile sync, if any.
 
 ## Cloud sessions ([ADR-0018](adr/0018-cloud-as-a-fourth-session-environment.md), #186, #188, #189)
 

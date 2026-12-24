@@ -67,6 +67,8 @@ pub struct Resolved {
     /// The host `.gitconfig`, only when it exists as a file.
     pub gitconfig: Option<String>,
     pub docker_home: Option<docker::AgentHome>,
+    /// The way to Chrome on this PC, for a Docker start of Claude Code (ADR-0022).
+    pub chrome: Option<crate::chrome_bridge::Access>,
     /// git.exe, only resolved when a repository start has to clone first.
     pub git: Option<String>,
     pub powershell: String,

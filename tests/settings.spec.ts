@@ -150,6 +150,10 @@ test('Umgebung: default environment, terminal and Docker image save together', a
   await expect(socket).not.toBeChecked();
   await dialog.getByText('Docker-Socket durchreichen').click();
   await expect(socket).toBeChecked();
+  const chrome = dialog.getByRole('checkbox', { name: 'Chrome auf diesem PC' });
+  await expect(chrome).not.toBeChecked();
+  await dialog.getByText('Chrome auf diesem PC').click();
+  await expect(chrome).toBeChecked();
   const node = dialog.getByRole('checkbox', { name: 'Node-Version mit mise' });
   await expect(node).toBeChecked();
   await dialog.getByText('Node-Version mit mise').click();
@@ -164,6 +168,9 @@ test('Umgebung: default environment, terminal and Docker image save together', a
   await expect(
     again.getByRole('checkbox', { name: 'Node-Version mit mise' }),
   ).not.toBeChecked();
+  await expect(
+    again.getByRole('checkbox', { name: 'Chrome auf diesem PC' }),
+  ).toBeChecked();
 });
 
 test('Umgebung: hidden environments leave the composer; the last one stays on', async ({

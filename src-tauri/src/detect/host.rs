@@ -437,6 +437,17 @@ pub fn git_candidates(host: &Host) -> Vec<String> {
     paths(list, host)
 }
 
+/// npx of Node.js, for the Playwright server of a Docker session: PATH, then the installer's
+/// folder. On Windows it is a `.cmd`; the file without an extension beside it is for Bash.
+pub fn npx_candidates(host: &Host) -> Vec<String> {
+    let name = if host.windows { "npx.cmd" } else { "npx" };
+    let mut list: Vec<Option<String>> = host.in_path(name).map(Some).collect();
+    if host.windows {
+        list.push(host.under(&host.program_files, &["nodejs", name]));
+    }
+    paths(list, host)
+}
+
 /// wt.exe: the Store app's execution alias first, then PATH.
 pub fn wt_candidates(host: &Host) -> Vec<String> {
     if !host.windows {

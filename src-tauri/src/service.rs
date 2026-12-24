@@ -15,12 +15,14 @@ use std::path::PathBuf;
 
 mod agent_updates;
 mod app_updates;
+mod chrome;
 mod cloud;
 mod github;
 mod launch_prep;
 mod profiles;
 mod texts;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
+pub use chrome::{CHROME_FAILED, CHROME_NO_NODE};
 pub use cloud::OriginRead;
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
@@ -53,6 +55,8 @@ pub struct Service {
     /// Where profiles live on this host, the facts last read about them and what the last
     /// sync could not do (`service/profiles.rs`).
     profiles: profiles::ProfileState,
+    /// Lets Docker sessions control Chrome on this PC (`service/chrome.rs`).
+    chrome: crate::chrome_bridge::Bridge,
 }
 
 /// A saved settings change; `start_detection` asks the caller to start one (the Docker
@@ -118,6 +122,7 @@ impl Service {
             updating: false,
             last_update_run: None,
             profiles: profiles::ProfileState::default(),
+            chrome: Default::default(),
             state,
         }
     }
