@@ -105,6 +105,9 @@
   border-radius: 8px;
   background: var(--bg);
 }
+.folder-field:has(.folder-input[aria-invalid='true']) {
+  border-color: var(--fail);
+}
 .folder-field:has(.folder-input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

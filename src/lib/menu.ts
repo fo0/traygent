@@ -1,8 +1,9 @@
 /**
  * Keyboard and pointer behaviour of a popup menu (WAI-ARIA menu button
  * pattern): arrow keys, Home and End move focus between the items, Escape
- * closes and returns focus to the menu button, Tab closes and lets focus move
- * on from the button, and a click or focus outside closes the menu.
+ * closes and returns focus to the menu button (or the field that opened it),
+ * Tab closes and lets focus move on from there, and a click or focus outside
+ * closes the menu.
  */
 
 import { hasDom } from './focus';
@@ -84,7 +85,10 @@ export function openingFocus(key: string): MenuFocus | null {
 export interface MenuOptions {
   /** The menu button: Escape and Tab return focus to it. */
   trigger: HTMLElement | undefined;
-  /** The control they return it to instead, while it is there. */
+  /**
+   * What they return it to instead, while it is there: the control or field a
+   * key opened the menu from.
+   */
   opener?: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;

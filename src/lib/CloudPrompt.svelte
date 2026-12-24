@@ -11,6 +11,7 @@
     shimLabel = '',
     id = 'composer-prompt',
     describedBy,
+    refused = false,
   }: {
     value: string;
     /** The agent creates the session from it (Claude Code). */
@@ -20,8 +21,10 @@
     id?: string;
     /** The element that says why the prompt is refused, where one shows. */
     describedBy?: string | undefined;
+    /** A start was refused for the empty prompt: marks the field as well. */
+    refused?: boolean;
   } = $props();
-  const problem = $derived(promptProblem(value, shimLabel));
+  const invalid = $derived(refused || !!promptProblem(value, shimLabel));
 </script>
 
 <input
@@ -33,8 +36,8 @@
   placeholder={required ? 'Prompt' : t().composer.prompt.optional}
   title={promptHint()}
   aria-required={required ? 'true' : undefined}
-  aria-invalid={problem ? 'true' : undefined}
-  aria-describedby={problem ? describedBy : undefined}
+  aria-invalid={invalid ? 'true' : undefined}
+  aria-describedby={invalid ? describedBy : undefined}
   spellcheck="false"
   autocomplete="off"
 />

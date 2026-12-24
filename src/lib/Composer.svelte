@@ -16,7 +16,7 @@
     startState,
   } from './agents';
   import { cloudControls, cloudStartProblem } from './cloudStart';
-  import { promptProblem } from './cloudPrompt';
+  import { cloudPromptProblem, promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { t } from './i18n';
@@ -61,7 +61,11 @@
     onFieldFocus: () => void;
   } = $props();
 
+  const PROMPT = 'composer-prompt';
+  /** The line under „Starten“ that says why a press did nothing. */
+  const REASON = 'composer-reason';
   let form = $state<HTMLFormElement>();
+  let folderField = $state<ReturnType<typeof FolderField>>();
   const entry = $derived(catalogEntry(snapshot, composer.agent));
   const target = $derived(startState(snapshot, composer));
   const invalidModel = $derived(
@@ -93,6 +97,15 @@
       ? target.reason
       : targetProblem(composer.target) || inputs,
   );
+  /** The text field that reason is about; null for any other one. */
+  const culprit = $derived.by(() => {
+    if (!blocked) return null;
+    if (blocked === targetProblem(composer.target)) return 'folder';
+    return sent.cloud &&
+      blocked === cloudPromptProblem(sent.agent, sent.cloud, shimLabel)
+      ? 'prompt'
+      : null;
+  });
 
   /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
   function envHint(env: EnvId, status: EnvStatus | undefined) {
@@ -125,6 +138,12 @@
   $effect(() => {
     if (!blocked) refused = false;
   });
+  /** The field a press was refused for, until its text or the reason changes. */
+  let marked = $state<'folder' | 'prompt' | null>(null);
+  $effect(() => {
+    void (culprit === 'folder' ? composer.folder : composer.prompt);
+    marked = null;
+  });
   // The typed port's reason waits for the next press, as in its own field.
   $effect(() => {
     if (composer.portText && untrack(() => blocked === composer.portsProblem))
@@ -137,6 +156,10 @@
     if (launching) return;
     if (blocked) {
       refused = true;
+      marked = culprit;
+      if (culprit === 'folder') void folderField?.land();
+      if (culprit === 'prompt')
+        form?.querySelector<HTMLElement>(`#${PROMPT}`)?.focus();
       return;
     }
     composer.takePorts();
@@ -166,7 +189,10 @@
     const picked = await onPickFolder(
       field.kind === 'folder' ? field.folder : null,
     );
-    if (picked) composer.folder = picked;
+    if (!picked) return;
+    composer.folder = picked;
+    // Enter starts now, instead of opening the dialog again.
+    void folderField?.land();
   }
 </script>
 
@@ -182,10 +208,12 @@
 >
   <AgentRow {snapshot} {composer} {quotas} />
   <FolderField
+    bind:this={folderField}
     bind:value={composer.folder}
     recents={recentFolders(snapshot.recents)}
     repos={snapshot.github.repos}
     connected={!!snapshot.github.account}
+    error={marked === 'folder' ? REASON : undefined}
     onBrowse={() => void browse()}
     onConnect={onConnectGithub}
     onFocus={onFieldFocus}
@@ -198,10 +226,12 @@
       onChange={(id) => composer.selectEnv(id)}
     />{/if}
   {#if prompt !== 'none'}<CloudPrompt
+      id={PROMPT}
       bind:value={composer.prompt}
       required={prompt === 'required'}
       {shimLabel}
-      describedBy="composer-prompt-reason"
+      describedBy={promptReason ? 'composer-prompt-reason' : REASON}
+      refused={marked === 'prompt'}
     />{#if promptReason}<span id="composer-prompt-reason" class="sr-only">
         {promptReason}
       </span>{/if}{/if}
@@ -230,7 +260,11 @@
         />{launching ? text.running : text.action}{/if}
     </button>
   </div>
-  {#if refused && blocked}<p class="field-error composer-error" role="alert">
+  {#if refused && blocked}<p
+      id={REASON}
+      class="field-error composer-error"
+      role="alert"
+    >
       {blocked}
     </p>{/if}
 </form>
