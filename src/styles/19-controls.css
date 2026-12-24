@@ -164,11 +164,12 @@
   margin: 0;
   opacity: 0;
 }
-/* These lines are lower than 24 px: a press just above or below one counts
+/* These controls are lower than 24 px: a press just above or below one counts
    too, up to that height, and nothing moves for it. The area lies under the
-   line's own content. */
+   control's own content. */
 .switch-row,
 .text-button,
+.port-remove,
 .profile-toggle,
 .profile-builtin summary {
   position: relative;
@@ -177,6 +178,7 @@
 :is(
   .switch-row,
   .text-button,
+  .port-remove,
   .profile-toggle,
   .profile-builtin summary
 )::before {

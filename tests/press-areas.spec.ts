@@ -29,6 +29,14 @@ const low = (root: Locator) =>
     LINES,
   );
 
+/** The port picker in `root` with a port of its own, which can be removed. */
+async function withPort(page: Page, root: Locator) {
+  await root.getByRole('textbox', { name: 'Eigener Port' }).fill('9000');
+  await page.keyboard.press('Enter');
+  await expect(root.locator('.port-remove')).toHaveCount(1);
+  return root;
+}
+
 const VIEWS: [string, (page: Page) => Promise<Locator>][] = [
   ['the panel', async (page) => page.locator('main')],
   ...['Agenten', 'Umgebung', 'GitHub', 'App', 'Updates'].map(
@@ -47,7 +55,16 @@ const VIEWS: [string, (page: Page) => Promise<Locator>][] = [
     async (page) => {
       await page.locator('.recent-more').nth(2).click();
       await page.getByRole('menuitem', { name: 'Bearbeiten …' }).click();
-      return page.getByRole('dialog');
+      return withPort(page, page.getByRole('dialog'));
+    },
+  ],
+  [
+    'the composer’s „Ports“',
+    async (page) => {
+      const composer = page.locator('form.composer');
+      await composer.getByRole('radio', { name: 'Docker' }).check();
+      await composer.getByRole('button', { name: /^Ports\b/ }).click();
+      return withPort(page, page.getByRole('dialog', { name: 'Ports' }));
     },
   ],
 ];
