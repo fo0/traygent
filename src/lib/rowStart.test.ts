@@ -5,8 +5,10 @@ import {
   repeatClick,
   repeatKey,
   rowStep,
+  startOff,
   typeaheadRow,
 } from './rowStart';
+import type { StartState } from './agents';
 
 /** A start the test settles by hand. */
 function pending() {
@@ -105,5 +107,19 @@ describe('type-ahead between rows', () => {
     expect(typeaheadRow(names, 0, 'x')).toBeNull();
     expect(typeaheadRow(names, 0, '')).toBeNull();
     expect(typeaheadRow([], -1, 't')).toBeNull();
+  });
+});
+
+describe('startOff', () => {
+  const off = (state: StartState, launching = false) =>
+    startOff(state, 'Codex', launching);
+  it('is empty while the row can start', () => {
+    expect(off({ kind: 'ready' })).toBe('');
+  });
+  it('names the missing CLI, the block or the running start', () => {
+    expect(off({ kind: 'install' })).toBe('Codex ist lokal nicht installiert');
+    expect(off({ kind: 'blocked', reason: 'Bald' })).toBe('Bald');
+    for (const kind of ['ready', 'install'] as const)
+      expect(off({ kind }, true)).toBe('Nicht während eines Starts');
   });
 });

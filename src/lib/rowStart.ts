@@ -1,3 +1,4 @@
+import type { StartState } from './agents';
 import { focusLost, landing } from './focus';
 import { t } from './i18n';
 
@@ -17,6 +18,16 @@ export const RESTART_COOLDOWN = 1500;
  * the edit or bring the removed row back.
  */
 export const startRunning = () => t().dashboard.row.startRunning;
+
+/**
+ * Why a row’s „Fortsetzen“ is off, `''` when it can start: whatever holds its
+ * ▶ back, and a missing CLI, which only ▶ offers to install.
+ */
+export function startOff(state: StartState, label: string, launching: boolean) {
+  if (launching) return startRunning();
+  if (state.kind === 'install') return t().dashboard.row.notInstalled(label);
+  return state.kind === 'blocked' ? state.reason : '';
+}
 
 /** The second and later click of a multi-click; a key press reports 0. */
 export const repeatClick = (event: { detail: number }) => event.detail > 1;

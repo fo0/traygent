@@ -50,7 +50,7 @@ async function heldStart(page: Page) {
   );
 }
 
-test('a start turns „Bearbeiten …“ and „Entfernen“ off on every row until it settles', async ({
+test('a start turns „Fortsetzen“, „Bearbeiten …“ and „Entfernen“ off on every row until it settles', async ({
   page,
 }) => {
   const mock = await heldStart(page);
@@ -64,17 +64,18 @@ test('a start turns „Bearbeiten …“ and „Entfernen“ off on every row un
     .getByRole('button', { name: 'Aktionen für kunden-portal' })
     .click();
   const menu = page.getByRole('menu', { name: 'Aktionen für kunden-portal' });
-  for (const name of ['Bearbeiten …', 'Entfernen']) {
+  for (const name of ['Fortsetzen', 'Bearbeiten …', 'Entfernen']) {
     const item = menu.getByRole('menuitem', { name });
     await expect(item).toHaveAttribute('aria-disabled', 'true');
     await expect(item).toHaveAttribute('title', 'Nicht während eines Starts');
     await item.click({ force: true });
   }
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await readCalls(page, 'launch_session')).toHaveLength(1);
   await expect(
     menu.getByRole('menuitem', { name: 'Ordner öffnen' }),
   ).not.toHaveAttribute('aria-disabled', 'true');
-  // The arrow keys still reach both, with their reason, and Enter on one
+  // The arrow keys still reach them, with their reason, and Enter on one
   // does nothing (#175).
   await menu.getByRole('menuitem', { name: 'Ordner öffnen' }).focus();
   await page.keyboard.press('ArrowUp');
@@ -103,7 +104,7 @@ test('a start turns „Bearbeiten …“ and „Entfernen“ off on every row un
     page.getByRole('status').filter({ hasText: 'Entfernt: „' }),
   ).toHaveCount(0);
 
-  // Once the start settled, both work again.
+  // Once the start settled, they work again.
   await mock.configure({ release: true });
   await expect(
     page.getByRole('status').filter({ hasText: 'gestartet' }),

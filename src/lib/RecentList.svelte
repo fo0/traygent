@@ -9,7 +9,7 @@
   } from './profiles';
   import { t } from './i18n';
   import { rowKeys } from './rowStart';
-  import type { AgentId, RecentSession, Snapshot } from './types';
+  import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
   // „Workspaces“: one single-line row per (folder, agent, env), newest first.
   let {
@@ -27,7 +27,7 @@
     snapshot: Snapshot;
     /** A start runs; no row starts meanwhile. */
     launching: boolean;
-    onRestart: (recent: RecentSession) => void;
+    onRestart: (recent: RecentSession, session: SessionMode) => void;
     onEdit: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     onCopyFolder: (path: string) => void;

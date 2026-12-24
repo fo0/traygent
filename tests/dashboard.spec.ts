@@ -140,6 +140,7 @@ test('„Entfernen“ offers „Rückgängig“, which puts the row back', async
     .click();
   const menu = page.getByRole('menu', { name: 'Aktionen für kunden-portal' });
   await expect(menu.getByRole('menuitem')).toHaveText([
+    'Fortsetzen',
     'Bearbeiten …',
     'Ordner öffnen',
     'Pfad kopieren',

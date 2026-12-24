@@ -115,6 +115,8 @@ export const dashboard = {
     start: (agent: string, folder: string) => `Start ${agent} in ${folder}`,
     actions: 'Actions',
     actionsFor: (folder: string) => `Actions for ${folder}`,
+    continue: 'Continue',
+    continueTitle: 'Continue the last session in this folder',
     edit: 'Edit…',
     openFolder: 'Open folder',
     copyPath: 'Copy path',

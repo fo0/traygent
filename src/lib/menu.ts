@@ -84,6 +84,8 @@ export function openingFocus(key: string): MenuFocus | null {
 export interface MenuOptions {
   /** The menu button: Escape and Tab return focus to it. */
   trigger: HTMLElement | undefined;
+  /** The control they return it to instead, while it is there. */
+  opener?: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;
   /** Closes the menu; called at most once per opening. */
@@ -119,7 +121,8 @@ export function menu(node: HTMLElement, options: MenuOptions) {
   const close = (refocus: boolean) => {
     if (closed) return;
     closed = true;
-    if (refocus) current.trigger?.focus();
+    const { trigger, opener } = current;
+    if (refocus) (opener?.isConnected ? opener : trigger)?.focus();
     current.onClose();
   };
   const onKey = (event: KeyboardEvent) => {
@@ -128,7 +131,7 @@ export function menu(node: HTMLElement, options: MenuOptions) {
       close(true);
       return;
     }
-    // Focus moves back to the button first, so the browser's own Tab step
+    // Focus moves back out of the menu first, so the browser's own Tab step
     // continues from there instead of from an item that is about to vanish.
     if (event.key === 'Tab') {
       close(true);

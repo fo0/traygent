@@ -100,6 +100,8 @@ export const dashboard: typeof Source = {
     start: (agent: string, folder: string) => `${agent} in ${folder} starten`,
     actions: 'Aktionen',
     actionsFor: (folder: string) => `Aktionen für ${folder}`,
+    continue: 'Fortsetzen',
+    continueTitle: 'Letzte Session in diesem Ordner fortsetzen',
     edit: 'Bearbeiten …',
     openFolder: 'Ordner öffnen',
     copyPath: 'Pfad kopieren',

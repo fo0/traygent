@@ -368,6 +368,8 @@
   background: var(--raised);
   color: var(--text);
 }
+/* Under „⋯“; a right-click moves its left edge to the pointer
+   (RecentMenu.svelte → place). */
 .row-menu {
   top: calc(100% + 2px);
   right: 0;
