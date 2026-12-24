@@ -47,7 +47,7 @@
   import { landing } from './focus';
   import { t } from './i18n';
   import { menu, openingFocus, type MenuFocus } from './menu';
-  import { repeatKey, startRunning } from './rowStart';
+  import { startRunning } from './rowStart';
 
   // „⋯“ of a „Workspaces“ row and its menu, also opened by a right-click or
   // the context-menu key anywhere on the row (`contextMenu`). Both sit above
@@ -150,8 +150,6 @@
   aria-expanded={open}
   onclick={() => (open ? (open = false) : show('first'))}
   onkeydown={(event) => {
-    // Still down from the item it chose, which gave the focus back.
-    if (repeatKey(event)) return event.preventDefault();
     const focus = openingFocus(event.key);
     if (!focus) return;
     event.preventDefault();

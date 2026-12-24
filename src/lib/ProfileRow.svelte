@@ -18,7 +18,7 @@
     profileMarkText,
     stageIcon,
   } from './profileMarks';
-  import { repeatClick, repeatKey } from './rowStart';
+  import { repeatClick } from './rowStart';
   import { profileFolder, renameProblem, standardLabel } from './profiles';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, ProfileStatus } from './types';
@@ -207,7 +207,6 @@
         title={cancel ? text.signingIn : text.inBrowser}
         bind:this={action}
         onclick={press}
-        onkeydown={(event) => repeatKey(event) && event.preventDefault()}
       >
         {#if running}<Icon name="refresh" size={14} />{:else}{text.signIn}{/if}
       </button>{/if}

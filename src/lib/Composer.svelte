@@ -169,17 +169,12 @@
     );
   }
   /**
-   * One start per press, like a „Workspaces“ row (`rowStart.ts → repeatKey`):
-   * a held Enter's repeats never submit, neither as a field's implicit submit
-   * nor as „Starten“ (the chips skip them in their `onEnter`). A button of its
-   * own (e.g. „Freigabe“) keeps them.
+   * One start per press, like a „Workspaces“ row: a held Enter's repeats never
+   * submit through a field. Buttons skip them anyway (`shortcuts.ts`).
    */
   function heldEnter(node: HTMLFormElement) {
     const onKey = (event: KeyboardEvent) => {
-      const { target } = event;
-      const own =
-        target instanceof HTMLButtonElement && target.type === 'button';
-      if (event.repeat && event.key === 'Enter' && !own) event.preventDefault();
+      if (event.repeat && event.key === 'Enter') event.preventDefault();
     };
     node.addEventListener('keydown', onKey);
     return { destroy: () => node.removeEventListener('keydown', onKey) };

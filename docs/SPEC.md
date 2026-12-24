@@ -18,8 +18,9 @@ the scrollbar lies inside the right one, whatever width it has. Natively the Web
 context menu never shows — its „Refresh“ would drop dialogs and typed text, like the caught
 reload keys —, except on text fields and selected text (`browserMenu.ts`). Every button, switch and
 disclosure takes a press on at least 24 px of height, also where its line is lower
-(`19-controls.css`). Enter or Space held on a control that opens a menu or a list opens it once and
-picks nothing. In the „Workspaces“ rows, their menu and the dropdowns typed letters move to the next
+(`19-controls.css`). A held Enter or Space presses one button once, whichever has the focus while the
+key repeats (`shortcuts.ts`); on a control that opens a menu or a list it opens that and picks
+nothing. In the „Workspaces“ rows, their menu and the dropdowns typed letters move to the next
 entry starting with them, the same letter again to the one after it (`typing.ts`).
 
 ## Domain
@@ -310,8 +311,8 @@ The dot sits in the tab's upper right corner and moves no label.
   „Abbrechen“; none for „Standard“). While a hidden sign-in runs the same button turns into a
   spinning icon (accessible name „<Name>: Anmeldung abbrechen“, `aria-busy`, tooltip „Anmeldung
   läuft · Abbrechen“) whose click sends `cancel_profile_login`; the second click of a
-  multi-click and an auto-repeated Enter or Space never act (`rowStart.ts → repeatClick` /
-  `repeatKey`), so they cannot cancel the sign-in their first press started. Cancel exists for
+  multi-click (`rowStart.ts → repeatClick`) and an auto-repeated Enter or Space never act, so they
+  cannot cancel the sign-in their first press started. Cancel exists for
   the hidden sign-in only: at the log level „Debug“ the button just waits until the terminal opened —
   spinning, `aria-busy`, `aria-disabled`, name „<Name> anmelden“ and tooltip unchanged, no
   action. A second sign-in of a pending profile is ignored in both modes. Success —
