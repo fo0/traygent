@@ -1,4 +1,8 @@
-import { quotaReadOn, shownQuotaProfiles } from './quotaTypes';
+import {
+  configuredQuotaBars,
+  quotaReadOn,
+  shownQuotaProfiles,
+} from './quotaTypes';
 import { defaultProfile, DEFAULT_PROFILE, profileLabel } from './profiles';
 import { shownAgents } from './shownAgents';
 import type { AgentId, EnvId, Snapshot } from './types';
@@ -49,6 +53,29 @@ export function tileProfiles(
     name: named ? profileLabel(snapshot, agent, id) : '',
     start: id === start,
   }));
+}
+
+/**
+ * The tallest quota meter among the `shown` agents, as its label lines and
+ * its bars over all of them; undefined while no shown agent has one. Each
+ * agent counts as it is selected: with its saved default as start profile.
+ */
+export function tallestMeter(snapshot: Snapshot, shown: readonly AgentId[]) {
+  const { settings } = snapshot;
+  // A label line with its gaps is about as tall as four bars.
+  const size = (meter: { lines: number; bars: number }) =>
+    meter.lines * 4 + meter.bars;
+  return shown
+    .filter((agent) => quotaReadOn(settings, agent))
+    .map((agent) => {
+      const start = defaultProfile(settings, agent);
+      const lines = tileProfiles(snapshot, agent, start).length;
+      return {
+        lines,
+        bars: lines * configuredQuotaBars(settings, agent).length,
+      };
+    })
+    .sort((a, b) => size(b) - size(a))[0];
 }
 
 /**

@@ -1,15 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import AgentRow from './AgentRow.svelte';
   import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
   import Icon from './Icon.svelte';
   import OptionChips from './OptionChips.svelte';
-  import QuotaTile from './QuotaTile.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
   import {
     ENVIRONMENTS,
-    STATE_LABELS,
-    agentStatus,
     catalogEntry,
     dockerLine,
     envStatus,
@@ -22,19 +20,10 @@
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { t } from './i18n';
-  import { tileProfiles } from './quotaContexts';
-  import { quotaView } from './quotaDisplay';
-  import {
-    configuredQuotaBars,
-    hasQuota,
-    quotaReadOn,
-    quotaRefreshMinutes,
-  } from './quotaTypes';
   import { recentFolders } from './recents';
   import { targetProblem } from './target';
   import type {
     AgentId,
-    AgentStatus,
     EnvId,
     EnvStatus,
     LaunchRequest,
@@ -105,49 +94,6 @@
       : targetProblem(composer.target) || inputs,
   );
 
-  function agentHint(label: string, status: AgentStatus | undefined) {
-    const state = STATE_LABELS[status?.state ?? 'unknown'];
-    const version = status?.version ? ` ${status.version}` : '';
-    const detail = status?.detail ? ` · ${status.detail}` : '';
-    return `${label}${version} · ${state}${detail}`;
-  }
-  /** The shown agents; the row stays with one, its tile carries the quota. */
-  const agents = $derived(
-    snapshot.catalog
-      .filter((item) => composer.agents.includes(item.id))
-      .map((item) => {
-        const status = agentStatus(snapshot, item.id, composer.env);
-        const active = item.id === composer.agent;
-        // The selected agent shows every chosen profile (#94), the others their default.
-        const readings = tileProfiles(
-          snapshot,
-          item.id,
-          active ? composer.profile : undefined,
-        ).map((profile) => ({
-          ...profile,
-          quota: quotas.read(item.id, profile.id),
-          updatedAt: quotas.updatedAt(item.id, profile.id),
-        }));
-        const view = quotaView(
-          readings,
-          active ? configuredQuotaBars(snapshot.settings, item.id) : ['week'],
-          quotas.now,
-          quotaReadOn(snapshot.settings, item.id),
-          quotaRefreshMinutes(snapshot.settings),
-        );
-        return {
-          id: item.id,
-          label: item.label,
-          dot: status?.state ?? ('unknown' as const),
-          active,
-          view,
-          // An agent without a quota source names no quota state.
-          hint: [agentHint(item.label, status), hasQuota(item.id) && view.hint]
-            .filter(Boolean)
-            .join('\n'),
-        };
-      }),
-  );
   /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
   function envHint(env: EnvId, status: EnvStatus | undefined) {
     if (env === 'wsl') return soonText();
@@ -234,27 +180,7 @@
     start();
   }}
 >
-  <Segmented
-    name="composer-agent"
-    label="Agent"
-    items={agents}
-    value={composer.agent}
-    onChange={(id) => composer.selectAgent(id)}
-    landing
-    prominent
-    collapse
-  >
-    {#snippet children(item)}
-      <QuotaTile
-        agent={item.id}
-        label={item.label}
-        dot={item.dot}
-        active={item.active}
-        view={item.view}
-        hint={item.hint}
-      />
-    {/snippet}
-  </Segmented>
+  <AgentRow {snapshot} {composer} {quotas} />
   <FolderField
     bind:value={composer.folder}
     recents={recentFolders(snapshot.recents)}

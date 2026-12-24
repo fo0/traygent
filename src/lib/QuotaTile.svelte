@@ -41,7 +41,11 @@
     {/if}
   </span>
   {#if active}
-    <QuotaProfileRows profiles={view.profiles} />
+    {#if !view.off}
+      <span class="quota-readings">
+        <QuotaProfileRows profiles={view.profiles} />
+      </span>
+    {/if}
   {:else if !view.off}
     <!-- Another agent: its weekly bar alone, in state colours. -->
     <span class="quota-meter" data-metric="week">
@@ -75,6 +79,12 @@
   }
   .segment-label {
     font-weight: 620;
+  }
+  .quota-readings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 5px;
   }
   .quota-meter {
     display: grid;
