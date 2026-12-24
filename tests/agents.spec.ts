@@ -252,7 +252,7 @@ test('a restart names the extra arguments it passes', async ({ page }) => {
   await expect(restart).toHaveAttribute(
     'title',
     new RegExp(
-      `^Codex erneut starten \\(Strg\\+2\\)\n${literal(recent.folder)}\n(?:.+\n)+Extra-Argumente: ${literal(args)}\n\\d\\d\\.`,
+      `^Codex erneut starten \\(Strg\\+2\\)\nUmschalt\\+Klick: Fortsetzen\n${literal(recent.folder)}\n(?:.+\n)+Extra-Argumente: ${literal(args)}\n\\d\\d\\.`,
     ),
   );
   // Assistive tech hears the arguments once, in the name; the description

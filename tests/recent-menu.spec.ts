@@ -266,7 +266,7 @@ test('„Fortsetzen“ sends what ▶ sends, with the last session', async ({
   await expect(entry).toHaveText('Fortsetzen');
   await expect(entry).toHaveAttribute(
     'title',
-    'Letzte Session in diesem Ordner fortsetzen',
+    'Letzte Session in diesem Ordner fortsetzen (Umschalt+Klick)',
   );
   await entry.click();
   await expect(menu(page)).toHaveCount(0);

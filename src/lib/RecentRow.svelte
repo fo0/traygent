@@ -24,7 +24,7 @@
   import { rowAgents } from './rowAgent';
   import { rowCloudParts } from './rowCloud';
   import { rowProfiles } from './rowProfile';
-  import { rowDetails, rowPorts } from './rowTitle';
+  import { rowDetails, rowPorts, startTitle } from './rowTitle';
   import { repeatClick, repeatKey, startOff, startThrough } from './rowStart';
   import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
   import { repoLabel } from './target';
@@ -161,16 +161,15 @@
         : undefined,
     }),
   );
+  /** „Fortsetzen“ is offered; a cloud row has no session in this folder. */
+  const continues = $derived(!cloud && !!entry?.sessions.includes('continue'));
   const restartTitle = $derived(
     target.kind === 'install'
       ? text.row.notInstalled(label)
       : target.kind === 'blocked'
         ? target.reason
-        : `${text.row.restart(label)}${shortcut ? ` (${text.ctrl}+${shortcut})` : ''}\n${details}`,
+        : startTitle(label, shortcut, continues, details),
   );
-
-  /** „Fortsetzen“ is offered; a cloud row has no session in this folder. */
-  const continues = $derived(!cloud && !!entry?.sessions.includes('continue'));
   let actions = $state<RecentMenu>();
   let starter = $state<HTMLButtonElement>();
   // Fixing a removed profile can remove the switch: ▶ takes its focus.
@@ -190,7 +189,20 @@
     if (target.kind === 'install') onInstall(recent.agent);
     else if (target.kind === 'ready') onRestart(recent, session);
   }
-  const restart = (event: MouseEvent) => launch(event, 'new');
+  /** Space clicks when it is let go: Shift counts as it was pressed with. */
+  let shifted = false;
+  /** ▶ and the row: a new session, with Shift what „Fortsetzen“ does. */
+  function restart(event: MouseEvent) {
+    const shift = event.shiftKey || (!event.detail && shifted);
+    launch(event, shift && continues ? 'continue' : 'new');
+    shifted = false;
+  }
+  function startKey(event: KeyboardEvent) {
+    if (repeatKey(event)) event.preventDefault();
+    // A Space the list's search took (`rowKeys`) clicks nothing.
+    else
+      shifted = event.key === ' ' && event.shiftKey && !event.defaultPrevented;
+  }
 </script>
 
 {#snippet profileSwitch()}{#if profiles}<RecentProfileSwitch
@@ -274,7 +286,7 @@
         ? 'true'
         : undefined}
       onclick={restart}
-      onkeydown={(event) => repeatKey(event) && event.preventDefault()}
+      onkeydown={startKey}
     >
       {#if digits && shortcut}
         <span class="recent-digit" aria-hidden="true">{shortcut}</span>

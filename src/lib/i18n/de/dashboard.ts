@@ -102,6 +102,7 @@ export const dashboard: typeof Source = {
     actionsFor: (folder: string) => `Aktionen für ${folder}`,
     continue: 'Fortsetzen',
     continueTitle: 'Letzte Session in diesem Ordner fortsetzen',
+    shiftClick: 'Umschalt+Klick',
     edit: 'Bearbeiten …',
     openFolder: 'Ordner öffnen',
     copyPath: 'Pfad kopieren',

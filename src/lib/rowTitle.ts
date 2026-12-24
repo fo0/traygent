@@ -36,6 +36,25 @@ export interface RowParts {
 }
 
 /**
+ * The tooltip of a start that is ready: what a press does, with its Ctrl+digit
+ * (`shortcut`, 0 for none), then what Shift changes where the row offers
+ * „Fortsetzen“, then the `details` it passes.
+ */
+export function startTitle(
+  label: string,
+  shortcut: number,
+  continues: boolean,
+  details: string,
+) {
+  const { ctrl, row } = t().dashboard;
+  return [
+    `${row.restart(label)}${shortcut ? ` (${ctrl}+${shortcut})` : ''}`,
+    ...(continues ? [`${row.shiftClick}: ${row.continue}`] : []),
+    details,
+  ].join('\n');
+}
+
+/**
  * Everything the start passes, one fact per line. Only options that differ
  * from „Standard“ go in; with „Modell & Denken“ „Agent“ (#43) the start sends
  * neither model nor effort.

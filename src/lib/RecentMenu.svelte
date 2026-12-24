@@ -174,7 +174,7 @@
         role="menuitem"
         class="menu-item"
         aria-disabled={continueOff ? 'true' : undefined}
-        title={continueOff || text.continueTitle}
+        title={continueOff || `${text.continueTitle} (${text.shiftClick})`}
         onclick={(event) => !continueOff && choose(() => onContinue(event))}
         onkeydown={(event) => repeatKey(event) && event.preventDefault()}
       >

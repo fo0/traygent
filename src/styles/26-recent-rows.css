@@ -209,10 +209,12 @@
 }
 /* The permission and „Profil wechseln“ (issue 119) sit above the start's hit
    area, so each shows its own tooltip; a click on the permission still
-   starts the row (`rowStart.ts → startThrough`). */
+   starts the row (`rowStart.ts → startThrough`), and one with Shift never
+   selects text up to it, as on the start's hit area. */
 .recent-permission {
   position: relative;
   z-index: 1;
+  user-select: none;
 }
 .recent-profile-switch {
   display: inline-flex;

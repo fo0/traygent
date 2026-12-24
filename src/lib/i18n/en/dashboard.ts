@@ -117,6 +117,8 @@ export const dashboard = {
     actionsFor: (folder: string) => `Actions for ${folder}`,
     continue: 'Continue',
     continueTitle: 'Continue the last session in this folder',
+    /** What does the same on the row itself, in both tooltips. */
+    shiftClick: 'Shift+click',
     edit: 'Edit…',
     openFolder: 'Open folder',
     copyPath: 'Copy path',
