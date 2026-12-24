@@ -27,7 +27,7 @@ Start Claude Code, OpenCode, Codex or Antigravity from your Windows tray — in 
 Starting a coding agent usually means: open a terminal, `cd` into the project, remember the right flags, maybe spin up a container. Traygent turns that into **pick → Enter**:
 
 1. Click the tray icon.
-2. Pick an agent and a folder — or paste a GitHub repository.
+2. Pick an agent, open **New session** and choose a folder — or paste a GitHub repository.
 3. Press **Enter**. The session opens in Windows Terminal or a console window.
 
 Every start lands in **Workspaces**, so the next one is a single click.
