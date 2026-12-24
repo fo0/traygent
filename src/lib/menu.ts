@@ -3,10 +3,11 @@
  * pattern): arrow keys, Home and End move focus between the items, Escape
  * closes and returns focus to the menu button (or the field that opened it),
  * Tab closes and lets focus move on from there, and a click or focus outside
- * closes the menu.
+ * closes the menu. Typed text may go on in a field (`onType`).
  */
 
 import { hasDom } from './focus';
+import { typesText } from './typing';
 
 /** Where focus goes when the menu opens. */
 export type MenuFocus = 'first' | 'last';
@@ -92,6 +93,11 @@ export interface MenuOptions {
   opener?: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;
+  /**
+   * Typed text goes on in a field: the menu closes and this focuses the field
+   * at once, so the browser enters the character of that same key press there.
+   */
+  onType?: () => void;
   /** Closes the menu; called at most once per opening. */
   onClose: () => void;
 }
@@ -139,6 +145,11 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     // continues from there instead of from an item that is about to vanish.
     if (event.key === 'Tab') {
       close(true);
+      return;
+    }
+    if (current.onType && typesText(event)) {
+      close(false);
+      current.onType();
       return;
     }
     const list = items(node);

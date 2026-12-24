@@ -72,6 +72,14 @@
     await tick();
     input?.setSelectionRange(input.value.length, input.value.length);
   }
+  /**
+   * Text typed in a menu goes on behind the field's. No wait here, unlike
+   * `land`: the browser enters the character right after the key's handlers.
+   */
+  function typeOn() {
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }
   function choose(text: string) {
     value = text;
     void land();
@@ -167,6 +175,7 @@
     {repos}
     {connected}
     onChoose={choose}
+    onType={typeOn}
     {onConnect}
     onRefresh={onFocus}
   />

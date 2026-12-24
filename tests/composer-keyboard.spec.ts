@@ -95,6 +95,99 @@ test('the menu opened from its button returns there; the button closes one the f
   await expect(field(page)).toBeFocused();
 });
 
+const repoMenu = (page: Page) =>
+  page.getByRole('menu', { name: 'GitHub-Repositories' });
+for (const [way, open, list] of [
+  ['↓ in the field', (page: Page) => field(page).press('ArrowDown'), menu],
+  [
+    'the arrow key on its button',
+    (page: Page) =>
+      composer(page)
+        .getByRole('button', { name: 'Zuletzt verwendete Ordner' })
+        .press('ArrowUp'),
+    menu,
+  ],
+  [
+    'a click on the GitHub button',
+    (page: Page) =>
+      composer(page)
+        .getByRole('button', { name: 'GitHub-Repositories' })
+        .click(),
+    repoMenu,
+  ],
+] as const)
+  test(`a name typed in the menu ${way} opened goes on in the field`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await open(page);
+    await expect(list(page)).toBeVisible();
+    // No key waits for the panel, as with someone typing on.
+    await page.keyboard.type('tray');
+    await expect(field(page)).toHaveValue('tray');
+    await expect(field(page)).toBeFocused();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    const options = page.locator('.repo-suggestions [role=option]');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toHaveValue('demo-user/traygent');
+  });
+
+test('a character typed in the menu lands behind the text of the field, once', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await field(page).fill('C:\\x');
+  await field(page).press('Home');
+  await field(page).press('ArrowDown');
+  await expect(items(page).first()).toBeFocused();
+  // Shift types a capital; the key held on repeats in the field.
+  await page.keyboard.press('Shift+Y');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(field(page)).toHaveValue('C:\\xY');
+  expect(await caret(page)).toEqual([5, 5, 5]);
+  await field(page).press('ArrowDown');
+  await page.keyboard.down('z');
+  await page.keyboard.down('z');
+  await page.keyboard.up('z');
+  await expect(field(page)).toHaveValue('C:\\xYzz');
+  // The field's own undo takes the typed text back.
+  await page.keyboard.press('Control+Z');
+  await expect(field(page)).not.toHaveValue('C:\\xYzz');
+});
+
+test('an AltGr character typed in the menu lands in the field', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await field(page).press('ArrowDown');
+  await expect(items(page).first()).toBeFocused();
+  await page.keyboard.down('AltGraph');
+  await expect(items(page).first()).toBeFocused();
+  await page.keyboard.press('~');
+  await page.keyboard.up('AltGraph');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('~');
+});
+
+test('Space presses the item of the menu; keys with a modifier type nothing', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await field(page).press('ArrowDown');
+  const first = items(page).first();
+  await expect(first).toBeFocused();
+  for (const key of ['Control+B', 'Alt+x', 'Shift', 'F7']) {
+    await page.keyboard.press(key);
+    await expect(first).toBeFocused();
+  }
+  const folder = await first.getAttribute('title');
+  await page.keyboard.press(' ');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(field(page)).toHaveValue(folder!);
+});
+
 test('with suggestions ↓ stays in the list; Shift+↑ selects the text', async ({
   page,
 }) => {

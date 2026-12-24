@@ -14,6 +14,7 @@
     repos,
     connected,
     onChoose,
+    onType,
     onConnect,
     onRefresh,
   }: {
@@ -24,6 +25,8 @@
     connected: boolean;
     /** A folder or `owner/name` for the field. */
     onChoose: (text: string) => void;
+    /** Text typed in an open menu: focuses the field, which takes it. */
+    onType: () => void;
     /** „GitHub verbinden …“: Settings → GitHub. */
     onConnect: () => void;
     /** The GitHub menu opens: a stale listing is read again. */
@@ -107,7 +110,13 @@
     class="menu folder-menu"
     role="menu"
     aria-label={text.recent}
-    use:menu={{ trigger, opener, initial, onClose: () => (open = null) }}
+    use:menu={{
+      trigger,
+      opener,
+      initial,
+      onType,
+      onClose: () => (open = null),
+    }}
   >
     {#each recents as folder (folder)}
       <button
@@ -134,6 +143,7 @@
     use:menu={{
       trigger: repoTrigger,
       initial,
+      onType,
       onClose: () => (open = null),
     }}
   >
