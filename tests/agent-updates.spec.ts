@@ -14,6 +14,9 @@ async function openUpdates(page: Page) {
 }
 const autoUpdate = (dialog: ReturnType<Page['getByRole']>) =>
   dialog.getByRole('checkbox', { name: 'Automatisch aktualisieren' });
+/** The switch input is visually hidden; its label toggles it. */
+const flipAuto = (dialog: ReturnType<Page['getByRole']>) =>
+  dialog.getByText('Automatisch aktualisieren', { exact: true }).click();
 const saveButton = (dialog: ReturnType<Page['getByRole']>) =>
   dialog.getByRole('button', { name: 'Speichern', exact: true });
 
@@ -23,10 +26,17 @@ test('„Automatisch aktualisieren“ is staged: „Abbrechen“ drops it, „Sp
   await page.goto('/');
   let dialog = await openUpdates(page);
   const group = dialog.getByRole('region', { name: 'Agenten' });
-  await expect(group).toContainText('Alle 4 Stunden, nur ohne offene Session.');
+  // The detail lives in the tooltip and the description, not in a help line.
+  const hint = 'Alle 4 Stunden, nur ohne offene Session.';
+  await expect(group.locator('label.switch-row')).toHaveAttribute(
+    'title',
+    hint,
+  );
+  await expect(autoUpdate(dialog)).toHaveAccessibleDescription(hint);
+  await expect(group.getByText(hint)).toBeHidden();
   await expect(autoUpdate(dialog)).not.toBeChecked();
   await expect(saveButton(dialog)).toHaveAttribute('aria-disabled', 'true');
-  await dialog.getByText('Automatisch aktualisieren').click();
+  await flipAuto(dialog);
   await expect(autoUpdate(dialog)).toBeChecked();
   await expect(saveButton(dialog)).not.toHaveAttribute('aria-disabled');
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
@@ -34,7 +44,7 @@ test('„Automatisch aktualisieren“ is staged: „Abbrechen“ drops it, „Sp
 
   dialog = await openUpdates(page);
   await expect(autoUpdate(dialog)).not.toBeChecked();
-  await autoUpdate(dialog).check();
+  await flipAuto(dialog);
   await saveButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   dialog = await openUpdates(page);
@@ -167,7 +177,7 @@ test('natively the setting saves with the settings and a refused run shows its e
     (await readCalls(page, 'update_agents')).map((call) => call.cmd),
   ).toEqual(['update_agents', 'update_agents', 'update_agents']);
 
-  await autoUpdate(dialog).check();
+  await flipAuto(dialog);
   await saveButton(dialog).click();
   await expect(dialog).toHaveCount(0);
   const expected = nativeSnapshot().settings;

@@ -8,7 +8,7 @@
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { Snapshot } from './types';
 
-  // The checkbox stages with „Speichern“; „Jetzt aktualisieren“ acts at once.
+  // The switch stages with „Speichern“; „Jetzt aktualisieren“ acts at once.
   let {
     snapshot,
     draft,
@@ -45,13 +45,17 @@
 <section class="agent-updates" aria-labelledby="agent-updates-heading">
   <h3 id="agent-updates-heading">{text.heading}</h3>
   <div class="agent-updates-row">
-    <label class="agent-updates-option">
-      <input type="checkbox" bind:checked={draft.value.agentUpdates} />
-      <span>
-        <strong>{text.auto}</strong>
-        <span>{text.autoHint}</span>
-      </span>
+    <label class="switch-row" title={text.autoHint}>
+      <input
+        type="checkbox"
+        class="switch-input"
+        aria-describedby="agent-updates-auto-hint"
+        bind:checked={draft.value.agentUpdates}
+      />
+      <span class="switch" aria-hidden="true"></span>
+      <span>{text.auto}</span>
     </label>
+    <span id="agent-updates-auto-hint" hidden>{text.autoHint}</span>
     <!-- Off via aria-disabled: it keeps focus while the run goes on. -->
     <button
       type="button"

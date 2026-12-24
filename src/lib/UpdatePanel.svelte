@@ -94,10 +94,17 @@
         <Icon name="refresh" size={14} />{text.check}
       </button>{/if}
   </div>
-  <label class="update-auto" title={text.autoHint}>
-    <input type="checkbox" bind:checked={auto} />
+  <label class="switch-row" title={text.autoHint}>
+    <input
+      type="checkbox"
+      class="switch-input"
+      aria-describedby="update-auto-hint"
+      bind:checked={auto}
+    />
+    <span class="switch" aria-hidden="true"></span>
     <span>{text.auto}</span>
   </label>
+  <span id="update-auto-hint" hidden>{text.autoHint}</span>
   {#if !native}
     <p class="update-line">{text.demo}</p>
   {:else if phase === 'current'}

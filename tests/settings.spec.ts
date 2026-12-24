@@ -395,10 +395,11 @@ test('„Updates automatisch installieren“: on by default, staged, apart from 
   });
   await expect(auto).toBeChecked();
   // The detail lives in the tooltip, not in a help line (UX rule 2).
-  await expect(app.locator('label.update-auto')).toHaveAttribute(
-    'title',
-    'Bei geschlossenem Panel, wenn nichts läuft; startet im Tray neu.',
-  );
+  const hint =
+    'Bei geschlossenem Panel, wenn nichts läuft; startet im Tray neu.';
+  await expect(app.locator('label.switch-row')).toHaveAttribute('title', hint);
+  await expect(auto).toHaveAccessibleDescription(hint);
+  await expect(app.getByText(hint)).toBeHidden();
   // The agents' own setting stays separate (ADR-0008).
   await expect(
     dialog
@@ -416,7 +417,10 @@ test('„Updates automatisch installieren“: on by default, staged, apart from 
   dialog = await openSettings(page);
   await dialog.getByRole('tab', { name: /^Updates/ }).click();
   await expect(auto).toBeChecked();
-  await auto.uncheck();
+  // By keyboard this time: the hidden input keeps the focus.
+  await auto.focus();
+  await page.keyboard.press('Space');
+  await expect(auto).not.toBeChecked();
   await saveButton(page).click();
   await expect(dialog).toHaveCount(0);
   const expected = nativeSnapshot().settings;

@@ -1,5 +1,5 @@
 /*
- * Settings → „Updates“ → „Agenten“: the staged auto-update checkbox with the
+ * Settings → „Updates“ → „Agenten“: the staged auto-update switch with the
  * immediate action level with it, then one single-line row per agent run.
  * Tokens from 00-tokens.css only.
  */
@@ -10,38 +10,18 @@
 .agent-updates h3 {
   margin: 0 0 10px;
 }
-/* The button stays level with the checkbox; a narrow panel wraps the help
-   line instead of giving the button a row of its own. */
+/* The button stays level with the switch; a narrow panel wraps the label
+   instead of giving the button a row of its own. */
 .agent-updates-row {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.agent-updates-option {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  line-height: 1.5;
-  cursor: pointer;
+.agent-updates-row .switch-row {
+  flex: 1;
 }
-.agent-updates-row .secondary-button {
+.agent-updates-row :is(.switch, .secondary-button) {
   flex: none;
-}
-.agent-updates-option input {
-  margin: 2px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
-}
-.agent-updates-option strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
-}
-.agent-updates-option span span {
-  display: block;
-  color: var(--text-3);
 }
 .agent-update-list {
   display: grid;

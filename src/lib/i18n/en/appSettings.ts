@@ -158,6 +158,7 @@ export const appSettings = {
   agentUpdates: {
     heading: 'Agents',
     auto: 'Update automatically',
+    /** The tooltip of „auto“: when a run starts. */
     autoHint: 'Every 4 hours, only without an open session.',
     now: 'Update now',
     list: 'Agent updates',
