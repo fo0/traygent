@@ -2,6 +2,9 @@
  * Dashboard: the „Neue Session“ composer card right under the app bar (as
  * RepoWatch's search field) and the „Workspaces“ list.
  */
+.dashboard {
+  width: min(100%, var(--panel-width));
+}
 .dashboard-section + .dashboard-section {
   margin-top: 6px;
 }

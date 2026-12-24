@@ -21,6 +21,12 @@
   display: flex;
   flex-direction: column;
   position: relative;
+  /* One inset for app bar, cards, notices and footer. The two scrolling
+     parts have their scrollbar inside the right one: what they hold is as
+     wide as the panel (`cqi`) less both insets, however wide the bar is. */
+  --panel-inset: 16px;
+  --panel-width: calc(100cqi - 2 * var(--panel-inset));
+  container-type: inline-size;
 }
 
 /* App bar: brand, refresh and settings in one row. */
@@ -29,7 +35,7 @@
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  padding: 10px 12px 10px 16px;
+  padding: 10px var(--panel-inset);
   flex-shrink: 0;
 }
 .brand {
@@ -139,7 +145,7 @@
 .content {
   /* The room a closed notice strip leaves until the next scroll up
      (noticeStrip.ts). */
-  padding: 16px 18px calc(15px + var(--strip-room, 0px));
+  padding: 16px 0 calc(15px + var(--strip-room, 0px)) var(--panel-inset);
   overflow: auto;
   flex: 1;
   min-height: 0;

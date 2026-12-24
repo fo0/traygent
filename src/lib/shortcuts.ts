@@ -100,8 +100,8 @@ export function shortcutFor(event: KeyPress): Shortcut | null {
 /** Input types without text, so without an undo of their own. */
 const NO_TEXT = ['button', 'checkbox', 'radio', 'range', 'color', 'file'];
 
-/** A field with its own Ctrl+Z: text inputs, text areas, editable content. */
-function editsText(target: EventTarget | null) {
+/** A field with its own Ctrl+Z and menu: text inputs, text areas, editable content. */
+export function editsText(target: EventTarget | null) {
   if (!target || !('tagName' in target)) return false;
   const node = target as HTMLElement;
   if (node.isContentEditable || node.tagName === 'TEXTAREA') return true;

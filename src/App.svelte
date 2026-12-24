@@ -8,6 +8,7 @@
   import StatusBanners from './lib/StatusBanners.svelte';
   import appPackage from '../package.json';
   import { bridge, native, observeSnapshots } from './lib/bridge';
+  import { blockBrowserMenu } from './lib/browserMenu';
   import { dismissPanel } from './lib/dismiss';
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
@@ -117,7 +118,10 @@
   });
 </script>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window
+  onkeydown={shortcuts}
+  oncontextmenu={native ? blockBrowserMenu : undefined}
+/>
 
 <!-- `inert` already hides the page from assistive tech while a dialog is
      open; aria-hidden states it for tools that do not model `inert`. -->
