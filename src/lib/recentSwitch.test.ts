@@ -89,6 +89,29 @@ describe('„Rückgängig“ of a switch onto another row’s place (#202)', () 
     await vi.waitFor(() => expect(recents(panel)).toEqual(before));
   });
 
+  it('brings the row back with an edit that was not written yet at the switch', async () => {
+    const { panel, before, switched } = await twoRows((demo) => ({
+      updateRecent: async (...edit) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return demo.updateRecent(...edit);
+      },
+    }));
+    const { agent, env, options, ports, profile } = switched;
+    const edited = { ...options, extraArgs: '--verbose' };
+    const edit = panel.updateRecent(
+      ...([switched, agent, env, edited, ports ?? [], profile] as const),
+      ...([false, false] as const),
+    );
+    await Promise.all([edit, switchTo(panel, switched, 'codex')]);
+    expect(recents(panel)).toHaveLength(before.length - 1);
+    expect(panel.undoRemoval()).toBe(true);
+    await vi.waitFor(() =>
+      expect(
+        recents(panel).find((row) => row.id === switched.id),
+      ).toMatchObject({ options: edited }),
+    );
+  });
+
   it('keeps both rows in a full list, even as the oldest, and names the one that goes', async () => {
     const { demo, panel, switched, dropped } = await twoRows();
     for (const row of recents(panel))

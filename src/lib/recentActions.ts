@@ -68,15 +68,19 @@ export class RecentActions {
 
   /**
    * As `#next`, for a change of `row`: false, and nothing changed, when an
-   * undo that ran before it brought another row back under that id.
+   * undo that ran before it brought another row back under that id. `change`
+   * gets the row as listed by then: an edit asked for before may have changed it.
    */
-  #change(row: RecentSession, change: () => Promise<void>): Promise<boolean> {
+  #change(
+    row: RecentSession,
+    change: (listed: RecentSession) => Promise<void>,
+  ): Promise<boolean> {
     const find = () => this.#list.find((item) => item.id === row.id);
     const asked = find();
     return this.#next(async () => {
       const now = find();
       if (asked && !(now && sameStart(now, asked))) return false;
-      await change();
+      await change(now ?? row);
       return true;
     });
   }
@@ -85,13 +89,13 @@ export class RecentActions {
   async remove(recent: RecentSession) {
     const { accept, bridge, notices } = this.#deps;
     try {
-      await this.#change(recent, async () => {
-        accept(await bridge.removeRecent(recent.id));
+      await this.#change(recent, async (listed) => {
+        accept(await bridge.removeRecent(listed.id));
         this.#offer({
-          id: recent.id,
+          id: listed.id,
           text: 'removed',
-          rows: [recent],
-          run: () => this.#restore(recent),
+          rows: [listed],
+          run: () => this.#restore(listed),
         });
       });
     } catch (cause) {
@@ -108,7 +112,7 @@ export class RecentActions {
     const { accept, bridge } = this.#deps;
     const [agent, env] = edit;
     const target = recentId(recent.folder, agent, env);
-    const changed = await this.#change(recent, async () => {
+    const changed = await this.#change(recent, async (listed) => {
       const dropped = this.#list.find(
         (item) =>
           item.id !== recent.id &&
@@ -119,8 +123,8 @@ export class RecentActions {
         this.#offer({
           id: dropped.id,
           text: 'replaced',
-          rows: [recent, dropped],
-          run: () => this.#undoSwitch(recent, dropped),
+          rows: [listed, dropped],
+          run: () => this.#undoSwitch(listed, dropped),
         });
     });
     if (!changed) throw new Error(t().dashboard.notices.gone);
