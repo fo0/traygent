@@ -168,6 +168,8 @@ The panel ran in Chromium on Linux only; its text widths were measured there wit
 
 ## Claude configuration in Docker — Windows check (#234)
 
+Run on 2026-12-24 on Windows 11 with Docker Desktop, Windows PowerShell 5.1 and Claude Code 2.1.358: a test program around the core crate started the scripts of `Service::prepare_launch` on a copy of a real Claude configuration, with Standard and with a named profile. Confirmed: 79 with a fixed NVM path, 80, 81 for one profile, 82, and in 83 that both files go away, also when the terminal is closed during the session. Beyond the list, a project's own server wins over the user's of the same name, a plugin the project turns off stays off, and `--strict-mcp-config` starts without the prepared servers. Still open: the same from the tray app, **Node-Version mit mise** off (79), a plugin another profile updated (81) and an unreadable `settings.json` (83).
+
 79. **MCP server.** A user-scope Node server whose script lies in a folder of the config directory is connected in `/mcp` of a Docker session, with Standard and with a named profile, and `.claude.json` still holds its Windows path. Repeat with an exact NVM path as its command and with **Node-Version mit mise** off.
 80. **Standard folder.** For a named profile, `docker inspect` of the running container lists `/home/node/.claude-standard/<name>` only for folders a hook or server names, and no new empty folder appears in the profile's directory on Windows. A hook with its script in such a folder runs.
 81. **Local plugin.** An enabled plugin from a directory marketplace loads in Docker, its footer mod included, and `known_marketplaces.json` keeps its Windows path. With several profiles, repeat after another profile updated the plugin.

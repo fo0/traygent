@@ -1,8 +1,10 @@
 //! Windows paths of the host and where a Docker Claude session sees them.
 use crate::i18n::Text;
 use crate::models::AgentId;
+use crate::profiles::files::{load, MAX_FILE_BYTES};
+use crate::profiles::node::{Entries, Node};
 use crate::profiles::{recipe, share::check_name};
-use std::ffi::OsStr;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Where the selected profile's config directory is mounted.
@@ -138,68 +140,68 @@ impl Roots {
     }
 
     /// The container path of a genuine Windows path under a mounted directory. A path in
-    /// the Standard home of a named profile maps into the folder mounted for it, else into
-    /// the profile's own home, so a hook never reaches another account's sign-in.
-    pub(super) fn map(&self, arg: &str) -> Option<Mapped> {
+    /// the Standard home of a named profile maps into its folder when that one is `mounted`,
+    /// else into the profile's own home, so a hook never reaches another account's sign-in.
+    pub(super) fn map(&self, arg: &str, mounted: &BTreeSet<String>) -> Option<String> {
         let path = WindowsPath::parse(arg)?;
-        let join = |base: &str, rest: &[String]| Mapped {
-            linux: match rest {
-                [] => base.to_string(),
-                _ => format!("{base}/{}", rest.join("/")),
-            },
-            folder: None,
+        let join = |base: &str, rest: &[String]| match rest {
+            [] => base.to_string(),
+            _ => format!("{base}/{}", rest.join("/")),
         };
         if let Some(rest) = path.below(&self.selected) {
             return Some(join(CLAUDE_HOME, rest));
         }
         if let Some(rest) = self.standard.as_ref().and_then(|root| path.below(root)) {
-            let named = |first: &String| {
-                let mut folders = self.folders.iter();
-                folders.find(|folder| folder.eq_ignore_ascii_case(first))
-            };
-            return Some(match rest.first().and_then(named) {
-                Some(folder) => Mapped {
-                    folder: Some(folder.clone()),
-                    ..join(&format!("{STANDARD_FOLDERS}/{folder}"), &rest[1..])
-                },
-                None => join(CLAUDE_HOME, rest),
+            return Some(match self.folder(rest) {
+                Some((folder, rest)) if mounted.contains(folder) => {
+                    join(&format!("{STANDARD_FOLDERS}/{folder}"), rest)
+                }
+                _ => join(CLAUDE_HOME, rest),
             });
         }
         let rest = path.below(&self.workspace)?;
         Some(join(&self.linux_workspace, rest))
     }
 
-    /// The Standard folder to mount for `script`, the script an entry starts: only one that
-    /// really holds it as a regular file, not one an argument merely names.
-    pub(super) fn folder_of_script(&self, script: &Mapped) -> Option<String> {
-        let folder = script.folder.as_ref()?;
-        let below = script.linux.strip_prefix(STANDARD_FOLDERS)?;
-        let parts = below.split('/').filter(|part| !part.is_empty());
-        let file = parts.fold(self.standard_dir.clone(), |dir, part| dir.join(part));
-        let extension = file.extension().and_then(OsStr::to_str)?;
-        let is_script = SCRIPTS
-            .iter()
-            .any(|known| extension.eq_ignore_ascii_case(known));
+    /// The mountable folder the components below the Standard home start with, in its real
+    /// spelling, and the rest.
+    fn folder<'a>(&self, below: &'a [String]) -> Option<(&String, &'a [String])> {
+        let (first, rest) = below.split_first()?;
+        let mut folders = self.folders.iter();
+        let folder = folders.find(|folder| folder.eq_ignore_ascii_case(first))?;
+        Some((folder, rest))
+    }
+
+    /// The Standard folder `arg` brings: the one that holds the Node.js script it names, a
+    /// regular file.
+    pub(super) fn script_folder(&self, arg: &str) -> Option<String> {
+        let path = WindowsPath::parse(arg)?;
+        if path.below(&self.selected).is_some() {
+            return None;
+        }
+        let (folder, rest) = self.folder(path.below(self.standard.as_ref()?)?)?;
+        let extension = Path::new(rest.last()?).extension()?.to_str()?;
+        let mut scripts = SCRIPTS.iter();
+        scripts.find(|known| extension.eq_ignore_ascii_case(known))?;
+        let home = self.standard_dir.join(folder);
+        let file = rest.iter().fold(home.clone(), |dir, part| dir.join(part));
         let regular = std::fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_file());
         // A link on the way would leave the folder, and the container cannot follow it.
-        let home = self.standard_dir.join(folder).canonicalize().ok()?;
-        let inside = file.canonicalize().is_ok_and(|file| file.starts_with(home));
-        (is_script && regular && inside).then(|| folder.clone())
+        let inside = file.canonicalize().ok()?;
+        let inside = inside.starts_with(home.canonicalize().ok()?);
+        (regular && inside).then(|| folder.clone())
+    }
+
+    /// Whether `path` is the workspace, as Windows or as the container notes it.
+    pub(super) fn is_workspace(&self, path: &str) -> bool {
+        path == self.linux_workspace
+            || WindowsPath::parse(path).is_some_and(|path| path.same(&self.workspace))
     }
 
     /// The workspace as the container sees it.
     pub(super) fn linux_workspace(&self) -> &str {
         &self.linux_workspace
     }
-}
-
-/// Where a Windows path lies in the container.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Mapped {
-    pub(super) linux: String,
-    /// The Standard folder it lies in, mounted only for a script
-    /// ([`Roots::folder_of_script`]).
-    pub(super) folder: Option<String>,
 }
 
 /// The direct children of the Standard home a named profile's session may mount: plain
@@ -230,4 +232,21 @@ fn is_plain_dir(meta: &std::fs::Metadata) -> bool {
         }
     }
     meta.is_dir()
+}
+
+/// A JSON file of the project, `name` below `workspace`; empty when it is missing or
+/// unreadable. A link on the way counts as missing: this runs on Windows before the container
+/// starts, and a repository could point it at a network share. Other reparse points stay: a
+/// synced cloud folder marks its plain files as such.
+pub(super) fn project_file(workspace: &Path, name: &str) -> Entries {
+    let mut path = workspace.to_path_buf();
+    for part in name.split('/') {
+        path.push(part);
+        if !std::fs::symlink_metadata(&path).is_ok_and(|meta| !meta.is_symlink()) {
+            return Entries::new();
+        }
+    }
+    let loaded = load(&path, MAX_FILE_BYTES).ok().flatten();
+    let config = loaded.and_then(|loaded| Node::parse_object(&loaded.bytes));
+    config.unwrap_or_default()
 }

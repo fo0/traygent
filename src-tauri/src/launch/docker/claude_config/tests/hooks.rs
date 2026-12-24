@@ -164,9 +164,9 @@ fn eval_code_stays_untouched_and_script_arguments_still_map() {
     }
 }
 
-/// A folder is mounted for the script an entry starts, never for what an argument names.
+/// A folder is mounted for a script that is there, never for what else an argument names.
 #[test]
-fn only_an_existing_script_mounts_its_standard_folder() {
+fn every_existing_script_mounts_its_standard_folder_and_nothing_else_does() {
     let temp = TempDir::new("claude-hooks-mounts");
     let files = [
         "tools/run.MJS",
@@ -174,6 +174,7 @@ fn only_an_existing_script_mounts_its_standard_folder() {
         "tools/data.json",
         "tools/plain",
         "chrome/state.json",
+        "mcp/server.mjs",
     ];
     let roots = team_beside(&temp.0, &files);
     std::fs::create_dir(temp.0.join("tools/dir.mjs")).unwrap();
@@ -197,11 +198,29 @@ fn only_an_existing_script_mounts_its_standard_folder() {
         &[run.as_str()][..],
         &["--no-warnings", &run, &data],
         &[&path("tools/lib/deep.cts")],
+        // An option's value before it, the script of a script, one after code.
+        &["--import", "tsx", &run],
+        &["--env-file", &data, &run],
+        &["-C", "development", &run],
+        &["plain.mjs", &run],
+        &["-e", "0", &run],
     ] {
         assert_eq!(start(args).1, ["tools"], "{args:?}");
     }
+    let (out, mounts) = start(&["--require", &run, &path("mcp/server.mjs")]);
+    assert_eq!(mounts, ["mcp", "tools"]);
+    assert!(out.contains("/home/node/.claude-standard/mcp/server.mjs"));
+    // Data goes with a folder that some entry brings, else into the profile's home.
     let (out, _) = start(&[&run, &path("tools/data.json"), &data]);
     assert!(out.contains("/home/node/.claude-standard/tools/data.json"));
+    assert!(out.contains("/home/node/.claude/chrome/state.json"));
+    let beside = settings(&[
+        hook("node", &[&run]),
+        hook("node", &["plain.mjs", &path("tools/data.json")]),
+    ]);
+    let handlers = projected(&beside, &roots, true).unwrap();
+    let data_beside = "/home/node/.claude-standard/tools/data.json";
+    assert_eq!(handlers[1]["args"][1], data_beside);
     for script in [
         "tools/missing.mjs",
         "tools/data.json",
@@ -214,9 +233,15 @@ fn only_an_existing_script_mounts_its_standard_folder() {
     ] {
         assert_eq!(start(&[&path(script)]).1, Vec::<String>::new(), "{script}");
     }
-    // A data argument, and one after code, where no script starts.
-    assert!(start(&["plain.mjs", &run]).1.is_empty());
-    assert!(start(&["-e", "0", &run]).1.is_empty());
+    // Code is no path, even when it looks like one.
+    let handlers = projected(
+        &settings(&[hook("node", &["-e", &run, &data])]),
+        &roots,
+        true,
+    );
+    let home = "/home/node/.claude/chrome/state.json";
+    assert_eq!(handlers.unwrap()[0]["args"], json!(["-e", run, home]));
+    assert!(start(&["-e", &run, &data]).1.is_empty());
 }
 
 #[test]

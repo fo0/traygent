@@ -4,10 +4,10 @@
 //! Windows paths. That file outranks every scope, so a server the folder or its project
 //! defines under the same name is left out here and wins as it does on Windows.
 use super::hooks::{project_start, strings};
-use super::paths::Roots;
+use super::paths::{project_file, Roots};
 use super::Needs;
 use crate::i18n::Text;
-use crate::profiles::files::{load, MAX_FILE_BYTES};
+use crate::profiles::files::load;
 use crate::profiles::node::{get, to_file, Entries, Node};
 use crate::profiles::state::MAX_STATE_BYTES;
 use std::path::Path;
@@ -39,14 +39,6 @@ fn servers(config: &Entries) -> &[(String, Node)] {
     servers.map_or(&[], Vec::as_slice)
 }
 
-/// The project's servers; none when `.mcp.json` is missing or unreadable.
-fn project_file(workspace: &Path) -> Entries {
-    let loaded = load(&workspace.join(PROJECT_FILE), MAX_FILE_BYTES);
-    let loaded = loaded.ok().flatten();
-    let config = loaded.and_then(|loaded| Node::parse_object(&loaded.bytes));
-    config.unwrap_or_default()
-}
-
 /// The user-scope servers of the state file that change, as an MCP configuration file; empty
 /// when none does or the file is missing. One whose name the folder defines itself, in the
 /// state file or in the `.mcp.json` of `workspace`, is left out.
@@ -61,7 +53,7 @@ pub(super) fn project(
         return Ok(Vec::new());
     };
     let entries = Node::parse_object(&loaded.bytes).ok_or(UNREADABLE)?;
-    let own = project_file(workspace);
+    let own = project_file(workspace, PROJECT_FILE);
     let local = get(&entries, "projects")
         .and_then(Node::as_object)
         .and_then(|projects| get(projects, roots.linux_workspace()))

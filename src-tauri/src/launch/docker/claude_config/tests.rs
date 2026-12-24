@@ -184,6 +184,32 @@ fn the_folders_own_servers_and_plugin_switches_win() {
 }
 
 #[test]
+fn a_path_in_a_folder_that_another_entry_brings_leads_there() {
+    let world = World::filled("claude-config-shared-folder");
+    let args = [
+        format!(r"{TEAM}\guard.mjs"),
+        format!(r"{STANDARD}\mcp\notes\config.json"),
+    ];
+    let hook = json!({ "type": "command", "command": "node", "args": args });
+    let settings = json!({ "hooks": { "Stop": [{ "hooks": [hook] }] } });
+    world.write("settings.json", &settings);
+    let config = |job: Job| {
+        job.run(&mut Vec::new()).unwrap();
+        let hook = &world.json("settings.out")["hooks"]["Stop"][0]["hooks"][0];
+        hook["args"][1].clone()
+    };
+    // Only the server names a script there, and it comes after the hooks.
+    let shared = "/home/node/.claude-standard/mcp/notes/config.json";
+    assert_eq!(config(world.job()), shared);
+    let without_server = Job {
+        with_mcp: false,
+        ..world.job()
+    };
+    let own = "/home/node/.claude/mcp/notes/config.json";
+    assert_eq!(config(without_server), own);
+}
+
+#[test]
 fn what_the_users_arguments_rule_out_is_left_out_with_all_it_needs() {
     let world = World::filled("claude-config-left-out");
     std::fs::write(world.path("mcp.out"), "").unwrap();
@@ -210,6 +236,15 @@ fn what_the_users_arguments_rule_out_is_left_out_with_all_it_needs() {
         assert!(left_out(args).is_empty(), "{args:?}");
     }
     assert_eq!(left_out(&["--strict-mcp-config"]), [NO_MCP]);
+    for args in [
+        &["--restricted"][..],
+        &["--plugin-dir", "/workspace/own"],
+        &["--plugin-dir=/workspace/own"],
+        &["--plugin-url", "https://example.com/own.zip"],
+    ] {
+        assert_eq!(left_out(args), [NO_PLUGINS], "{args:?}");
+    }
+    assert!(left_out(&["--plugin-directory"]).is_empty());
     for args in [
         &["--bare"][..],
         &["--strict-mcp-config", "--bare"],

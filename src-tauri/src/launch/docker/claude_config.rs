@@ -50,12 +50,17 @@ const SAME_FILE: Text = Text::new(
 
 /// What a start with `agent_args` must not add, as arguments of this CLI: the user's extra
 /// arguments may turn the user scope off or accept only MCP servers they name, and what
-/// Traygent passes would bring it back. Behind `--` nothing is an option.
+/// Traygent passes would bring it back. `--restricted` turns only plugins off, and of two
+/// plugins of one name Traygent's `--plugin-dir`, the first, would win over the user's own.
+/// Behind `--` nothing is an option.
 pub(super) fn left_out(agent_args: &[String]) -> Vec<String> {
     const SOURCES: &str = "--setting-sources";
     let end = agent_args.iter().position(|arg| arg == "--");
     let options = &agent_args[..end.unwrap_or(agent_args.len())];
-    let has = |flag: &str| options.iter().any(|arg| arg == flag);
+    let has = |flag: &str| {
+        let mut rests = options.iter().filter_map(|arg| arg.strip_prefix(flag));
+        rests.any(|rest| rest.is_empty() || rest.starts_with('='))
+    };
     let sources = options.iter().enumerate().rev().find_map(|(at, arg)| {
         let list = arg.strip_prefix(SOURCES)?;
         match list {
@@ -64,14 +69,13 @@ pub(super) fn left_out(agent_args: &[String]) -> Vec<String> {
         }
     });
     let without_user = |list: &str| !list.split(',').any(|source| source.trim() == "user");
-    let left: &[&str] = if has("--bare") || sources.is_some_and(without_user) {
-        &[NO_MCP, NO_PLUGINS]
-    } else if has("--strict-mcp-config") {
-        &[NO_MCP]
-    } else {
-        &[]
-    };
-    left.iter().map(|flag| flag.to_string()).collect()
+    let both = has("--bare") || sources.is_some_and(without_user);
+    let no_mcp = both || has("--strict-mcp-config");
+    let own_plugins = has("--plugin-dir") || has("--plugin-url");
+    let no_plugins = both || own_plugins || has("--restricted");
+    let left = [(no_mcp, NO_MCP), (no_plugins, NO_PLUGINS)];
+    let left = left.iter().filter(|(out, _)| *out);
+    left.map(|(_, flag)| flag.to_string()).collect()
 }
 
 /// What the projected hooks and MCP servers need in the container.
@@ -153,30 +157,37 @@ impl Job {
             std::fs::write(path, bytes).map_err(|_| String::from(WRITE_FAILED))
         };
         let (roots, mise) = (&self.roots, self.mise);
-        let mut left = Vec::new();
+        let settings = hooks::read(&self.settings);
+        let settings = settings.map(|bytes| bytes.unwrap_or_else(|| b"{}".to_vec()));
         let mut needs = Needs::default();
+        let mut project = || {
+            let hooks = settings.as_ref().map_err(String::clone);
+            let hooks = hooks.and_then(|bytes| hooks::project(bytes, roots, mise, &mut needs));
+            let servers = self
+                .with_mcp
+                .then(|| mcp::project(&self.state, &self.workspace, roots, mise, &mut needs));
+            (hooks, servers)
+        };
+        // A path of one entry may lie in the folder another one brings: the first round finds
+        // every folder, the second maps with all of them.
+        let _ = project();
+        let (hooks, servers) = project();
+        let mut left = Vec::new();
         let mut plugins = Vec::new();
-        match hooks::read(&self.settings) {
-            Ok(settings) => {
-                let settings = settings.unwrap_or_else(|| b"{}".to_vec());
-                match hooks::project(&settings, roots, mise, &mut needs) {
-                    Ok(projected) => write(&self.settings_out, projected.unwrap_or_default())?,
-                    Err(message) => left.push(message),
-                }
-                if self.with_plugins {
-                    match plugins::dirs(&settings, &self.workspace, &self.plugins) {
-                        Ok(dirs) => plugins = dirs,
-                        Err(message) => left.push(message),
-                    }
-                }
-            }
+        match hooks {
+            Ok(projected) => write(&self.settings_out, projected.unwrap_or_default())?,
             Err(message) => left.push(message),
         }
-        if self.with_mcp {
-            match mcp::project(&self.state, &self.workspace, roots, mise, &mut needs) {
-                Ok(servers) => write(&self.mcp_out, servers)?,
+        if let (true, Ok(settings)) = (self.with_plugins, &settings) {
+            match plugins::dirs(settings, &self.workspace, &self.plugins, roots) {
+                Ok(dirs) => plugins = dirs,
                 Err(message) => left.push(message),
             }
+        }
+        match servers {
+            Some(Ok(servers)) => write(&self.mcp_out, servers)?,
+            Some(Err(message)) => left.push(message),
+            None => {}
         }
         let pins: Vec<String> = needs.pins.into_iter().collect();
         let mut lines = vec![format!("nodes {}", pins.join(" "))];

@@ -27,7 +27,7 @@ fn registry(plugins: &[&str]) -> TempDir {
 }
 
 fn found(temp: &TempDir, settings: &Value) -> Result<Vec<String>, String> {
-    dirs(settings.to_string().as_bytes(), &temp.0, &temp.0)
+    dirs(settings.to_string().as_bytes(), &temp.0, &temp.0, &team())
 }
 
 #[test]
@@ -48,6 +48,34 @@ fn an_enabled_plugin_of_a_local_marketplace_loads_from_its_installed_copy() {
     let known = json!({ "local": marketplace("directory") });
     std::fs::write(temp.0.join("known_marketplaces.json"), known.to_string()).unwrap();
     assert_eq!(found(&temp, &settings), Ok(vec![bar]));
+}
+
+#[test]
+fn a_copy_installed_for_a_project_counts_in_its_workspace_only() {
+    let temp = registry(&["bar"]);
+    let settings = json!({ "enabledPlugins": { "bar@local": true }, "extraKnownMarketplaces": { "local": marketplace("directory") } });
+    let installed = |copy: Value| {
+        let copies = json!({ "plugins": { "bar@local": [{ "scope": "user" }, copy] } });
+        std::fs::write(temp.0.join("installed_plugins.json"), copies.to_string()).unwrap();
+        found(&temp, &settings).unwrap().len()
+    };
+    let path = format!(r"{STANDARD}\plugins\cache\local\bar\1.0");
+    for scope in ["project", "local"] {
+        let copy =
+            |project: Value| json!({ "scope": scope, "projectPath": project, "installPath": path });
+        for here in [WORKSPACE, "d:/repos/shop", LINUX] {
+            assert_eq!(installed(copy(json!(here))), 1, "{scope} {here}");
+        }
+        for elsewhere in [
+            json!(r"D:\Repos\Other"),
+            json!("/workspace/other"),
+            json!(null),
+        ] {
+            assert_eq!(installed(copy(elsewhere)), 0, "{scope}");
+        }
+    }
+    let managed = json!({ "scope": "managed", "projectPath": WORKSPACE, "installPath": path });
+    assert_eq!(installed(managed), 0);
 }
 
 #[test]

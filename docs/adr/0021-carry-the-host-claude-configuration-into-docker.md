@@ -8,20 +8,20 @@
 
 ## Context
 
-A Docker session uses the Windows profile (ADR-0011), but only its hooks were translated (ADR-0013). User-scope stdio MCP servers and plugins from a directory marketplace kept Windows paths and did not start. A hook or server in a folder that lies only in the Standard home was missing in a named profile's session. Claude Code asked for trust on the first Docker start of every Git repository, because the container path is Traygent's own and a repository does not inherit trust from a parent folder.
+A Docker session uses the Windows profile (ADR-0011), but only its hooks were translated (ADR-0013). User-scope stdio MCP servers and plugins of a directory marketplace kept Windows paths and did not start, folders that lie only in the Standard home were missing for a named profile, and Claude Code asked for trust in every Git repository.
 
-Measured with Claude Code 2.1.358: a server from `--mcp-config` replaces one of the same name from every scope, project and folder included, a later `--mcp-config` wins over an earlier one, `--plugin-dir` loads a plugin from its installed copy without touching the marketplace registry, and `CLAUDE_CODE_TRUST_WORKSPACE` no longer exists.
+Measured with Claude Code 2.1.358: a server from `--mcp-config` replaces one of the same name from every scope, and a later `--mcp-config` wins. `--plugin-dir` loads an installed copy without touching the marketplace registry; of two plugins of one name the first wins.
 
 ## Decision
 
-We will let the private CLI that projects the hooks (`--docker-claude-config`, `launch/docker/claude_config.rs`) prepare all of it right before `docker run`: MCP servers that run Node go, translated, into a temporary file for `--mcp-config`, plugins of a directory or file marketplace are passed with `--plugin-dir`, and a folder of the Standard home that holds the script a projected hook or server starts is mounted read-write at `/home/node/.claude-standard/<name>`. It sets `projects["<container workspace>"].hasTrustDialogAccepted` in the selected profile's `.claude.json`, so a Docker start always trusts the folder it opens. Apart from that entry the Windows files are only read.
+We will let the private CLI that projects the hooks (`--docker-claude-config`, `launch/docker/claude_config.rs`) prepare all of it right before `docker run`: MCP servers that run Node go, translated, into a temporary file for `--mcp-config`, plugins of a directory or file marketplace are passed with `--plugin-dir`, and a Standard folder that holds a script of a projected hook or server is mounted read-write at `/home/node/.claude-standard/<name>`. It sets `hasTrustDialogAccepted` for the container workspace in the profile's `.claude.json`, so a Docker start always trusts the folder it opens. Apart from that entry the Windows files are only read.
 
 What the user or the project sets still wins:
 
-- A user-scope server is left out when the folder's entry in `.claude.json` or its `.mcp.json` defines the same name.
-- Traygent's arguments come before all others, so the user's extra arguments win. `--strict-mcp-config` among them drops `--mcp-config`; `--bare` or `--setting-sources` without `user` drops `--plugin-dir` too.
-- `enabledPlugins` is merged per id as the CLI does: selected `settings.json`, then the project's `settings.json` and `settings.local.json`.
-- A Standard folder is mounted only when the script an entry starts is a regular file with a Node extension in it. The folder must be a plain directory whose name passes the check for extra shared names (`profiles/share.rs → check_name`): no sign-in, state, policy or already shared name.
+- A server is left out when the folder's entry in `.claude.json` or its `.mcp.json` defines the same name.
+- Traygent's arguments come before the user's extra ones. `--strict-mcp-config` among those drops `--mcp-config`, `--plugin-dir`, `--plugin-url` or `--restricted` drops ours for plugins, `--bare` or `--setting-sources` without `user` drops both.
+- `enabledPlugins` is merged per id: selected `settings.json`, then the project's `settings.json` and `settings.local.json`. Links among the project's files are not followed.
+- Every argument that names an existing Node script file in a plain Standard folder brings that folder, if the name passes `profiles/share.rs → check_name` (no sign-in, state, policy or shared name). Paths in other Standard folders map into the profile's own home.
 
 ## Consequences
 
@@ -32,20 +32,20 @@ What the user or the project sets still wins:
 
 ### Negative / Trade-offs
 
-- Hooks and other project settings of a repository now run without a prompt, in a container that has the profile's config directory, sign-in included, mounted read-write. A malicious repository can read the sign-in and change what later sessions do, on Windows too. Starting a folder in Docker is the trust decision.
-- A named profile's session can write to the Standard folders its hooks or servers start from. By writing such a server into its own configuration it can also name the folder for the profile's next start, limited to folders that hold the named script.
-- The temporary MCP file can hold secrets from a server's `env`. It is deleted on close, like the settings copy, and never logged.
-- The trust entry is part of `projects`, which the profile sync shares, so every profile trusts that container path.
+- A repository's hooks now run without a prompt, in a container with the profile's config directory, sign-in included, mounted read-write. A malicious one can read the sign-in and change what later sessions do, on Windows too. Starting a folder in Docker is the trust decision.
+- A named profile's session can write to the mounted Standard folders. By writing a server into its own configuration it can name the folder for the next start, limited to folders that hold the named script.
+- The temporary MCP file can hold secrets from a server's `env`. It is deleted on close and never logged.
+- The profile sync shares the trust entry, so every profile trusts that container path.
 
 ### Neutral
 
-- A part that cannot be read is left as it is with a warning, and the start goes on. If trust cannot be written, Claude Code asks once.
-- Servers that need a Windows program, `cmd /c npx …` servers and project-scope servers are not translated.
+- A part that cannot be read stays as it is with a warning. If trust cannot be written, Claude Code asks once.
+- Servers that need a Windows program, `cmd /c npx …` and project-scope servers are not translated.
 
 ## Alternatives Considered
 
-- **Inherit only the trust Windows already has** — rejected: the owner wants the folder trusted automatically, a fresh clone would still ask, and Antigravity already trusts its Docker folder ([ADR-0017](0017-add-the-antigravity-cli.md)).
-- **Hand Claude Code a translated marketplace path** — rejected: it writes the Linux path into the `known_marketplaces.json` that Windows uses.
+- **Inherit only the trust Windows already has** — rejected: a fresh clone would still ask, and Antigravity already trusts its Docker folder ([ADR-0017](0017-add-the-antigravity-cli.md)).
+- **Hand Claude Code a translated marketplace path** — rejected: it writes it into the `known_marketplaces.json` that Windows uses.
 - **Mount the whole Standard home** — rejected: it holds another account's sign-in and state.
 - **Mount the folders below `/home/node/.claude`** — rejected: Docker would create an empty folder in the profile's directory on Windows.
 

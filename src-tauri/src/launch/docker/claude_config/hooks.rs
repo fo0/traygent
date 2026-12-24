@@ -56,35 +56,26 @@ fn exact_version(dir: &str) -> Option<String> {
 }
 
 /// The arguments with every genuine path mapped; code after `-e` and its kin stays as is.
-/// The script Node.js starts, the first argument that is no option, joins `needs` with the
-/// Standard folder it lies in.
+/// First the Standard folders of the scripts among them join `needs`, wherever a script
+/// stands: an option can take its value from the next argument. A path in a folder that is
+/// not among `needs` leads into the profile's own home.
 fn map_args(args: &[String], roots: &Roots, needs: &mut Needs) -> Vec<String> {
-    let mut script = false;
-    let mut code = false;
-    let mut eval = false;
-    let mut mapped = Vec::with_capacity(args.len());
-    for arg in args {
-        if code {
-            code = false;
-            mapped.push(arg.clone());
-        } else if !script && CODE_FLAGS.contains(&arg.as_str()) {
-            (code, eval) = (true, true);
-            mapped.push(arg.clone());
-        } else {
-            let starts = !script && !eval && !arg.starts_with('-');
-            script |= !arg.starts_with('-');
-            mapped.push(match roots.map(arg) {
-                Some(path) => {
-                    if starts {
-                        needs.mounts.extend(roots.folder_of_script(&path));
-                    }
-                    path.linux
-                }
-                None => arg.clone(),
-            });
-        }
-    }
-    mapped
+    let (mut script, mut code) = (false, false);
+    let paths = args.iter().map(|arg| {
+        let is_code = std::mem::take(&mut code);
+        code = !is_code && !script && CODE_FLAGS.contains(&arg.as_str());
+        script |= !is_code && !arg.starts_with('-');
+        (arg, !is_code)
+    });
+    let paths: Vec<(&String, bool)> = paths.collect();
+    let scripts = paths.iter().filter(|(_, path)| *path);
+    let mounts = scripts.filter_map(|(arg, _)| roots.script_folder(arg));
+    needs.mounts.extend(mounts);
+    let map = |(arg, path): (&String, bool)| {
+        let linux = path.then(|| roots.map(arg, &needs.mounts)).flatten();
+        linux.unwrap_or_else(|| arg.clone())
+    };
+    paths.into_iter().map(map).collect()
 }
 
 fn text(value: &str) -> Node {

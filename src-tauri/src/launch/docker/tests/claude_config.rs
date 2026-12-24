@@ -97,6 +97,8 @@ fn the_users_arguments_keep_servers_and_plugins_out() {
         ("--strict-mcp-config --mcp-config own.json", " '--no-mcp'"),
         ("--setting-sources=project", " '--no-mcp' '--no-plugins'"),
         ("--setting-sources project", " '--no-mcp' '--no-plugins'"),
+        ("--restricted", " '--no-plugins'"),
+        ("--plugin-dir own", " '--no-plugins'"),
         ("--bare", " '--no-mcp' '--no-plugins'"),
     ] {
         let (before, _) = claude_start_with(&resolved(None), &console(), extra);

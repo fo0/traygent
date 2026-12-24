@@ -2,7 +2,7 @@
 //! marketplace that is a Windows folder is loaded from its installed copy (`--plugin-dir`).
 //! Claude Code never gets the marketplace's container path: it would write that into the
 //! registry the Windows CLI uses, too. Only read here.
-use super::paths::{WindowsPath, CLAUDE_HOME};
+use super::paths::{project_file, Roots, WindowsPath, CLAUDE_HOME};
 use crate::i18n::Text;
 use crate::profiles::files::{load, MAX_FILE_BYTES};
 use crate::profiles::node::{get, set, Entries, Node};
@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::path::Path;
 
 /// The project's settings in the workspace, the later one wins.
-const PROJECT_SETTINGS: [&str; 2] = ["settings.json", "settings.local.json"];
+const PROJECT_SETTINGS: [&str; 2] = [".claude/settings.json", ".claude/settings.local.json"];
 const ENABLED: &str = "enabledPlugins";
 /// The registry's folder in the config directory.
 pub(super) const PLUGINS_DIR: &str = "plugins";
@@ -76,13 +76,8 @@ fn container_dir(install_path: &str, plugins: &Path) -> Option<String> {
 fn effective(settings: &Entries, workspace: &Path) -> Entries {
     let mut enabled = object(settings, ENABLED).cloned().unwrap_or_default();
     for name in PROJECT_SETTINGS {
-        let loaded = load(&workspace.join(".claude").join(name), MAX_FILE_BYTES);
-        let project = loaded.ok().flatten();
-        let project = project.and_then(|loaded| Node::parse_object(&loaded.bytes));
-        let own = project
-            .as_ref()
-            .and_then(|project| object(project, ENABLED));
-        for (id, value) in own.into_iter().flatten() {
+        let project = project_file(workspace, name);
+        for (id, value) in object(&project, ENABLED).into_iter().flatten() {
             set(&mut enabled, id, value.clone());
         }
     }
@@ -94,6 +89,7 @@ pub(super) fn dirs(
     settings: &[u8],
     workspace: &Path,
     plugins: &Path,
+    roots: &Roots,
 ) -> Result<Vec<String>, String> {
     // Unreadable settings are reported with the hooks.
     let settings = Node::parse_object(settings).unwrap_or_default();
@@ -122,13 +118,15 @@ pub(super) fn dirs(
         let Node::Array(copies) = get(installed?, id)? else {
             return None;
         };
-        let text = |copy: &Entries, key: &str| {
-            let value = get(copy, key).and_then(Node::as_str);
-            value.map(str::to_string)
-        };
-        let mut copies = copies.iter().filter_map(Node::as_object);
-        let user = copies.find(|copy| text(copy, "scope").as_deref() == Some("user"))?;
-        container_dir(&text(user, "installPath")?, plugins)
+        copies.iter().find_map(|copy| {
+            let text = |key: &str| get(copy.as_object()?, key).and_then(Node::as_str);
+            let applies = match text("scope")? {
+                "user" => true,
+                "project" | "local" => roots.is_workspace(text("projectPath")?),
+                _ => false,
+            };
+            container_dir(text("installPath").filter(|_| applies)?, plugins)
+        })
     };
     Ok(local.into_iter().filter_map(dir).collect())
 }
