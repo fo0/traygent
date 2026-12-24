@@ -1,4 +1,8 @@
+import { pinFont } from './support/fonts';
+import { nativeSnapshot } from './support/snapshot';
+import { installTauriMock } from './support/tauriMock';
 import { expect, test, type Page } from './support/test';
+import type { AgentId, Snapshot } from '../src/lib/types';
 
 // Settings → Umgebung → „Agenten“ (#132): a hidden agent leaves the composer.
 
@@ -103,3 +107,93 @@ test('the last shown agent stays on; the default follows a hidden one', async ({
     composerAgents(page).getByRole('radio', { name: 'Codex' }),
   ).toBeChecked();
 });
+
+/** Every set of at least two agents: one alone has no default row. */
+const AGENTS: AgentId[] = ['claude', 'opencode', 'codex', 'antigravity'];
+const SETS = Array.from({ length: 16 }, (_, bits) =>
+  AGENTS.filter((_, index) => bits & (1 << index)),
+).filter((set) => set.length > 1);
+
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(`the settings' agent pickers in ${locale}`, () => {
+    test.use({ locale });
+    test("show the chosen agent's whole name for every shown set", async ({
+      page,
+    }) => {
+      test.slow();
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const base = nativeSnapshot({
+        language: locale === 'de-DE' ? 'de' : 'en',
+      });
+      await installTauriMock<Snapshot, Record<string, never>>(
+        page,
+        (snapshot) => async (cmd) => {
+          const shown = new URLSearchParams(location.search).get('shown');
+          const shownAgents = shown?.split(',') as AgentId[];
+          const settings = {
+            ...snapshot.settings,
+            shownAgents,
+            defaultAgent: shownAgents[0]!,
+          };
+          return cmd === 'snapshot' || cmd === 'refresh_detection'
+            ? { ...snapshot, settings }
+            : null;
+        },
+        { arg: base, state: {} },
+      );
+      for (const set of SETS) {
+        await page.setViewportSize({ width: 480, height: 760 });
+        await page.goto(`/?shown=${set.join(',')}`);
+        // The wider of the layout fonts: what fits here fits in Segoe UI.
+        await pinFont(page, 'DejaVu Sans');
+        await page.keyboard.press('Control+Comma');
+        const dialog = page.getByRole('dialog');
+        const tabs = dialog.getByRole('tab');
+        for (const [tab, group] of [
+          [0, 'settings-agent'],
+          [1, 'settings-default-agent'],
+        ] as const) {
+          await tabs.nth(tab).click();
+          const radios = dialog.locator(`input[name="${group}"]`);
+          await expect(radios).toHaveCount(set.length);
+          for (const agent of set) {
+            const { label } = base.catalog.find((item) => item.id === agent)!;
+            const radio = page.locator(
+              `input[name="${group}"][value="${agent}"]`,
+            );
+            await expect(radio).toHaveAccessibleName(label);
+            const segment = dialog.locator('.segment', { has: radio });
+            await expect(segment).toHaveAttribute(
+              'title',
+              new RegExp(`^${label} · `),
+            );
+            await radio.check();
+            for (const width of [480, 360]) {
+              await page.setViewportSize({ width, height: 760 });
+              const layout = await segment.evaluate((node) => {
+                const name = node.querySelector('.segment-label')!;
+                const row = node.parentElement!;
+                return {
+                  name: name.scrollWidth - name.clientWidth,
+                  row: row.scrollWidth - row.clientWidth,
+                  // Each one's mark, then its state dot.
+                  parts: [...row.querySelectorAll('.segment')].every(
+                    (item) =>
+                      item.querySelector('svg') &&
+                      item.querySelector('.status-dot'),
+                  ),
+                  names: [...row.querySelectorAll('.segment-label')].filter(
+                    (item) => item.clientWidth > 1,
+                  ).length,
+                };
+              });
+              expect(
+                layout,
+                `${group}: ${agent} of ${set} at ${width}px`,
+              ).toEqual({ name: 0, row: 0, parts: true, names: 1 });
+            }
+          }
+        }
+      }
+    });
+  });

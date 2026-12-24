@@ -5,8 +5,10 @@
  * (ADR-0016): recents keep their agent and restart unchanged, and detection,
  * quota commands and CLI updates still cover every agent.
  */
+import type { Segment } from './Segmented.svelte';
+import { AGENT_ICONS, STATE_LABELS, agentStatus } from './agents';
 import { t } from './i18n';
-import type { AgentId, AppSettings } from './types';
+import type { AgentId, AppSettings, Snapshot } from './types';
 
 /** Catalog order (`AgentId::ALL`). */
 const AGENT_ORDER: readonly AgentId[] = [
@@ -73,4 +75,29 @@ export function listedAgents(
   pinned: AgentId | null,
 ): AgentId[] {
   return normalizeAgents(pinned === null ? shown : [...shown, pinned]);
+}
+
+/**
+ * The settings' agent pickers, in catalog order: like the composer's row, only
+ * the chosen agent shows its name, so the tooltip carries every name.
+ */
+export function agentSegments(
+  snapshot: Snapshot,
+  agents: readonly AgentId[],
+): Segment<AgentId>[] {
+  return snapshot.catalog
+    .filter((entry) => agents.includes(entry.id))
+    .map((entry) => {
+      const dot = agentStatus(snapshot, entry.id, 'local')?.state ?? 'unknown';
+      return {
+        id: entry.id,
+        label: entry.label,
+        icon: AGENT_ICONS[entry.id],
+        dot,
+        hint: t().agentSettings.agent.localState(
+          entry.label,
+          STATE_LABELS[dot],
+        ),
+      };
+    });
 }

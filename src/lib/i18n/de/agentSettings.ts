@@ -10,7 +10,7 @@ export const agentSettings: typeof Source = {
     notInstalled: 'Nicht installiert',
     update: (command: string) => `Update: ${command}`,
     local: 'Lokal',
-    localState: (state: string) => `Lokal ${state}`,
+    localState: (agent: string, state: string) => `${agent} · Lokal ${state}`,
     install: {
       heading: 'Installation',
       docs: (url: string) => `Doku: ${url}`,

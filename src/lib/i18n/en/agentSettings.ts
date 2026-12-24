@@ -15,8 +15,8 @@ export const agentSettings = {
     notInstalled: 'Not installed',
     update: (command: string) => `Update: ${command}`,
     local: 'Local',
-    /** A picker item's tooltip: the local state. */
-    localState: (state: string) => `Local ${state}`,
+    /** A picker item's tooltip: its name, which may be hidden, and local state. */
+    localState: (agent: string, state: string) => `${agent} · Local ${state}`,
     install: {
       heading: 'Installation',
       docs: (url: string) => `Docs: ${url}`,

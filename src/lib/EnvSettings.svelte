@@ -5,9 +5,9 @@
   import { AGENT_ICONS, ENVIRONMENTS, soonText } from './agents';
   import { cloudDefaultText, lastEnv, noEnvironmentText } from './environments';
   import { t } from './i18n';
-  import { lastAgent, noAgentText } from './shownAgents';
+  import { agentSegments, lastAgent, noAgentText } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
-  import type { AgentId, EnvId, Snapshot, TerminalId } from './types';
+  import type { EnvId, Snapshot, TerminalId } from './types';
 
   // „Umgebung“: which environments and agents the composer offers, where and
   // in which window a start runs by default, the Docker image per shown agent,
@@ -49,13 +49,7 @@
     snapshot.catalog.filter((entry) => settings.shownAgents.includes(entry.id)),
   );
   /** The default is one of the shown agents; one alone needs no row. */
-  const agents = $derived<Segment<AgentId>[]>(
-    shown.map((entry) => ({
-      id: entry.id,
-      label: entry.label,
-      icon: AGENT_ICONS[entry.id],
-    })),
-  );
+  const agents = $derived(agentSegments(snapshot, settings.shownAgents));
   const terminals = $derived<Segment<TerminalId>[]>([
     {
       id: 'windowsTerminal',
@@ -159,6 +153,7 @@
         label={text.defaultAgent}
         items={agents}
         value={settings.defaultAgent}
+        collapse
         onChange={(value) => (draft.value.defaultAgent = value)}
       />
     {/if}

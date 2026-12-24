@@ -20,6 +20,11 @@
   min-height: calc(var(--control-height) - 6px);
   padding: 3px 5px;
 }
+/* An agent picker beside a label: four agents and the longest name fit, also
+   in a wide font. */
+.modal-body .segmented.collapse .segment {
+  padding-inline: 8px;
+}
 .settings-group + .settings-group {
   margin-top: 18px;
 }

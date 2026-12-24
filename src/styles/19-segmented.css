@@ -90,7 +90,7 @@
     height: 14px;
   }
 }
-/* Collapsing row (the composer's agents): the checked segment grows and
+/* Collapsing row (every agent picker): the checked segment grows and
    shows its name, the others keep mark and probe dot at full contrast (they
    are installed choices, not disabled ones), so the choice reads at a
    glance. The name slides in; reduced motion switches at once. */
