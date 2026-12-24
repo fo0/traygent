@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { installWorkspaces, workspaces } from './support/workspaces';
 
@@ -96,6 +97,7 @@ test('a notice moves no row, neither when it shows nor when it closes', async ({
 }) => {
   await page.clock.install();
   await open(page, 20);
+  await openComposer(page);
   const mid = async () => {
     await scrollTo(page, 200);
     const before = await top(page, 8);
@@ -239,6 +241,7 @@ test('a new warning or error comes into view in a full strip', async ({
 
 test('the strip never cuts a smooth scroll short', async ({ page }) => {
   await open(page, 20, { launch_session: FAILED });
+  await openComposer(page);
   await rows(page).first().locator('.recent-start').click();
   await expect(failed(page)).toBeVisible();
   await scrollTo(page, 0);
@@ -290,6 +293,7 @@ test('many notices stay bounded, the newest in view, „Starten“ free', async 
 }) => {
   await page.setViewportSize({ width: 480, height: 560 });
   await open(page, 20, { launch_session: FAILED });
+  await openComposer(page);
   await rows(page).nth(3).locator('.recent-start').click();
   await expect(failed(page)).toBeVisible();
   for (let index = 0; index < 6; index++) await removeRow(page, 2);

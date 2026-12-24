@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Page } from './support/test';
 
@@ -15,6 +16,7 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const environments = page.getByRole('radiogroup', { name: 'Umgebung' });
   await expect(environments.getByRole('radio', { name: 'Cloud' })).toHaveCount(
     0,
@@ -139,6 +141,7 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
     /\nCloud\nPrompt: Flaky Test reparieren\nEnvironment: Demo-API \(Staging\)\n/,
   );
   // After the start the next one begins empty again.
+  await openComposer(page);
   await expect(prompt).toHaveValue('');
 
   // „Bearbeiten …“: prompt, environment and model, no environment switch.

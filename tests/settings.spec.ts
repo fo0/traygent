@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
@@ -19,6 +20,7 @@ test('Agenten: staged defaults apply with „Speichern“ and reach the composer
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const dialog = await openSettings(page);
   await expect(
     dialog.getByRole('radio', { name: 'Claude Code' }),
@@ -122,6 +124,7 @@ test('Umgebung: default environment, terminal and Docker image save together', a
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const dialog = await openSettings(page);
   await dialog.getByRole('tab', { name: 'Umgebung', exact: true }).click();
   const env = dialog.getByRole('radiogroup', { name: 'Standard-Umgebung' });
@@ -167,6 +170,7 @@ test('Umgebung: hidden environments leave the composer; the last one stays on', 
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const composer = page.locator('form.composer');
   await expect(
     composer.getByRole('radiogroup', { name: 'Umgebung' }),

@@ -26,7 +26,7 @@ import { dockerLine } from './probeLabels';
 
 export { ENVIRONMENTS, envInfo, type EnvInfo } from './envInfo';
 export { folderName, parentPath } from './folderPath';
-export { STATE_LABELS, dockerLine, shortVersion } from './probeLabels';
+export { STATE_LABELS, dockerLine, envHint, shortVersion } from './probeLabels';
 
 /** Each agent's product mark, for badges, segments and labels. */
 export const AGENT_ICONS: Record<AgentId, IconName> = {

@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Locator, type Page } from './support/test';
 
 /*
@@ -38,7 +39,13 @@ async function withPort(page: Page, root: Locator) {
 }
 
 const VIEWS: [string, (page: Page) => Promise<Locator>][] = [
-  ['the panel', async (page) => page.locator('main')],
+  [
+    'the panel',
+    async (page) => {
+      await openComposer(page);
+      return page.locator('main');
+    },
+  ],
   ...['Agenten', 'Umgebung', 'GitHub', 'App', 'Updates'].map(
     (tab): [string, (page: Page) => Promise<Locator>] => [
       `Einstellungen → ${tab}`,
@@ -62,6 +69,7 @@ const VIEWS: [string, (page: Page) => Promise<Locator>][] = [
     'the composer’s „Ports“',
     async (page) => {
       const composer = page.locator('form.composer');
+      await openComposer(page);
       await composer.getByRole('radio', { name: 'Docker' }).check();
       await composer.getByRole('button', { name: /^Ports\b/ }).click();
       return withPort(page, page.getByRole('dialog', { name: 'Ports' }));

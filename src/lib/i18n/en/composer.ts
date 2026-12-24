@@ -10,6 +10,11 @@ export const composer = {
   local: 'Local',
   /** Tooltip of the reserved environment (WSL only). */
   soon: 'Coming soon',
+  /** Tooltips of the line that folds everything below the agents. */
+  fields: {
+    open: 'Folder, environment and options (Ctrl+L)',
+    close: 'Fold',
+  },
   options: 'Options',
   model: 'Model',
   models: 'Models',

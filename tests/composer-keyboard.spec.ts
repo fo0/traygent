@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
@@ -44,6 +45,7 @@ async function installNative(
     { arg: nativeSnapshot(overrides), state: { picked } },
   );
   await page.goto('/');
+  await openComposer(page);
 }
 
 for (const [name, text] of [
@@ -55,6 +57,7 @@ for (const [name, text] of [
     page,
   }) => {
     await page.goto('/');
+    await openComposer(page);
     await field(page).fill(text);
     await field(page).press('ArrowDown');
     await expect(items(page).first()).toBeFocused();
@@ -77,6 +80,7 @@ test('the menu opened from its button returns there; the button closes one the f
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const button = composer(page).getByRole('button', {
     name: 'Zuletzt verwendete Ordner',
   });
@@ -120,6 +124,7 @@ for (const [way, open, list] of [
     page,
   }) => {
     await page.goto('/');
+    await openComposer(page);
     await open(page);
     await expect(list(page)).toBeVisible();
     // No key waits for the panel, as with someone typing on.
@@ -141,6 +146,7 @@ for (const [name, list] of [
     page,
   }) => {
     await page.goto('/');
+    await openComposer(page);
     await composer(page).getByRole('button', { name }).focus();
     await page.keyboard.down('Enter');
     const first = list(page).getByRole('menuitem').first();
@@ -160,6 +166,7 @@ test('a character typed in the menu lands behind the text of the field, once', a
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await field(page).fill('C:\\x');
   await field(page).press('Home');
   await field(page).press('ArrowDown');
@@ -183,6 +190,7 @@ test('an AltGr character typed in the menu lands in the field', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await field(page).press('ArrowDown');
   await expect(items(page).first()).toBeFocused();
   await page.keyboard.down('AltGraph');
@@ -198,6 +206,7 @@ test('Space presses the item of the menu; keys with a modifier type nothing', as
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await field(page).press('ArrowDown');
   const first = items(page).first();
   await expect(first).toBeFocused();
@@ -215,6 +224,7 @@ test('with suggestions ↓ stays in the list; Shift+↑ selects the text', async
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await field(page).fill('demo tray');
   await field(page).press('ArrowDown');
   await expect(menu(page)).toHaveCount(0);
@@ -281,6 +291,7 @@ test('a start without a target leads into the folder field and marks it', async 
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const box = composer(page).locator('.folder-field');
   const plain = await box.evaluate(
     (node) => getComputedStyle(node).borderColor,
@@ -350,6 +361,7 @@ test('a start without its cloud prompt leads into the prompt field', async ({
 
 test('any other reason leaves the focus where it was', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   await field(page).fill('C:\\Users\\demo\\x');
   const model = composer(page).getByRole('combobox', { name: 'Modell' });
   await model.fill('a b"');

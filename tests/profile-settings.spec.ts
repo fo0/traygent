@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
@@ -82,6 +83,7 @@ test('Settings → Agenten → „Profile“: an added profile signs in before �
 
   await save.click();
   await expect(dialog).toHaveCount(0);
+  await openComposer(page);
   await expect(chip(page)).toHaveAccessibleName('Profil: Kunde A');
 
   dialog = await openAgents(page);

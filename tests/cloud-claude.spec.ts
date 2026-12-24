@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
@@ -29,6 +30,7 @@ test('Cloud: Claude Code offers Modell, Denken and Profil, and its row keeps the
 }) => {
   await page.goto('/');
   await enableCloud(page);
+  await openComposer(page);
   await page
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('demo-user/repo-watch');
@@ -78,6 +80,7 @@ test('Cloud: Claude Code offers Modell, Denken and Profil, and its row keeps the
     /\nCloud\nPrompt: Flaky Test\nProfil: Team\nModell: Opus\nDenken: Hoch\n/,
   );
   await expect(start).not.toHaveAttribute('title', /Freigabe/);
+  await openComposer(page);
   await expect(profile).toHaveAccessibleName('Profil: Standard');
 
   // „Bearbeiten …“: Modell, Denken and Profil next to the prompt, as locally.
@@ -133,6 +136,7 @@ test('natively: a Claude Code cloud start carries model, effort and profile, and
     { arg: snapshot, state: {} },
   );
   await page.goto('/');
+  await openComposer(page);
   const claude = page
     .getByRole('radiogroup', { name: 'Agent' })
     .locator('label:has(input[value="claude"]) .quota-metric');

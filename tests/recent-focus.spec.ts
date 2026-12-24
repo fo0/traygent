@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { readCalls } from './support/tauriMock';
 import { installWorkspaces, workspaces } from './support/workspaces';
@@ -128,6 +129,7 @@ for (const viaMenu of [false, true])
 
 test('a start takes no focus from a field or another row', async ({ page }) => {
   await open(page);
+  await openComposer(page);
   const field = page.getByRole('combobox', { name: 'Ordner oder Repo' });
   await field.focus();
   await page.keyboard.press('Control+3');

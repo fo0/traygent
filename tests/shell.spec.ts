@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock } from './support/tauriMock';
 import { expect, test, type Page } from './support/test';
@@ -45,6 +46,7 @@ for (const [width, inset] of [
   }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
+    await openComposer(page);
     await page.locator('.recent-start').first().focus();
     await page.keyboard.press('Delete');
     await expect(page.locator('.notice-strip > .alert')).toHaveCount(1);
@@ -78,6 +80,7 @@ test('the native app shows no browser menu, text fields and selected text keep i
     { arg: nativeSnapshot(), state: {} },
   );
   await page.goto('/');
+  await openComposer(page);
   await expect(page.locator('.recent-row')).toHaveCount(6);
   for (const selector of ['.brand', '.composer-start', '.app-footer'])
     expect(await browserMenuOn(page, selector), selector).toBe(false);

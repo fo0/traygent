@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { LAYOUT_FONTS, pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
@@ -22,6 +23,7 @@ test('the weekly meter sits below the prominent agent choice at 480 px', async (
 }) => {
   await page.setViewportSize({ width: 480, height: 760 });
   await page.goto('/');
+  await openComposer(page);
   const segment = agents(page).locator('.segment').first();
   expect(await segmentHeight(agents(page))).toBeGreaterThanOrEqual(53);
   expect(await segmentHeight(agents(page))).toBeLessThanOrEqual(64);
@@ -76,6 +78,7 @@ for (const width of [720, 480, 360, 320])
   }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
+    await openComposer(page);
     // Claude Code and OpenCode carry a meter in the demo, the others none.
     await expect(agents(page).locator('.quota-tile.compact')).toHaveCount(3);
     const places = await switchThrough(page);
@@ -95,6 +98,7 @@ test('the row keeps the room of the tallest meter among the shown agents', async
   });
   await page.setViewportSize({ width: 480, height: 760 });
   await page.goto('/');
+  await openComposer(page);
   const tall = await switchThrough(page);
   expect(jump(tall)).toBeLessThan(0.1);
   // Two bars more than one meter: 3 px each, 2 px apart.
@@ -108,6 +112,7 @@ test('without any metered agent the row stays low', async ({ page }) => {
   });
   await page.setViewportSize({ width: 480, height: 760 });
   await page.goto('/');
+  await openComposer(page);
   const low = await switchThrough(page);
   expect(jump(low)).toBeLessThan(0.1);
   expect(low[0]!.height).toBeLessThan(50);
@@ -174,6 +179,7 @@ for (const font of LAYOUT_FONTS) {
   }) => {
     await page.setViewportSize({ width: 480, height: 760 });
     await page.goto('/');
+    await openComposer(page);
     await pinFont(page, font);
     const form = composer(page);
     for (const agent of ['Claude Code', 'OpenCode', 'Codex'])
@@ -243,6 +249,7 @@ test('the permission chip is a symbol; its label is the name and the tooltip', a
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const chip = composer(page).getByRole('button', { name: /^Freigabe: / });
   await expect(chip).toHaveAccessibleName('Freigabe: Auto');
   await expect(chip).toHaveText('');

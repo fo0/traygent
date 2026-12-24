@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Locator, type Page } from './support/test';
 
 /*
@@ -69,7 +70,10 @@ const PRESSES: [
   ],
   [
     '„Freigabe“ steps on',
-    async (page) => permission(page),
+    async (page) => {
+      await openComposer(page);
+      return permission(page);
+    },
     async (page) =>
       await expect(permission(page)).toHaveAccessibleName(/Bypass/),
   ],
@@ -93,6 +97,7 @@ for (const [name, find, left] of PRESSES)
 
 test('a held Space presses once, when it goes up', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   await permission(page).focus();
   for (let press = 0; press < 3; press++) await page.keyboard.down('Space');
   await expect(permission(page)).toHaveAccessibleName(/Auto/);
