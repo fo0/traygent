@@ -30,6 +30,7 @@ Not provable by any automated suite: real agent CLIs (the `/usage` quota read ra
 - Starts Vite on `127.0.0.1:1420` (`E2E_PORT` overrides), viewport 500×840, OS preference dark.
 - Specs import `test` from `tests/support/test.ts`, which fails on page errors, console errors and Svelte warnings.
 - Layout specs pin a font with `tests/support/fonts.ts → pinFont` (fallback `monospace`, skipped with the reason when the font is missing): Liberation Sans, Segoe UI's width class, which CI's Ubuntu runner gets from `playwright install --with-deps`, and the wider DejaVu Sans.
+- Pictures and measurements from Linux show Windows' text widths with Selawik (`@fontsource/selawik` on npm, OFL, Segoe UI's metrics): unpack it into the scratch folder and add it to the page as a `@font-face`; it is no dependency.
 
 ## Cloud container
 

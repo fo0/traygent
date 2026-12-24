@@ -13,6 +13,10 @@ two eyes, mouth) in `src-tauri/icons/source.svg`, generated via `scripts/generat
 Brand top left: icon + „Traygent“. Window ~480×760, frameless, tray popup like RepoWatch.
 Escape with nothing else to close (no menu, list, folder text or dialog takes it) hides the
 popup through `hide_panel`, like a Windows flyout; the browser demo leaves the key alone.
+App bar, cards, notices and footer share one inset (`--panel-inset`: 16 px, 11 px up to 370 px);
+the scrollbar lies inside the right one, whatever width it has. Natively the WebView's own
+context menu never shows — its „Refresh“ would drop dialogs and typed text, like the caught
+reload keys —, except on text fields and selected text (`browserMenu.ts`).
 
 ## Domain
 
@@ -85,6 +89,9 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      description carry per profile and metric the used and free share, the reset date, the
      detail and the refresh hint. The other agent buttons keep their mark, status dot and one
      bottom bar of weekly consumption in state colours (their saved default profile).
+     Every selected tile keeps the room of the tallest meter among the shown agents
+     (`quotaContexts.ts → tallestMeter`), so switching the agent moves nothing below the row; without
+     a metered agent the row stays low.
      In Settings → Agenten, users can enable and order additional windows for the active button.
      The week stays enabled. Missing or expired values never count as an unused allowance.
    - Folder: one field („Ordner oder Repo“) for a folder **or** a GitHub repository + quick list
@@ -93,6 +100,9 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      _Repositories_ below.
      Empty when the panel opens (owner request, #20) — a placeholder shows both forms
      (`C:\Projekte\app oder owner/repo`), never a pre-filled folder.
+     ↓ / ↑ without suggestions open the recent folders at the first / last one, and Escape there
+     returns to the field. A folder picked in the native dialog or a menu leaves the focus in the
+     field, so Enter starts next.
    - Env segmented control with icons: Lokal (monitor) · Docker (container/whale) · WSL (disabled,
      „bald“) · Cloud (when turned on, _Cloud sessions_) — only the environments shown in Settings → Umgebung („Umgebungen“). With a single
      one the row is hidden and that one is used. A hidden saved default environment falls back to
@@ -119,7 +129,8 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
      repeats start nothing, in a field, on „Starten“ or on a closed chip. Missing CLI → button becomes
      „Installieren …“ (opens Settings → Agenten for that agent) — never a dead start. While
      blocked, the reason is the button's tooltip; a press shows it as an error line below the
-     button until nothing blocks.
+     button until nothing blocks. A press refused for the target or the cloud prompt also moves the
+     focus into that field and marks it invalid until its text changes.
    - Options start from the agent's saved defaults; changing them on the dashboard affects the
      next start only (not the defaults). A successful start takes what it sent back to the
      defaults, field by field: agent, options, session, profile, ports, prompt and Codex
@@ -148,12 +159,25 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
    agent sends one, „Profil wechseln“ (#119, below), the permission icon (bypass a bolt in the
    warning colour) — each with its label as accessible name; the permission also as its
    own tooltip („Freigabe: <label>“): it sits above the start's hit area, and a click on it still
-   starts the row (`rowStart.ts → startThrough`) —, relative time (right-aligned, fixed width), „⋯“ menu (Bearbeiten …, Ordner öffnen,
-   Pfad kopieren, Entfernen („Entfernt: „name““, path · agent · environment in the tooltip) with 8 s „Rückgängig“ — also Entf on ▶, once per press; the undo brings the row back at its place, in a full list the oldest row of another folder makes room and is named („Liste voll (20): „name“ ist entfallen.“), and a row started again or replaced since stays with the notice „Dieser Workspace steht schon in „Workspaces“.“; an undo that fails otherwise is offered again beside its error, at most three tries in all; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
+   starts the row (`rowStart.ts → startThrough`) —, the compact time of the last start
+   (`format.ts → compactTime`: jetzt · 5 Min. · 3 Std. · gestern · 3 Tage · 15.12. · 15.12.25;
+   right-aligned, one fixed width per language, the full phrase for assistive tech), „⋯“ menu (Fortsetzen, Bearbeiten …, Ordner öffnen,
+   Pfad kopieren, Entfernen („Entfernt: „name““, path · agent · environment in the tooltip) with 8 s „Rückgängig“ — also Entf on ▶, once per press; the undo brings the row back at its place, in a full list the oldest row of another folder makes room and is named („Liste voll (20): „name“ ist entfallen.“), and a row started again or replaced since stays with the notice „Dieser Workspace steht schon in „Workspaces“.“; an undo that fails otherwise is offered again beside its error, at most three tries in all; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Fortsetzen“, „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
    ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
    held key and a second start of the same row within 1.5 s after it started are ignored;
-   „⋯“ and its menu never start, nor does a press that only closes a popup (a row menu, the
-   „Ports“ popover, the folder suggestions). Hiding an environment is a display preference, not
+   „⋯“ and its menu never start, „Fortsetzen“ aside, nor does a press that only closes a popup (a row menu, the
+   „Ports“ popover, the folder suggestions). ▶'s tooltip holds one fact per line: the click's effect
+   with its Ctrl+digit, folder, repository, environment, profile, model, thinking level, permission,
+   ports, Docker socket, extra arguments, date and time (`rowTitle.ts → rowDetails`). Ctrl held alone
+   for 300 ms shows the digits 1–9 in place of ▶ on the first nine rows; any other key, a press, the
+   release, a lost focus or a hidden page ends it (`ctrlHeld.ts`).
+   A right-click on the row opens its menu (`RecentMenu.svelte`) with the left edge at the pointer,
+   inside the row's width; the context-menu key and Shift+F10 open it at its usual place, and Escape
+   then returns the focus to the control that had it. „Fortsetzen“ sends what ▶ sends with
+   `session: "continue"` — the folder's last session, the stored row unchanged —, through the same
+   once-per-press rule; absent on a cloud row and for an agent without that mode, off with the reason
+   where the row cannot start (a missing CLI is offered by ▶ alone).
+   Hiding an environment is a display preference, not
    a ban: its recents keep their environment and ▶ restarts them unchanged. „Bearbeiten …“
    (#3) opens a staged dialog with the workspace's host folder path (with a 1-click „Ordner
    öffnen“ icon button), environment switcher (`Lokal` / `Docker` when more than one shown
@@ -214,7 +238,13 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
 ## Settings dialog (staged: „Speichern“ + „Abbrechen“; tabs)
 
 Ctrl+, opens it from anywhere in the panel, like the gear button (whose tooltip names the key),
-once a snapshot exists and while no dialog is open.
+once a snapshot exists and while no dialog is open. Both open the tab shown last since the app
+started („Agenten“ at first, not stored); an opener that names a tab („Installieren …“, „GitHub
+verbinden …“, the update banner) decides itself (`modals.svelte.ts`).
+
+The dialog has one height on every tab — all the window allows below its top offset, at most
+760 px — and one content width with or without a scrollbar, so neither the tab strip nor the
+footer moves on a switch.
 
 Ctrl+S runs „Speichern“ from anywhere in the dialog (a blocked „Speichern“ stays blocked); the
 button's tooltip names the key. The same holds for „Bearbeiten …“ of a „Workspaces“ row.
@@ -231,7 +261,9 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
 
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
-  shown) —, opening with „Kontingent“: the staged switch „Kontingent
+  shown); like the composer's row it names the chosen agent only, the others keep mark and local
+  state dot with their name in the tooltip, as does the default agent under **Umgebung**
+  (`shownAgents.ts → agentSegments`) —, opening with „Kontingent“: the staged switch „Kontingent
   abfragen“ (`settings.quotaReads`, default off for Claude Code, Codex and Antigravity, on for OpenCode;
   tooltip for Claude Code „Startet die Claude-Code-CLI (/usage) mit der Anmeldung dieses
   Profils“, for Antigravity „Startet die Antigravity-CLI (usage) mit der lokalen Anmeldung“,
@@ -341,23 +373,28 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
   („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner
   durchsuchen“, in the native folder dialog) is staged like every setting.
-- **App**: theme (System/Hell/Dunkel), „Sprache“ / “Language” (#194, ADR-0019): the staged radio group „System“ /
+- **App** (`AppSettingsTab.svelte`): one label/control grid like „Agenten“, in this order. „Darstellung“
+  (System/Hell/Dunkel, previewed at once). „Sprache“ / “Language” (#194, ADR-0019): the staged radio group „System“ /
   „English“ / „Deutsch“ (`settings.language`, `"system" | "en" | "de"`, default `system`; „System“ is German when
   Windows reports German for the user, else English; the panel switches when the saved snapshot arrives with
   `Snapshot.language`; every text — panel, tray menu, errors, the lines a start script prints, a log line's
   `reason=` — is rendered in it, a running session keeps the language it started in, and a stored note such as a
-  profile's sync problem keeps its language until it is rebuilt), quota refresh interval (1–60 minutes, default 15), Mit Windows starten, „Protokoll“
+  profile's sync problem keeps its language until it is rebuilt). „Kontingente alle … Min.“
+  (`settings.quotaRefreshMinutes`): segments 1 · 5 · 10 · 15 · 30 · 60, default 15; another stored value
+  from 1 to 60 is offered as a further segment (`quotaInterval.ts`). „Protokoll“
   (#109): the staged radio group „Info“ / „Debug“ (`settings.logLevel`, `"info" | "debug"`,
   default `info`; tooltip on „Debug“ „Ausführliches Protokoll; Profil-Anmeldung im sichtbaren
   Terminal“) and, natively only, the immediate button „Ordner öffnen“ (`open_log_folder`; a
-  failure stays inline in the section). „Debug“ adds every quota read to the local log
+  failure stays inline under the row). „Debug“ adds every quota read to the local log
   (`docs/ARCHITECTURE.md → Local log`) and opens a profile sign-in in the visible terminal
   instead of running it hidden (#41). Saved with „Speichern“, applied at once and at every start;
   a file from before #109 with `debug: true` loads as `debug`, an unknown value as `info`.
+  „Autostart“: the staged switch „Mit Windows starten“, its detail in the tooltip; last, because it
+  alone grows — what Windows reports and the repair buttons stand under it.
 - **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch,
-  with the staged checkbox „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
-  default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged checkbox „Automatisch aktualisieren“ (`settings.agentUpdates`,
-  default off), „Jetzt aktualisieren“ and one line per agent with its last result; see
+  with the staged switch „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
+  default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged switch „Automatisch aktualisieren“ (`settings.agentUpdates`,
+  default off; its detail „Alle 4 Stunden, nur ohne offene Session.“ is the tooltip), „Jetzt aktualisieren“ and one line per agent with its last result; see
   _Agent updates_ below.
 
 Later (BACKLOG, not now): see [BACKLOG.md](../BACKLOG.md).
@@ -440,10 +477,12 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   quotes and any other paste stay as they are.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
-  picks, Esc closes). A picked suggestion becomes `owner/name`. Without an account the list
+  picks, Esc closes; here as in every list of the panel a ring marks the option the keys are on). A picked suggestion becomes `owner/name`. Without an account the list
   holds one entry „GitHub verbinden …“ (Settings → GitHub) in their place. Up to 3 recent
   folders whose folder name (last segment) holds every word follow, newest first; a picked one
-  becomes its full path. A repository typed or pasted needs no account.
+  becomes its full path. When no repository and no recent folder holds every word, names match by
+  letters in order: each word from 3 letters on, starting at a word start of the repository or folder
+  name, owner and path not counted (`rwatch` finds `repo-watch`). A repository typed or pasted needs no account.
 - Start: `repo` set, `folder` `''` (composer) or the recent's folder (▶ on a „Workspaces“ row). A
   given folder (validated like any folder) that exists is started as is, without a clone, so a
   recent keeps its clone after the clone root changed (#40). Otherwise Rust derives
@@ -876,7 +915,8 @@ An exec-form Node hook in the selected Claude user settings can reference a moun
   word „Ports“ is its accessible name: checkboxes for the presets (`Snapshot.portPresets`, sent by Rust) plus custom
   entries; Settings → Umgebung holds the default list (`docker.ports`) every new Docker start
   begins with. A recent session stores and restarts with its ports. WSL needs none (WSL 2
-  forwards `localhost`).
+  forwards `localhost`). In „Umgebung“ and „Bearbeiten …“ the picker takes the form's full width
+  under its label: the presets in two columns at 480 px, in one at 360 px.
 - Presets: 3000 Next.js · Node, 5173 Vite, 4200 Angular, 8000 Django · FastAPI, 8080 Spring ·
   HTTP, 5000 Flask · ASP.NET, 4321 Astro, 6006 Storybook.
 - Spec grammar (Docker's): `PORT` | `HOST:CONTAINER` | `IP:HOST:CONTAINER`, each port a number
