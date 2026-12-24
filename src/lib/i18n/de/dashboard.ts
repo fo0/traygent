@@ -5,6 +5,12 @@ export const dashboard: typeof Source = {
   dates: {
     dayMonth: (date: Date) =>
       date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }),
+    dayMonthYear: (date: Date) =>
+      date.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+      }),
     date: (date: Date) =>
       date.toLocaleDateString('de-DE', {
         day: '2-digit',
@@ -94,6 +100,9 @@ export const dashboard: typeof Source = {
     start: (agent: string, folder: string) => `${agent} in ${folder} starten`,
     actions: 'Aktionen',
     actionsFor: (folder: string) => `Aktionen für ${folder}`,
+    continue: 'Fortsetzen',
+    continueTitle: 'Letzte Session in diesem Ordner fortsetzen',
+    shiftClick: 'Umschalt+Klick',
     edit: 'Bearbeiten …',
     openFolder: 'Ordner öffnen',
     copyPath: 'Pfad kopieren',
@@ -127,6 +136,13 @@ export const dashboard: typeof Source = {
     hoursAgo: (hours: number) => `vor ${hours} Std.`,
     yesterday: 'gestern',
     daysAgo: (days: number) => `vor ${days} Tagen`,
+    compact: {
+      justNow: 'jetzt',
+      minutesAgo: (minutes: number) => `${minutes} Min.`,
+      hoursAgo: (hours: number) => `${hours} Std.`,
+      yesterday: 'gestern',
+      daysAgo: (days: number) => `${days} Tage`,
+    },
   },
   quota: {
     labels: {

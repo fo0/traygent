@@ -91,7 +91,7 @@ test('search text suggests repositories; ↓ and Enter pick one, which starts', 
   await expect(first.locator('.recent-name')).toHaveText('tray-experiments');
   await expect(first.locator('.recent-start')).toHaveAttribute(
     'title',
-    / · C:\\Users\\demo\\Traygent\\demo-user\\tray-experiments · /,
+    /\nC:\\Users\\demo\\Traygent\\demo-user\\tray-experiments\n/,
   );
   await expect(
     first.getByRole('img', {
@@ -172,6 +172,21 @@ test('search text also suggests matching recent folders after the repositories',
   await options.last().click();
   await expect(input).toHaveValue('C:\\Users\\demo\\Projekte\\traygent');
   await expect(input).toBeFocused();
+});
+
+test('letters in order find a repository where no part matches', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const input = field(page);
+  await input.fill('rwatch');
+  const options = suggestions(page).getByRole('option');
+  await expect(options.first()).toHaveAccessibleName('demo-user/repo-watch');
+  await input.press('Enter');
+  await expect(input).toHaveValue('demo-user/repo-watch');
+  // Letters inside a word are no start: nothing to pick.
+  await input.fill('atchw');
+  await expect(suggestions(page)).toHaveCount(0);
 });
 
 test('without an account search text offers „GitHub verbinden …“', async ({
@@ -297,7 +312,7 @@ test('the clone root is staged and starts land in it', async ({ page }) => {
   const first = page.locator('.recent-row').first();
   await expect(first.locator('.recent-start')).toHaveAttribute(
     'title',
-    / · D:\\Code\\demo-org\\api-gateway · /,
+    /\nD:\\Code\\demo-org\\api-gateway\n/,
   );
 });
 

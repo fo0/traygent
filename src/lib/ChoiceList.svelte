@@ -20,7 +20,7 @@
   // The one popup list of every dropdown (`Dropdown`, `ModelCombo`): a
   // listbox under its control. Keys stay on the control (combobox pattern);
   // a press keeps the control's focus, a click picks. The chosen value
-  // carries a check mark, the active option the hover colour.
+  // carries a check mark, the active option the hover colour and a ring.
   let {
     id,
     label,

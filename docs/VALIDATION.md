@@ -141,3 +141,23 @@ The fixes are covered by tests on Linux; the clone script ran in PowerShell 7.4 
 ## Backlog sweep 2026-12-24 — Windows check (#224)
 
 62. **Clone whose checkout fails.** Start a repository that holds a file name Windows cannot store (e.g. `aux.txt` or `a:b`), or one with a required filter whose command fails: git reports „Clone succeeded, but checkout failed“, the terminal says „Der Checkout ist unvollständig. …“ with the path of the kept `…+<6 characters>` folder, and no agent starts. Rename that folder to the repository's name and start again: the agent starts in it without a clone. A start of a repository that does not exist still ends with „Das Repository konnte nicht geklont werden. …“ and leaves no folder. The script ran in PowerShell 7 on Linux only.
+
+## Panel polish 2026-12-24 — Windows checks (#230)
+
+The panel ran in Chromium on Linux only; its text widths were measured there with Selawik, a font with Segoe UI's widths.
+
+63. **No browser menu.** A right-click beside the rows, on a button and in a dialog opens nothing; in a text field and on selected text the WebView's own menu still opens. A right-click on a „Workspaces“ row opens the row's menu with its left edge at the pointer; a second one on the same row and one on another row move it there, and releasing the button neither closes it nor starts the row.
+64. **Menu by key.** The context-menu key and Shift+F10 on a row's ▶ and „⋯“ open the menu inside the window, also on the last row; Escape returns the focus to the control that had it.
+65. **„Fortsetzen“.** With each real CLI, Lokal and Docker, it continues the last session of the row's folder with the row's model, thinking level, permission and profile; the row itself stays as it was. With no earlier session the CLI says so in the terminal.
+66. **Digits while Ctrl is held.** They show after a moment on the first nine rows and go when Ctrl is released, another key is pressed, or the panel hides or loses the focus with Ctrl still down. AltGr on a German keyboard shows none.
+67. **After the folder dialog.** The panel gets the focus back with the caret in the folder field, and Enter starts, in the window and in the tray popup.
+68. **Widths in Segoe UI.** At 480 px „kunden-portal“ with its ports chip and a time from another year show whole; both edges of the cards stand in line with the app bar; the settings tabs keep one content width with WebView2's own scrollbar. Repeat at 125 % and 150 % scaling.
+69. **Nothing moves.** Switching between agents with and without a quota keeps the folder field and „Starten“ in place; switching the settings tabs keeps the tab strip and „Abbrechen“ / „Speichern“ in place.
+70. **Tooltips.** ▶'s tooltip breaks after each fact, also with a long path; the off „Autostart“ switch shows its reason.
+71. **Last settings tab.** The gear reopens the tab used last, also after the tray popup was hidden and shown again; after a restart of the app it opens „Agenten“.
+72. **Screen reader.** Narrator reads „English“ and „Deutsch“ in their own language, and „Kontingente alle“ with „15 Min.“ for the chosen interval.
+73. **Shift continues.** Shift+click on a „Workspaces“ row, on its permission mark and on ▶, Shift+Enter and Shift+Space on ▶ continue the folder's last session and select no text; on a cloud row Shift changes nothing.
+74. **Focus after a start.** Start a row further down by keyboard and show the panel again once its terminal has opened: the focus is on that row, now the first one. After a start by mouse the list has not scrolled.
+75. **Typing in the folder menus.** With the recent folders or the GitHub list open, a typed AltGr character (`\`, `@`, `~` on a German keyboard), a dead key (´ then e) and the first key of an IME land in the folder field once.
+76. **Contrast theme.** The active option of a dropdown and of the folder suggestions is readable with the pointer resting on it; the dot on the selected settings tab and the line around the icon of a port open to the network show.
+77. **Blocked autostart.** With Traygent turned off in Windows' own autostart settings, „App“ shows „Windows-Autostart öffnen“ and „Eintrag entfernen“ in one row at 480 px, „Status prüfen“ as the icon beside the switch.

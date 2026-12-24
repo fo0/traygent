@@ -285,6 +285,27 @@ describe('createShortcuts', () => {
     expect(inDialog.workspace).not.toHaveBeenCalled();
   });
 
+  it('lets a held Enter or Space press a button once', () => {
+    const handle = createShortcuts(actions());
+    const button = { closest: () => ({}) } as never;
+    const field = { closest: () => null } as never;
+    for (const key of ['Enter', ' ']) {
+      const first = keydown(key, { target: button });
+      handle(first);
+      expect(first.preventDefault).not.toHaveBeenCalled();
+      const repeat = keydown(key, { target: button, repeat: true });
+      handle(repeat);
+      expect(repeat.preventDefault).toHaveBeenCalled();
+      const typed = keydown(key, { target: field, repeat: true });
+      handle(typed);
+      expect(typed.preventDefault).not.toHaveBeenCalled();
+    }
+    // Other keys repeat, e.g. ↓ from row to row.
+    const arrow = keydown('ArrowDown', { target: button, repeat: true });
+    handle(arrow);
+    expect(arrow.preventDefault).not.toHaveBeenCalled();
+  });
+
   it('prevents Escape only when something handled it', () => {
     const unhandled = actions({ escape: vi.fn(() => false) });
     const event = keydown('Escape');

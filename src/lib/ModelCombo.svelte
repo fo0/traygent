@@ -48,7 +48,11 @@
       .map((model) => ({
         id: model.id,
         label: model.id,
-        meta: model.label === model.id ? undefined : model.label,
+        // „sonnet  Sonnet“ says nothing twice; a telling name stays.
+        meta:
+          model.label.toLowerCase() === model.id.toLowerCase()
+            ? undefined
+            : model.label,
         title: model.hint || undefined,
       })),
   );

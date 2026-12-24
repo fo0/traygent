@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Segmented from './Segmented.svelte';
   import { t } from './i18n';
   import { knownSystem, languageOptions } from './languageOptions';
   import type { SettingsDraft } from './settingsDraft.svelte';
@@ -14,23 +15,11 @@
   );
 </script>
 
-<section class="theme-setting" aria-labelledby="language-heading">
-  <h3 id="language-heading">{text.heading}</h3>
-  <div
-    class="theme-options"
-    role="radiogroup"
-    aria-labelledby="language-heading"
-  >
-    {#each options as option (option.value)}
-      <label class="theme-option" title={option.title}>
-        <input
-          type="radio"
-          name="language"
-          value={option.value}
-          bind:group={draft.value.language}
-        />
-        <span lang={option.lang}>{option.label}</span>
-      </label>
-    {/each}
-  </div>
-</section>
+<span class="field-label" aria-hidden="true">{text.heading}</span>
+<Segmented
+  name="language"
+  label={text.heading}
+  items={options}
+  value={draft.value.language}
+  onChange={(value) => (draft.value.language = value)}
+/>

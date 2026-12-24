@@ -69,6 +69,30 @@
   }
 }
 
+/* The selected tile keeps the room of the tallest meter among the shown
+   agents (`quotaContexts.ts → tallestMeter`), so switching to an agent with a
+   smaller one or none moves nothing below the row. A label line (11 px at
+   1.2) stands 3 px over its bars, a bar is 3 px and 2 px apart, profiles are
+   5 px apart. */
+.agent-row.metered .quota-tile {
+  --meter: calc(
+    var(--meter-lines) * (var(--meter-line, 13.2px) + 6px) + var(--meter-bars) *
+      5px - 5px
+  );
+}
+.agent-row.metered .quota-readings {
+  min-height: var(--meter);
+}
+/* Without a meter the name stands in the middle, like the collapsed marks. */
+.agent-row.metered .quota-tile:not(.compact):not(:has(.quota-readings)) {
+  padding-block: calc((var(--meter) + 5px) / 2);
+}
+@container (max-width: 325px) {
+  .agent-row.metered .quota-tile {
+    --meter-line: 12.6px;
+  }
+}
+
 /* Folder: path field, recent-folder menu and the browse button in one box. */
 .folder-field {
   position: relative;
@@ -80,6 +104,9 @@
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg);
+}
+.folder-field:has(.folder-input[aria-invalid='true']) {
+  border-color: var(--fail);
 }
 .folder-field:has(.folder-input:focus-visible) {
   outline: 2px solid var(--accent);

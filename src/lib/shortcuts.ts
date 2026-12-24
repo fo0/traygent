@@ -1,3 +1,5 @@
+import { repeatKey } from './rowStart';
+
 export type Shortcut =
   | { kind: 'refresh' }
   | { kind: 'folder' }
@@ -100,8 +102,8 @@ export function shortcutFor(event: KeyPress): Shortcut | null {
 /** Input types without text, so without an undo of their own. */
 const NO_TEXT = ['button', 'checkbox', 'radio', 'range', 'color', 'file'];
 
-/** A field with its own Ctrl+Z: text inputs, text areas, editable content. */
-function editsText(target: EventTarget | null) {
+/** A field with its own Ctrl+Z and menu: text inputs, text areas, editable content. */
+export function editsText(target: EventTarget | null) {
   if (!target || !('tagName' in target)) return false;
   const node = target as HTMLElement;
   if (node.isContentEditable || node.tagName === 'TEXTAREA') return true;
@@ -111,14 +113,22 @@ function editsText(target: EventTarget | null) {
   );
 }
 
+/** What Enter presses again with every key repeat. */
+const isPressed = (target: EventTarget | null) =>
+  !!(target as Element | null)?.closest?.('button, summary, a[href]');
+
 /**
  * Window keydown handler for the panel shortcuts. A reload is always
  * suppressed, since it would drop open dialogs and typed input; while a dialog
  * is open nothing else runs. A held refresh key refreshes once, a held
- * workspace key starts once.
+ * workspace key starts once, and a held Enter or Space presses one button
+ * once.
  */
 export function createShortcuts(actions: ShortcutActions) {
   return (event: KeyboardEvent) => {
+    // Another button may have the focus by now: the repeats would close the
+    // dialog the key opened, answer its question or open it again.
+    if (repeatKey(event) && isPressed(event.target)) event.preventDefault();
     const shortcut = shortcutFor(event);
     if (!shortcut) return;
     const handled = event.defaultPrevented;

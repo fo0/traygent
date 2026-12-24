@@ -23,8 +23,10 @@
 .repo-suggestions .menu-item {
   cursor: pointer;
 }
+/* The active suggestion, marked like the dropdowns' (27-dropdowns.css). */
 .repo-suggestions .menu-item[aria-selected='true'] {
   background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .repo-suggestions .menu-item > svg {
   flex-shrink: 0;
@@ -226,5 +228,10 @@
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+  .repo-suggestions
+    .menu-item[aria-selected='true']
+    :is(.repo-owner, .menu-meta, svg) {
+    color: inherit;
   }
 }

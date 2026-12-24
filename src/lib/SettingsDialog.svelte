@@ -2,15 +2,11 @@
   import { onDestroy, untrack } from 'svelte';
   import AgentSettings from './AgentSettings.svelte';
   import AgentUpdates from './AgentUpdates.svelte';
+  import AppSettingsTab from './AppSettingsTab.svelte';
   import EnvSettings from './EnvSettings.svelte';
   import GithubSettings from './GithubSettings.svelte';
-  import LanguageSetting from './LanguageSetting.svelte';
-  import LogSetting from './LogSetting.svelte';
   import Modal from './Modal.svelte';
-  import StartupSettings from './StartupSettings.svelte';
-  import ThemeSetting from './ThemeSetting.svelte';
   import UpdatePanel from './UpdatePanel.svelte';
-  import QuotaIntervalSetting from './QuotaIntervalSetting.svelte';
   import SettingsFooter from './SettingsFooter.svelte';
   import SettingsTabBar from './SettingsTabBar.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
@@ -45,7 +41,7 @@
     appVersion,
     snapshot,
     quotas,
-    initialTab = 'agents',
+    tab = $bindable('agents'),
     initialAgent = null,
     closeAfterInstall = false,
     returnFocus,
@@ -67,7 +63,8 @@
     /** Catalog and probes; its settings are the staged baseline. */
     snapshot: Snapshot;
     quotas: AgentQuotas;
-    initialTab?: SettingsTab;
+    /** The tab shown; written back, so the next opening finds it again. */
+    tab?: SettingsTab;
     /** The agent „Agenten“ opens at; the default agent otherwise. */
     initialAgent?: AgentId | null;
     /**
@@ -103,7 +100,6 @@
   // once. A new tab adds its entry to SETTINGS_TABS, its panel below and its
   // staged changes to `changed`, `staged` and `save()`; a new setting names
   // its tab in `settingsTabs.ts`.
-  let tab = $state<SettingsTab>(untrack(() => initialTab));
   let agent = $state<AgentId>(
     untrack(() => initialAgent ?? snapshot.settings.defaultAgent),
   );
@@ -263,11 +259,14 @@
     {:else if tab === 'github'}
       <GithubSettings {snapshot} {draft} actions={github} {onPickFolder} />
     {:else if tab === 'app'}
-      <ThemeSetting bind:value={theme} />
-      <LanguageSetting {draft} effective={snapshot.language} />
-      <StartupSettings {native} {autostart} />
-      <QuotaIntervalSetting {draft} />
-      <LogSetting {draft} {native} onOpenFolder={onOpenLogFolder} />
+      <AppSettingsTab
+        bind:theme
+        {draft}
+        language={snapshot.language}
+        {native}
+        {autostart}
+        {onOpenLogFolder}
+      />
     {:else}
       <UpdatePanel
         currentVersion={appVersion}

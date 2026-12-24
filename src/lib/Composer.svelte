@@ -1,15 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import AgentRow from './AgentRow.svelte';
   import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
   import Icon from './Icon.svelte';
   import OptionChips from './OptionChips.svelte';
-  import QuotaTile from './QuotaTile.svelte';
   import Segmented, { type Segment } from './Segmented.svelte';
   import {
     ENVIRONMENTS,
-    STATE_LABELS,
-    agentStatus,
     catalogEntry,
     dockerLine,
     envStatus,
@@ -18,23 +16,14 @@
     startState,
   } from './agents';
   import { cloudControls, cloudStartProblem } from './cloudStart';
-  import { promptProblem } from './cloudPrompt';
+  import { cloudPromptProblem, promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { t } from './i18n';
-  import { tileProfiles } from './quotaContexts';
-  import { quotaView } from './quotaDisplay';
-  import {
-    configuredQuotaBars,
-    hasQuota,
-    quotaReadOn,
-    quotaRefreshMinutes,
-  } from './quotaTypes';
   import { recentFolders } from './recents';
   import { targetProblem } from './target';
   import type {
     AgentId,
-    AgentStatus,
     EnvId,
     EnvStatus,
     LaunchRequest,
@@ -72,7 +61,11 @@
     onFieldFocus: () => void;
   } = $props();
 
+  const PROMPT = 'composer-prompt';
+  /** The line under „Starten“ that says why a press did nothing. */
+  const REASON = 'composer-reason';
   let form = $state<HTMLFormElement>();
+  let folderField = $state<ReturnType<typeof FolderField>>();
   const entry = $derived(catalogEntry(snapshot, composer.agent));
   const target = $derived(startState(snapshot, composer));
   const invalidModel = $derived(
@@ -104,50 +97,16 @@
       ? target.reason
       : targetProblem(composer.target) || inputs,
   );
+  /** The text field that reason is about; null for any other one. */
+  const culprit = $derived.by(() => {
+    if (!blocked) return null;
+    if (blocked === targetProblem(composer.target)) return 'folder';
+    return sent.cloud &&
+      blocked === cloudPromptProblem(sent.agent, sent.cloud, shimLabel)
+      ? 'prompt'
+      : null;
+  });
 
-  function agentHint(label: string, status: AgentStatus | undefined) {
-    const state = STATE_LABELS[status?.state ?? 'unknown'];
-    const version = status?.version ? ` ${status.version}` : '';
-    const detail = status?.detail ? ` · ${status.detail}` : '';
-    return `${label}${version} · ${state}${detail}`;
-  }
-  /** The shown agents; the row stays with one, its tile carries the quota. */
-  const agents = $derived(
-    snapshot.catalog
-      .filter((item) => composer.agents.includes(item.id))
-      .map((item) => {
-        const status = agentStatus(snapshot, item.id, composer.env);
-        const active = item.id === composer.agent;
-        // The selected agent shows every chosen profile (#94), the others their default.
-        const readings = tileProfiles(
-          snapshot,
-          item.id,
-          active ? composer.profile : undefined,
-        ).map((profile) => ({
-          ...profile,
-          quota: quotas.read(item.id, profile.id),
-          updatedAt: quotas.updatedAt(item.id, profile.id),
-        }));
-        const view = quotaView(
-          readings,
-          active ? configuredQuotaBars(snapshot.settings, item.id) : ['week'],
-          quotas.now,
-          quotaReadOn(snapshot.settings, item.id),
-          quotaRefreshMinutes(snapshot.settings),
-        );
-        return {
-          id: item.id,
-          label: item.label,
-          dot: status?.state ?? ('unknown' as const),
-          active,
-          view,
-          // An agent without a quota source names no quota state.
-          hint: [agentHint(item.label, status), hasQuota(item.id) && view.hint]
-            .filter(Boolean)
-            .join('\n'),
-        };
-      }),
-  );
   /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
   function envHint(env: EnvId, status: EnvStatus | undefined) {
     if (env === 'wsl') return soonText();
@@ -179,6 +138,12 @@
   $effect(() => {
     if (!blocked) refused = false;
   });
+  /** The field a press was refused for, until its text or the reason changes. */
+  let marked = $state<'folder' | 'prompt' | null>(null);
+  $effect(() => {
+    void (culprit === 'folder' ? composer.folder : composer.prompt);
+    marked = null;
+  });
   // The typed port's reason waits for the next press, as in its own field.
   $effect(() => {
     if (composer.portText && untrack(() => blocked === composer.portsProblem))
@@ -191,6 +156,10 @@
     if (launching) return;
     if (blocked) {
       refused = true;
+      marked = culprit;
+      if (culprit === 'folder') void folderField?.land();
+      if (culprit === 'prompt')
+        form?.querySelector<HTMLElement>(`#${PROMPT}`)?.focus();
       return;
     }
     composer.takePorts();
@@ -200,17 +169,12 @@
     );
   }
   /**
-   * One start per press, like a „Workspaces“ row (`rowStart.ts → repeatKey`):
-   * a held Enter's repeats never submit, neither as a field's implicit submit
-   * nor as „Starten“ (the chips skip them in their `onEnter`). A button of its
-   * own (e.g. „Freigabe“) keeps them.
+   * One start per press, like a „Workspaces“ row: a held Enter's repeats never
+   * submit through a field. Buttons skip them anyway (`shortcuts.ts`).
    */
   function heldEnter(node: HTMLFormElement) {
     const onKey = (event: KeyboardEvent) => {
-      const { target } = event;
-      const own =
-        target instanceof HTMLButtonElement && target.type === 'button';
-      if (event.repeat && event.key === 'Enter' && !own) event.preventDefault();
+      if (event.repeat && event.key === 'Enter') event.preventDefault();
     };
     node.addEventListener('keydown', onKey);
     return { destroy: () => node.removeEventListener('keydown', onKey) };
@@ -220,7 +184,10 @@
     const picked = await onPickFolder(
       field.kind === 'folder' ? field.folder : null,
     );
-    if (picked) composer.folder = picked;
+    if (!picked) return;
+    composer.folder = picked;
+    // Enter starts now, instead of opening the dialog again.
+    void folderField?.land();
   }
 </script>
 
@@ -234,32 +201,14 @@
     start();
   }}
 >
-  <Segmented
-    name="composer-agent"
-    label="Agent"
-    items={agents}
-    value={composer.agent}
-    onChange={(id) => composer.selectAgent(id)}
-    landing
-    prominent
-    collapse
-  >
-    {#snippet children(item)}
-      <QuotaTile
-        agent={item.id}
-        label={item.label}
-        dot={item.dot}
-        active={item.active}
-        view={item.view}
-        hint={item.hint}
-      />
-    {/snippet}
-  </Segmented>
+  <AgentRow {snapshot} {composer} {quotas} />
   <FolderField
+    bind:this={folderField}
     bind:value={composer.folder}
     recents={recentFolders(snapshot.recents)}
     repos={snapshot.github.repos}
     connected={!!snapshot.github.account}
+    error={marked === 'folder' ? REASON : undefined}
     onBrowse={() => void browse()}
     onConnect={onConnectGithub}
     onFocus={onFieldFocus}
@@ -272,10 +221,12 @@
       onChange={(id) => composer.selectEnv(id)}
     />{/if}
   {#if prompt !== 'none'}<CloudPrompt
+      id={PROMPT}
       bind:value={composer.prompt}
       required={prompt === 'required'}
       {shimLabel}
-      describedBy="composer-prompt-reason"
+      describedBy={promptReason ? 'composer-prompt-reason' : REASON}
+      refused={marked === 'prompt'}
     />{#if promptReason}<span id="composer-prompt-reason" class="sr-only">
         {promptReason}
       </span>{/if}{/if}
@@ -304,7 +255,11 @@
         />{launching ? text.running : text.action}{/if}
     </button>
   </div>
-  {#if refused && blocked}<p class="field-error composer-error" role="alert">
+  {#if refused && blocked}<p
+      id={REASON}
+      class="field-error composer-error"
+      role="alert"
+    >
       {blocked}
     </p>{/if}
 </form>

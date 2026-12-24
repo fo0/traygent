@@ -49,9 +49,6 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .app-bar {
-    padding-left: 14px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -75,16 +72,14 @@
   white-space: nowrap;
 }
 @media (max-width: 370px) {
+  .tray {
+    --panel-inset: 11px;
+  }
   .app-bar {
-    padding-right: 8px;
     gap: 6px;
   }
   .connection-copy {
     gap: 4px;
-  }
-  .content {
-    padding-left: 11px;
-    padding-right: 11px;
   }
   .modal-actions {
     gap: 6px;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dateTime } from './format';
 import { PROMPT_TOOLTIP_CHARS, rowCloudParts, shortPrompt } from './rowCloud';
 import { rowDetails } from './rowTitle';
 
@@ -65,10 +66,15 @@ describe('a cloud row’s tooltip', () => {
       args: '',
       cloud: ['Prompt: Fix it'],
     });
-    expect(title).toContain(
-      ' · Cloud · Prompt: Fix it · Profil: Team · Modell: Opus · Denken: Hoch · ',
-    );
-    expect(title).not.toContain('Freigabe');
+    expect(title.split('\n')).toEqual([
+      'C:\\Users\\demo\\Traygent\\demo-user\\repo-watch',
+      'Cloud',
+      'Prompt: Fix it',
+      'Profil: Team',
+      'Modell: Opus',
+      'Denken: Hoch',
+      dateTime('2026-12-13T10:00:00.000Z'),
+    ]);
   });
 
   it('replaces the options in ▶’s tooltip: no Freigabe, Codex’s model only', () => {
@@ -89,9 +95,14 @@ describe('a cloud row’s tooltip', () => {
       args: '',
       cloud: ['Prompt: Fix it', 'Environment: API'],
     });
-    expect(title).toContain(
-      'GitHub-Repository demo-user/repo-watch · Cloud · Prompt: Fix it · Environment: API · Modell: GPT-6.1 Sol · ',
-    );
-    expect(title).not.toContain('Freigabe');
+    expect(title.split('\n')).toEqual([
+      'C:\\Users\\demo\\Traygent\\demo-user\\repo-watch',
+      'GitHub-Repository demo-user/repo-watch',
+      'Cloud',
+      'Prompt: Fix it',
+      'Environment: API',
+      'Modell: GPT-6.1 Sol',
+      dateTime('2026-12-13T10:00:00.000Z'),
+    ]);
   });
 });

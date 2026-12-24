@@ -18,7 +18,7 @@
     profileMarkText,
     stageIcon,
   } from './profileMarks';
-  import { repeatClick, repeatKey } from './rowStart';
+  import { repeatClick } from './rowStart';
   import { profileFolder, renameProblem, standardLabel } from './profiles';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type { AgentId, ProfileStatus } from './types';
@@ -156,7 +156,7 @@
       aria-controls={open ? detail : undefined}
       aria-label={text.detailsOf(shown)}
       aria-describedby={problem ? `${detail}-why` : undefined}
-      title={problem || (open ? text.closeDetails : text.details)}
+      title={`${shown} · ${problem || (open ? text.closeDetails : text.details)}`}
       bind:this={toggle}
       onclick={onToggle}
     >
@@ -207,7 +207,6 @@
         title={cancel ? text.signingIn : text.inBrowser}
         bind:this={action}
         onclick={press}
-        onkeydown={(event) => repeatKey(event) && event.preventDefault()}
       >
         {#if running}<Icon name="refresh" size={14} />{:else}{text.signIn}{/if}
       </button>{/if}

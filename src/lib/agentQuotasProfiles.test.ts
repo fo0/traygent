@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentQuotas } from './agentQuotas.svelte';
 import { demoSnapshot } from './demoData';
-import { quotaContexts, tileProfiles } from './quotaContexts';
+import { quotaContexts, tallestMeter, tileProfiles } from './quotaContexts';
 import type { AgentQuota } from './quotaTypes';
 
 /* Several profiles of the selected agent in the quota tile (#94). */
@@ -28,6 +28,30 @@ function pending() {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('the tallest meter', () => {
+  it('counts lines and bars of the shown agents whose read is on', () => {
+    const data = demoSnapshot();
+    const { settings } = data;
+    settings.quotaReads = { claude: true, opencode: true, codex: false };
+    settings.quotaBars = { claude: ['week'], opencode: ['session', 'week'] };
+    expect(tallestMeter(data, ['claude', 'codex'])).toEqual({
+      lines: 1,
+      bars: 1,
+    });
+    expect(tallestMeter(data, ['claude', 'opencode', 'codex'])).toEqual({
+      lines: 1,
+      bars: 2,
+    });
+    // A second profile is a line of its own, with the same bars.
+    settings.quotaProfiles = { claude: ['team'] };
+    expect(tallestMeter(data, ['opencode', 'claude'])).toEqual({
+      lines: 2,
+      bars: 2,
+    });
+    expect(tallestMeter(data, ['codex'])).toBeUndefined();
+  });
 });
 
 describe('tile profiles', () => {

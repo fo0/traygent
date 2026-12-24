@@ -1,5 +1,7 @@
+import type { StartState } from './agents';
 import { focusLost, landing } from './focus';
 import { t } from './i18n';
+import { Typeahead, typeaheadIndex } from './typing';
 
 /*
  * One start per press for a „Workspaces“ row. The whole row starts its session
@@ -17,6 +19,16 @@ export const RESTART_COOLDOWN = 1500;
  * the edit or bring the removed row back.
  */
 export const startRunning = () => t().dashboard.row.startRunning;
+
+/**
+ * Why a row’s „Fortsetzen“ is off, `''` when it can start: whatever holds its
+ * ▶ back, and a missing CLI, which only ▶ offers to install.
+ */
+export function startOff(state: StartState, label: string, launching: boolean) {
+  if (launching) return startRunning();
+  if (state.kind === 'install') return t().dashboard.row.notInstalled(label);
+  return state.kind === 'blocked' ? state.reason : '';
+}
 
 /** The second and later click of a multi-click; a key press reports 0. */
 export const repeatClick = (event: { detail: number }) => event.detail > 1;
@@ -76,33 +88,6 @@ export function rowStep(
   }
 }
 
-/** How long typed letters keep adding to one type-ahead search. */
-const TYPEAHEAD_RESET = 700;
-
-/**
- * The row whose name starts with the typed `query` (case-insensitive), or
- * null: the search runs from row `current` itself, so a longer prefix keeps a
- * row that still matches, and wraps at the end. One letter typed again and
- * again („t“, „tt“, …) steps through the rows starting with it instead.
- */
-export function typeaheadRow(
-  names: readonly string[],
-  current: number,
-  query: string,
-): number | null {
-  const typed = query.toLocaleLowerCase('de-DE');
-  if (!typed || !names.length) return null;
-  const repeated = [...typed].every((char) => char === typed[0]);
-  const prefix = repeated ? typed[0]! : typed;
-  const from = Math.max(current, 0) + (repeated ? 1 : 0);
-  for (let step = 0; step < names.length; step++) {
-    const index = (from + step) % names.length;
-    if (names[index]!.toLocaleLowerCase('de-DE').startsWith(prefix))
-      return index;
-  }
-  return null;
-}
-
 export interface RowKeyOptions {
   /** Entf on the start of row `index` (0-based): removes that row. */
   onDelete?: (index: number) => Promise<void>;
@@ -119,8 +104,7 @@ export interface RowKeyOptions {
  * its menu).
  */
 export function rowKeys(node: HTMLElement, options: RowKeyOptions = {}) {
-  let typed = '';
-  let typedAt = -Infinity;
+  const typeahead = new Typeahead();
   let actions = options;
   let removing = false;
   /** Removes row `index`; focus follows only when it went with the row. */
@@ -149,17 +133,14 @@ export function rowKeys(node: HTMLElement, options: RowKeyOptions = {}) {
       if (!event.repeat && !removing) remove(starts, current);
       return;
     }
-    const now = Date.now();
-    const searching = now - typedAt < TYPEAHEAD_RESET;
-    if (event.key.length === 1 && (event.key !== ' ' || (searching && typed))) {
+    const query = typeahead.add(event);
+    if (query !== null) {
       event.preventDefault();
-      typed = (searching ? typed : '') + event.key;
-      typedAt = now;
       const names = starts.map(
         (start) =>
           start.closest('li')?.querySelector('.recent-name')?.textContent ?? '',
       );
-      const next = typeaheadRow(names, current, typed);
+      const next = typeaheadIndex(names, current, query);
       if (next !== null) starts[next]?.focus();
       return;
     }

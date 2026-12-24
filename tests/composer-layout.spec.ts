@@ -1,5 +1,8 @@
 import { expect, test, type Page } from './support/test';
 import { LAYOUT_FONTS, pinFont } from './support/fonts';
+import { nativeSnapshot } from './support/snapshot';
+import { installTauriMock } from './support/tauriMock';
+import type { Snapshot } from '../src/lib/types';
 
 // The composer's sizes: the leading agent row, „Starten“ and the chip row.
 
@@ -30,6 +33,84 @@ test('the weekly meter sits below the prominent agent choice at 480 px', async (
     await expect(segment.locator('svg.mark')).toHaveCSS('width', '14px');
     expect(await segmentHeight(agents(page))).toBeLessThanOrEqual(64);
   }
+});
+
+/** Shows the panel natively with these quota settings on top of the demo's. */
+async function installQuota(page: Page, patch: Partial<Snapshot['settings']>) {
+  const base = nativeSnapshot();
+  await installTauriMock<Snapshot, Record<string, never>>(
+    page,
+    (snapshot) => async (cmd) =>
+      cmd === 'snapshot' || cmd === 'refresh_detection' ? snapshot : null,
+    {
+      arg: { ...base, settings: { ...base.settings, ...patch } },
+      state: {},
+    },
+  );
+}
+/** Selects each agent in turn: the row's height and the folder field's top. */
+async function switchThrough(page: Page) {
+  const places: { height: number; top: number }[] = [];
+  for (const radio of await agents(page).getByRole('radio').all()) {
+    await radio.check();
+    const row = (await agents(page).boundingBox())!;
+    const below = (await composer(page)
+      .locator('.folder-field')
+      .boundingBox())!;
+    places.push({ height: row.height, top: below.y });
+  }
+  return places;
+}
+/** The largest difference between the places. */
+const jump = (places: { height: number; top: number }[]) =>
+  Math.max(
+    ...(['height', 'top'] as const).map((key) => {
+      const all = places.map((place) => place[key]);
+      return Math.max(...all) - Math.min(...all);
+    }),
+  );
+
+for (const width of [720, 480, 360, 320])
+  test(`switching to an agent without a quota meter moves nothing at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto('/');
+    // Claude Code and OpenCode carry a meter in the demo, the others none.
+    await expect(agents(page).locator('.quota-tile.compact')).toHaveCount(3);
+    const places = await switchThrough(page);
+    expect(places).toHaveLength(4);
+    expect(jump(places)).toBeLessThan(0.1);
+    // The height it has with one meter: name, figures and bar.
+    expect(places[0]!.height).toBeGreaterThan(64);
+    expect(places[0]!.height).toBeLessThan(66);
+  });
+
+test('the row keeps the room of the tallest meter among the shown agents', async ({
+  page,
+}) => {
+  await installQuota(page, {
+    quotaBars: { claude: ['session', 'week', 'fable'], codex: ['week'] },
+    quotaReads: { claude: true, opencode: true, codex: false },
+  });
+  await page.setViewportSize({ width: 480, height: 760 });
+  await page.goto('/');
+  const tall = await switchThrough(page);
+  expect(jump(tall)).toBeLessThan(0.1);
+  // Two bars more than one meter: 3 px each, 2 px apart.
+  expect(tall[0]!.height).toBeGreaterThan(74);
+  expect(tall[0]!.height).toBeLessThan(76);
+});
+
+test('without any metered agent the row stays low', async ({ page }) => {
+  await installQuota(page, {
+    quotaReads: { claude: false, opencode: false, codex: false },
+  });
+  await page.setViewportSize({ width: 480, height: 760 });
+  await page.goto('/');
+  const low = await switchThrough(page);
+  expect(jump(low)).toBeLessThan(0.1);
+  expect(low[0]!.height).toBeLessThan(50);
 });
 
 /** The demo leaves Codex at its shipped default (no quota read); turn it on. */

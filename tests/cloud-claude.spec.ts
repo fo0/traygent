@@ -75,7 +75,7 @@ test('Cloud: Claude Code offers Modell, Denken and Profil, and its row keeps the
   const start = row.locator('.recent-start');
   await expect(start).toHaveAttribute(
     'title',
-    /Cloud · Prompt: Flaky Test · Profil: Team · Modell: Opus · Denken: Hoch · /,
+    /\nCloud\nPrompt: Flaky Test\nProfil: Team\nModell: Opus\nDenken: Hoch\n/,
   );
   await expect(start).not.toHaveAttribute('title', /Freigabe/);
   await expect(profile).toHaveAccessibleName('Profil: Standard');
@@ -102,7 +102,7 @@ test('Cloud: Claude Code offers Modell, Denken and Profil, and its row keeps the
   await expect(edit).toHaveCount(0);
   await expect(start).toHaveAttribute(
     'title',
-    /Profil: Test · Modell: Opus · Denken: Niedrig · /,
+    /\nProfil: Test\nModell: Opus\nDenken: Niedrig\n/,
   );
 });
 

@@ -105,6 +105,8 @@
 }
 .profile-list {
   display: grid;
+  /* Long accounts shorten: the rows never push the tab sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0 0 8px;
   padding: 0;
@@ -303,6 +305,11 @@
 @media (max-width: 420px) {
   .profile-builtin {
     grid-column: 1;
+  }
+  /* Too narrow for „Nicht angemeldet“: the red dot and „Anmelden“ say it, the
+     words stay for assistive tech. */
+  .profile-account[data-out='true'] {
+    clip-path: inset(50%);
   }
   /* Narrow: the account keeps the room, „Neu anmelden“ the right edge. */
   .profile-account-value .text-button {

@@ -105,12 +105,15 @@ export const appSettings = {
   /** `StartupSettings.svelte` and `autostart.svelte.ts`. */
   startup: {
     heading: 'Autostart',
-    demo: 'The browser demo changes no Windows settings.',
+    demo: 'Only in the Windows app.',
     option: 'Start with Windows',
+    /** The tooltip of „option“. */
     optionHint: 'Starts in the tray after sign-in.',
     check: 'Check status',
     openWindows: 'Open Windows autostart',
-    remove: 'Remove autostart entry',
+    remove: 'Remove entry',
+    /** The tooltip of „remove“. */
+    removeHint: 'Remove autostart entry',
     reading: 'Reading status…',
     unknown: 'Status unknown.',
     disabledByWindows:
@@ -123,8 +126,9 @@ export const appSettings = {
   },
   /** `QuotaIntervalSetting.svelte`. */
   quota: {
-    heading: 'Quotas',
-    interval: 'Polling interval (minutes)',
+    /** Reads on through the chosen segment and the unit: „every 15 min“. */
+    interval: 'Quotas every',
+    unit: 'min',
     invalid: 'Enter a whole number from 1 to 60.',
   },
   /** `LogSetting.svelte` and `logLevel.ts`. */
@@ -158,6 +162,7 @@ export const appSettings = {
   agentUpdates: {
     heading: 'Agents',
     auto: 'Update automatically',
+    /** The tooltip of „auto“: when a run starts. */
     autoHint: 'Every 4 hours, only without an open session.',
     now: 'Update now',
     list: 'Agent updates',

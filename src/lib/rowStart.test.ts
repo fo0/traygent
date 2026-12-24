@@ -5,8 +5,9 @@ import {
   repeatClick,
   repeatKey,
   rowStep,
-  typeaheadRow,
+  startOff,
 } from './rowStart';
+import type { StartState } from './agents';
 
 /** A start the test settles by hand. */
 function pending() {
@@ -87,23 +88,16 @@ describe('arrow keys between rows', () => {
   });
 });
 
-describe('type-ahead between rows', () => {
-  const names = ['traygent', 'repo-watch', 'Terraform-Module', 'Notizen'];
-  it('one letter moves to the next row starting with it and wraps', () => {
-    expect(typeaheadRow(names, 0, 't')).toBe(2);
-    expect(typeaheadRow(names, 2, 't')).toBe(0);
-    expect(typeaheadRow(names, 0, 'N')).toBe(3);
-    // The same letter again steps on instead of searching for „tt“.
-    expect(typeaheadRow(names, 2, 'tt')).toBe(0);
+describe('startOff', () => {
+  const off = (state: StartState, launching = false) =>
+    startOff(state, 'Codex', launching);
+  it('is empty while the row can start', () => {
+    expect(off({ kind: 'ready' })).toBe('');
   });
-  it('a longer prefix keeps a row that still matches', () => {
-    expect(typeaheadRow(names, 2, 'te')).toBe(2);
-    expect(typeaheadRow(names, 0, 'te')).toBe(2);
-    expect(typeaheadRow(names, 0, 'tr')).toBe(0);
-  });
-  it('finds nothing for an unknown prefix or an empty list', () => {
-    expect(typeaheadRow(names, 0, 'x')).toBeNull();
-    expect(typeaheadRow(names, 0, '')).toBeNull();
-    expect(typeaheadRow([], -1, 't')).toBeNull();
+  it('names the missing CLI, the block or the running start', () => {
+    expect(off({ kind: 'install' })).toBe('Codex ist lokal nicht installiert');
+    expect(off({ kind: 'blocked', reason: 'Bald' })).toBe('Bald');
+    for (const kind of ['ready', 'install'] as const)
+      expect(off({ kind }, true)).toBe('Nicht während eines Starts');
   });
 });

@@ -24,11 +24,4 @@
     border-color: Highlight;
     color: HighlightText;
   }
-  /* The chosen „Darstellung“ tile: its radio is hidden, so it is filled. */
-  .theme-option:has(input:checked) {
-    forced-color-adjust: none;
-    background: Highlight;
-    border-color: Highlight;
-    color: HighlightText;
-  }
 }

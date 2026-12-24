@@ -53,6 +53,22 @@
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
 }
+/* The tab panel fills the fixed height. Its scrollbar lies inside the right
+   inset, so a tab that scrolls is as wide as one that does not. */
+.settings-modal > .modal-body {
+  --settings-inset: 20px;
+  flex: 1;
+  min-height: 0;
+  padding-right: 0;
+}
+.settings-modal > .modal-body > * {
+  max-width: calc(100cqi - 2 * var(--settings-inset));
+}
+@media (max-width: 520px) {
+  .settings-modal > .modal-body {
+    --settings-inset: 16px;
+  }
+}
 .modal form {
   min-height: 0;
   display: flex;

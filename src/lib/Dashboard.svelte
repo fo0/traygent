@@ -15,7 +15,7 @@
   import { profileSwitchEdit } from './rowProfile';
   import { RestartGate } from './rowStart';
   import type { Panel } from './panel.svelte';
-  import type { AgentId, RecentSession, Snapshot } from './types';
+  import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
   let {
     snapshot,
@@ -60,7 +60,8 @@
 
   /**
    * A row's start: exactly the options and ports it shows and its stored
-   * Docker socket, as a new session, once per press (`rowStart.ts`). A session started from a repository
+   * Docker socket, once per press (`rowStart.ts`) — as a new session, or the
+   * folder's last one („Fortsetzen“). A session started from a repository
    * sends its folder with the repository: Rust reuses the folder while it
    * exists and clones into the current Klon-Ordner only when it is gone, so a
    * clone that failed is tried again (#40). Its profile goes as stored; the row
@@ -70,7 +71,7 @@
    * and checks (`cloudOptions`, ADR-0018) — for Claude Code model, effort and
    * the profile.
    */
-  function restart(recent: RecentSession) {
+  function restart(recent: RecentSession, session: SessionMode) {
     const entry = snapshot ? catalogEntry(snapshot, recent.agent) : undefined;
     gate.run(recent.id, () =>
       panel.launch({
@@ -82,11 +83,11 @@
           recent.env === 'cloud'
             ? cloudOptions(
                 recent.agent,
-                'new',
+                session,
                 sentOptions(entry, recent.options),
               )
             : sentOptions(entry, recent.options),
-        session: 'new',
+        session,
         ports: [...recent.ports],
         ...(recent.profile && { profile: recent.profile }),
         ...(recent.keepAgentModel && { keepAgentModel: true }),

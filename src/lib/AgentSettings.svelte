@@ -7,9 +7,8 @@
   import ProfileSettings from './ProfileSettings.svelte';
   import QuotaSettings from './QuotaSettings.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
-  import Segmented, { type Segment } from './Segmented.svelte';
+  import Segmented from './Segmented.svelte';
   import {
-    AGENT_ICONS,
     STATE_LABELS,
     agentStatus,
     catalogEntry,
@@ -21,6 +20,7 @@
   import { installNote } from './panel.svelte';
   import { hasQuota } from './quotaTypes';
   import type { ProfileActions } from './profileActions.svelte';
+  import { agentSegments } from './shownAgents';
   import type { SettingsDraft } from './settingsDraft.svelte';
   import type {
     AgentId,
@@ -92,20 +92,7 @@
   const dockerTitle = $derived(
     [docker.text, docker.detail].filter(Boolean).join(' · '),
   );
-  const agents = $derived<Segment<AgentId>[]>(
-    snapshot.catalog
-      .filter((item) => listed.includes(item.id))
-      .map((item) => {
-        const state = agentStatus(snapshot, item.id, 'local')?.state;
-        return {
-          id: item.id,
-          label: item.label,
-          icon: AGENT_ICONS[item.id],
-          dot: state ?? 'unknown',
-          hint: text.localState(STATE_LABELS[state ?? 'unknown']),
-        };
-      }),
-  );
+  const agents = $derived(agentSegments(snapshot, listed));
 
   let installing = $state(false);
   /** An install was started: its note, built when shown, follows a language switch. */
@@ -137,6 +124,7 @@
   label={text.picker}
   items={agents}
   value={agent}
+  collapse
   onChange={(id) => {
     agent = id;
     installed = false;

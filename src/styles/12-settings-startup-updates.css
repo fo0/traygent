@@ -1,10 +1,12 @@
-/* Top-aligned so the tab strip keeps its position when panels of different
-   heights are shown; the max-height leaves room for the top offset. */
+/* One height for every tab, so neither the tab strip nor the footer moves on a
+   switch: all the window has below the top offset, at most the panel's own
+   default height. A container: the panels size to its width (`cqi`). */
 .modal.settings-modal {
   --settings-modal-top: min(6dvh, 48px);
   align-self: flex-start;
   margin-top: var(--settings-modal-top);
-  max-height: calc(100% - var(--settings-modal-top));
+  height: min(760px, calc(100% - var(--settings-modal-top)));
+  container-type: inline-size;
 }
 /* The tabs sit centred between the heading's divider and their own. */
 .settings-tabs {
@@ -14,48 +16,10 @@
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
 }
-.startup-panel h3 {
-  margin: 0 0 18px;
-}
-.startup-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--raised);
-  cursor: pointer;
-}
-.startup-option input {
-  margin: 3px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
-}
-.startup-option strong {
-  display: block;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-.startup-option span span {
-  display: block;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
-.startup-status {
-  font-size: 12px;
-  line-height: 1.6;
-  margin: 14px 0;
-}
-.startup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
 /* Each tab sizes to its label first, then the strip shares the rest, so the
    longest label never spills over its neighbour. */
 .settings-tabs button {
+  position: relative;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -74,9 +38,12 @@
   border-color: var(--accent-line);
   color: var(--text);
 }
-/* `flex: none`: a full five-tab strip shrinks its tabs, never the dot. */
+/* In the tab's corner, above the label and inside the border: it comes and
+   goes without moving a label. */
 .tab-update-dot {
-  flex: none;
+  position: absolute;
+  top: 2px;
+  right: 2px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -114,20 +81,6 @@
 .update-version span,
 .update-title span {
   color: var(--text-3);
-}
-/* „Updates automatisch installieren“: one staged checkbox under the version. */
-.update-auto {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.update-auto input {
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
 }
 .update-line {
   display: flex;
@@ -194,57 +147,80 @@
   margin-top: 10px;
 }
 
-/* App tab: „Darstellung“ (System / Hell / Dunkel) above the startup option,
-   spaced like the sections of the other tabs. */
-.theme-setting {
-  margin-bottom: 18px;
-}
-/* „Protokoll“: Info / Debug tiles and „Ordner öffnen“ in one row,
-   below „Autostart“. */
-.log-setting {
-  margin-top: 18px;
-}
-.log-setting h3 {
-  margin: 0 0 10px;
-}
-.log-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.log-row .theme-options {
-  flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.theme-setting h3 {
-  margin: 0 0 10px;
-}
-.theme-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.theme-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* A setting's switch keeps the height of the other controls; its lines and
+   buttons follow below. */
+:is(.startup-panel, .update-panel, .agent-updates) .switch-row {
   min-height: var(--control-height);
-  padding: 4px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--raised);
-  font-size: var(--font-size-meta);
-  cursor: pointer;
-}
-.theme-option:hover {
-  background: var(--hover);
-}
-.theme-option:has(input:checked) {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-.theme-option input {
   margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
+}
+.update-panel .switch-row {
+  margin-top: 8px;
+}
+
+/* App tab: the segments share their line with a unit or a button. */
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setting-row .segmented {
+  flex: 1;
+}
+.setting-row .secondary-button {
+  flex: none;
+}
+.setting-unit {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--font-size-meta);
+}
+/* „Status prüfen“ ends the switch's row: outside the label, whose dimming
+   would cover it, and no taller, so nothing moves when it comes or goes. */
+.startup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.startup-row .switch-row {
+  flex: 1;
+  min-width: 0;
+}
+.startup-row .icon-button {
+  flex: none;
+}
+/* „Autostart“ under its switch: what Windows reports and how to repair it. */
+.startup-panel .switch-row:has(input:disabled) {
+  opacity: 0.42;
+  cursor: default;
+}
+.startup-off {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--text-3);
+  font-size: var(--font-size-meta);
+}
+.startup-status {
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* The removal stands apart, last on the right. */
+.startup-actions .text-button {
+  margin-left: auto;
+}
+/* Labels stay level with the first line of a control that grows. */
+@media (min-width: 421px) {
+  .app-settings > .field-label {
+    display: flex;
+    align-items: center;
+    align-self: start;
+    min-height: var(--control-height);
+  }
 }

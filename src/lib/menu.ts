@@ -1,11 +1,15 @@
 /**
  * Keyboard and pointer behaviour of a popup menu (WAI-ARIA menu button
  * pattern): arrow keys, Home and End move focus between the items, Escape
- * closes and returns focus to the menu button, Tab closes and lets focus move
- * on from the button, and a click or focus outside closes the menu.
+ * closes and returns focus to the menu button (or the field that opened it),
+ * Tab closes and lets focus move on from there, and a click or focus outside
+ * closes the menu. Typed letters move focus to the next item starting with
+ * them, like in the „Workspaces“ list, or go on in a field (`onType`).
  */
 
 import { hasDom } from './focus';
+import { repeatKey } from './rowStart';
+import { Typeahead, typeaheadIndex, typesText } from './typing';
 
 /** Where focus goes when the menu opens. */
 export type MenuFocus = 'first' | 'last';
@@ -84,8 +88,18 @@ export function openingFocus(key: string): MenuFocus | null {
 export interface MenuOptions {
   /** The menu button: Escape and Tab return focus to it. */
   trigger: HTMLElement | undefined;
+  /**
+   * What they return it to instead, while it is there: the control or field a
+   * key opened the menu from.
+   */
+  opener?: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;
+  /**
+   * Typed text goes on in a field: the menu closes and this focuses the field
+   * at once, so the browser enters the character of that same key press there.
+   */
+  onType?: () => void;
   /** Closes the menu; called at most once per opening. */
   onClose: () => void;
 }
@@ -113,13 +127,15 @@ function items(node: HTMLElement) {
 export function menu(node: HTMLElement, options: MenuOptions) {
   let current = options;
   let closed = false;
+  const typeahead = new Typeahead();
   const inside = (target: EventTarget | null) =>
     target instanceof Node &&
     (node.contains(target) || !!current.trigger?.contains(target));
   const close = (refocus: boolean) => {
     if (closed) return;
     closed = true;
-    if (refocus) current.trigger?.focus();
+    const { trigger, opener } = current;
+    if (refocus) (opener?.isConnected ? opener : trigger)?.focus();
     current.onClose();
   };
   const onKey = (event: KeyboardEvent) => {
@@ -128,22 +144,38 @@ export function menu(node: HTMLElement, options: MenuOptions) {
       close(true);
       return;
     }
-    // Focus moves back to the button first, so the browser's own Tab step
+    // Still down from the press that opened the menu: it chooses nothing.
+    if (repeatKey(event)) {
+      event.preventDefault();
+      return;
+    }
+    // Focus moves back out of the menu first, so the browser's own Tab step
     // continues from there instead of from an item that is about to vanish.
     if (event.key === 'Tab') {
       close(true);
       return;
     }
+    if (current.onType && typesText(event)) {
+      close(false);
+      current.onType();
+      return;
+    }
     const list = items(node);
     const active = document.activeElement;
-    const next = menuIndex(
-      event.key,
-      list.findIndex((item) => item === active),
-      list.length,
-    );
-    if (next === null) return;
+    const focused = list.findIndex((item) => item === active);
+    const query = current.onType ? null : typeahead.add(event);
+    const next =
+      query === null
+        ? menuIndex(event.key, focused, list.length)
+        : typeaheadIndex(
+            list.map((item) => item.textContent.trim()),
+            focused,
+            query,
+          );
+    if (next === null && query === null) return;
+    // A Space inside a search must not press the item, found or not.
     event.preventDefault();
-    list[next]?.focus();
+    if (next !== null) list[next]?.focus();
   };
   const onPointer = (event: PointerEvent) => {
     if (inside(event.target)) return;

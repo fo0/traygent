@@ -69,21 +69,27 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const dayStart = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
+/** The catalogue's words for an elapsed time. */
+type Elapsed = Pick<
+  ReturnType<typeof t>['dashboard']['time'],
+  'justNow' | 'minutesAgo' | 'hoursAgo' | 'yesterday' | 'daysAgo'
+>;
+
 /**
- * Relative time, here in its German wording (English: “just now”, “3 min
- * ago”, “2 h ago”, “yesterday”, “2 days ago”): „gerade eben“, „vor 3 Min.“, „vor 2 Std.“ (under a
- * day, or earlier the same calendar day: a 25-hour DST day reaches „vor 24
- * Std.“), „gestern“ (the previous calendar day), „vor 2 Tagen“ up to „vor 6
- * Tagen“ (calendar days), then the date. A time ahead of `now` (clock skew,
- * a stale tick) reads „gerade eben“.
+ * An elapsed time in `text`'s words: “just now” under a minute, minutes under
+ * an hour, hours under a day or earlier the same calendar day (a 25-hour DST
+ * day reaches 24), “yesterday” for the previous calendar day, two to six
+ * calendar days, then `date`. A time ahead of `now` (clock skew, a stale
+ * tick) reads “just now”, an invalid one is empty.
  */
-export function relativeTime(
+function elapsedTime(
   value: string | number | Date,
-  now: number = Date.now(),
+  now: number,
+  text: Elapsed,
+  date: (time: Date) => string,
 ) {
   const time = new Date(value).getTime();
   if (Number.isNaN(time)) return '';
-  const text = t().dashboard.time;
   const elapsed = now - time;
   if (elapsed < MINUTE) return text.justNow;
   if (elapsed < HOUR) return text.minutesAgo(Math.floor(elapsed / MINUTE));
@@ -93,5 +99,35 @@ export function relativeTime(
   const days = Math.round((dayStart(now) - dayStart(time)) / DAY);
   if (days <= 1) return text.yesterday;
   if (days <= 6) return text.daysAgo(days);
-  return shortDate(time);
+  return date(new Date(time));
+}
+
+/**
+ * Relative time as a phrase: „gerade eben“, „vor 3 Min.“, „vor 2 Std.“,
+ * „gestern“, „vor 2 Tagen“, then the date (English: “just now”, “3 min ago”,
+ * “2 h ago”, “yesterday”, “2 days ago”).
+ */
+export function relativeTime(
+  value: string | number | Date,
+  now: number = Date.now(),
+) {
+  return elapsedTime(value, now, t().dashboard.time, shortDate);
+}
+
+/**
+ * The same moment for a narrow column: „jetzt“, „3 Min.“, „2 Std.“,
+ * „gestern“, „2 Tage“, then the date, with a two-digit year only when it is
+ * not the current one: „15.12.“, „15.12.25“ (English: “now”, “3 min”, “2 h”,
+ * “yesterday”, “2 days”, “15 Dec”, “15 Dec 25”).
+ */
+export function compactTime(
+  value: string | number | Date,
+  now: number = Date.now(),
+) {
+  const { time, dates } = t().dashboard;
+  return elapsedTime(value, now, time.compact, (date) =>
+    date.getFullYear() === new Date(now).getFullYear()
+      ? dates.dayMonth(date)
+      : dates.dayMonthYear(date),
+  );
 }

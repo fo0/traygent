@@ -2,6 +2,7 @@
   import AgentBadge from './AgentBadge.svelte';
   import Icon from './Icon.svelte';
   import RecentAgentSwitch from './RecentAgentSwitch.svelte';
+  import RecentMenu, { contextMenu } from './RecentMenu.svelte';
   import RecentMeta from './RecentMeta.svelte';
   import RecentProfileSwitch from './RecentProfileSwitch.svelte';
   import {
@@ -16,22 +17,16 @@
     shimStart,
     startState,
   } from './agents';
-  import { landing } from './focus';
   import { t } from './i18n';
   import { handOffFocus } from './focusHandoff.svelte';
-  import { closedPopup, menu, openingFocus, type MenuFocus } from './menu';
+  import { closedPopup } from './menu';
   import { cloudControls, cloudOptions, cloudStartProblem } from './cloudStart';
   import { rowAgents } from './rowAgent';
   import { rowCloudParts } from './rowCloud';
   import { rowProfiles } from './rowProfile';
-  import { rowDetails, rowPorts } from './rowTitle';
-  import {
-    repeatClick,
-    repeatKey,
-    startRunning,
-    startThrough,
-  } from './rowStart';
-  import type { AgentId, RecentSession, Snapshot } from './types';
+  import { rowDetails, rowPorts, startTitle } from './rowTitle';
+  import { repeatClick, repeatKey, startOff, startThrough } from './rowStart';
+  import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
   import { repoLabel } from './target';
   import { profileRemovedReason } from './profiles';
   import { optionsProblem } from './validation';
@@ -39,6 +34,7 @@
   let {
     recent,
     shortcut,
+    digits,
     snapshot,
     now,
     profile,
@@ -57,6 +53,8 @@
     recent: RecentSession;
     /** Its Ctrl+digit start (1–9), 0 for none. */
     shortcut: number;
+    /** Shows that digit in place of the ▶ glyph (`ctrlHeld.ts`). */
+    digits: boolean;
     snapshot: Snapshot;
     /** The shared minute clock, for the relative time. */
     now: number;
@@ -71,8 +69,8 @@
     profileRemoved: boolean;
     /** A start runs; the row's start, edit and removal wait for it. */
     launching: boolean;
-    /** Starts exactly these options again, as a new session. */
-    onRestart: (recent: RecentSession) => void;
+    /** Starts exactly these options again, a new session or the last one. */
+    onRestart: (recent: RecentSession, session: SessionMode) => void;
     /** „Bearbeiten …“: the options and ports the start sends. */
     onEdit: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
@@ -163,18 +161,16 @@
         : undefined,
     }),
   );
+  /** „Fortsetzen“ is offered; a cloud row has no session in this folder. */
+  const continues = $derived(!cloud && !!entry?.sessions.includes('continue'));
   const restartTitle = $derived(
     target.kind === 'install'
       ? text.row.notInstalled(label)
       : target.kind === 'blocked'
         ? target.reason
-        : `${text.row.restart(label)}${shortcut ? ` (${text.ctrl}+${shortcut})` : ''} · ${details}`,
+        : startTitle(label, shortcut, continues, details),
   );
-
-  let open = $state(false);
-  let up = $state(false);
-  let initial = $state<MenuFocus>('first');
-  let trigger = $state<HTMLButtonElement>();
+  let actions = $state<RecentMenu>();
   let starter = $state<HTMLButtonElement>();
   // Fixing a removed profile can remove the switch: ▶ takes its focus.
   handOffFocus(
@@ -183,43 +179,29 @@
     () => starter,
   );
 
-  /** Height of the row menu's four items, for the direction it opens. */
-  const MENU_HEIGHT = 163;
-  /** Opens upwards when the menu would run past the bottom of the list. */
-  function openMenu(focus: MenuFocus) {
-    const bottom = trigger?.closest('.content')?.getBoundingClientRect().bottom;
-    const below = trigger?.getBoundingClientRect().bottom ?? 0;
-    up = bottom !== undefined && below + MENU_HEIGHT > bottom;
-    initial = focus;
-    open = true;
-  }
   /**
    * One start per press: the rest of a multi-click never starts again, and
    * a press that only closed a popup (a row menu, the ports popover) never
    * starts at all.
    */
-  function restart(event: MouseEvent) {
+  function launch(event: MouseEvent, session: SessionMode) {
     if (closedPopup(event) || repeatClick(event) || launching) return;
     if (target.kind === 'install') onInstall(recent.agent);
-    else if (target.kind === 'ready') onRestart(recent);
+    else if (target.kind === 'ready') onRestart(recent, session);
   }
-  function choose(action: () => void) {
-    open = false;
-    trigger?.focus();
-    action();
+  /** Space clicks when it is let go: Shift held as it went down counts too. */
+  let shifted = false;
+  /** ▶ and the row: a new session, with Shift what „Fortsetzen“ does. */
+  function restart(event: MouseEvent) {
+    const shift = event.shiftKey || (!event.detail && shifted);
+    launch(event, shift && continues ? 'continue' : 'new');
+    shifted = false;
   }
-  /** Focus moves to the neighbouring row first; the removed row is gone. */
-  async function remove() {
-    if (launching) return;
-    // Focus leaves the menu first, so closing it never drops focus.
-    trigger?.focus();
-    open = false;
-    const row = trigger?.closest('li');
-    const next = (
-      row?.nextElementSibling ?? row?.previousElementSibling
-    )?.querySelector<HTMLElement>('.recent-more');
-    await onRemove(recent);
-    (next?.isConnected ? next : landing())?.focus();
+  function startKey(event: KeyboardEvent) {
+    if (repeatKey(event)) event.preventDefault();
+    // A Space the list's search took (`rowKeys`) clicks nothing.
+    else
+      shifted = event.key === ' ' && event.shiftKey && !event.defaultPrevented;
   }
 </script>
 
@@ -230,7 +212,12 @@
       onChange={(id) => onProfile(recent, id)}
     />{/if}{/snippet}
 
-<li class="recent-row" data-recent-id={recent.id} use:startThrough={restart}>
+<li
+  class="recent-row"
+  data-recent-id={recent.id}
+  use:startThrough={restart}
+  use:contextMenu={(place) => actions?.openAt(place)}
+>
   {#if agents}<RecentAgentSwitch
       id={`${uid}-agent`}
       agent={recent.agent}
@@ -276,24 +263,17 @@
        row (owner request, #17); „⋯“ and the menu sit above it. A held key or
        the second click of a double-click never starts again. -->
   <span class="recent-actions">
-    <button
-      bind:this={trigger}
-      type="button"
-      class="icon-button small recent-more"
-      aria-label={text.row.actionsFor(name)}
-      title={text.row.actions}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      onclick={() => (open ? (open = false) : openMenu('first'))}
-      onkeydown={(event) => {
-        const focus = openingFocus(event.key);
-        if (!focus) return;
-        event.preventDefault();
-        openMenu(focus);
-      }}
-    >
-      <Icon name="more" size={16} />
-    </button>
+    <RecentMenu
+      bind:this={actions}
+      {name}
+      {launching}
+      continueOff={startOff(target, label, launching)}
+      onContinue={continues ? (event) => launch(event, 'continue') : undefined}
+      onEdit={() => onEdit(recent)}
+      onOpenFolder={() => onOpenFolder(recent.folder)}
+      onCopyFolder={() => onCopyFolder(recent.folder)}
+      onRemove={() => onRemove(recent)}
+    />
     <button
       type="button"
       bind:this={starter}
@@ -306,58 +286,18 @@
         ? 'true'
         : undefined}
       onclick={restart}
-      onkeydown={(event) => repeatKey(event) && event.preventDefault()}
+      onkeydown={startKey}
+      onblur={() => (shifted = false)}
     >
-      <Icon name="play" size={12} />
+      {#if digits && shortcut}
+        <span class="recent-digit" aria-hidden="true">{shortcut}</span>
+      {:else}<Icon name="play" size={12} />{/if}
     </button>
-    <!-- The start's description: the folder alone. The long tooltip repeats
-         what the row's labelled icons and the name already say. -->
-    <span id={`${uid}-folder`} hidden>{recent.folder}</span>
-    {#if open}
-      <div
-        class="menu row-menu"
-        class:up
-        role="menu"
-        aria-label={text.row.actionsFor(name)}
-        use:menu={{ trigger, initial, onClose: () => (open = false) }}
-      >
-        <button
-          type="button"
-          role="menuitem"
-          class="menu-item"
-          aria-disabled={launching ? 'true' : undefined}
-          title={launching ? startRunning() : undefined}
-          onclick={() => !launching && choose(() => onEdit(recent))}
-        >
-          <Icon name="edit" size={14} />{text.row.edit}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          class="menu-item"
-          onclick={() => choose(() => onOpenFolder(recent.folder))}
-        >
-          <Icon name="external" size={14} />{text.row.openFolder}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          class="menu-item"
-          onclick={() => choose(() => onCopyFolder(recent.folder))}
-        >
-          <Icon name="copy" size={14} />{text.row.copyPath}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          class="menu-item danger"
-          aria-disabled={launching ? 'true' : undefined}
-          title={launching ? startRunning() : undefined}
-          onclick={() => void remove()}
-        >
-          <Icon name="trash" size={14} />{text.row.remove}
-        </button>
-      </div>
-    {/if}
+    <!-- The start's description: the folder, and a port the network reaches,
+         whose warning a narrow row shows by colour alone. The long tooltip
+         repeats what the row's labelled icons and the name already say. -->
+    <span id={`${uid}-folder`} hidden>
+      {recent.folder}{ports.exposed ? ` · ${ports.title}` : ''}
+    </span>
   </span>
 </li>

@@ -156,21 +156,28 @@
 /*
  * Fixed columns (owner request, #20), so every icon sits in the same column
  * from row to row: ports · repo · environment · model · thinking · profile
- * switch (issue 119) · permission · time (6em: the longest relative time,
- * „gerade eben“ or a date). An absent part keeps its column as an empty `.recent-slot`. The
- * lead column (extra-arguments mark, ports chip) alone varies in width: it
- * goes first, so it only takes room from the folder name and never moves
- * the other columns.
+ * switch (issue 119) · permission · time. An absent part keeps its column as
+ * an empty `.recent-slot`. The lead column (extra-arguments mark, ports chip)
+ * alone varies in width: it goes first, so it only takes room from the folder
+ * name and never moves the other columns.
+ *
+ * The time column is as wide as the longest compact time, so the name gets
+ * the rest: “30 Sept 25” in English (8.7ch), „15.12.25“ in German (7ch). In
+ * `ch`, because both stay that wide in a wider fallback font too.
  */
 .recent-meta {
+  --recent-time: 8.8ch;
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: auto 14px 14px 18px 14px 24px 14px 6em;
+  grid-template-columns: auto 14px 14px 18px 14px 24px 14px var(--recent-time);
   align-items: center;
   /* 3 px: the profile switch's column (issue 119) keeps the name's room. */
   column-gap: 3px;
   color: var(--text-3);
   font-size: var(--font-size-meta);
+}
+.recent-meta:lang(de) {
+  --recent-time: 7.1ch;
 }
 /* The lead column: the extra-arguments mark, then the ports chip. */
 .recent-lead {
@@ -202,10 +209,12 @@
 }
 /* The permission and „Profil wechseln“ (issue 119) sit above the start's hit
    area, so each shows its own tooltip; a click on the permission still
-   starts the row (`rowStart.ts → startThrough`). */
+   starts the row (`rowStart.ts → startThrough`), and one with Shift never
+   selects text up to it, as on the start's hit area. */
 .recent-permission {
   position: relative;
   z-index: 1;
+  user-select: none;
 }
 .recent-profile-switch {
   display: inline-flex;
@@ -317,6 +326,15 @@
   margin-left: 2px;
   fill: currentColor;
 }
+/* The row's Ctrl+digit while Ctrl is held, in the box of the ▶ glyph. */
+.recent-digit {
+  width: 12px;
+  height: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
 .recent-start:is(:hover, :focus-visible):not([aria-disabled='true']) {
   border-color: var(--accent);
   background: var(--accent);
@@ -361,6 +379,8 @@
   background: var(--raised);
   color: var(--text);
 }
+/* Under „⋯“; a right-click moves its left edge to the pointer
+   (RecentMenu.svelte → place). */
 .row-menu {
   top: calc(100% + 2px);
   right: 0;
@@ -370,8 +390,27 @@
   bottom: calc(100% + 2px);
 }
 
-/* Narrow windows keep the folder name: the columns close up, the ports
-   chip shrinks to its icon. Every column stays, so icons stay aligned. */
+/* Narrower than the default window, the ports chip shrinks to its icon, so the
+   folder name keeps its room; the ports stay in the tooltip. */
+@media (max-width: 479px) {
+  .recent-ports,
+  .recent-ports[data-warn='true'] {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .recent-ports > span {
+    display: none;
+  }
+  /* A port the network reaches keeps the warning colour; forced colours drop
+     it and draw this line instead. */
+  .recent-ports[data-warn='true'] {
+    outline: 1px solid transparent;
+    outline-offset: 1px;
+  }
+}
+/* Narrow windows keep the folder name: the columns close up. Every column
+   stays, so icons stay aligned. */
 @media (max-width: 420px) {
   .recent-row {
     gap: 5px;
@@ -379,15 +418,6 @@
   }
   .recent-meta {
     column-gap: 2px;
-  }
-  .recent-ports {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  /* A port the network reaches keeps its IP in view. */
-  .recent-ports:not([data-warn='true']) > span {
-    display: none;
   }
 }
 /* The 360 px minimum: „⋯“ and ▶ narrow to 24 px targets and row spacing
@@ -399,7 +429,7 @@
     padding-left: 6px;
   }
   .recent-meta {
-    grid-template-columns: auto 14px 14px 18px 14px 22px 14px 6em;
+    grid-template-columns: auto 14px 14px 18px 14px 22px 14px var(--recent-time);
   }
   .recent-profile-switch .dropdown-icon {
     margin: 0 -1px;

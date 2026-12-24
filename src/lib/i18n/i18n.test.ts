@@ -68,7 +68,7 @@ describe('the language options', () => {
       'English',
       'Deutsch',
     ]);
-    expect(languageOptions().map((option) => option.value)).toEqual([
+    expect(languageOptions().map((option) => option.id)).toEqual([
       'system',
       'en',
       'de',
@@ -82,16 +82,16 @@ describe('the language options', () => {
   });
 
   it('explains System, with the language Windows reports once it is known', () => {
-    expect(languageOptions()[0]?.title).toBe(
+    expect(languageOptions()[0]?.hint).toBe(
       'Deutsch, wenn Windows deutsch ist, sonst Englisch',
     );
-    expect(languageOptions('en')[0]?.title).toBe('Folgt Windows: English');
+    expect(languageOptions('en')[0]?.hint).toBe('Folgt Windows: English');
     setLang('en');
-    expect(languageOptions()[0]?.title).toBe(
+    expect(languageOptions()[0]?.hint).toBe(
       'German when Windows is German, otherwise English',
     );
-    expect(languageOptions('de')[0]?.title).toBe('Follows the system: Deutsch');
-    expect(languageOptions()[1]?.title).toBeUndefined();
+    expect(languageOptions('de')[0]?.hint).toBe('Follows the system: Deutsch');
+    expect(languageOptions()[1]?.hint).toBeUndefined();
   });
 
   it('knows the system language only while the saved setting is System', () => {

@@ -7,6 +7,7 @@ import {
   listingStale,
   matchFolders,
   matchRepos,
+  matchTargets,
   repoLabel,
   repoProblem,
   targetProblem,
@@ -182,6 +183,82 @@ describe('matchRepos', () => {
       'r1',
       'r2',
     ]);
+  });
+});
+
+describe('letters in order, when nothing holds the words', () => {
+  const names = (list: string[], query: string) =>
+    matchRepos(
+      list.map((name) => repo('demo-org', name)),
+      query,
+    ).map((found) => found.name);
+
+  it('finds a name by its letters, from the start of a word', () => {
+    expect(names(['traygent', 'repo-watch'], 'rwatch')).toEqual(['repo-watch']);
+    expect(names(['traygent', 'repo-watch'], 'TGENT')).toEqual(['traygent']);
+    expect(names(['traygent', 'repo-watch'], 'wtch')).toEqual(['repo-watch']);
+    for (const name of [
+      'my_design',
+      'my.design',
+      'my design',
+      'myDesign',
+      'MYDesign',
+      'my2Design',
+    ])
+      expect(names([name], 'dsgn'), name).toEqual([name]);
+    // Every word on its own, in any order.
+    expect(names(['repo-watch', 'repo-tools'], 'wtch rpo')).toEqual([
+      'repo-watch',
+    ]);
+  });
+
+  it('leaves out what does not spell it', () => {
+    for (const query of [
+      'rw', // too short
+      'rwatch xy', // one word too short and missing
+      'rwatch re', // one word too short to go by its letters
+      'eatch', // starts inside a word
+      'atch wrp', // no word start, wrong order
+      'watchr', // the r comes before
+      'rwatchh', // a letter too many
+      'dowatch', // the owner does not count
+      'demo rwatch',
+    ])
+      expect(names(['repo-watch'], query), query).toEqual([]);
+    expect(names(['mydesign'], 'dsgn')).toEqual([]);
+    expect(names(['MYDESIGN'], 'dsgn')).toEqual([]);
+  });
+
+  it('comes only after the words, keeps the order and the limit', () => {
+    expect(names(['tidy-ray', 'tray'], 'tray')).toEqual(['tray']);
+    expect(names(['tidy-ray', 'the-array'], 'tray')).toEqual([
+      'tidy-ray',
+      'the-array',
+    ]);
+    const many = Array.from({ length: 20 }, (_, i) => repo('o', `re-po${i}`));
+    expect(matchRepos(many, 'rpo').map((r) => r.name)).toEqual(
+      many.slice(0, 8).map((r) => r.name),
+    );
+  });
+
+  it('takes the folder name alone, not its path', () => {
+    const folders = ['C:\\Tools\\repo-watch', 'D:\\repo-watch\\notes'];
+    expect(matchFolders(folders, 'rwatch')).toEqual([folders[0]]);
+    expect(matchFolders(folders, 'tls')).toEqual([]);
+    expect(matchFolders(folders, '  ')).toEqual([]);
+  });
+
+  it('never puts a repository found by letters over a folder holding the words', () => {
+    const repos = [repo('demo-org', 'app-installer')];
+    const folders = ['C:\\dev\\api', 'C:\\dev\\a-pipe'];
+    expect(matchTargets(repos, folders, 'api')).toEqual({
+      repos: [],
+      folders: ['C:\\dev\\api'],
+    });
+    expect(matchTargets(repos, folders.slice(1), 'api')).toEqual({
+      repos,
+      folders: ['C:\\dev\\a-pipe'],
+    });
   });
 });
 

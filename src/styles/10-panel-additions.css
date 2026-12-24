@@ -6,9 +6,8 @@
   gap: 6px;
   /* Three single-line notices and the edge of the next; more scroll. */
   max-height: min(160px, 40dvh);
-  padding: 0 18px;
+  padding: 0 0 0 var(--panel-inset);
   overflow-y: auto;
-  /* As wide as the cards above: `.content` reserves the same gutter. */
   scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
@@ -16,13 +15,10 @@
 .notice-strip:has(> .alert) {
   padding-block: 6px 8px;
 }
-@media (max-width: 370px) {
-  .notice-strip {
-    padding-inline: 11px;
-  }
-}
+/* As wide as the cards above. */
 .notice-strip > .alert {
   flex-shrink: 0;
+  width: min(100%, var(--panel-width));
   margin-top: 0;
 }
 .notice-banner {

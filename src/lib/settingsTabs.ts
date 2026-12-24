@@ -4,8 +4,8 @@ import { same } from './jsonValues';
 import type { AppSettings } from './settingsTypes';
 
 /**
- * The settings dialog's tabs, in order; the gear opens the first one. Each
- * label is read in the language shown right now.
+ * The settings dialog's tabs, in order; the first one opens first (`Modals`).
+ * Each label is read in the language shown right now.
  */
 export const SETTINGS_TABS = [
   {

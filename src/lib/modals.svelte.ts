@@ -9,6 +9,7 @@ export type ModalKind = 'settings' | 'recent';
  */
 export class Modals {
   kind = $state<ModalKind | null>(null);
+  /** The settings tab shown now or last; the dialog writes it back. */
   settingsTab = $state<SettingsTab>('agents');
   /** The agent the „Agenten“ tab opens at, e.g. the one to install. */
   settingsAgent = $state<AgentId | null>(null);
@@ -32,11 +33,12 @@ export class Modals {
           : null;
     this.kind = kind;
   };
+  /** The gear and Ctrl+, name no tab: the one shown last opens again. */
   openSettings = (
-    initial: SettingsTab = 'agents',
+    tab: SettingsTab = this.settingsTab,
     agent: AgentId | null = null,
   ) => {
-    this.settingsTab = initial;
+    this.settingsTab = tab;
     this.settingsAgent = agent;
     this.installFlow = false;
     this.show('settings');

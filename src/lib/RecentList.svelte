@@ -1,15 +1,17 @@
 <script lang="ts">
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
+  import { ctrlHeld } from './ctrlHeld';
   import {
     profileLabel,
     profileMark,
     profileRemoved as removedLabel,
     recentProfileRemoved,
   } from './profiles';
+  import { keepRowFocus } from './focusHandoff.svelte';
   import { t } from './i18n';
   import { rowKeys } from './rowStart';
-  import type { AgentId, RecentSession, Snapshot } from './types';
+  import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
   // „Workspaces“: one single-line row per (folder, agent, env), newest first.
   let {
@@ -27,7 +29,7 @@
     snapshot: Snapshot;
     /** A start runs; no row starts meanwhile. */
     launching: boolean;
-    onRestart: (recent: RecentSession) => void;
+    onRestart: (recent: RecentSession, session: SessionMode) => void;
     onEdit: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     onCopyFolder: (path: string) => void;
@@ -36,12 +38,21 @@
     onAgent: (recent: RecentSession, agent: AgentId) => void;
     onProfile: (recent: RecentSession, profile: string) => void;
   } = $props();
+
+  let list = $state<HTMLElement>();
+  /** Ctrl is held: the rows show their digits, never behind a dialog. */
+  const digits = $derived($ctrlHeld && !list?.closest('[inert]'));
+  keepRowFocus(
+    () => list,
+    () => snapshot.recents,
+  );
 </script>
 
 {#if snapshot.recents.length}
   <!-- ↑ / ↓, Home and End move between the rows' starts, Entf removes a row
        (rowStart.ts). -->
   <ul
+    bind:this={list}
     class="recent-list"
     use:rowKeys={{
       onDelete: async (index) => {
@@ -56,6 +67,7 @@
       <RecentRow
         {recent}
         shortcut={index < 9 ? index + 1 : 0}
+        {digits}
         {snapshot}
         now={$minuteClock}
         profile={profileRemoved

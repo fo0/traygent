@@ -97,7 +97,7 @@ export class Autostart {
       );
   };
 
-  /** „Autostarteintrag entfernen“: removes only Traygent's own entry, at once. */
+  /** „Eintrag entfernen“: removes only Traygent's own entry, at once. */
   remove = async () => {
     this.pending = null;
     try {

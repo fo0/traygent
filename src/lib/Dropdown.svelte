@@ -3,6 +3,8 @@
   import ChoiceList, { type ChoiceItem } from './ChoiceList.svelte';
   import Icon from './Icon.svelte';
   import { menuIndex, pressClosedPopup } from './menu';
+  import { repeatKey } from './rowStart';
+  import { Typeahead, typeaheadIndex } from './typing';
 
   // A select-only combobox (WAI-ARIA APG) in place of the native `select`,
   // whose popup the WebView draws in its own style: the same list as the
@@ -67,8 +69,7 @@
   /** An unknown stored value is shown as it is. */
   const text = $derived(items[selected]?.label ?? value);
 
-  let typed = '';
-  let typedAt = 0;
+  const typeahead = new Typeahead();
 
   function show(index = selected) {
     if (busy) return;
@@ -80,38 +81,35 @@
     open = false;
     if (item && item.id !== value && !busy) onChange(item.id);
   }
-  /** Type-ahead: the next option whose label starts with the typed text. */
-  function seek(key: string, from: number) {
-    const now = Date.now();
-    typed = now - typedAt < 700 ? typed + key.toLowerCase() : key.toLowerCase();
-    typedAt = now;
-    const start = typed.length > 1 ? from : from + 1;
-    for (let step = 0; step < items.length; step++) {
-      const index = (start + step) % items.length;
-      if (items[index]?.label.toLowerCase().startsWith(typed)) return index;
-    }
-    return null;
-  }
   function keydown(event: KeyboardEvent) {
     const { key } = event;
+    // Held on, neither key goes on to pick in the list it just opened.
+    if (repeatKey(event)) return event.preventDefault();
+    // Typed letters lead to an option, in the closed list too; a Space is one
+    // of them only amid a search, else it opens or picks below.
+    const query = typeahead.add(event);
+    if (query !== null) {
+      event.preventDefault();
+      const labels = items.map((item) => item.label);
+      const found = typeaheadIndex(labels, open ? current : selected, query);
+      if (found !== null) show(found);
+      return;
+    }
     if (!open) {
       if (key === 'Enter' && onEnter) {
         event.preventDefault();
-        if (!event.repeat) onEnter();
+        onEnter();
       } else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
         event.preventDefault();
         show();
       } else if (key === 'Home' || key === 'End') {
         event.preventDefault();
         show(key === 'Home' ? 0 : items.length - 1);
-      } else if (key.length === 1 && !event.ctrlKey && !event.metaKey) {
-        const found = seek(key, selected);
-        if (found !== null) show(found);
       }
       return;
     }
     // A shortcut (Ctrl+1 … Ctrl+9 starts a row) runs with the list closed;
-    // a bare modifier waits, AltGr (Ctrl+Alt) types.
+    // a bare modifier waits, and AltGr (Ctrl+Alt) is no shortcut.
     if (
       (event.ctrlKey || event.metaKey) &&
       !event.altKey &&
@@ -133,11 +131,7 @@
       event.preventDefault();
       pick(current);
     } else {
-      const next =
-        menuIndex(key, current, items.length) ??
-        (key.length === 1 && !event.ctrlKey && !event.metaKey
-          ? seek(key, current)
-          : null);
+      const next = menuIndex(key, current, items.length);
       if (next === null) return;
       event.preventDefault();
       active = next;
