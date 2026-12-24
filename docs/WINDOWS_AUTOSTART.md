@@ -24,8 +24,8 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 
 There is no stored preference copy and no registration during app
 setup, rendering, status reads or upgrades. Opening the App tab, returning focus
-to the window, or **Status prüfen** (shown while the state is unknown, blocked or
-in conflict) reads the OS state. The switch only stages a choice; **Speichern**
+to the window, or **Status prüfen** (the refresh button beside the switch, shown while
+the state is unknown, blocked or in conflict) reads the OS state. The switch only stages a choice; **Speichern**
 writes it and reads it back before the dialog closes, and a failed write keeps
 the dialog open with its error. Failed reads/writes leave the UI explicitly
 unknown (**Status unbekannt.**) until another read succeeds.
@@ -47,7 +47,7 @@ is not a guarantee that Windows will execute it.
 
 When Windows blocks the entry, the switch is locked and one line names the
 reason. **Windows-Autostart öffnen** opens the fixed Windows Settings page, where
-the user can grant permission again. **Autostarteintrag entfernen** can still
+the user can grant permission again. **Eintrag entfernen** can still
 remove Traygent's own Run value. Both act at once, without **Speichern**. Windows may retain its veto even after removal, so
 re-enabling the app may also require re-enabling it in Windows Settings.
 

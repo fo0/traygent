@@ -16,7 +16,11 @@ popup through `hide_panel`, like a Windows flyout; the browser demo leaves the k
 App bar, cards, notices and footer share one inset (`--panel-inset`: 16 px, 11 px up to 370 px);
 the scrollbar lies inside the right one, whatever width it has. Natively the WebView's own
 context menu never shows — its „Refresh“ would drop dialogs and typed text, like the caught
-reload keys —, except on text fields and selected text (`browserMenu.ts`).
+reload keys —, except on text fields and selected text (`browserMenu.ts`). Every button, switch and
+disclosure takes a press on at least 24 px of height, also where its line is lower
+(`19-controls.css`). Enter or Space held on a control that opens a menu or a list opens it once and
+picks nothing. In the „Workspaces“ rows, their menu and the dropdowns typed letters move to the next
+entry starting with them, the same letter again to the one after it (`typing.ts`).
 
 ## Domain
 
@@ -101,7 +105,8 @@ reload keys —, except on text fields and selected text (`browserMenu.ts`).
      Empty when the panel opens (owner request, #20) — a placeholder shows both forms
      (`C:\Projekte\app oder owner/repo`), never a pre-filled folder.
      ↓ / ↑ without suggestions open the recent folders at the first / last one, and Escape there
-     returns to the field. A folder picked in the native dialog or a menu leaves the focus in the
+     returns to the field. A character typed in either menu closes it and goes on at the end of the
+     field's text. A folder picked in the native dialog or a menu leaves the focus in the
      field, so Enter starts next.
    - Env segmented control with icons: Lokal (monitor) · Docker (container/whale) · WSL (disabled,
      „bald“) · Cloud (when turned on, _Cloud sessions_) — only the environments shown in Settings → Umgebung („Umgebungen“). With a single
@@ -150,7 +155,8 @@ reload keys —, except on text fields and selected text (`browserMenu.ts`).
    (secondary, ellipsized), then fixed columns at the right edge so every icon lines up from
    row to row (`RecentMeta.svelte`; an absent part leaves an empty, `aria-hidden` slot): a `</>`
    mark („Extra-Argumente“) when a restart passes extra arguments and the ports chip (together
-   the one variable width, first), GitHub mark, env icon (Lokal/Docker), the options as
+   the one variable width, first; below 480 px the chip is its icon alone, in the warning colour
+   when the network reaches a port, which the start's description then names), GitHub mark, env icon (Lokal/Docker), the options as
    symbols — a chosen model
    as a one-letter badge (`optionMarks.ts → modelLetter`: Opus O, Sonnet S, Haiku H, Fable F,
    Opus Plan P; Codex by the word after `gpt-…`: Sol S, Astra A, Terra T, Luna L; else the
@@ -163,20 +169,23 @@ reload keys —, except on text fields and selected text (`browserMenu.ts`).
    (`format.ts → compactTime`: jetzt · 5 Min. · 3 Std. · gestern · 3 Tage · 15.12. · 15.12.25;
    right-aligned, one fixed width per language, the full phrase for assistive tech), „⋯“ menu (Fortsetzen, Bearbeiten …, Ordner öffnen,
    Pfad kopieren, Entfernen („Entfernt: „name““, path · agent · environment in the tooltip) with 8 s „Rückgängig“ — also Entf on ▶, once per press; the undo brings the row back at its place, in a full list the oldest row of another folder makes room and is named („Liste voll (20): „name“ ist entfallen.“), and a row started again or replaced since stays with the notice „Dieser Workspace steht schon in „Workspaces“.“; an undo that fails otherwise is offered again beside its error, at most three tries in all; Ctrl+Z outside a text field runs the newest „Rückgängig“ still shown; „Fortsetzen“, „Bearbeiten …“ and „Entfernen“, Entf included, are off while a start runs — tooltip „Nicht während eines Starts“, still reached by the arrow keys —, on every row: the start records its row when it settles, which would undo the edit or bring the removed row back, and an edit that switches another row's agent or environment can take the started row's identity) and ▶ at the far right. A click anywhere on the row (or Enter / Space on
-   ▶) restarts with exactly those settings — once per press: the rest of a double-click, a
-   held key and a second start of the same row within 1.5 s after it started are ignored;
-   „⋯“ and its menu never start, „Fortsetzen“ aside, nor does a press that only closes a popup (a row menu, the
-   „Ports“ popover, the folder suggestions). ▶'s tooltip holds one fact per line: the click's effect
-   with its Ctrl+digit, folder, repository, environment, profile, model, thinking level, permission,
-   ports, Docker socket, extra arguments, date and time (`rowTitle.ts → rowDetails`). Ctrl held alone
-   for 300 ms shows the digits 1–9 in place of ▶ on the first nine rows; any other key, a press, the
-   release, a lost focus or a hidden page ends it (`ctrlHeld.ts`).
-   A right-click on the row opens its menu (`RecentMenu.svelte`) with the left edge at the pointer,
-   inside the row's width; the context-menu key and Shift+F10 open it at its usual place, and Escape
-   then returns the focus to the control that had it. „Fortsetzen“ sends what ▶ sends with
+   ▶) restarts with exactly those settings, and with Shift held continues like „Fortsetzen“ where
+   the menu offers it — once per press: the rest of a double-click, a held key and a second start
+   of the same row within 1.5 s after it started are ignored; „⋯“ and its menu never start,
+   „Fortsetzen“ aside, nor does a press that only closes a popup (a row menu, the „Ports“ popover,
+   the folder suggestions). ▶'s tooltip holds one fact per line: the click's effect with its
+   Ctrl+digit, „Umschalt+Klick: Fortsetzen“ where offered, folder, repository, environment,
+   profile, model, thinking level, permission, ports, Docker socket, extra arguments, date and
+   time (`rowTitle.ts → startTitle`, `rowDetails`). A started row goes to the top and its control
+   keeps the focus (`focusHandoff.svelte.ts → keepRowFocus`); a start by mouse scrolls nothing.
+   Ctrl held alone for 300 ms shows the digits 1–9 in place of ▶ on the first nine rows; any other
+   key, a press, the release, a lost focus or a hidden page ends it (`ctrlHeld.ts`). A right-click
+   on the row opens its menu (`RecentMenu.svelte`) with the left edge at the pointer, inside the
+   row's width; the context-menu key and Shift+F10 open it at its usual place, and Escape then
+   returns the focus to the control that had it. „Fortsetzen“ sends what ▶ sends with
    `session: "continue"` — the folder's last session, the stored row unchanged —, through the same
-   once-per-press rule; absent on a cloud row and for an agent without that mode, off with the reason
-   where the row cannot start (a missing CLI is offered by ▶ alone).
+   once-per-press rule; absent on a cloud row and for an agent without that mode, off with the
+   reason where the row cannot start (a missing CLI is offered by ▶ alone).
    Hiding an environment is a display preference, not
    a ban: its recents keep their environment and ▶ restarts them unchanged. „Bearbeiten …“
    (#3) opens a staged dialog with the workspace's host folder path (with a 1-click „Ordner
@@ -258,6 +267,7 @@ runs, Escape and the close button behave as before. „Bearbeiten …“ asks th
 A tab's dot names its state in its tooltip and accessible name: red „Ungültige Eingabe“ (wins),
 filled „Update verfügbar“ on „Updates“, and a hollow ring „Nicht gespeichert“ while the tab holds
 staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the tab that edits it).
+The dot sits in the tab's upper right corner and moves no label.
 
 - **Agenten**: per agent a section — the picker lists the shown agents (plus a hidden one the
   dialog was opened at, until it closes; hiding the selected one moves to the first
@@ -283,7 +293,8 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   Dateien werden wie die eingebauten abgeglichen.“): „Jetzt
   synchronisieren“ beside the heading (immediate, `sync_profiles`, tooltip „Automatisch alle 15
   Minuten“), „Standard-Profil“ (staged), one single-line row per profile — „Standard“ first —
-  with a chevron toggle and its name, a sign-in dot (#43: green `--ok` signed in, red `--fail`
+  with a chevron toggle and its name (tooltip: the full name, then „Details“ / „Details schließen“ or
+  why a new name is refused), a sign-in dot (#43: green `--ok` signed in, red `--fail`
   signed out; `role="img"` named „Angemeldet“ while signed in, hidden from assistive tech while
   signed out, as the account text says it already; none until the snapshot
   lists the profile; a forced-colours ring when signed out), the account or „Nicht angemeldet“ — when another signed-in
@@ -390,7 +401,9 @@ staged changes (`settingsTabs.ts → changedTabs`, each setting mapped to the ta
   instead of running it hidden (#41). Saved with „Speichern“, applied at once and at every start;
   a file from before #109 with `debug: true` loads as `debug`, an unknown value as `info`.
   „Autostart“: the staged switch „Mit Windows starten“, its detail in the tooltip; last, because it
-  alone grows — what Windows reports and the repair buttons stand under it.
+  alone grows — what Windows reports stands under it, then one row with „Windows-Autostart öffnen“
+  and, at its right end, „Eintrag entfernen“ (tooltip „Autostarteintrag entfernen“); „Status prüfen“
+  is an icon button at the end of the switch's row.
 - **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch,
   with the staged switch „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
   default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged switch „Automatisch aktualisieren“ (`settings.agentUpdates`,
@@ -477,7 +490,7 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   quotes and any other paste stay as they are.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
-  picks, Esc closes; here as in every list of the panel a ring marks the option the keys are on). A picked suggestion becomes `owner/name`. Without an account the list
+  picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer). A picked suggestion becomes `owner/name`. Without an account the list
   holds one entry „GitHub verbinden …“ (Settings → GitHub) in their place. Up to 3 recent
   folders whose folder name (last segment) holds every word follow, newest first; a picked one
   becomes its full path. When no repository and no recent folder holds every word, names match by

@@ -156,3 +156,8 @@ The panel ran in Chromium on Linux only; its text widths were measured there wit
 70. **Tooltips.** ▶'s tooltip breaks after each fact, also with a long path; the off „Autostart“ switch shows its reason.
 71. **Last settings tab.** The gear reopens the tab used last, also after the tray popup was hidden and shown again; after a restart of the app it opens „Agenten“.
 72. **Screen reader.** Narrator reads „English“ and „Deutsch“ in their own language, and „Kontingente alle“ with „15 Min.“ for the chosen interval.
+73. **Shift continues.** Shift+click on a „Workspaces“ row, on its permission mark and on ▶, Shift+Enter and Shift+Space on ▶ continue the folder's last session and select no text; on a cloud row Shift changes nothing.
+74. **Focus after a start.** Start a row further down by keyboard and show the panel again once its terminal has opened: the focus is on that row, now the first one. After a start by mouse the list has not scrolled.
+75. **Typing in the folder menus.** With the recent folders or the GitHub list open, a typed AltGr character (`\`, `@`, `~` on a German keyboard), a dead key (´ then e) and the first key of an IME land in the folder field once.
+76. **Contrast theme.** The active option of a dropdown and of the folder suggestions is readable with the pointer resting on it; the dot on the selected settings tab and the line around the icon of a port open to the network show.
+77. **Blocked autostart.** With Traygent turned off in Windows' own autostart settings, „App“ shows „Windows-Autostart öffnen“ and „Eintrag entfernen“ in one row at 480 px, „Status prüfen“ as the icon beside the switch.
