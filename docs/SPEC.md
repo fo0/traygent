@@ -297,7 +297,8 @@ The dot sits in the tab's upper right corner and moves no label.
   why a new name is refused), a sign-in dot (#43: green `--ok` signed in, red `--fail`
   signed out; `role="img"` named „Angemeldet“ while signed in, hidden from assistive tech while
   signed out, as the account text says it already; none until the snapshot
-  lists the profile; a forced-colours ring when signed out), the account or „Nicht angemeldet“ — when another signed-in
+  lists the profile; a forced-colours ring when signed out), the account or „Nicht angemeldet“ (up to
+  420 px of window width for assistive tech alone: the dot and „Anmelden“ say it) — when another signed-in
   profile of the agent has the same account (ignoring case) but another organization, the
   organization instead of the account (#41); tooltip: account · organization —, a warning icon
   after a failed sync, the staged icon switch „Im Tile zeigen“ (#94, `settings.quotaProfiles`:
