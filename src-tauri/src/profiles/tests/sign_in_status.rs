@@ -87,3 +87,36 @@ fn a_file_that_does_not_parse_or_is_too_large_stays_signed_in_while_not_empty() 
         "not parsed"
     );
 }
+
+/// `JSON.stringify` writes half a surrogate pair for a cut emoji (#220, B7): valid JSON, so
+/// it costs neither the sign-in nor the plan, wherever it stands.
+#[test]
+fn a_cut_emoji_in_the_file_leaves_the_plan_readable() {
+    let cases = [
+        r#""refreshToken":"x","subscriptionType":"max","label \ud83d":1"#,
+        r#""refreshToken":"x","subscriptionType":"max","label":"cut \ud83d"}, "tip \ud83d":{"#,
+        r#""refreshToken":"x \ud83d","subscriptionType":"max""#,
+    ];
+    for fields in cases {
+        let json = format!(r#"{{"claudeAiOauth":{{{fields}}}}}"#);
+        let expected = (true, Some("max".into()));
+        assert_eq!(signed("status-cut", &json), expected, "{fields}");
+    }
+    let plan = r#"{"claudeAiOauth":{"refreshToken":"x","subscriptionType":"max \ud83d"}}"#;
+    let shown = (true, Some("max \u{fffd}".into()));
+    assert_eq!(signed("status-cut-plan", plan), shown);
+    let blank = r#"{"claudeAiOauth":{"refreshToken":" ","subscriptionType":"\ud83d"}}"#;
+    assert_eq!(signed("status-cut-blank", blank), (false, None));
+}
+
+/// A field of another type is no sign-out either: the file may be from a newer CLI.
+#[test]
+fn a_field_of_another_type_stays_signed_in_without_a_plan() {
+    for json in [
+        r#"{"claudeAiOauth":"later"}"#,
+        r#"{"claudeAiOauth":{"refreshToken":7,"subscriptionType":"max"}}"#,
+        r#"{"claudeAiOauth":{"refreshToken":"x","subscriptionType":{}}}"#,
+    ] {
+        assert_eq!(signed("status-type", json), (true, None), "{json}");
+    }
+}
