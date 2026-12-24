@@ -91,7 +91,7 @@ test('search text suggests repositories; ↓ and Enter pick one, which starts', 
   await expect(first.locator('.recent-name')).toHaveText('tray-experiments');
   await expect(first.locator('.recent-start')).toHaveAttribute(
     'title',
-    / · C:\\Users\\demo\\Traygent\\demo-user\\tray-experiments · /,
+    /\nC:\\Users\\demo\\Traygent\\demo-user\\tray-experiments\n/,
   );
   await expect(
     first.getByRole('img', {
@@ -297,7 +297,7 @@ test('the clone root is staged and starts land in it', async ({ page }) => {
   const first = page.locator('.recent-row').first();
   await expect(first.locator('.recent-start')).toHaveAttribute(
     'title',
-    / · D:\\Code\\demo-org\\api-gateway · /,
+    /\nD:\\Code\\demo-org\\api-gateway\n/,
   );
 });
 

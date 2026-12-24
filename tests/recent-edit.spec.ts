@@ -95,7 +95,7 @@ test('a Docker row stores its Docker socket; a Lokal row has no switch', async (
   });
   await expect(start).toHaveAttribute(
     'title',
-    /· Docker-Socket durchgereicht ·/,
+    /\nDocker-Socket durchgereicht\n/,
   );
   const dialog = await openEdit(page, 'terraform-module');
   const socket = dialog.getByRole('checkbox', {

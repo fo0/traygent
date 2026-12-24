@@ -136,7 +136,7 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
   await expect(row.getByRole('img', { name: 'Cloud' })).toBeVisible();
   await expect(row.locator('.recent-start')).toHaveAttribute(
     'title',
-    /Cloud · Prompt: Flaky Test reparieren · Environment: Demo-API \(Staging\)/,
+    /\nCloud\nPrompt: Flaky Test reparieren\nEnvironment: Demo-API \(Staging\)\n/,
   );
   // After the start the next one begins empty again.
   await expect(prompt).toHaveValue('');
@@ -157,7 +157,7 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
   await expect(edit).toHaveCount(0);
   await expect(row.locator('.recent-start')).toHaveAttribute(
     'title',
-    /Prompt: Neuer Auftrag · Environment: Standard/,
+    /\nPrompt: Neuer Auftrag\nEnvironment: Standard\n/,
   );
 });
 

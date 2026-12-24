@@ -113,7 +113,7 @@ test('„Workspaces“ shows a profile on the agent tile, taking no width from t
   ).toBe(22);
   await expect(notes.getByRole('button', { name: /starten$/ })).toHaveAttribute(
     'title',
-    /· Lokal · Profil: Team ·/,
+    /\nLokal\nProfil: Team\n/,
   );
 });
 

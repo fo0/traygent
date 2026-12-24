@@ -36,13 +36,16 @@ export interface RowParts {
 }
 
 /**
- * Everything the start passes, „ · “-joined. Only options that differ from
- * „Standard“ go in; with „Modell & Denken“ „Agent“ (#43) the start sends
+ * Everything the start passes, one fact per line. Only options that differ
+ * from „Standard“ go in; with „Modell & Denken“ „Agent“ (#43) the start sends
  * neither model nor effort.
  */
 export function rowDetails(parts: RowParts) {
   const { recent, options, cloud } = parts;
   const text = t().dashboard.row;
+  const model = options.model !== 'default' && text.model(parts.modelLabel);
+  const effort =
+    options.effort !== 'default' && text.thinking(parts.effortLabel);
   if (cloud)
     return [
       recent.folder,
@@ -50,26 +53,18 @@ export function rowDetails(parts: RowParts) {
       parts.envLabel,
       ...cloud,
       parts.profile && text.profile(parts.profile),
-      options.model !== 'default' && text.model(parts.modelLabel),
-      options.effort !== 'default' && text.thinking(parts.effortLabel),
+      model,
+      effort,
       dateTime(recent.lastStartedAt),
     ]
       .filter((part) => !!part)
-      .join(' · ');
-  const optionTitle = recent.keepAgentModel
-    ? text.agentModel
-    : [
-        options.model !== 'default' && text.model(parts.modelLabel),
-        options.effort !== 'default' && text.thinking(parts.effortLabel),
-      ]
-        .filter((part) => !!part)
-        .join(' · ');
+      .join('\n');
   return [
     recent.folder,
     parts.repo,
     parts.envLabel,
     parts.profile && text.profile(parts.profile),
-    optionTitle,
+    ...(recent.keepAgentModel ? [text.agentModel] : [model, effort]),
     text.permission(parts.permissionLabel),
     recent.ports.length && parts.portsTitle,
     recent.dockerSocket && text.socket,
@@ -77,7 +72,7 @@ export function rowDetails(parts: RowParts) {
     dateTime(recent.lastStartedAt),
   ]
     .filter((part) => !!part)
-    .join(' · ');
+    .join('\n');
 }
 
 /**

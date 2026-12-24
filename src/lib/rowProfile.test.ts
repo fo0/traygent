@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDemoBridge, demoSnapshot } from './demo';
+import { dateTime } from './format';
 import { profileSwitchEdit, rowProfiles } from './rowProfile';
 import { setLang } from './i18n';
 import { startRunning, startThrough } from './rowStart';
@@ -143,11 +144,43 @@ describe('the permission over the start (#119)', () => {
       portsTitle: 'Ports: 127.0.0.1:3000:3000',
       args: '',
     });
-    expect(details).toContain('Profil: Test');
-    expect(details).toContain('Modell: Opus');
-    expect(details).toContain('Freigabe: Alles erlauben');
-    expect(details).toContain('Ports: 127.0.0.1:3000:3000');
-    expect(details).not.toContain('Denken');
+    expect(details.split('\n')).toEqual([
+      recent.folder,
+      'Docker',
+      'Profil: Test',
+      'Modell: Opus',
+      'Freigabe: Alles erlauben',
+      'Ports: 127.0.0.1:3000:3000',
+      dateTime(recent.lastStartedAt),
+    ]);
+  });
+
+  it('names the agent’s own model and thinking level on one line', () => {
+    const { recents } = demoSnapshot();
+    const recent = {
+      ...find(recents, 'kunden-portal'),
+      keepAgentModel: true,
+      ports: [],
+    };
+    const details = rowDetails({
+      recent,
+      options: recent.options,
+      repo: '',
+      envLabel: 'Docker',
+      profile: '',
+      modelLabel: 'Opus',
+      effortLabel: 'Hoch',
+      permissionLabel: 'Auto',
+      portsTitle: '',
+      args: '',
+    });
+    expect(details.split('\n')).toEqual([
+      recent.folder,
+      'Docker',
+      'Modell & Denken vom Agent',
+      'Freigabe: Auto',
+      dateTime(recent.lastStartedAt),
+    ]);
   });
 });
 
@@ -166,7 +199,7 @@ describe('a row in English', () => {
         dockerSocket: true,
       },
       options: { model: 'opus', effort: 'high' },
-      repo: '',
+      repo: 'GitHub repository demo-user/app',
       envLabel: 'Docker',
       profile: 'Team',
       modelLabel: 'Opus',
@@ -175,9 +208,20 @@ describe('a row in English', () => {
       portsTitle: rowPorts(['3000:3000']).title,
       args: '--verbose',
     });
-    expect(details).toContain(
-      'Profile: Team · Model: Opus · Thinking: High · Permission: Ask · Ports: 3000:3000 · Docker socket passed through · Extra arguments: --verbose',
-    );
+    // One fact per line, in this order.
+    expect(details.split('\n')).toEqual([
+      'C:\\Code\\app',
+      'GitHub repository demo-user/app',
+      'Docker',
+      'Profile: Team',
+      'Model: Opus',
+      'Thinking: High',
+      'Permission: Ask',
+      'Ports: 3000:3000',
+      'Docker socket passed through',
+      'Extra arguments: --verbose',
+      dateTime('2026-06-17T10:00:00.000Z'),
+    ]);
     expect(startRunning()).toBe('Not while a start runs');
   });
 });

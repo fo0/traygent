@@ -168,7 +168,7 @@
       ? text.row.notInstalled(label)
       : target.kind === 'blocked'
         ? target.reason
-        : `${text.row.restart(label)}${shortcut ? ` (${text.ctrl}+${shortcut})` : ''} · ${details}`,
+        : `${text.row.restart(label)}${shortcut ? ` (${text.ctrl}+${shortcut})` : ''}\n${details}`,
   );
 
   let open = $state(false);

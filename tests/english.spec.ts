@@ -161,7 +161,7 @@ test('a cloud start with a prompt reads English', async ({ page }) => {
   await expect(row).toHaveCount(1);
   await expect(row.locator('.recent-start')).toHaveAttribute(
     'title',
-    /Cloud · Prompt: Fix the flaky test/,
+    /\nCloud\nPrompt: Fix the flaky test\n/,
   );
   await expectNoGerman(page.locator('body'));
 });
