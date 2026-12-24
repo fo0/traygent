@@ -150,7 +150,6 @@
 
 /* The switch (06-form-fields.css) once its checkbox is checked. */
 .switch-row {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -166,11 +165,14 @@
   opacity: 0;
 }
 /* These lines are lower than 24 px: a press just above or below one counts
-   too, up to that height, and nothing moves for it. */
+   too, up to that height, and nothing moves for it. The area lies under the
+   line's own content. */
+.switch-row,
 .text-button,
 .profile-toggle,
 .profile-builtin summary {
   position: relative;
+  isolation: isolate;
 }
 :is(
   .switch-row,
@@ -183,6 +185,7 @@
   top: 50%;
   right: 0;
   left: 0;
+  z-index: -1;
   height: max(100%, 24px);
   transform: translateY(-50%);
 }
