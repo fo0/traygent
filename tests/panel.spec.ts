@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test } from './support/test';
 import { pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
@@ -79,6 +80,7 @@ test('Ctrl+L focuses the folder field and selects its text', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const field = page.getByRole('combobox', { name: 'Ordner oder Repo' });
   await field.fill('C:\\Users\\demo\\Projekte\\traygent');
   await page
@@ -99,6 +101,7 @@ test('Ctrl+, opens the settings from the folder field and hands focus back', asy
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const gear = page.getByRole('button', { name: 'Einstellungen', exact: true });
   await expect(gear).toHaveAttribute('aria-keyshortcuts', 'Control+,');
   await expect(gear).toHaveAttribute('title', 'Einstellungen (Strg+,)');
@@ -122,6 +125,7 @@ test('the gear and Ctrl+, reopen the last tab; an opener that names one wins', a
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const gear = page.getByRole('button', { name: 'Einstellungen', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
   const chosen = dialog.getByRole('tab', { selected: true });
@@ -277,6 +281,7 @@ test('the native shell is never labelled demo', async ({ page }) => {
     { arg: nativeSnapshot(), state: {} },
   );
   await page.goto('/');
+  await openComposer(page);
   await expect(page.locator('.app-footer .demo-tag')).toHaveText('Lokal');
   await expect(page.getByText('Demo', { exact: true })).toHaveCount(0);
   await expect.poll(() => readCommands(page)).toContain('check_update');
@@ -288,6 +293,7 @@ for (const width of [360, 480]) {
   }) => {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
+    await openComposer(page);
     await expect(page.locator('.recent-row')).toHaveCount(6);
     const geometry = await page.evaluate(() => {
       const inside = (outer: Element, inner: Element | null) => {
@@ -322,7 +328,9 @@ for (const width of [360, 480]) {
         ),
         overflow: document.documentElement.scrollWidth > innerWidth,
         composerFits: [
-          ...document.querySelectorAll('.composer > *, .composer-actions > *'),
+          ...document.querySelectorAll(
+            '.composer > *, .composer-fields > *, .composer-actions > *',
+          ),
         ].every((item) => inside(document.querySelector('.composer')!, item)),
         rowsFit: [...document.querySelectorAll('.recent-row')].every(
           (row) =>

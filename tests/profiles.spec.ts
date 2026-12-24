@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { LAYOUT_FONTS, pinFont } from './support/fonts';
 import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
@@ -31,6 +32,7 @@ test('the „Profil“ chip follows Claude Code into Docker for the next start',
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await expect(chip(page)).toHaveAccessibleName('Profil: Standard');
   await expect(chip(page)).toHaveAttribute('title', /^Profil: Standard/);
   await composer(page).getByRole('radio', { name: 'Docker' }).check();
@@ -62,6 +64,7 @@ test('the „Profil“ chip follows Claude Code into Docker for the next start',
     row(page, 'neu').getByRole('img', { name: 'Profil Team' }),
   ).toBeVisible();
   // The next start begins from the saved default again.
+  await openComposer(page);
   await expect(chip(page)).toHaveAccessibleName('Profil: Standard');
 });
 
@@ -71,6 +74,7 @@ for (const font of [undefined, ...LAYOUT_FONTS])
   }) => {
     await page.setViewportSize({ width: 480, height: 760 });
     await page.goto('/');
+    await openComposer(page);
     if (font) await pinFont(page, font);
     await composer(page).getByRole('radio', { name: 'Docker' }).check();
     await expect(chip(page)).toBeVisible();
@@ -263,6 +267,7 @@ test('a saved Claude Code default keeps the profile and permission picked for th
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await chip(page).click();
   await page
     .getByRole('listbox', { name: 'Profil' })

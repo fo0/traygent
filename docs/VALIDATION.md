@@ -161,3 +161,7 @@ The panel ran in Chromium on Linux only; its text widths were measured there wit
 75. **Typing in the folder menus.** With the recent folders or the GitHub list open, a typed AltGr character (`\`, `@`, `~` on a German keyboard), a dead key (´ then e) and the first key of an IME land in the folder field once.
 76. **Contrast theme.** The active option of a dropdown and of the folder suggestions is readable with the pointer resting on it; the dot on the selected settings tab and the line around the icon of a port open to the network show.
 77. **Blocked autostart.** With Traygent turned off in Windows' own autostart settings, „App“ shows „Windows-Autostart öffnen“ and „Eintrag entfernen“ in one row at 480 px, „Status prüfen“ as the icon beside the switch.
+
+## Folded „Neue Session“ — Windows check (#232)
+
+78. **Fold and open.** The tray popup opens with „Neue Session“ folded. After a start from it the terminal opens and the panel, shown again, is folded with the folder kept; opened and half filled in, it is still so after a look into Explorer. A start that fails leaves it open with its message.

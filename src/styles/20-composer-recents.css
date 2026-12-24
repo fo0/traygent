@@ -8,6 +8,42 @@
   gap: 8px;
   padding: 10px;
 }
+/* Folder, environment, options and „Starten“, folded behind one line (issue
+   232). It stays where it is; its margins take back the card's gaps. */
+.composer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  margin: -4px 0 -2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-size-meta);
+  text-align: left;
+}
+.composer-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.composer-toggle > svg {
+  flex-shrink: 0;
+  color: var(--text-3);
+  transform: rotate(-90deg);
+  transition: transform 0.12s ease;
+}
+.composer-toggle[aria-expanded='true'] > svg {
+  transform: none;
+}
+.composer-toggle[aria-expanded='false'] {
+  margin-bottom: -6px;
+}
+.composer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
 /* The selected CLI holds its weekly summary. The other two keep their mark,
    probe status and weekly meter even when the selection shows extra rows. */

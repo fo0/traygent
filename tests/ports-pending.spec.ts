@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
 import { expect, test, type Locator, type Page } from './support/test';
@@ -50,6 +51,7 @@ async function native(page: Page) {
 
 /** Docker chosen, a folder typed and `text` left in the popover's field. */
 async function typed(page: Page, text: string) {
+  await openComposer(page);
   await composer(page)
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\ports');
@@ -66,6 +68,11 @@ test('„Starten“ takes a port that was typed but not added', async ({
   await start(page).click();
   await expect.poll(() => launched(page)).toEqual([['127.0.0.1:8081:8081']]);
   // The next start begins from the defaults: no text is left behind.
+  await expect(page.locator('.composer-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await openComposer(page);
   await portsChip(page).click();
   await expect(portField(popover(page))).toHaveValue('');
 });

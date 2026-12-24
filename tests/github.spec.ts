@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
@@ -48,6 +49,7 @@ test('search text suggests repositories; ↓ and Enter pick one, which starts', 
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const input = field(page);
   await input.fill('demo tray');
   const list = suggestions(page);
@@ -104,6 +106,7 @@ test('a click picks, Escape closes then clears, private repositories carry a loc
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const input = field(page);
   await input.fill('ORG');
   const options = suggestions(page).getByRole('option');
@@ -134,6 +137,7 @@ test('a pasted URL is a repository; a recent from one adopts as owner/name', asy
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const input = field(page);
   await input.fill('https://github.com/demo-org/docs/tree/main');
   await expect(
@@ -151,6 +155,7 @@ test('search text also suggests matching recent folders after the repositories',
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const input = field(page);
   await input.fill('module');
   const list = suggestions(page);
@@ -178,6 +183,7 @@ test('letters in order find a repository where no part matches', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const input = field(page);
   await input.fill('rwatch');
   const options = suggestions(page).getByRole('option');
@@ -193,6 +199,7 @@ test('without an account search text offers „GitHub verbinden …“', async (
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const dialog = await disconnect(page);
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -292,6 +299,7 @@ test('GitHub tab: disconnect, connect by token, import the gh sign-in', async ({
 
 test('the clone root is staged and starts land in it', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   const dialog = await openGithubTab(page);
   const root = dialog.getByRole('textbox', { name: 'Klon-Ordner' });
   await expect(root).toHaveAttribute(
@@ -394,6 +402,7 @@ test('focusing the field reads a stale listing once, natively', async ({
     { arg: stale, state: {} },
   );
   await page.goto('/');
+  await openComposer(page);
   await field(page).focus();
   await expect
     .poll(async () => (await readCalls(page, 'github_refresh_repos')).length)

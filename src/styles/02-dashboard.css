@@ -8,6 +8,10 @@
 .dashboard-section + .dashboard-section {
   margin-top: 6px;
 }
+/* „Workspaces“ right after a start folded the composer (`Dashboard.svelte`). */
+.dashboard-section.held {
+  pointer-events: none;
+}
 .composer {
   border: 1px solid var(--border);
   border-radius: 10px;

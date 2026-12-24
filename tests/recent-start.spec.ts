@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls, readCommands } from './support/tauriMock';
@@ -130,6 +131,7 @@ test('a press that closes the „Ports“ popover starts no row', async ({
 }) => {
   await serve(page);
   await page.goto('/');
+  await openComposer(page);
   const composer = page.locator('form.composer');
   await composer.getByRole('radio', { name: 'Docker' }).check();
   await composer.getByRole('button', { name: /^Ports\b/ }).click();
@@ -145,6 +147,7 @@ test('a press that closes the folder suggestions starts no row', async ({
 }) => {
   const snapshot = await serve(page);
   await page.goto('/');
+  await openComposer(page);
   const field = page
     .locator('form.composer')
     .getByRole('combobox', { name: 'Ordner oder Repo' });
@@ -201,6 +204,7 @@ test('Ctrl+1 … Ctrl+9 start the row at that place, once per press', async ({
 }) => {
   const snapshot = await serve(page, true);
   await page.goto('/');
+  await openComposer(page);
   const second = snapshot.recents[1]!.folder;
   await expect(rows(page).nth(1).locator('.recent-start')).toHaveAttribute(
     'aria-keyshortcuts',

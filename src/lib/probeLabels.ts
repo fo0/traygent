@@ -1,9 +1,9 @@
 /*
- * Words for probe states and the Docker line of the footer and the
- * settings; re-exported by `agents.ts`.
+ * Words for probe states, the composer's environment tooltips and the Docker
+ * line of the footer and the settings; re-exported by `agents.ts`.
  */
 import { t } from './i18n';
-import type { EnvStatus, ProbeState } from './types';
+import type { EnvId, EnvStatus, ProbeState } from './types';
 
 /** `27.5.1` → `27.5`; other shapes stay as they are. */
 export function shortVersion(version: string | undefined) {
@@ -52,4 +52,12 @@ export function dockerLine(status: EnvStatus | undefined): {
     default:
       return { text: text.unknown, state };
   }
+}
+
+/** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
+export function envHint(env: EnvId, status: EnvStatus | undefined) {
+  if (env === 'wsl') return t().composer.soon;
+  if (env !== 'docker') return undefined;
+  const line = dockerLine(status).text;
+  return status?.detail ? `${line} · ${status.detail}` : line;
 }

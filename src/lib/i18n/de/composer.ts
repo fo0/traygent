@@ -4,6 +4,10 @@ export const composer: typeof Source = {
   environment: 'Umgebung',
   local: 'Lokal',
   soon: 'Bald verfügbar',
+  fields: {
+    open: 'Ordner, Umgebung und Optionen (Strg+L)',
+    close: 'Einklappen',
+  },
   options: 'Optionen',
   model: 'Modell',
   models: 'Modelle',

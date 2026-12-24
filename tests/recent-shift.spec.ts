@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
@@ -104,6 +105,7 @@ test('a Space let go elsewhere leaves no Shift for the next start', async ({
   page,
 }) => {
   await serve(page);
+  await openComposer(page);
   await start(page, 'Notizen').focus();
   await page.keyboard.down('Shift');
   await page.keyboard.down('Space');
@@ -180,6 +182,7 @@ test('capital letters and Shift+Space keep searching the list', async ({
   page,
 }) => {
   await serve(page);
+  await openComposer(page);
   await start(page, 'traygent').focus();
   await page.keyboard.type('NOTI');
   await expect(start(page, 'Notizen')).toBeFocused();

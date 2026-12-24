@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import AgentRow from './AgentRow.svelte';
   import CloudPrompt from './CloudPrompt.svelte';
   import FolderField from './FolderField.svelte';
@@ -9,26 +9,21 @@
   import {
     ENVIRONMENTS,
     catalogEntry,
-    dockerLine,
+    envHint,
     envStatus,
     shimStart,
-    soonText,
     startState,
   } from './agents';
   import { cloudControls, cloudStartProblem } from './cloudStart';
   import { cloudPromptProblem, promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
+  import { handOffFocus } from './focusHandoff.svelte';
   import { t } from './i18n';
+  import { same } from './jsonValues';
   import { recentFolders } from './recents';
   import { targetProblem } from './target';
-  import type {
-    AgentId,
-    EnvId,
-    EnvStatus,
-    LaunchRequest,
-    Snapshot,
-  } from './types';
+  import type { AgentId, EnvId, LaunchRequest, Snapshot } from './types';
   import {
     launchPortsProblem,
     modelProblem,
@@ -41,6 +36,7 @@
     quotas,
     launching,
     onLaunch,
+    onFolded,
     onInstall,
     onPickFolder,
     onConnectGithub,
@@ -52,6 +48,8 @@
     launching: boolean;
     /** Resolves true when the terminal opened. */
     onLaunch: (request: LaunchRequest) => Promise<boolean>;
+    /** A start folded the fields: what stands below them moved up. */
+    onFolded: () => void;
     /** Opens Einstellungen → Agenten at the missing agent. */
     onInstall: (agent: AgentId) => void;
     onPickFolder: (initial: string | null) => Promise<string | null>;
@@ -64,6 +62,11 @@
   const PROMPT = 'composer-prompt';
   /** The line under „Starten“ that says why a press did nothing. */
   const REASON = 'composer-reason';
+  const FIELDS = 'composer-fields';
+  /** Everything below the agents, folded until needed (issue 232). */
+  let open = $state(false);
+  let toggle = $state<HTMLButtonElement>();
+  let fields = $state<HTMLElement>();
   let form = $state<HTMLFormElement>();
   let folderField = $state<ReturnType<typeof FolderField>>();
   const entry = $derived(catalogEntry(snapshot, composer.agent));
@@ -107,13 +110,6 @@
       : null;
   });
 
-  /** Only WSL is „bald“; a Docker that is down stays selectable and says why. */
-  function envHint(env: EnvId, status: EnvStatus | undefined) {
-    if (env === 'wsl') return soonText();
-    if (env !== 'docker') return undefined;
-    const line = dockerLine(status).text;
-    return status?.detail ? `${line} · ${status.detail}` : line;
-  }
   /** The shown environments; a single one needs no row. */
   const environments = $derived<Segment<EnvId>[]>(
     ENVIRONMENTS.filter((env) => composer.environments.includes(env.id)).map(
@@ -150,8 +146,27 @@
       refused = false;
   });
 
+  async function unfold() {
+    open = true;
+    await tick();
+    void folderField?.land();
+  }
+  function fold() {
+    open = false;
+    refused = false;
+    marked = null;
+  }
+  // A start that folds the fields takes the control with the focus away.
+  handOffFocus(
+    () => open,
+    () => !!fields?.contains(document.activeElement),
+    () => toggle,
+  );
+
   /** Enter anywhere in the composer, the button itself, or a menu-less click. */
   function start() {
+    // Nothing hidden is ever started: Enter on an agent shows it first.
+    if (!open) return void unfold();
     if (target.kind === 'install') return onInstall(composer.agent);
     if (launching) return;
     if (blocked) {
@@ -164,17 +179,29 @@
     }
     composer.takePorts();
     const pressed = composer.pressed();
-    void onLaunch(composer.request()).then(
-      (ok) => ok && composer.launched(pressed),
-    );
+    const request = composer.request();
+    void onLaunch(request).then((ok) => {
+      if (!ok) return;
+      // What was changed meanwhile is for the next start: it stays in view.
+      const done =
+        same(pressed, composer.pressed()) && same(request, composer.request());
+      composer.launched(pressed);
+      if (!done) return;
+      fold();
+      onFolded();
+    });
   }
   /**
    * One start per press, like a „Workspaces“ row: a held Enter's repeats never
-   * submit through a field. Buttons skip them anyway (`shortcuts.ts`).
+   * submit through a field. Buttons skip them anyway (`shortcuts.ts`). Folded,
+   * the form has no submit button, so Enter on an agent submits it here.
    */
-  function heldEnter(node: HTMLFormElement) {
+  function enterKey(node: HTMLFormElement) {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat && event.key === 'Enter') event.preventDefault();
+      if (event.key !== 'Enter') return;
+      const folded = !open && event.target !== toggle;
+      if (event.repeat || folded) event.preventDefault();
+      if (!event.repeat && folded) node.requestSubmit();
     };
     node.addEventListener('keydown', onKey);
     return { destroy: () => node.removeEventListener('keydown', onKey) };
@@ -186,8 +213,9 @@
     );
     if (!picked) return;
     composer.folder = picked;
-    // Enter starts now, instead of opening the dialog again.
-    void folderField?.land();
+    // Enter starts now, instead of opening the dialog again. A start that
+    // settled behind the dialog folded the fields.
+    void unfold();
   }
 </script>
 
@@ -195,71 +223,84 @@
   class="composer"
   bind:this={form}
   novalidate
-  use:heldEnter
+  use:enterKey
   onsubmit={(event) => {
     event.preventDefault();
     start();
   }}
 >
   <AgentRow {snapshot} {composer} {quotas} />
-  <FolderField
-    bind:this={folderField}
-    bind:value={composer.folder}
-    recents={recentFolders(snapshot.recents)}
-    repos={snapshot.github.repos}
-    connected={!!snapshot.github.account}
-    error={marked === 'folder' ? REASON : undefined}
-    onBrowse={() => void browse()}
-    onConnect={onConnectGithub}
-    onFocus={onFieldFocus}
-  />
-  {#if environments.length > 1}<Segmented
-      name="composer-env"
-      label={t().composer.environment}
-      items={environments}
-      value={composer.env}
-      onChange={(id) => composer.selectEnv(id)}
-    />{/if}
-  {#if prompt !== 'none'}<CloudPrompt
-      id={PROMPT}
-      bind:value={composer.prompt}
-      required={prompt === 'required'}
-      {shimLabel}
-      describedBy={promptReason ? 'composer-prompt-reason' : REASON}
-      refused={marked === 'prompt'}
-    />{#if promptReason}<span id="composer-prompt-reason" class="sr-only">
-        {promptReason}
-      </span>{/if}{/if}
-  <div class="composer-actions">
-    {#if entry}<OptionChips
-        {entry}
-        {composer}
-        presets={snapshot.portPresets}
-        codexCloud={snapshot.settings.codexCloud}
-        {invalidModel}
-        onEnter={() => form?.requestSubmit()}
-      />{/if}
-    <!-- Off via aria-disabled: it keeps its tooltip and its focus. -->
-    <button
-      type="submit"
-      class="primary-button composer-start"
-      aria-disabled={(target.kind !== 'install' && !!blocked) || launching
-        ? 'true'
-        : undefined}
-      aria-keyshortcuts="Enter"
-      title={startTitle}
-    >
-      {#if target.kind === 'install'}{text.install}{:else}<Icon
-          name="play"
-          size={12}
-        />{launching ? text.running : text.action}{/if}
-    </button>
-  </div>
-  {#if refused && blocked}<p
-      id={REASON}
-      class="field-error composer-error"
-      role="alert"
-    >
-      {blocked}
-    </p>{/if}
+  <button
+    type="button"
+    class="composer-toggle"
+    aria-expanded={open}
+    aria-controls={open ? FIELDS : undefined}
+    title={open ? t().composer.fields.close : t().composer.fields.open}
+    bind:this={toggle}
+    onclick={() => (open ? fold() : void unfold())}
+  >
+    <Icon name="down" size={12} />{t().dashboard.newSession}
+  </button>
+  {#if open}<div id={FIELDS} class="composer-fields" bind:this={fields}>
+      <FolderField
+        bind:this={folderField}
+        bind:value={composer.folder}
+        recents={recentFolders(snapshot.recents)}
+        repos={snapshot.github.repos}
+        connected={!!snapshot.github.account}
+        error={marked === 'folder' ? REASON : undefined}
+        onBrowse={() => void browse()}
+        onConnect={onConnectGithub}
+        onFocus={onFieldFocus}
+      />
+      {#if environments.length > 1}<Segmented
+          name="composer-env"
+          label={t().composer.environment}
+          items={environments}
+          value={composer.env}
+          onChange={(id) => composer.selectEnv(id)}
+        />{/if}
+      {#if prompt !== 'none'}<CloudPrompt
+          id={PROMPT}
+          bind:value={composer.prompt}
+          required={prompt === 'required'}
+          {shimLabel}
+          describedBy={promptReason ? 'composer-prompt-reason' : REASON}
+          refused={marked === 'prompt'}
+        />{#if promptReason}<span id="composer-prompt-reason" class="sr-only">
+            {promptReason}
+          </span>{/if}{/if}
+      <div class="composer-actions">
+        {#if entry}<OptionChips
+            {entry}
+            {composer}
+            presets={snapshot.portPresets}
+            codexCloud={snapshot.settings.codexCloud}
+            {invalidModel}
+            onEnter={() => form?.requestSubmit()}
+          />{/if}
+        <!-- Off via aria-disabled: it keeps its tooltip and its focus. -->
+        <button
+          type="submit"
+          class="primary-button composer-start"
+          aria-disabled={(target.kind !== 'install' && !!blocked) || launching
+            ? 'true'
+            : undefined}
+          aria-keyshortcuts="Enter"
+          title={startTitle}
+        >
+          {#if target.kind === 'install'}{text.install}{:else}<Icon
+              name="play"
+              size={12}
+            />{launching ? text.running : text.action}{/if}
+        </button>
+      </div>
+      {#if refused && blocked}<p
+          id={REASON}
+          class="field-error composer-error"
+          role="alert"
+        >
+          {blocked}
+        </p>{/if}
+    </div>{/if}
 </form>

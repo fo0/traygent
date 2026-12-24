@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
@@ -69,6 +70,7 @@ test('Docker in Windows-container mode stays selectable and names the reason', a
     ),
   });
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   const radio = form.getByRole('radio', { name: 'Docker' });
   await expect(radio).toBeEnabled();
@@ -118,6 +120,7 @@ test('OpenCode thinks only with a model: no effort is shown, sent or recorded wi
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\traygent');
@@ -161,6 +164,7 @@ test('the catalog hints of model and effort live in the tooltips only', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await expect(form.locator('label.chip-field')).toHaveAttribute(
     'title',
@@ -190,6 +194,7 @@ test('Antigravity offers its models and filters reasoning effort per model acros
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await form.getByRole('radio', { name: 'Antigravity' }).check();
   const model = form.getByRole('combobox', { name: 'Modell' });
@@ -279,6 +284,7 @@ test('„Installieren …“ closes Settings once the terminal opened and detect
 }) => {
   await serve(page, nativeSnapshot());
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'OpenCode' }).check();
   await expect(start(page)).toHaveText('Installieren …');
   await start(page).click();
@@ -317,6 +323,7 @@ test('the install flow keeps Settings open while the local status names a reason
     ),
   });
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'OpenCode' }).check();
   await expect(start(page)).toHaveText('Installieren …');
   await start(page).click();
@@ -340,6 +347,7 @@ test('the install flow keeps Settings open while something is staged', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'OpenCode' }).check();
   await start(page).click();
   const dialog = settingsDialog(page);

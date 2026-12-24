@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 
 /** The panel surface (--surface) of each theme. */
@@ -194,6 +195,7 @@ for (const scheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/');
+    await openComposer(page);
     await expectTheme(page, scheme);
     const token = (name: string) =>
       page.evaluate((name) => {

@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
 import { expect, test, type Page } from './support/test';
@@ -48,6 +49,7 @@ test('a choice made while a start runs is kept for the next one', async ({
 }) => {
   const mock = await heldStarts(page);
   await page.goto('/');
+  await openComposer(page);
   await folder(page).fill('C:\\Users\\demo\\a');
   await composer(page).getByRole('combobox', { name: 'Denken' }).click();
   await page.getByRole('option', { name: 'Hoch', exact: true }).click();
@@ -80,6 +82,7 @@ test('an agent chosen while a start runs keeps its options', async ({
 }) => {
   const mock = await heldStarts(page);
   await page.goto('/');
+  await openComposer(page);
   await folder(page).fill('C:\\Users\\demo\\a');
   await start(page).click();
   await composer(page).getByRole('radio', { name: 'Codex' }).check();
@@ -102,6 +105,7 @@ test('an agent chosen while a start runs keeps its options', async ({
 test('a failed start keeps the whole form', async ({ page }) => {
   const mock = await heldStarts(page);
   await page.goto('/');
+  await openComposer(page);
   await folder(page).fill('C:\\Users\\demo\\a');
   await permission(page).click();
   await start(page).click();

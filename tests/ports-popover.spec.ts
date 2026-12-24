@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
@@ -15,6 +16,7 @@ const popover = (page: Page) => page.getByRole('dialog', { name: 'Ports' });
 
 async function openPicker(page: Page) {
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'Docker' }).check();
   await portsChip(page).click();
   await expect(popover(page)).toBeVisible();
@@ -126,6 +128,7 @@ test('a port the network reaches shows as a warning, with its IP where there is 
   await nativeWith(page, snapshot);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/');
+  await openComposer(page);
   const row = page.locator('.recent-row').filter({
     has: page.locator('.recent-name', { hasText: 'kunden-portal' }),
   });

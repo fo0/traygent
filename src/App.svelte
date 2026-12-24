@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { flushSync, onMount } from 'svelte';
   import AppBar from './lib/AppBar.svelte';
   import AppFooter from './lib/AppFooter.svelte';
   import Dashboard from './lib/Dashboard.svelte';
@@ -91,6 +91,11 @@
     blocked: () => modals.kind !== null,
     refresh: () => void (canRefresh && refreshPanel()),
     folder: () => {
+      // Folded fields open first, as a press on their line would.
+      document
+        .querySelector<HTMLElement>('.composer-toggle[aria-expanded="false"]')
+        ?.click();
+      flushSync();
       const field = document.querySelector<HTMLInputElement>('.folder-input');
       field?.focus();
       field?.select();

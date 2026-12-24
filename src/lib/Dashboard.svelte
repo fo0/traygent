@@ -13,7 +13,7 @@
   import { t } from './i18n';
   import { agentSwitchEdit } from './rowAgent';
   import { profileSwitchEdit } from './rowProfile';
-  import { RestartGate } from './rowStart';
+  import { RESTART_COOLDOWN, RestartGate } from './rowStart';
   import type { Panel } from './panel.svelte';
   import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
@@ -57,6 +57,19 @@
     const minutes = quotaRefreshMinutes(snapshot.settings);
     untrack(() => panel.quotas.follow(contexts, minutes));
   });
+
+  /**
+   * After a start folded the composer the rows moved up under the pointer: a
+   * late second click on „Starten“ would start one of them or open its menu.
+   * Keys work on.
+   */
+  let held = $state(false);
+  let release: ReturnType<typeof setTimeout> | undefined;
+  function hold() {
+    held = true;
+    clearTimeout(release);
+    release = setTimeout(() => (held = false), RESTART_COOLDOWN);
+  }
 
   /**
    * A row's start: exactly the options and ports it shows and its stored
@@ -162,6 +175,7 @@
         quotas={panel.quotas}
         launching={panel.launching}
         onLaunch={(request) => panel.launch(request)}
+        onFolded={hold}
         {onInstall}
         onPickFolder={(initial) => panel.pickFolder(initial)}
         {onConnectGithub}
@@ -173,7 +187,11 @@
       </div>
     {/if}
   </section>
-  <section class="dashboard-section" aria-labelledby="section-recent">
+  <section
+    class="dashboard-section"
+    class:held
+    aria-labelledby="section-recent"
+  >
     <SectionHeader
       id="section-recent"
       title={text.recent.heading}

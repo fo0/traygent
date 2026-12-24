@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
@@ -25,6 +26,7 @@ test('the composer starts from the defaults with an empty folder field', async (
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await expect(form.getByRole('radio', { name: 'Claude Code' })).toBeChecked();
   await expect(form.getByRole('radio', { name: 'Lokal' })).toBeChecked();
@@ -48,6 +50,7 @@ test('a start from the composer adds a recent and Enter starts', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await expect(rows(page)).toHaveCount(6);
   const form = composer(page);
   await form.getByRole('button', { name: 'Ordner durchsuchen' }).click();
@@ -75,6 +78,7 @@ test('the chips change the next start only; Bypass shows the warning colour', as
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\traygent');
@@ -101,6 +105,7 @@ test('the chips change the next start only; Bypass shows the warning colour', as
     first.getByRole('img', { name: 'Freigabe: Nachfragen' }),
   ).toBeVisible();
   // After the start the form begins from the defaults again.
+  await openComposer(page);
   await expect(permission).toHaveAccessibleName('Freigabe: Auto');
   await expect(form.getByRole('combobox', { name: 'Session' })).toHaveAttribute(
     'data-value',
@@ -209,6 +214,7 @@ test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its o
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const start = (name: string) => row(page, name).locator('.recent-start');
   const notices = page.getByRole('status').filter({ hasText: 'Entfernt: „' });
   await start('kunden-portal').focus();
@@ -278,6 +284,7 @@ test('a quoted path pastes into the folder field without its quotes', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const folder = composer(page).getByRole('combobox', {
     name: 'Ordner oder Repo',
   });
@@ -333,6 +340,7 @@ test('a missing CLI turns „Starten“ into „Installieren …“ for Settings
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await form.getByRole('radio', { name: 'OpenCode' }).check();
   await expect(start(page)).toHaveText('Installieren …');
@@ -359,6 +367,7 @@ test('„Starten“ waits for a folder and explains why in its tooltip', async (
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await form.getByRole('combobox', { name: 'Ordner oder Repo' }).fill('');
   await expect(start(page)).toHaveAttribute('aria-disabled', 'true');
@@ -406,6 +415,7 @@ test('natively a start sends the exact request and shows the German error', asyn
     { arg: nativeSnapshot(), state: { fail: false } },
   );
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\traygent');
@@ -432,6 +442,7 @@ test('natively a start sends the exact request and shows the German error', asyn
     },
   ]);
   await mock.configure({ fail: true });
+  await openComposer(page);
   await start(page).click();
   await expect(page.getByRole('alert')).toHaveText(
     'Ordner existiert nicht: C:\\Users\\demo\\weg',
@@ -451,6 +462,7 @@ test('the native default snapshot (Rust golden fixture) renders', async ({
     { arg: fixture, state: {} },
   );
   await page.goto('/');
+  await openComposer(page);
   // The fixture is a fresh install on an English system (ADR-0019): the
   // panel follows its `language`, not the browser's German.
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');

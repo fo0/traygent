@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
 import { expect, test, type Locator, type Page } from './support/test';
 
@@ -17,6 +18,7 @@ test('the model list opens unfiltered; only typing filters it', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const field = model(page);
   await field.fill('opus');
   await field.press('Escape');
@@ -46,6 +48,7 @@ test('a model whose name only repeats its id shows it once', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await model(page).click();
   const shown = await models(page).evaluateAll((options) =>
     options.map((option) => [
@@ -65,6 +68,7 @@ test('a typed model that only partly matches stays as typed; Enter starts', asyn
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await composer(page)
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\traygent');
@@ -89,6 +93,7 @@ test('the caret toggles the full model list and keeps the field focused', async 
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const toggle = composer(page).locator('.chip-field .dropdown-toggle');
   await toggle.click();
   await expect(models(page)).toHaveCount(5);
@@ -102,6 +107,7 @@ test('a dropdown chip: keys pick, Escape closes only the list, Enter starts', as
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   const effort = composer(page).getByRole('combobox', { name: 'Denken' });
   await effort.focus();
   await effort.press('ArrowDown');
@@ -142,6 +148,7 @@ test('typed letters step through a dropdown; a Space amid them belongs to the se
   // A pause ends a search; the clock stands still in between.
   await page.clock.install();
   await page.goto('/');
+  await openComposer(page);
   await expect(page.locator('.recent-row')).toHaveCount(6);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const pause = () => page.clock.runFor(1000);
@@ -213,6 +220,7 @@ for (const [colorScheme, accent] of [
   }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
+    await openComposer(page);
     const effort = composer(page).getByRole('combobox', { name: 'Denken' });
     await effort.focus();
     await page.keyboard.press('ArrowDown');
@@ -257,6 +265,7 @@ test('in forced colours the whole active suggestion takes the colour of the mark
 }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
+  await openComposer(page);
   const field = composer(page).getByRole('combobox', {
     name: 'Ordner oder Repo',
   });
@@ -288,6 +297,7 @@ test('in forced colours the option under the pointer keeps the colours of the ma
 }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('combobox', { name: 'Denken' }).click();
   const option = page
     .getByRole('listbox', { name: 'Denken' })
@@ -310,6 +320,7 @@ test('the GitHub button lists recent repositories; a pick fills the field', asyn
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await composer(page)
     .getByRole('button', { name: 'GitHub-Repositories' })
     .click();
@@ -346,6 +357,7 @@ test('without an account the GitHub button leads to Settings → GitHub', async 
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
     .click();

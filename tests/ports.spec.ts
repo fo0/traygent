@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { expect, test, type Page } from './support/test';
 import { pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
@@ -51,6 +52,7 @@ const launchedPorts = async (page: Page) =>
 
 test('the „Ports“ chip shows for Docker only', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   const form = composer(page);
   await expect(form.getByRole('radio', { name: 'Lokal' })).toBeChecked();
   await expect(portsChip(page)).toHaveCount(0);
@@ -68,6 +70,7 @@ test('presets and a custom port reach launch_session normalized', async ({
 }) => {
   await nativeLaunches(page);
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('combobox', { name: 'Ordner oder Repo' })
     .fill('C:\\Users\\demo\\Projekte\\traygent');
@@ -122,6 +125,7 @@ test('presets and a custom port reach launch_session normalized', async ({
     ['127.0.0.1:3000:3000', '127.0.0.1:8080:80/udp'],
   ]);
   // The next start begins from the saved defaults again.
+  await openComposer(page);
   await expect(portsChip(page)).toHaveAccessibleName('Ports');
   // Lokal never sends ports.
   await composer(page).getByRole('radio', { name: 'Lokal' }).check();
@@ -132,6 +136,7 @@ test('presets and a custom port reach launch_session normalized', async ({
 
 test('the keyboard opens, toggles and closes the picker', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'Docker' }).check();
   const chip = portsChip(page);
   await chip.focus();
@@ -169,6 +174,7 @@ test('the custom field takes several entries at once, or none', async ({
   page,
 }) => {
   await page.goto('/');
+  await openComposer(page);
   await composer(page).getByRole('radio', { name: 'Docker' }).check();
   await portsChip(page).click();
   const field = popover(page).getByRole('textbox', { name: 'Eigener Port' });
@@ -190,6 +196,7 @@ test('the custom field takes several entries at once, or none', async ({
 
 test('Einstellungen → Umgebung saves the default ports', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
     .click();

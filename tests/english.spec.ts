@@ -1,3 +1,4 @@
+import { openComposer } from './support/composer';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock } from './support/tauriMock';
 import { expect, test, type Locator, type Page } from './support/test';
@@ -39,6 +40,7 @@ const save = (scope: Locator) =>
 
 test('the composer starts a session in English', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const tray = page.getByRole('region', { name: 'Traygent' });
   await expect(tray.getByRole('region', { name: 'New session' })).toBeVisible();
@@ -64,6 +66,7 @@ test('the composer starts a session in English', async ({ page }) => {
   await expect(
     page.getByRole('status').filter({ hasText: 'Claude Code started (demo).' }),
   ).toBeVisible();
+  await openComposer(page);
   await expectNoGerman(page.locator('body'));
 });
 
@@ -131,6 +134,7 @@ test('a validation error and its tab mark read English', async ({ page }) => {
 
 test('a cloud start with a prompt reads English', async ({ page }) => {
   await page.goto('/');
+  await openComposer(page);
   const dialog = await openSettings(page);
   await dialog.getByRole('tab', { name: 'Environment', exact: true }).click();
   await dialog.getByRole('checkbox', { name: 'Cloud' }).check();
@@ -163,6 +167,7 @@ test('a cloud start with a prompt reads English', async ({ page }) => {
     'title',
     /\nCloud\nPrompt: Fix the flaky test\n/,
   );
+  await openComposer(page);
   await expectNoGerman(page.locator('body'));
 });
 

@@ -50,7 +50,17 @@ entry starting with them, the same letter again to the one after it (`typing.ts`
 1. AppBar: brand · refresh-detection icon · settings gear.
 2. **Neue Session** composer (one card, no prose), directly under the AppBar like RepoWatch's
    search field — no visible section heading; the section is named for assistive tech only and
-   the checked agent is the page's focus landing:
+   the checked agent is the page's focus landing. The agent row always shows; everything below it
+   is folded behind one line „Neue Session“ (owner request, #232):
+   - The line is a toggle that stays where it is, folded or open. Opening puts the cursor into the
+     folder field; so do Ctrl+L and Enter on an agent while folded, which start nothing. What was
+     entered survives folding. The panel opens folded; nothing is stored, and hiding the panel
+     leaves the card as it is.
+   - A successful start folds the card and leaves the focus on the line. It stays open after a
+     refused or failed start, on „Installieren …“ and when something was changed while the start ran.
+     For 1.5 s after such a fold the „Workspaces“ rows take no pointer: they moved up under it, and a
+     late second click on „Starten“ would reach one of them (keys and Ctrl+1 … Ctrl+9 work on). A folder
+     picked in the native dialog after the card folded opens it again.
    - The agent row lists only the agents shown in Settings → Umgebung („Agenten“), in catalog
      order; it stays with a single one, as its tile carries the quota. The selected agent is
      always a shown one: a saved change that hides it switches to the default agent (its saved
