@@ -113,7 +113,7 @@ test('the popover stays inside the content area at 360×560', async ({
   await expect(field).toBeInViewport();
 });
 
-test('a port the network reaches shows its IP as a warning', async ({
+test('a port the network reaches shows as a warning, with its IP where there is room', async ({
   page,
 }) => {
   const snapshot = nativeSnapshot();
@@ -132,11 +132,15 @@ test('a port the network reaches shows its IP as a warning', async ({
   const recentChip = row.getByRole('img', {
     name: 'Ports: 127.0.0.1:5173:5173, 0.0.0.0:3000:3000 · im Netzwerk erreichbar',
   });
-  // Narrow rows keep the IP in view; loopback-only chips shrink to the icon.
-  await expect(recentChip).toHaveText('0.0.0.0:3000 +1');
-  await expect(recentChip).toBeVisible();
-  await expect(recentChip.locator('span')).toBeVisible();
+  // A narrow row shows the icon alone, in the warning colour, so the folder
+  // name and ▶ keep their room; the IP is in the names and tooltips.
+  await expect(recentChip.locator('svg')).toBeVisible();
+  await expect(recentChip.locator('span')).toBeHidden();
   await expect(recentChip).toHaveAttribute('data-warn', 'true');
+  await page.setViewportSize({ width: 480, height: 640 });
+  await expect(recentChip.locator('span')).toHaveText('0.0.0.0:3000 +1');
+  await expect(recentChip.locator('span')).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 640 });
 
   await page.getByRole('radio', { name: 'Docker' }).check();
   const chip = portsChip(page);
