@@ -3,7 +3,7 @@
 //! Claude and Codex use the host CLI's config, including its sign-in. Linux tools and
 //! OpenCode's and Antigravity's state live in named volumes. The init script travels as `TRAYGENT_INIT` (Base64 in the PS
 //! script, LF only) and is sourced by a fixed loader, which keeps `"$@"` intact.
-use super::quote::{ps_literal, set_env_base64};
+use super::quote::{literal_args, ps_literal, set_env_base64};
 use super::Resolved;
 use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings};
@@ -12,7 +12,7 @@ use crate::settings;
 use sha2::{Digest, Sha256};
 
 mod antigravity;
-pub mod claude_hooks;
+pub mod claude_config;
 mod home;
 mod init;
 pub use home::AgentHome;
@@ -30,6 +30,8 @@ pub const LOADER: &str = "printenv TRAYGENT_INIT >/tmp/traygent-init.sh && . /tm
 /// Git uses the same token as gh for github.com over HTTPS. The empty helper value
 /// before this one clears helpers inherited from the mounted Windows gitconfig.
 pub const GIT_HELPER: &str = "!gh auth git-credential";
+/// Where the projected MCP servers are mounted, outside the shared config directory.
+const MCP_CONFIG: &str = "/etc/traygent/mcp.json";
 const EXE_MISSING: Text = Text::new(
     "The Traygent program for the Docker environment was not found.",
     "Das Traygent-Programm für die Docker-Umgebung wurde nicht gefunden.",
@@ -46,13 +48,13 @@ const CODEX_HOME_MISSING: Text = Text::new(
     "Codex configuration folder missing.",
     "Codex-Konfigurationsordner fehlt.",
 );
-const HOOKS_UNCHANGED: Text = Text::new(
-    "Claude uses the existing settings without path adjustment.",
-    "Claude verwendet die vorhandenen Einstellungen ohne Pfadanpassung.",
+const CONFIG_PARTLY: Text = Text::new(
+    "Part of the Claude configuration could not be prepared for Docker.",
+    "Ein Teil der Claude-Konfiguration konnte nicht für Docker vorbereitet werden.",
 );
-const HOOKS_FAILED: Text = Text::new(
-    "The Claude hooks for Docker could not be prepared.",
-    "Die Claude-Hooks für Docker konnten nicht vorbereitet werden.",
+const CONFIG_FAILED: Text = Text::new(
+    "The Claude configuration could not be prepared for Docker.",
+    "Die Claude-Konfiguration konnte nicht für Docker vorbereitet werden.",
 );
 
 /// The volume that holds the agent's CLI; missing means the first start installs it.
@@ -181,21 +183,51 @@ pub fn run(
     match agent {
         AgentId::Claude => {
             let home = resolved.docker_home.as_ref().ok_or(CLAUDE_HOME_MISSING)?;
-            let source = ps_literal(&home.directory);
-            let standard = ps_literal(home.shared_from.as_ref().unwrap_or(&home.directory));
-            // DeleteOnClose releases even when the terminal is killed during docker run.
-            fetch.push("$tgHookMount=@(); $tgHookFile=[IO.Path]::Combine([IO.Path]::GetTempPath(),('traygent-hooks-'+[guid]::NewGuid().ToString('N')+'.json')); \
-                $tgHookLease=[IO.FileStream]::new($tgHookFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete),4096,[IO.FileOptions]::DeleteOnClose)".into());
+            let standard = home.shared_from.as_ref().unwrap_or(&home.directory);
+            let state = home
+                .claude_state
+                .clone()
+                .unwrap_or_else(|| format!(r"{}\.claude.json", home.directory));
+            // DeleteOnClose releases even when the terminal is killed during docker run. The
+            // MCP file can hold secrets of the servers' environment. Every enum is typed: with
+            // plain strings PowerShell 5.1 picks an overload that never deletes the file.
+            fetch.push(
+                "$tgLease={[IO.FileStream]::new([IO.Path]::GetTempPath()+'traygent-'+[guid]::NewGuid()+'.json',[IO.FileMode]::CreateNew,\
+                 [IO.FileAccess]::ReadWrite,[IO.FileShare]'ReadWrite,Delete',4096,[IO.FileOptions]::DeleteOnClose)}; \
+                 $tgHookLease=& $tgLease; $tgMcpLease=& $tgLease"
+                    .into(),
+            );
             fetch.push(format!(
-                "$env:{LANG_VAR}='{}'; $env:TRAYGENT_HOOK_NODES=(& {} '--docker-claude-hooks' {source} {standard} {} {} $tgHookFile '{manage_node}' | Out-String).Trim(); \
+                "$env:{LANG_VAR}='{}'; $tgConfig=(& {} '{}' {} {} {} {} {} $tgHookLease.Name $tgMcpLease.Name '{manage_node}'{} | Out-String); \
                  if ($LASTEXITCODE -eq 2) {{ Write-Warning {} }} \
-                 elseif ($LASTEXITCODE -ne 0) {{ throw {} }}; \
-                 if ($tgHookLease.Length) {{ $tgHookMount=@('-v',($tgHookFile+':/home/node/.claude/settings.json:ro')) }}",
+                 elseif ($LASTEXITCODE -ne 0) {{ throw {} }}",
                 crate::i18n::current().id(),
-                ps_literal(exe), ps_literal(folder), ps_literal(&workspace),
-                ps_literal(HOOKS_UNCHANGED.get()), ps_literal(HOOKS_FAILED.get())
+                ps_literal(exe),
+                claude_config::CLI_ARG,
+                ps_literal(&home.directory),
+                ps_literal(standard),
+                ps_literal(&state),
+                ps_literal(folder),
+                ps_literal(&workspace),
+                literal_args(&claude_config::left_out(&agent_args)),
+                ps_literal(CONFIG_PARTLY.get()),
+                ps_literal(CONFIG_FAILED.get())
             ));
-            cleanup.push("if ($tgHookLease) { $tgHookLease.Dispose() }".into());
+            // One item per line (claude_config.rs).
+            fetch.push(format!(
+                "$tgHookMount=@(); $tgClaudeArgs=@(); \
+                 foreach ($l in ($tgConfig -split '\\r?\\n')) {{ $k,$v=$l -split ' ',2; switch ($k) {{ \
+                 'nodes' {{ $env:TRAYGENT_HOOK_NODES=$v }} \
+                 'mount' {{ $tgHookMount+='-v',({}+$v+':{}/'+$v+':rw') }} \
+                 'plugin' {{ $tgClaudeArgs+='--plugin-dir',$v }} }} }}; \
+                 if ($tgHookLease.Length) {{ $tgHookMount+='-v',($tgHookLease.Name+':/home/node/.claude/settings.json:ro') }}; \
+                 if ($tgMcpLease.Length) {{ $tgHookMount+='-v',($tgMcpLease.Name+':{MCP_CONFIG}:ro'); $tgClaudeArgs+='--mcp-config={MCP_CONFIG}' }}",
+                ps_literal(&format!(r"{standard}\")),
+                claude_config::STANDARD_FOLDERS,
+            ));
+            cleanup.push(
+                "foreach ($l in $tgHookLease,$tgMcpLease) { if ($l) { $l.Dispose() } }".into(),
+            );
             push(&mut args, &["-e", "TRAYGENT_HOOK_NODES"]);
             push(
                 &mut args,
@@ -221,8 +253,7 @@ pub fn run(
             }
             push(&mut args, &["-e", CONTAINER_PATH]);
             // Keep the per-folder transcript directory stable across launches.
-            // No CLAUDE_CODE_TRUST_WORKSPACE (the starter sets it): the trust prompt comes once
-            // per folder, and skipping it would let a repo's hooks run unasked.
+            // The workspace is trusted by claude_config (ADR-0021).
             push(
                 &mut args,
                 &["-e", &format!("CLAUDE_CODE_PROJECT_DIR_NAME={pdn}")],

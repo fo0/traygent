@@ -4,6 +4,7 @@ use crate::launch::tests::{env_value, request, resolved, script, PS};
 use crate::models::{EnvId, PermissionId, SessionMode, TerminalId};
 
 mod antigravity;
+mod claude_config;
 mod repair;
 mod socket;
 
@@ -222,7 +223,7 @@ fn claude_mounts_the_host_config_and_state_and_reuses_the_tools_and_project_dir(
         "--continue",
     ];
     assert_eq!(docker_args(&text), expected);
-    // The trust prompt stays: skipping it would let a repo's hooks run unasked (S2).
+    // The workspace is trusted in the state file (ADR-0021); the CLI has no variable for it.
     assert!(!text.contains("TRUST_WORKSPACE"));
 }
 

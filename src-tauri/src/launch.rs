@@ -224,6 +224,7 @@ fn build(
             if !is_windows_absolute(docker) {
                 return Err(texts::not_absolute("Docker"));
             }
+            let agent_args = argv.len();
             let run = docker::run(
                 agent,
                 &folder,
@@ -257,10 +258,13 @@ fn build(
                     } else {
                         ""
                     };
+                    // Traygent's own options come first: what the user passes stays last and wins.
+                    let (docker_args, agent_args) = run.args.split_at(run.args.len() - agent_args);
                     call.push(format!(
-                        "& {} 'run'{linked} @tgHookMount{}",
+                        "& {} 'run'{linked} @tgHookMount{} @tgClaudeArgs{}",
                         ps_literal(docker),
-                        quote::literal_args(&run.args[1..])
+                        quote::literal_args(&docker_args[1..]),
+                        quote::literal_args(agent_args)
                     ));
                 }
                 AgentId::Antigravity if resolved.docker_home.is_some() => {

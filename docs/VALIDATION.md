@@ -165,3 +165,11 @@ The panel ran in Chromium on Linux only; its text widths were measured there wit
 ## Folded „Neue Session“ — Windows check (#232)
 
 78. **Fold and open.** The tray popup opens with „Neue Session“ folded. After a start from it the terminal opens and the panel, shown again, is folded with the folder kept; opened and half filled in, it is still so after a look into Explorer. A start that fails leaves it open with its message.
+
+## Claude configuration in Docker — Windows check (#234)
+
+79. **MCP server.** A user-scope Node server whose script lies in a folder of the config directory is connected in `/mcp` of a Docker session, with Standard and with a named profile, and `.claude.json` still holds its Windows path. Repeat with an exact NVM path as its command and with **Node-Version mit mise** off.
+80. **Standard folder.** For a named profile, `docker inspect` of the running container lists `/home/node/.claude-standard/<name>` only for folders a hook or server names, and no new empty folder appears in the profile's directory on Windows. A hook with its script in such a folder runs.
+81. **Local plugin.** An enabled plugin from a directory marketplace loads in Docker, its footer mod included, and `known_marketplaces.json` keeps its Windows path. With several profiles, repeat after another profile updated the plugin.
+82. **Trust.** The first Docker start of a Git repository shows no trust question; `.claude.json` differs only by the entry for `/workspace/<name>`. A second start does not change the file.
+83. **Left as it is.** With an unreadable `settings.json` the start shows the warning and Claude Code opens; both `traygent-*.json` files are gone from the temp folder after the session and after closing the terminal during it.

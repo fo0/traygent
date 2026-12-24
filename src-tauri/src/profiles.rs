@@ -24,6 +24,7 @@ pub mod state;
 pub mod status;
 pub mod sync;
 pub mod text;
+pub mod trust;
 pub mod watch;
 
 pub use links::{system_linker, Linker};

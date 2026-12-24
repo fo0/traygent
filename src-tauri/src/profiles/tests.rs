@@ -22,6 +22,7 @@ mod share;
 mod sign_in_status;
 mod state;
 mod subset;
+mod trust;
 
 const CLAUDE: AgentId = AgentId::Claude;
 
