@@ -184,10 +184,9 @@ pub fn run(
         AgentId::Claude => {
             let home = resolved.docker_home.as_ref().ok_or(CLAUDE_HOME_MISSING)?;
             let standard = home.shared_from.as_ref().unwrap_or(&home.directory);
-            let state = home
-                .claude_state
-                .clone()
-                .unwrap_or_else(|| format!(r"{}\.claude.json", home.directory));
+            let state = home.state_file();
+            let mut config_args = claude_config::left_out(&agent_args);
+            config_args.extend(resolved.chrome.as_ref().map(|chrome| chrome.argument()));
             // DeleteOnClose releases even when the terminal is killed during docker run. The
             // MCP file can hold secrets of the servers' environment. Every enum is typed: with
             // plain strings PowerShell 5.1 picks an overload that never deletes the file.
@@ -209,7 +208,7 @@ pub fn run(
                 ps_literal(&state),
                 ps_literal(folder),
                 ps_literal(&workspace),
-                literal_args(&claude_config::left_out(&agent_args)),
+                literal_args(&config_args),
                 ps_literal(CONFIG_PARTLY.get()),
                 ps_literal(CONFIG_FAILED.get())
             ));

@@ -10,12 +10,12 @@ src/        Svelte panel, lib/ = components, controllers (panel, composer, setti
             IPC map, demo (demoGithub.ts = synthetic account, demoProfiles.ts); styles/ = ordered CSS
 src-tauri/  Rust core crate (traygent_core: catalog, settings/ (profiles, share, shown_agents, quota_profiles,
             codex_cloud), recents,
-            store, detect/, launch/ (incl. cloud), spawn, ports, repo/ (origin), cloud_envs/ (gate, pages, http, log),
+            store, detect/, launch/ (incl. cloud), chrome_bridge/ (connection, filter, tools, server, entry), spawn, ports, repo/ (origin), cloud_envs/ (gate, pages, http, log),
             popup, startup, i18n (app language, `Text`, `tr!`), app_log (local log), updates/ (app updates), agent_updates (agent CLI updates),
             quota/ (claude_cli, claude_usage, antigravity_usage, opencode, live), quota_paths,
             github/ (api, http, gh, discover, docker, process, vault, secret), profiles/ (sync, foreign, marker,
             share, links, files, replace, text, history, login, watch, settings, state, json, merge, node, pair, status), service/
-            (launch_prep, cloud, github, profiles, agent_updates, app_updates), models/ (github, profiles, agent_updates, settings, cloud))
+            (launch_prep, chrome, cloud, github, profiles, agent_updates, app_updates), models/ (github, profiles, agent_updates, settings, cloud))
             + desktop bin (desktop*.rs incl. desktop_agents.rs, desktop_github.rs, desktop_agent_updates.rs,
             desktop_profiles.rs, desktop_quota.rs, desktop_cloud.rs, desktop_startup.rs, desktop_updates.rs, desktop_log.rs, desktop_lang.rs,
             docker_credential.rs, tray_popup/),

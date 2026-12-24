@@ -86,6 +86,7 @@ export function demoSettings(): AppSettings {
       ports: [],
       socket: false,
       manageNode: true,
+      chrome: false,
     },
     quotaBars: {
       claude: ['week'],

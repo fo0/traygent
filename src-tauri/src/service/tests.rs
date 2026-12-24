@@ -491,6 +491,7 @@ fn nonces_are_six_hex_digits() {
     assert!(nonce.chars().all(|c| c.is_ascii_hexdigit()));
 }
 
+mod chrome;
 mod cloud;
 
 mod docker_socket;

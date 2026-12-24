@@ -10,6 +10,7 @@
 //! - `plugin <path>`: a plugin's directory in the container
 //!
 //! Of the configuration itself only the trust entry is ever written.
+use crate::chrome_bridge::Access;
 use crate::i18n::{self, Lang, Text};
 use paths::Roots;
 use std::collections::BTreeSet;
@@ -25,7 +26,7 @@ pub(super) use paths::STANDARD_FOLDERS;
 
 /// `--docker-claude-config <selected config dir> <standard config dir or selected>
 /// <state file> <Windows workspace> <Linux workspace> <settings output> <MCP output> <1|0>`,
-/// then what the start leaves out ([`left_out`]).
+/// then what the start leaves out ([`left_out`]) and its way to Chrome on this PC ([`Access`]).
 pub const CLI_ARG: &str = "--docker-claude-config";
 const NO_MCP: &str = "--no-mcp";
 const NO_PLUGINS: &str = "--no-plugins";
@@ -36,8 +37,8 @@ const SETTINGS_FILE: &str = "settings.json";
 pub const LANG_VAR: &str = super::init::LANG_VAR;
 
 const USAGE: Text = Text::new(
-    "Usage: --docker-claude-config <profile folder> <default folder> <state file> <Windows working folder> <Linux working folder> <settings output> <MCP output> <1|0> [--no-mcp] [--no-plugins]",
-    "Aufruf: --docker-claude-config <Profilordner> <Standardordner> <Zustandsdatei> <Windows-Arbeitsordner> <Linux-Arbeitsordner> <Einstellungs-Ausgabe> <MCP-Ausgabe> <1|0> [--no-mcp] [--no-plugins]",
+    "Usage: --docker-claude-config <profile folder> <default folder> <state file> <Windows working folder> <Linux working folder> <settings output> <MCP output> <1|0> [--no-mcp] [--no-plugins] [--chrome=<port>:<token>]",
+    "Aufruf: --docker-claude-config <Profilordner> <Standardordner> <Zustandsdatei> <Windows-Arbeitsordner> <Linux-Arbeitsordner> <Einstellungs-Ausgabe> <MCP-Ausgabe> <1|0> [--no-mcp] [--no-plugins] [--chrome=<Port>:<Token>]",
 );
 const WRITE_FAILED: Text = Text::new(
     "The Claude configuration for Docker could not be written.",
@@ -99,6 +100,7 @@ struct Job {
     mise: bool,
     with_mcp: bool,
     with_plugins: bool,
+    chrome: Option<Access>,
 }
 
 fn same_file(first: &Path, second: &Path) -> bool {
@@ -122,9 +124,10 @@ impl Job {
             "0" => false,
             _ => return Err(USAGE.into()),
         };
+        let chrome = left_out.iter().find_map(|arg| Access::parse(arg));
         if left_out
             .iter()
-            .any(|arg| arg != NO_MCP && arg != NO_PLUGINS)
+            .any(|arg| arg != NO_MCP && arg != NO_PLUGINS && Access::parse(arg).is_none())
         {
             return Err(USAGE.into());
         }
@@ -142,6 +145,7 @@ impl Job {
             mise,
             with_mcp: with(NO_MCP),
             with_plugins: with(NO_PLUGINS),
+            chrome,
         })
     }
 
@@ -163,9 +167,11 @@ impl Job {
         let mut project = || {
             let hooks = settings.as_ref().map_err(String::clone);
             let hooks = hooks.and_then(|bytes| hooks::project(bytes, roots, mise, &mut needs));
+            let chrome = self.chrome.as_ref();
+            let (state, workspace) = (&self.state, &self.workspace);
             let servers = self
                 .with_mcp
-                .then(|| mcp::project(&self.state, &self.workspace, roots, mise, &mut needs));
+                .then(|| mcp::project(state, workspace, roots, mise, chrome, &mut needs));
             (hooks, servers)
         };
         // A path of one entry may lie in the folder another one brings: the first round finds

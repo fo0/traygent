@@ -175,3 +175,19 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Windows PowerShell 5.1 and 
 81. **Local plugin.** An enabled plugin from a directory marketplace loads in Docker, its footer mod included, and `known_marketplaces.json` keeps its Windows path. With several profiles, repeat after another profile updated the plugin.
 82. **Trust.** The first Docker start of a Git repository shows no trust question; `.claude.json` differs only by the entry for `/workspace/<name>`. A second start does not change the file.
 83. **Left as it is.** With an unreadable `settings.json` the start shows the warning and Claude Code opens; both `traygent-*.json` files are gone from the temp folder after the session and after closing the terminal during it.
+
+## Chrome on this PC for Claude in Docker — Windows check (#235)
+
+Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome with the Playwright Extension 0.7.0 and `@playwright/mcp` 0.0.88: a test program around the core crate played the running app and started the scripts of `Service::prepare_launch` on a made-up Claude configuration; the calls to Chrome came through the session's own server entry. Confirmed: 84 without the title of the tab group, 85 with the token, 86, 87, 88, 89, 90 and 94. Still open: the same from the tray app, 85 without a token, 91, 92 and 93, which only tests cover.
+
+84. **Switch and connection.** Turn on **Einstellungen → Umgebung → Docker → Chrome auf diesem PC**, save and start Claude Code in Docker: `/mcp` shows the server connected, and the first page opens in a tab group named like the folder.
+85. **Permission.** With the extension's token in the `env` of a user-scope Playwright server Chrome does not ask, and the session's server has that entry's name. Without a token Chrome asks for every connection.
+86. **Own web server.** A server in the container whose port is published opens as `http://127.0.0.1:<port>`.
+87. **End of a session.** After `/exit`, and after closing the terminal window during the session: its tabs are closed, no `node` process of the server and no `traygent-chrome-*` folder in `%TEMP%` is left.
+88. **Quit Traygent during a session.** The server ends, its tabs close and the session goes on without Chrome. The folder it leaves goes at the next start with Chrome.
+89. **Two sessions.** Each sees only its own tabs, and the end of one leaves the other alone.
+90. **Ways out.** `file://` and `chrome-extension://` addresses are refused, also when a page redirects or opens them. After a click on an upload field Claude closes the chooser with `browser_file_upload` and goes on.
+91. **No Node.js.** Without `npx` on Windows the session starts, and the panel shows the warning.
+92. **A project's own server.** One named `playwright` in `.mcp.json` stays the only one of that name.
+93. **App updates.** An automatic update waits while a session is connected to Chrome; an install by click goes ahead.
+94. **Log.** Only `chrome bridge: connected`, `ended after …` and `refused: …` appear, never a ticket, a token or an address.

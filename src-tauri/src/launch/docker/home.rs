@@ -43,6 +43,12 @@ pub struct AgentHome {
 }
 
 impl AgentHome {
+    /// Claude's state file, beside or inside the config directory.
+    pub(crate) fn state_file(&self) -> String {
+        let inside = || format!(r"{}\.claude.json", self.directory);
+        self.claude_state.clone().unwrap_or_else(inside)
+    }
+
     pub fn resolve(
         agent: AgentId,
         host: &Host,

@@ -231,6 +231,8 @@ async fn launch(
             Some(Err(_)) => Some(service::SYNC_WARNING.to_string()),
             None => None,
         };
+        let warnings: Vec<String> = warning.into_iter().chain(prepared.warning).collect();
+        let warning = (!warnings.is_empty()).then(|| warnings.join(" "));
         let ran = start(&prepared.plan, prepared.fallback.as_ref())?.terminal;
         let recent = service.record_launch(&prepared.request, chrono::Utc::now());
         let outcome = LaunchOutcome {

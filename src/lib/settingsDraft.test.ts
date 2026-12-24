@@ -129,6 +129,17 @@ describe('SettingsDraft', () => {
     expect(draft.saved.docker.manageNode).toBe(false);
   });
 
+  it('stages the Chrome switch: off by default, on only once saved', () => {
+    const draft = new SettingsDraft(demoSettings());
+    expect(draft.value.docker.chrome).toBe(false);
+    draft.value.docker.chrome = true;
+    expect(draft.dirty).toBe(true);
+    expect(draft.saved.docker.chrome).toBe(false);
+    draft.commit(draft.current());
+    expect(draft.dirty).toBe(false);
+    expect(draft.saved.docker.chrome).toBe(true);
+  });
+
   it('marks invalid fields per tab group', () => {
     const draft = new SettingsDraft(demoSettings());
     draft.value.agents.claude.extraArgs = '--x "y"';

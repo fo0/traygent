@@ -67,6 +67,7 @@ pub(crate) fn resolved(cli: Option<(&str, bool)>) -> Resolved {
             shared_from: None,
             optional_ro: false,
         }),
+        chrome: None,
         git: None,
         powershell: PS.into(),
         wt: Some(WT.into()),

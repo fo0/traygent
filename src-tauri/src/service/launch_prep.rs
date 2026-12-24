@@ -27,6 +27,8 @@ pub struct Prepared {
     pub request: LaunchRequest,
     pub plan: LaunchPlan,
     pub fallback: Option<LaunchPlan>,
+    /// What the session has to do without, in the app language; it starts all the same.
+    pub warning: Option<String>,
 }
 
 /// Where a start runs: the folder, and the clone root when the folder must be cloned first.
@@ -89,6 +91,9 @@ impl Service {
                 request.profile.as_deref(),
             )?;
         }
+        let home = resolved.docker_home.as_ref();
+        let (chrome, warning) = self.chrome_access(&request, home, host, fs);
+        resolved.chrome = chrome;
         let build = |resolved: &Resolved| match &target.clone_root {
             Some(root) => launch::clone_plan(&request, settings, resolved, root),
             None => launch::plan(&request, settings, resolved),
@@ -107,6 +112,7 @@ impl Service {
             request,
             plan,
             fallback,
+            warning: warning.map(String::from),
         })
     }
 
@@ -393,6 +399,7 @@ impl Service {
             github_account_id: self.github_account().map(|account| account.id),
             gitconfig,
             docker_home: None,
+            chrome: None,
             git: git.flatten(),
             powershell: host.powershell(),
             wt: wt.flatten(),

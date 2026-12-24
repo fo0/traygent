@@ -41,12 +41,15 @@ pub struct Activity {
     pub profile_sync: bool,
     /// A hidden profile sign-in runs; the exit would end it.
     pub sign_in: bool,
+    /// A Docker session controls Chrome through this app (ADR-0022); the exit would cut its
+    /// connection.
+    pub chrome: bool,
 }
 
-/// Whether Traygent may restart now without interrupting the user. Sessions that already
-/// run are no reason to wait: they are detached terminal processes that never use
-/// Traygent's executable after their start script (`spawn.rs`), so only a recent start
-/// counts ([`LAUNCH_GRACE`]).
+/// Whether Traygent may restart now without interrupting the user. A session that already
+/// runs is a detached terminal process that never uses Traygent's executable after its start
+/// script (`spawn.rs`), so only a recent start counts ([`LAUNCH_GRACE`]) — and a session
+/// that is connected to Chrome through this app.
 pub fn idle(activity: &Activity) -> bool {
     let Activity {
         popup_visible,
@@ -57,6 +60,7 @@ pub fn idle(activity: &Activity) -> bool {
         agent_updates,
         profile_sync,
         sign_in,
+        chrome,
     } = *activity;
     !(popup_visible
         || popup_opened
@@ -64,7 +68,8 @@ pub fn idle(activity: &Activity) -> bool {
         || launching
         || agent_updates
         || profile_sync
-        || sign_in)
+        || sign_in
+        || chrome)
         && since_launch.is_none_or(|since| since >= LAUNCH_GRACE)
 }
 
@@ -119,6 +124,10 @@ mod tests {
             },
             Activity {
                 sign_in: true,
+                ..Activity::default()
+            },
+            Activity {
+                chrome: true,
                 ..Activity::default()
             },
         ];

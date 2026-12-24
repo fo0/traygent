@@ -5,6 +5,7 @@
 pub mod agent_updates;
 pub mod app_log;
 pub mod catalog;
+pub mod chrome_bridge;
 pub mod cloud_envs;
 pub mod detect;
 pub mod github;

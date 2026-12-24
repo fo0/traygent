@@ -250,5 +250,14 @@
       <span class="switch" aria-hidden="true"></span>
       <span>{text.socket}</span>
     </label>
+    <label class="switch-row" title={text.chromeHint}>
+      <input
+        type="checkbox"
+        class="switch-input"
+        bind:checked={draft.value.docker.chrome}
+      />
+      <span class="switch" aria-hidden="true"></span>
+      <span>{text.chrome}</span>
+    </label>
   </section>
 {/if}

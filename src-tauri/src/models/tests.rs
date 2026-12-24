@@ -97,6 +97,11 @@ fn ports_default_to_empty_lists_in_old_recents_and_settings() {
     let off: DockerSettings = serde_json::from_value(json!({ "manageNode": false })).unwrap();
     assert!(!off.manage_node);
     assert_eq!(serde_json::to_value(&off).unwrap()["manageNode"], false);
+    // Chrome is off when absent.
+    assert!(!docker.chrome);
+    let on: DockerSettings = serde_json::from_value(json!({ "chrome": true })).unwrap();
+    assert!(on.chrome);
+    assert_eq!(serde_json::to_value(&on).unwrap()["chrome"], true);
     let preset = PortPreset {
         port: 3000,
         label: "Next.js · Node".into(),
