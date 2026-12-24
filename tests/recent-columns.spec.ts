@@ -1,3 +1,4 @@
+import { LAYOUT_FONTS, pinFont } from './support/fonts';
 import { expect, test, type Page } from './support/test';
 
 /*
@@ -96,3 +97,68 @@ test('an absent part keeps its column as a hidden, unnamed slot', async ({
   const badge = page.getByRole('img', { name: 'Modell: Opus' });
   expect(await badge.boundingBox()).toMatchObject({ width: 18, height: 18 });
 });
+
+/** The longest compact time of each language is a date of another year. */
+const LANGUAGES = [
+  { lang: 'de', locale: 'de-DE', longest: '30.09.25' },
+  { lang: 'en', locale: 'en-US', longest: '30 Sept 25' },
+] as const;
+
+for (const { lang, locale, longest } of LANGUAGES)
+  test.describe(`names and times (${lang})`, () => {
+    test.use({ locale });
+
+    // The folder name is the row's primary information (issue 230).
+    test('no demo folder name is cut at the default width', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 480, height: 760 });
+      await page.goto('/');
+      await pinFont(page, 'Liberation Sans');
+      await expect(page.locator('.recent-row')).toHaveCount(6);
+      const cut = await page
+        .locator('.recent-name')
+        .evaluateAll((names) =>
+          names
+            .filter((name) => name.scrollWidth > name.clientWidth)
+            .map((name) => name.textContent),
+        );
+      expect(cut).toEqual([]);
+    });
+
+    for (const font of LAYOUT_FONTS)
+      for (const width of [480, 360])
+        test(`the longest time fits its column in ${font} at ${width}px, without spare room`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: 760 });
+          await page.goto('/');
+          await pinFont(page, font);
+          await expect(page.locator('.recent-row')).toHaveCount(6);
+          await expect(page.locator('html')).toHaveAttribute('lang', lang);
+          const times = await page
+            .locator('.recent-time')
+            .evaluateAll((nodes, text) => {
+              const measure = (node: Element) => {
+                const shown = node.querySelector('[aria-hidden]')!;
+                const range = document.createRange();
+                range.selectNodeContents(shown);
+                const column = getComputedStyle(node.parentElement!)
+                  .gridTemplateColumns.split(' ')
+                  .at(-1)!;
+                return {
+                  text: shown.textContent,
+                  spare:
+                    parseFloat(column) - range.getBoundingClientRect().width,
+                };
+              };
+              const own = nodes.map(measure);
+              nodes[0]!.querySelector('[aria-hidden]')!.textContent = text;
+              return { own, longest: measure(nodes[0]!) };
+            }, longest);
+          for (const time of times.own)
+            expect(time.spare, time.text ?? '').toBeGreaterThanOrEqual(0);
+          expect(times.longest.spare).toBeGreaterThanOrEqual(0);
+          expect(times.longest.spare).toBeLessThan(3);
+        });
+  });

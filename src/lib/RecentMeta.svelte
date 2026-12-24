@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import ModelBadge from './ModelBadge.svelte';
   import { PERMISSION_ICONS, type EnvInfo } from './agents';
-  import { relativeTime } from './format';
+  import { compactTime, relativeTime } from './format';
   import { t } from './i18n';
   import { effortLevel } from './optionMarks';
   import type { PermissionChoice } from './types';
@@ -120,7 +120,13 @@
     >
       <Icon name={PERMISSION_ICONS[permission.id]} size={13} />
     </span>{:else}<span class="recent-slot" aria-hidden="true"></span>{/if}
+  <!-- Short for the eye, the full phrase for assistive tech; the exact date
+       and time is in the start's tooltip. -->
   <time class="recent-time" datetime={lastStartedAt}>
-    {relativeTime(lastStartedAt, now)}
+    <span aria-hidden="true">{compactTime(lastStartedAt, now)}</span><span
+      class="sr-only"
+    >
+      {relativeTime(lastStartedAt, now)}
+    </span>
   </time>
 </span>

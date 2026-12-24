@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { choose } from './support/dropdown';
-import { expect, test, type Page } from './support/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
 import type { LaunchRequest, Snapshot } from '../src/lib/types';
 
 const composer = (page: Page) => page.locator('form.composer');
 const rows = (page: Page) => page.locator('.recent-row');
+/** A row's time: the short text shown, the phrase assistive tech reads. */
+async function expectTime(target: Locator, shown: string, spoken: string) {
+  const time = target.locator('.recent-time');
+  await expect(time.locator('[aria-hidden="true"]')).toHaveText(shown);
+  await expect(time.locator('.sr-only')).toHaveText(spoken);
+}
 const row = (page: Page, name: string) =>
   rows(page).filter({
     has: page.locator('.recent-name', { hasText: new RegExp(`^${name}$`) }),
@@ -58,7 +64,7 @@ test('a start from the composer adds a recent and Enter starts', async ({
   const added = rows(page).first();
   await expect(added.locator('.recent-name')).toHaveText('demo-app');
   await expect(added.getByRole('img', { name: 'Docker' })).toBeVisible();
-  await expect(added.locator('.recent-time')).toHaveText('gerade eben');
+  await expectTime(added, 'jetzt', 'gerade eben');
   // Feedback goes away after 3 s.
   await expect(
     page.getByRole('status').filter({ hasText: 'gestartet' }),
@@ -107,7 +113,7 @@ test('▶ restarts a recent session with exactly its options', async ({
 }) => {
   await page.goto('/');
   const target = row(page, 'repo-watch');
-  await expect(target.locator('.recent-time')).toHaveText('vor 47 Min.');
+  await expectTime(target, '47 Min.', 'vor 47 Min.');
   await target
     .getByRole('button', { name: 'Codex in repo-watch starten' })
     .click();
@@ -120,7 +126,7 @@ test('▶ restarts a recent session with exactly its options', async ({
     first.getByRole('img', { name: 'Modell: gpt-6.1-sol' }),
   ).toHaveText('S');
   await expect(first.getByRole('img', { name: 'Denken: Hoch' })).toBeVisible();
-  await expect(first.locator('.recent-time')).toHaveText('gerade eben');
+  await expectTime(first, 'jetzt', 'gerade eben');
   await expect(rows(page)).toHaveCount(6);
 });
 

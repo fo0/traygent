@@ -5,6 +5,12 @@ export const dashboard: typeof Source = {
   dates: {
     dayMonth: (date: Date) =>
       date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }),
+    dayMonthYear: (date: Date) =>
+      date.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: '2-digit',
+      }),
     date: (date: Date) =>
       date.toLocaleDateString('de-DE', {
         day: '2-digit',
@@ -127,6 +133,13 @@ export const dashboard: typeof Source = {
     hoursAgo: (hours: number) => `vor ${hours} Std.`,
     yesterday: 'gestern',
     daysAgo: (days: number) => `vor ${days} Tagen`,
+    compact: {
+      justNow: 'jetzt',
+      minutesAgo: (minutes: number) => `${minutes} Min.`,
+      hoursAgo: (hours: number) => `${hours} Std.`,
+      yesterday: 'gestern',
+      daysAgo: (days: number) => `${days} Tage`,
+    },
   },
   quota: {
     labels: {

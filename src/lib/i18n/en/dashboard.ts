@@ -13,6 +13,13 @@ export const dashboard = {
   dates: {
     dayMonth: (date: Date) =>
       date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    /** The shortest date that still names the year (`5 Dec 25`). */
+    dayMonthYear: (date: Date) =>
+      date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: '2-digit',
+      }),
     date: (date: Date) =>
       date.toLocaleDateString('en-GB', {
         day: 'numeric',
@@ -142,6 +149,14 @@ export const dashboard = {
     hoursAgo: (hours: number) => `${hours} h ago`,
     yesterday: 'yesterday',
     daysAgo: (days: number) => `${days} days ago`,
+    /** The same steps in a „Workspaces“ row's narrow time column. */
+    compact: {
+      justNow: 'now',
+      minutesAgo: (minutes: number) => `${minutes} min`,
+      hoursAgo: (hours: number) => `${hours} h`,
+      yesterday: 'yesterday',
+      daysAgo: (days: number) => `${days} days`,
+    },
   },
   quota: {
     labels: {

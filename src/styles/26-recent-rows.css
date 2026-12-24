@@ -156,21 +156,28 @@
 /*
  * Fixed columns (owner request, #20), so every icon sits in the same column
  * from row to row: ports · repo · environment · model · thinking · profile
- * switch (issue 119) · permission · time (6em: the longest relative time,
- * „gerade eben“ or a date). An absent part keeps its column as an empty `.recent-slot`. The
- * lead column (extra-arguments mark, ports chip) alone varies in width: it
- * goes first, so it only takes room from the folder name and never moves
- * the other columns.
+ * switch (issue 119) · permission · time. An absent part keeps its column as
+ * an empty `.recent-slot`. The lead column (extra-arguments mark, ports chip)
+ * alone varies in width: it goes first, so it only takes room from the folder
+ * name and never moves the other columns.
+ *
+ * The time column is as wide as the longest compact time, so the name gets
+ * the rest: “30 Sept 25” in English (8.7ch), „15.12.25“ in German (7ch). In
+ * `ch`, because both stay that wide in a wider fallback font too.
  */
 .recent-meta {
+  --recent-time: 8.8ch;
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: auto 14px 14px 18px 14px 24px 14px 6em;
+  grid-template-columns: auto 14px 14px 18px 14px 24px 14px var(--recent-time);
   align-items: center;
   /* 3 px: the profile switch's column (issue 119) keeps the name's room. */
   column-gap: 3px;
   color: var(--text-3);
   font-size: var(--font-size-meta);
+}
+.recent-meta:lang(de) {
+  --recent-time: 7.1ch;
 }
 /* The lead column: the extra-arguments mark, then the ports chip. */
 .recent-lead {
@@ -399,7 +406,7 @@
     padding-left: 6px;
   }
   .recent-meta {
-    grid-template-columns: auto 14px 14px 18px 14px 22px 14px 6em;
+    grid-template-columns: auto 14px 14px 18px 14px 22px 14px var(--recent-time);
   }
   .recent-profile-switch .dropdown-icon {
     margin: 0 -1px;

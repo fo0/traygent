@@ -13,6 +13,7 @@ import { minuteClock } from './clock';
 import {
   atTime,
   clockTime,
+  compactTime,
   dateTime,
   errorMessage,
   fallbackError,
@@ -178,6 +179,44 @@ describe('relative times', () => {
     vi.advanceTimersByTime(3 * 60_000);
     expect(relativeTime(started, get(minuteClock))).toBe('vor 3 Min.');
     stop();
+  });
+});
+
+describe('compact times', () => {
+  const noon = new Date(2026, 5, 17, 12, 0).getTime();
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 5, day, hour, minute).toISOString();
+  const jan2 = new Date(2026, 0, 2, 12, 0).getTime();
+  const seconds = (count: number) => noon - count * 1000;
+
+  it.each([
+    ['now', 'jetzt', 'now', seconds(0)],
+    ['under a minute', 'jetzt', 'now', seconds(59)],
+    ['a minute', '1 Min.', '1 min', seconds(60)],
+    ['under an hour', '59 Min.', '59 min', seconds(3599)],
+    ['an hour', '1 Std.', '1 h', seconds(3600)],
+    ['under a day', '23 Std.', '23 h', at(16, 12, 1)],
+    ['a day', 'gestern', 'yesterday', at(16, 12)],
+    ['the start of yesterday', 'gestern', 'yesterday', at(16, 0)],
+    ['two calendar days', '2 Tage', '2 days', at(15, 23, 59)],
+    ['six calendar days', '6 Tage', '6 days', at(11, 0)],
+    ['a week', '10.06.', '10 Jun', at(10, 23, 59)],
+    ['this year', '01.01.', '1 Jan', new Date(2026, 0, 1)],
+    ['another year', '31.12.25', '31 Dec 25', new Date(2025, 11, 31, 23, 59)],
+    ['clock skew', 'jetzt', 'now', at(17, 12, 5)],
+    ['an invalid date', '', '', 'kein Datum'],
+  ])('%s: „%s“, “%s”', (_, german, english, value) => {
+    expect(compactTime(value, noon)).toBe(german);
+    setLang('en');
+    expect(compactTime(value, noon)).toBe(english);
+  });
+
+  it('counts days over New Year and adds the year to the date before it', () => {
+    expect(compactTime(new Date(2025, 11, 30, 9), jan2)).toBe('3 Tage');
+    expect(compactTime(new Date(2025, 11, 15, 9), jan2)).toBe('15.12.25');
+    setLang('en');
+    expect(compactTime(new Date(2025, 11, 30, 9), jan2)).toBe('3 days');
+    expect(compactTime(new Date(2025, 11, 15, 9), jan2)).toBe('15 Dec 25');
   });
 });
 
