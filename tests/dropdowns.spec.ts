@@ -42,6 +42,25 @@ test('the model list opens unfiltered; only typing filters it', async ({
   await expect(models(page)).toHaveCount(0);
 });
 
+test('a model whose name only repeats its id shows it once', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await model(page).click();
+  const shown = await models(page).evaluateAll((options) =>
+    options.map((option) => [
+      option.querySelector('.choice-label')!.textContent,
+      option.querySelector('.choice-meta')?.textContent,
+    ]),
+  );
+  expect(shown).toHaveLength(5);
+  expect(shown).toContainEqual(['sonnet', undefined]);
+  for (const [id, name] of shown)
+    expect(name?.toLowerCase(), id!).not.toBe(id!.toLowerCase());
+  // A telling name stays beside its id.
+  expect(shown.some(([, name]) => !!name)).toBe(true);
+});
+
 test('a typed model that only partly matches stays as typed; Enter starts', async ({
   page,
 }) => {
