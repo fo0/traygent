@@ -73,6 +73,10 @@ describe('typeaheadIndex', () => {
     // The same letter again steps on instead of searching for „tt“.
     expect(typeaheadIndex(names, 2, 'tt')).toBe(0);
   });
+  it('starts at the first entry when none is current', () => {
+    expect(typeaheadIndex(names, -1, 't')).toBe(0);
+    expect(typeaheadIndex(names, -1, 'tr')).toBe(0);
+  });
   it('a longer prefix keeps an entry that still matches', () => {
     expect(typeaheadIndex(names, 2, 'te')).toBe(2);
     expect(typeaheadIndex(names, 0, 'te')).toBe(2);

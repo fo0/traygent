@@ -136,6 +136,37 @@ test('a dropdown chip: keys pick, Escape closes only the list, Enter starts', as
   ).toBeVisible();
 });
 
+test('typed letters step through a dropdown; a Space amid them belongs to the search', async ({
+  page,
+}) => {
+  // A pause ends a search; the clock stands still in between.
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.locator('.recent-row')).toHaveCount(6);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const pause = () => page.clock.runFor(1000);
+  const effort = composer(page).getByRole('combobox', { name: 'Denken' });
+  const option = (name: string) =>
+    page.getByRole('listbox', { name: 'Denken' }).getByRole('option', { name });
+  await effort.focus();
+  // The same letter again steps on, as between the rows and in a menu.
+  for (const name of ['Mittel', 'Maximal', 'Mittel']) {
+    await page.keyboard.press('m');
+    await expect(option(name)).toHaveAttribute('aria-selected', 'true');
+  }
+  await page.keyboard.press('Escape');
+  await expect(option('Mittel')).toHaveCount(0);
+  await pause();
+  await page.keyboard.type('SEHR H');
+  await expect(option('Sehr hoch')).toHaveAttribute('aria-selected', 'true');
+  await expect(effort).toHaveAttribute('data-value', 'default');
+  // Outside a search Space picks.
+  await pause();
+  await page.keyboard.press(' ');
+  await expect(option('Sehr hoch')).toHaveCount(0);
+  await expect(effort).toHaveText('Sehr hoch');
+});
+
 for (const key of ['Enter', 'Space'])
   test(`${key} held on a list’s button opens it once and picks nothing; held on an option it picks once`, async ({
     page,

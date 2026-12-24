@@ -1,6 +1,7 @@
 /*
  * Typed characters in lists and menus: whether a key press types one, and the
- * type-ahead of the „Workspaces“ rows (`rowStart.ts`) and the menus (`menu.ts`).
+ * type-ahead of the „Workspaces“ rows (`rowStart.ts`), the menus (`menu.ts`)
+ * and the dropdowns (`Dropdown.svelte`).
  */
 
 type TypedKey = Pick<
@@ -69,7 +70,7 @@ export function typeaheadIndex(
   if (!typed || !names.length) return null;
   const repeated = [...typed].every((char) => char === typed[0]);
   const prefix = repeated ? typed[0]! : typed;
-  const from = Math.max(current, 0) + (repeated ? 1 : 0);
+  const from = repeated ? current + 1 : Math.max(current, 0);
   for (let step = 0; step < names.length; step++) {
     const index = (from + step) % names.length;
     if (names[index]!.toLocaleLowerCase('de-DE').startsWith(prefix))
