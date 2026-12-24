@@ -211,7 +211,7 @@
             </p>{/if}
         </div>
       {/each}
-      <span class="field-label port-defaults-label" aria-hidden="true">
+      <span class="field-label ports-label" aria-hidden="true">
         {text.ports}
       </span>
       <PortPicker

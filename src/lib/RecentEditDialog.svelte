@@ -361,7 +361,9 @@
             </div>
           {/if}
           {#if docker}
-            <span class="field-label" aria-hidden="true">Ports</span>
+            <span class="field-label ports-label" aria-hidden="true">
+              Ports
+            </span>
             <PortPicker
               id="recent-ports"
               label="Ports"

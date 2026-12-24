@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/test';
+import { pinFont } from './support/fonts';
 import { nativeSnapshot } from './support/snapshot';
 import { installTauriMock, readCalls } from './support/tauriMock';
 import type { LaunchRequest, Snapshot } from '../src/lib/types';
@@ -277,4 +278,59 @@ test('▶ restarts a recent Docker session with exactly its ports', async ({
     .click();
   await expect.poll(() => launchedPorts(page)).toHaveLength(2);
   expect((await launchedPorts(page))[1]).toEqual([]);
+});
+
+const columns = (page: Page) =>
+  page
+    .getByRole('dialog')
+    .locator('.port-preset')
+    .evaluateAll(
+      (items) =>
+        new Set(items.map((item) => item.getBoundingClientRect().x)).size,
+    );
+
+test('„Bearbeiten …“ of a Docker row fits its window: presets in two columns', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 760 });
+  await page.goto('/');
+  await pinFont(page, 'Liberation Sans');
+  await page
+    .getByRole('button', { name: 'Aktionen für kunden-portal' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Bearbeiten …' }).click();
+  const dialog = page.getByRole('dialog', { name: 'kunden-portal' });
+  await expect(dialog.locator('.port-preset')).toHaveCount(8);
+  expect(await columns(page)).toBe(2);
+  const body = dialog.locator('.modal-body');
+  expect(
+    await body.evaluate((node) => node.scrollHeight - node.clientHeight),
+  ).toBe(0);
+  // One column where two do not fit; no name is cut at either width.
+  for (const width of [480, 360]) {
+    await page.setViewportSize({ width, height: 760 });
+    const cut = await dialog
+      .locator('.port-name')
+      .evaluateAll((names) =>
+        names
+          .filter((name) => name.scrollWidth > name.clientWidth)
+          .map((name) => name.textContent),
+      );
+    expect(cut, `${width}px`).toEqual([]);
+  }
+  expect(await columns(page)).toBe(1);
+});
+
+test('Einstellungen → Umgebung shows the default ports in two columns', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 760 });
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  await dialog.getByRole('tab', { name: 'Umgebung', exact: true }).click();
+  await expect(dialog.locator('.port-preset')).toHaveCount(8);
+  expect(await columns(page)).toBe(2);
 });
