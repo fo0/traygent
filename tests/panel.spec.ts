@@ -213,7 +213,6 @@ test('the tab strip sits centred; settings controls share one height, list rows 
         controls: heights([
           '.segmented',
           '.text-field',
-          '.theme-option',
           '.status-lines > div',
           '.github-account',
           ':is(.primary-button, .secondary-button, .danger-button)',

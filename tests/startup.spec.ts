@@ -77,6 +77,9 @@ async function capture(page: Page, filename: string) {
   });
 }
 
+/** The switch input is visually hidden; its label toggles it. */
+const flip = (page: Page) =>
+  page.getByText('Mit Windows starten', { exact: true }).click();
 const save = (page: Page) =>
   page.getByRole('button', { name: 'Speichern', exact: true });
 
@@ -87,17 +90,27 @@ test('the switch is staged: „Speichern“ writes it once, reads it back and cl
   const mock = await setup(page);
   const checkbox = page.getByRole('checkbox', { name: 'Mit Windows starten' });
   await expect(checkbox).not.toBeChecked();
+  // The detail lives in the tooltip and the description, not in a second line.
+  await expect(
+    page.locator('label.switch-row', { hasText: 'Mit Windows starten' }),
+  ).toHaveAttribute('title', 'Startet nach der Anmeldung im Tray.');
+  await expect(checkbox).toHaveAccessibleDescription(
+    'Startet nach der Anmeldung im Tray.',
+  );
+  await expect(
+    page.getByText('Startet nach der Anmeldung im Tray.'),
+  ).toBeHidden();
   expect(await mutations(page)).toBe(0);
   await capture(page, '01-windows-autostart-aus.png');
   // Staged and dropped: Windows is never touched.
-  await checkbox.click();
+  await flip(page);
   await expect(checkbox).toBeChecked();
   await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   expect(await mutations(page)).toBe(0);
   await openAppSettings(page);
   await expect(checkbox).not.toBeChecked();
   await mock.configure({ delay: 350 });
-  await checkbox.click();
+  await flip(page);
   await expect(checkbox).toBeChecked();
   expect(await mutations(page)).toBe(0);
   await capture(page, '02-windows-autostart-vorgemerkt.png');
@@ -111,7 +124,7 @@ test('the switch is staged: „Speichern“ writes it once, reads it back and cl
   await openAppSettings(page);
   await expect(checkbox).toBeChecked();
   await expect(save(page)).toBeDisabled();
-  await checkbox.click();
+  await flip(page);
   await expect(checkbox).not.toBeChecked();
   await save(page).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -136,6 +149,9 @@ test('Windows veto is shown at 360px, can open Windows settings and remove only 
   await expect(checkbox).toBeDisabled();
   await expect(checkbox).not.toBeChecked();
   await expect(page.getByText(/In Windows deaktiviert/)).toBeVisible();
+  await expect(checkbox).toHaveAccessibleDescription(
+    'Startet nach der Anmeldung im Tray. In Windows deaktiviert – unter Einstellungen → Apps → Autostart einschalten.',
+  );
   expect(await mutations(page)).toBe(0);
   expect(
     await page
@@ -178,7 +194,7 @@ test('external removal and Task Manager changes refresh on focus and explicit re
   // A read on window focus never drops the switch's focus to <body>.
   await checkbox.focus();
   await mock.configure({ readDelay: 300 });
-  const panel = page.locator('.startup-panel');
+  const panel = page.getByRole('region', { name: 'Autostart' });
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(panel).toHaveAttribute('aria-busy', 'true');
   await expect(panel).toHaveAttribute('aria-busy', 'false');
@@ -191,9 +207,9 @@ test('read/write failures stay uncertain until a fresh OS read succeeds', async 
 }) => {
   const mock = await setup(page);
   const checkbox = page.getByRole('checkbox', { name: 'Mit Windows starten' });
-  const panel = page.locator('.startup-panel');
+  const panel = page.getByRole('region', { name: 'Autostart' });
   await mock.configure({ writeError: true });
-  await checkbox.click();
+  await flip(page);
   await save(page).click();
   // The dialog stays open with one error line; nothing optimistic is kept.
   await expect(page.locator('.dialog-alert')).toHaveText(
@@ -245,7 +261,9 @@ test('browser preview makes no Windows changes', async ({ page }) => {
   await page.goto('/');
   await openAppSettings(page);
   await expect(
-    page.getByText(/Die Browser-Demo ändert keine Windows-Einstellungen/),
+    page
+      .getByRole('region', { name: 'Autostart' })
+      .getByText('Nur in der Windows-App.', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('checkbox', { name: 'Mit Windows starten' }),

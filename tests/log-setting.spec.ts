@@ -96,12 +96,15 @@ test('natively „Speichern“ sends `logLevel` and „Ordner öffnen“ opens t
   const saved = await readCalls(page, 'save_settings');
   expect(saved).toHaveLength(1);
   expect(saved[0]?.args?.settings).toMatchObject({ logLevel: 'debug' });
-  // A folder that cannot be opened is reported in the section and stays.
+  // A folder that cannot be opened is reported under the row and stays.
   await mock.configure({ failOpen: true });
   await openApp(page);
   await expect(level(page, 'Debug')).toBeChecked();
   await folder(page).click();
   await expect(
-    dialog(page).locator('.log-setting').getByRole('alert'),
+    dialog(page)
+      .locator('.field-cell')
+      .filter({ has: page.getByRole('radiogroup', { name: 'Protokoll' }) })
+      .getByRole('alert'),
   ).toHaveText('Log-Ordner konnte nicht geöffnet werden.');
 });

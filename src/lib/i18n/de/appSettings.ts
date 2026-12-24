@@ -93,7 +93,7 @@ export const appSettings: typeof Source = {
   },
   startup: {
     heading: 'Autostart',
-    demo: 'Die Browser-Demo ändert keine Windows-Einstellungen.',
+    demo: 'Nur in der Windows-App.',
     option: 'Mit Windows starten',
     optionHint: 'Startet nach der Anmeldung im Tray.',
     check: 'Status prüfen',
@@ -111,8 +111,8 @@ export const appSettings: typeof Source = {
     notApplied: 'Windows-Autostart wurde nicht übernommen.',
   },
   quota: {
-    heading: 'Kontingente',
-    interval: 'Abfrageintervall (Minuten)',
+    interval: 'Kontingente alle',
+    unit: 'Min.',
     invalid: 'Eine ganze Zahl von 1 bis 60 eingeben.',
   },
   log: {

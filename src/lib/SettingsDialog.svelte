@@ -2,15 +2,11 @@
   import { onDestroy, untrack } from 'svelte';
   import AgentSettings from './AgentSettings.svelte';
   import AgentUpdates from './AgentUpdates.svelte';
+  import AppSettingsTab from './AppSettingsTab.svelte';
   import EnvSettings from './EnvSettings.svelte';
   import GithubSettings from './GithubSettings.svelte';
-  import LanguageSetting from './LanguageSetting.svelte';
-  import LogSetting from './LogSetting.svelte';
   import Modal from './Modal.svelte';
-  import StartupSettings from './StartupSettings.svelte';
-  import ThemeSetting from './ThemeSetting.svelte';
   import UpdatePanel from './UpdatePanel.svelte';
-  import QuotaIntervalSetting from './QuotaIntervalSetting.svelte';
   import SettingsFooter from './SettingsFooter.svelte';
   import SettingsTabBar from './SettingsTabBar.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
@@ -263,11 +259,14 @@
     {:else if tab === 'github'}
       <GithubSettings {snapshot} {draft} actions={github} {onPickFolder} />
     {:else if tab === 'app'}
-      <ThemeSetting bind:value={theme} />
-      <LanguageSetting {draft} effective={snapshot.language} />
-      <StartupSettings {native} {autostart} />
-      <QuotaIntervalSetting {draft} />
-      <LogSetting {draft} {native} onOpenFolder={onOpenLogFolder} />
+      <AppSettingsTab
+        bind:theme
+        {draft}
+        language={snapshot.language}
+        {native}
+        {autostart}
+        {onOpenLogFolder}
+      />
     {:else}
       <UpdatePanel
         currentVersion={appVersion}

@@ -215,9 +215,7 @@ test('the staged „Protokoll“ level „Debug“ under App makes the sign-in o
   const levels = dialog.getByRole('radiogroup', { name: 'Protokoll' });
   const debug = levels.getByRole('radio', { name: 'Debug', exact: true });
   await expect(debug).not.toBeChecked();
-  await expect(
-    dialog.locator('.log-setting .theme-option', { hasText: 'Debug' }),
-  ).toHaveAttribute(
+  await expect(levels.locator('label', { hasText: 'Debug' })).toHaveAttribute(
     'title',
     'Ausführliches Protokoll; Profil-Anmeldung im sichtbaren Terminal',
   );

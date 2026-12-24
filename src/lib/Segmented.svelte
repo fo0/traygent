@@ -1,10 +1,12 @@
 <script module lang="ts">
   import type { IconName } from './Icon.svelte';
-  import type { ProbeState } from './types';
+  import type { Lang, ProbeState } from './types';
 
   export interface Segment<T extends string> {
     id: T;
     label: string;
+    /** The label's own language, for screen readers (WCAG 3.1.2). */
+    lang?: Lang | undefined;
     icon?: IconName | undefined;
     /** A small probe dot after the label, e.g. the agent in this environment. */
     dot?: ProbeState | undefined;
@@ -73,6 +75,7 @@
         type="radio"
         {name}
         value={item.id}
+        lang={item.lang}
         checked={value === item.id}
         disabled={item.disabled}
         aria-label={children ? item.label : undefined}
@@ -84,7 +87,7 @@
         {@render children(item)}
       {:else}
         {#if item.icon}<Icon name={item.icon} size={prominent ? 18 : 14} />{/if}
-        <span class="segment-label">{item.label}</span>
+        <span class="segment-label" lang={item.lang}>{item.label}</span>
         {#if item.dot}<span class="status-dot" data-state={item.dot}
           ></span>{/if}
       {/if}

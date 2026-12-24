@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { debugTooltip, LOG_LEVELS } from './logLevel';
+  import Segmented from './Segmented.svelte';
   import { errorMessage } from './format';
   import { t } from './i18n';
+  import { logLevels } from './logLevel';
   import type { SettingsDraft } from './settingsDraft.svelte';
 
   // „Protokoll“: the level is staged like every setting; „Ordner
@@ -29,25 +30,16 @@
   }
 </script>
 
-<section class="log-setting" aria-labelledby="log-heading">
-  <h3 id="log-heading">{text.heading}</h3>
-  <div class="log-row">
-    <div class="theme-options" role="radiogroup" aria-labelledby="log-heading">
-      {#each LOG_LEVELS as level (level.value)}
-        <label
-          class="theme-option"
-          title={level.value === 'debug' ? debugTooltip() : undefined}
-        >
-          <input
-            type="radio"
-            name="log-level"
-            value={level.value}
-            bind:group={draft.value.logLevel}
-          />
-          <span>{level.label}</span>
-        </label>
-      {/each}
-    </div>
+<span class="field-label" aria-hidden="true">{text.heading}</span>
+<div class="field-cell">
+  <div class="setting-row">
+    <Segmented
+      name="log-level"
+      label={text.heading}
+      items={logLevels()}
+      value={draft.value.logLevel}
+      onChange={(value) => (draft.value.logLevel = value)}
+    />
     {#if native}<button
         type="button"
         class="secondary-button"
@@ -57,4 +49,4 @@
       </button>{/if}
   </div>
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}
-</section>
+</div>

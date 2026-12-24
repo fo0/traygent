@@ -1,14 +1,15 @@
 import { t } from './i18n';
+import type { Segment } from './Segmented.svelte';
 import type { AppSettings, LogLevel } from './types';
 
-/** „Protokoll“ (#109) in display order; mirrors `Level` in src-tauri/src/app_log.rs. */
-export const LOG_LEVELS: readonly { value: LogLevel; label: string }[] = [
-  { value: 'info', label: 'Info' },
-  { value: 'debug', label: 'Debug' },
+/**
+ * „Protokoll“ (#109) in display order; mirrors `Level` in
+ * src-tauri/src/app_log.rs. „Debug“ says what it changes besides the log.
+ */
+export const logLevels = (): Segment<LogLevel>[] => [
+  { id: 'info', label: 'Info' },
+  { id: 'debug', label: 'Debug', hint: t().appSettings.log.debugTooltip },
 ];
-
-/** The tooltip of „Debug“: what the level changes besides the log. */
-export const debugTooltip = () => t().appSettings.log.debugTooltip;
 
 /**
  * Whether a profile sign-in opens the visible terminal (#41): only at the

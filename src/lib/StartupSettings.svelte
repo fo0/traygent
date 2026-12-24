@@ -50,38 +50,38 @@
 
 <svelte:window onfocus={() => void autostart.read()} />
 
+<span class="field-label" aria-hidden="true">{text.heading}</span>
 <section
-  class="startup-panel"
-  aria-labelledby="startup-heading"
+  class="field-cell startup-panel"
+  aria-label={text.heading}
   aria-busy={autostart.busy}
 >
-  <h3 id="startup-heading">{text.heading}</h3>
   {#if !native}
-    <p class="field-help">{text.demo}</p>
+    <p class="startup-off">{text.demo}</p>
   {:else if status === 'unsupported'}
-    <p class="field-help">{note}</p>
+    <p class="startup-off">{note}</p>
   {:else}
     <!-- A read or write is off via aria-disabled: switch and buttons keep
          focus meanwhile (a read also runs whenever the window gets focus). -->
-    <label class="startup-option">
+    <label class="switch-row" title={text.optionHint}>
       <input
         type="checkbox"
+        class="switch-input"
         bind:this={checkbox}
         checked={autostart.checked}
         disabled={!autostart.editable}
         aria-disabled={autostart.busy ? 'true' : undefined}
-        aria-describedby={note ? 'startup-status' : undefined}
+        aria-describedby={note ? 'startup-hint startup-status' : 'startup-hint'}
         onclick={(event) => autostart.busy && event.preventDefault()}
         onchange={(event) => {
           autostart.stage(event.currentTarget.checked);
           event.currentTarget.checked = autostart.checked;
         }}
       />
-      <span>
-        <strong>{text.option}</strong>
-        <span>{text.optionHint}</span>
-      </span>
+      <span class="switch" aria-hidden="true"></span>
+      <span>{text.option}</span>
     </label>
+    <span id="startup-hint" hidden>{text.optionHint}</span>
     {#if note}<p id="startup-status" class="startup-status" role="status">
         {note}
       </p>{/if}

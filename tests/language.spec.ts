@@ -40,6 +40,20 @@ test.describe('on an English host', () => {
     await expect(
       language(page, 'Language').getByText('Deutsch', { exact: true }),
     ).toHaveAttribute('lang', 'de');
+    // The radio carries it too; the row's tooltip stays in the app language.
+    await expect(option(page, 'Language', 'Deutsch')).toHaveAttribute(
+      'lang',
+      'de',
+    );
+    await expect(option(page, 'Language', 'System')).not.toHaveAttribute(
+      'lang',
+    );
+    await expect(
+      option(page, 'Language', 'System'),
+    ).toHaveAccessibleDescription('Follows the system: English');
+    await expect(language(page, 'Language').locator('label[lang]')).toHaveCount(
+      0,
+    );
     // Staged: nothing switches before the save.
     await option(page, 'Language', 'Deutsch').check();
     await expect(language(page, 'Language')).toBeVisible();

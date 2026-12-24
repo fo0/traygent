@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
 import { setLang } from './i18n';
-import { debugTooltip, LOG_LEVELS, visibleSignIn } from './logLevel';
+import { logLevels, visibleSignIn } from './logLevel';
 import { SettingsDraft } from './settingsDraft.svelte';
 
 describe('„Protokoll“ (#109)', () => {
   it('offers Info before Debug and starts at Info', () => {
-    expect(LOG_LEVELS.map((level) => [level.value, level.label])).toEqual([
+    expect(logLevels().map((level) => [level.id, level.label])).toEqual([
       ['info', 'Info'],
       ['debug', 'Debug'],
     ]);
     expect(demoSettings().logLevel).toBe('info');
     // The tooltip says what „Debug“ changes besides the log.
-    expect(debugTooltip()).toContain('sichtbaren Terminal');
+    expect(logLevels()[1]?.hint).toContain('sichtbaren Terminal');
     setLang('en');
-    expect(debugTooltip()).toContain('visible terminal');
+    expect(logLevels()[1]?.hint).toContain('visible terminal');
   });
 
   it('opens a sign-in visibly only at the saved level „Debug“', () => {

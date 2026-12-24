@@ -122,6 +122,22 @@ test('only „System“ follows a live change of the OS preference', async ({
   await expectTheme(page, 'dark');
 });
 
+test('„Abbrechen“ drops the previewed theme and shows the saved one again', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await option(await themeSetting(page), 'Hell').check();
+  await expectTheme(page, 'light');
+  await page
+    .getByRole('dialog', { name: 'Einstellungen' })
+    .getByRole('button', { name: 'Abbrechen', exact: true })
+    .click();
+  await expectTheme(page, 'dark');
+  expect(await stored(page)).toBeNull();
+  await expect(option(await themeSetting(page), 'System')).toBeChecked();
+});
+
 test('the theme radios work with the arrow keys', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
