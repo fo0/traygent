@@ -8,14 +8,26 @@ use std::cell::Cell;
 
 const NEXT_TIME: &str = "wurde gerade geändert, nächster Versuch beim nächsten Abgleich";
 
-/// Syncs `team` while a session writes once: as soon as the sync is about to look at a
-/// file it replaces and `when` holds for it.
+/// Syncs `team` as [`sync_all_during`] and returns what it reports.
 fn sync_during(
     world: &World,
     minute: u32,
     when: impl Fn(&Path) -> bool + 'static,
     session: impl Fn() + 'static,
 ) -> Vec<String> {
+    let mut reports = sync_all_during(world, &["team"], minute, when, session);
+    reports.remove(0).errors
+}
+
+/// Syncs the profiles while a session writes once: as soon as the sync is about to look at
+/// a file it replaces and `when` holds for it.
+fn sync_all_during(
+    world: &World,
+    ids: &[&str],
+    minute: u32,
+    when: impl Fn(&Path) -> bool + 'static,
+    session: impl Fn() + 'static,
+) -> Vec<ProfileReport> {
     let done = Cell::new(false);
     AT_LOOK.with(|hook| {
         *hook.borrow_mut() = Some(Box::new(move |path: &Path| {
@@ -25,9 +37,9 @@ fn sync_during(
             }
         }));
     });
-    let mut reports = world.sync(&["team"], minute);
+    let reports = world.sync(ids, minute);
     AT_LOOK.with(|hook| *hook.borrow_mut() = None);
-    reports.remove(0).errors
+    reports
 }
 
 fn append(path: &Path, text: &str) {
@@ -76,6 +88,72 @@ fn a_history_line_typed_during_the_sync_stays_and_travels_next_time() {
         [read(&file("default")), read(&file("team"))],
         [&*all, &*all]
     );
+}
+
+/// With several profiles a second pass follows once the default home changed: the lines a
+/// refused profile had handed over reach the others in the same run, and a refusal that pass
+/// makes good is no error any more.
+#[test]
+fn a_refusal_the_second_pass_makes_good_is_not_reported() {
+    let world = World::new("meanwhile-second-pass");
+    let file = |id: &str| world.dir(id).join("history.jsonl");
+    let line = |at: u32| format!("{{\"timestamp\":{at}}}\n");
+    world.synced(&["solo", "team"], 1);
+    write(&file("default"), &line(1));
+    write(&file("team"), &line(2));
+    let (team, typed) = (file("team"), line(3));
+    // `solo` comes first: only the second pass can hand it what `team` brings.
+    let reports = sync_all_during(
+        &world,
+        &["solo", "team"],
+        2,
+        |path| path.ends_with(".claude-team/history.jsonl"),
+        move || append(&team, &typed),
+    );
+    let handed_over = line(1) + &line(2);
+    assert_eq!(read(&file("solo")), handed_over);
+    assert_eq!(read(&file("team")), handed_over + &line(3));
+    for (report, id) in reports.iter().zip(["solo", "team"]) {
+        assert_eq!(report.errors, Vec::<String>::new(), "{id}");
+        assert!(report.changed, "{id}");
+        let marker = read_marker(&world.dir(id)).unwrap();
+        assert_eq!(marker.synced_at, Some(crate::recents::timestamp(at(2))));
+        assert!(!marker.done.iter().any(|rule| rule == "history.jsonl"));
+    }
+}
+
+/// A refused extra name is no result of the rule for the file of that name.
+#[test]
+fn a_rule_settles_no_error_about_an_extra_name() {
+    let world = World::new("meanwhile-extra-name");
+    write(&world.dir("default").join("history.jsonl"), "{}\n");
+    let share = ProfileShare {
+        files: vec!["history.jsonl".into()],
+        ..ProfileShare::default()
+    };
+    let reports = world.sync_sharing(&["team"], &share, 1);
+    assert_eq!(
+        reports[0].errors,
+        ["history.jsonl: ungültiger Name, wird nicht abgeglichen"]
+    );
+}
+
+/// What the second pass cannot make good stays reported, once, beside what it settled.
+#[test]
+fn a_refusal_the_second_pass_meets_again_stays_reported() {
+    let world = World::new("meanwhile-second-refusal");
+    let file = |id: &str, name: &str| world.dir(id).join(name);
+    world.synced(&["team", "solo"], 1);
+    write(&file("default", "CLAUDE.md"), "default");
+    std::fs::create_dir_all(file("team", "CLAUDE.md")).unwrap();
+    write(&file("solo", "keybindings.json"), "{}");
+    let reports = world.sync(&["team", "solo"], 2);
+    assert_eq!(reports[0].errors, ["CLAUDE.md: ist keine Datei"]);
+    assert_eq!(reports[1].errors, Vec::<String>::new());
+    assert_eq!(read(&file("team", "keybindings.json")), "{}");
+    let stamp = |id: &str| read_marker(&world.dir(id)).unwrap().synced_at;
+    assert_eq!(stamp("team"), Some(crate::recents::timestamp(at(1))));
+    assert_eq!(stamp("solo"), Some(crate::recents::timestamp(at(2))));
 }
 
 /// The profile's `CLAUDE.md` is about to be replaced by the default home's newer one (or

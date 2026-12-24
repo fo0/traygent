@@ -455,8 +455,10 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   gets the final name only after git succeeded — so an unfinished clone is never reused, and a
   start during another one's clone makes its own. If the final folder exists by then, the script
   uses it and drops its own copy. A non-zero exit drops the copy and stops before
-  `Set-Location` (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“); a rename
-  that keeps failing (10 tries in 5 s) stops there too, keeps the clone and names its path.
+  `Set-Location` (`throw` „[traygent] Das Repository konnte nicht geklont werden. …“), unless
+  `HEAD` resolves in the copy: then only the checkout failed, and the script keeps the clone,
+  names its path and asks to rename it („[traygent] Der Checkout ist unvollständig. …“, #224). A
+  rename that keeps failing (10 tries in 5 s) stops there too, keeps the clone and names its path.
   What a killed clone leaves stays until the user deletes it: another start may still be cloning
   there. Git missing → „Git ist nicht installiert.“. The token is never
   used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual.
@@ -727,7 +729,9 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
      recorded entry only one side still holds counts as removed on the other side; a key with 2
      or more recorded names of which one side holds none gets no base (reset).
   6. When one profile changed „Standard“ and there are several, steps 2–5 run once more, so the
-     change reaches the others in the same run.
+     change reaches the others in the same run. That second pass also follows when
+     the profile that handed something over was itself refused, and what it makes good is no
+     error any more.
 - **Three-way merge** (`settings.json`, `.claude.json`; `profiles/merge.rs`, `pair.rs`): both
   shared parts are compared as values — key order, formatting and two spellings of one number
   (`1.5` / `1.50`) or one text (`ä` / `\u00e4`) never differ — against the pair's base, the

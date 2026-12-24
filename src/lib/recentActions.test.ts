@@ -33,6 +33,32 @@ describe('„Rückgängig“ of a removal', () => {
     expect(recents(panel).map((item) => item.id)).toContain(first!.id);
   });
 
+  it('brings a row back with the edit that was not written yet at the press', async () => {
+    let release = () => {};
+    const { panel } = await demoPanel((demo) => ({
+      updateRecent: async (...edit) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return demo.updateRecent(...edit);
+      },
+    }));
+    const row = recents(panel)[0]!;
+    const { agent, env, options, ports, profile } = row;
+    const edited = { ...options, extraArgs: '--verbose' };
+    const edit = panel.updateRecent(
+      ...([row, agent, env, edited, ports ?? [], profile] as const),
+      ...([false, false] as const),
+    );
+    const removal = panel.removeRecent(row);
+    await new Promise((resolve) => setTimeout(resolve));
+    release();
+    await Promise.all([edit, removal]);
+    expect(recents(panel).map((item) => item.id)).not.toContain(row.id);
+    expect(panel.undoRemoval()).toBe(true);
+    await vi.waitFor(() =>
+      expect(recents(panel)[0]).toMatchObject({ id: row.id, options: edited }),
+    );
+  });
+
   it('tells rows of one folder name apart in the tooltip', async () => {
     const { panel } = await demoPanel();
     const [row] = recents(panel);

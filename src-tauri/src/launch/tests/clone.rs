@@ -49,7 +49,8 @@ fn a_local_clone_runs_git_before_set_location_in_the_clone_root() {
     let script = script(&plan);
     let steps = [
         format!("; & '{GIT}' 'clone' '--' 'https://github.com/fo0/traygent.git' $tgClone; "),
-        format!("; if ($LASTEXITCODE -ne 0) {{ & $tgDrop; throw '{CLONE_FAILED}' }}; "),
+        "; if ($LASTEXITCODE -ne 0) { if (".into(),
+        format!("; & $tgDrop; throw '{CLONE_FAILED}' }}; "),
         r"if (Test-Path -LiteralPath ($tgOwner+'\traygent') -PathType Container) { & $tgDrop; break }"
             .into(),
         "Rename-Item -LiteralPath $tgClone -NewName 'traygent' -ErrorAction Stop; break".into(),
@@ -180,4 +181,19 @@ fn a_failed_rename_keeps_the_clone_and_stops() {
     assert!(at < script.find("Set-Location").unwrap());
     assert_eq!(script.matches("& $tgDrop").count(), 2);
     assert!(!script.contains("Move-Item"));
+}
+
+/// Git leaves a full clone behind when only the checkout failed (#224): it is kept, its path
+/// named and the agent not started. The folder is looked at by its own `.git`, never by a
+/// repository above it, and only when it is there, so an ordinary failure prints no more.
+#[test]
+fn a_clone_whose_checkout_failed_is_kept_and_stops() {
+    let req = repo_request(AgentId::Claude, EnvId::Local, FOLDER);
+    let script = script(&clone_plan(&req, &console(), &with_git(), ROOT).unwrap());
+    let stop = format!(
+        "if ($LASTEXITCODE -ne 0) {{ if ((Test-Path -LiteralPath ($tgClone+'\\.git')) -and (& '{GIT}' ('--git-dir='+$tgClone+'\\.git') rev-parse -q --verify HEAD)) {{ throw ('[traygent] Der Checkout ist unvollständig. Um den Klon trotzdem zu nutzen, seinen Ordner in traygent umbenennen: ' + $tgClone) }}; & $tgDrop; throw "
+    );
+    let at = script.find(&stop).expect(&script);
+    assert!(at > script.find("'clone'").unwrap());
+    assert!(at < script.find("Rename-Item").unwrap());
 }

@@ -18,10 +18,14 @@ const DROP: &str = "$tgDrop={ try { \
      (Get-Item -LiteralPath $tgClone -ErrorAction Stop).Delete($true) } catch {} }";
 
 /// `git clone -- <url> <unfinished>` by absolute path, then a stop on a non-zero exit (also
-/// when git could not run: `$LASTEXITCODE` is then unset), then the rename to `folder`. Unlike
+/// when git could not run: `$LASTEXITCODE` is then unset), then the rename to `folder`. A
+/// failed clone whose `HEAD` resolves is complete, only its checkout failed (a failing
+/// filter, a file name Windows cannot store): it is kept and its path named, as the next
+/// start would load it all again and fail the same way (#224). Unlike
 /// `Move-Item`, `Rename-Item` never lands inside an existing folder; when another start
 /// finished `folder` first, that one is used. A rename that keeps failing stops the script and
-/// keeps the clone. The path stands in the script once, which has a size limit. Git uses the user's own credentials; no token is involved.
+/// keeps the clone. The path stands in the script once, which has a size limit. Git uses the
+/// user's own credentials; no token is involved.
 pub(super) fn steps(
     request: &LaunchRequest,
     folder: &str,
@@ -44,7 +48,12 @@ pub(super) fn steps(
         DROP.into(),
         format!("{} $tgClone", invoke(git, &args)),
         format!(
-            "if ($LASTEXITCODE -ne 0) {{ & $tgDrop; throw {} }}",
+            "if ($LASTEXITCODE -ne 0) {{ \
+             if ((Test-Path -LiteralPath ($tgClone+'\\.git')) \
+             -and (& {} ('--git-dir='+$tgClone+'\\.git') rev-parse -q --verify HEAD)) \
+             {{ throw ({} + $tgClone) }}; & $tgDrop; throw {} }}",
+            ps_literal(git),
+            ps_literal(&texts::clone_not_checked_out(name)),
             ps_literal(CLONE_FAILED.get())
         ),
         format!(

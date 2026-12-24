@@ -1,6 +1,7 @@
 //! What the panel shows about each profile: its directory, whether it is signed in, the
 //! account and plan the CLI recorded and the last sync.
-use super::json::Entries as RawEntries;
+use super::files::without_bom;
+use super::json::{object, Entries as RawEntries};
 use super::node::{get, Node};
 use super::state::MAX_STATE_BYTES;
 use super::sync::read_marker;
@@ -8,6 +9,7 @@ use super::{recipe, text, Homes};
 use crate::models::{
     AgentId, AgentProfile, AppSettings, ProfileStatus, DEFAULT_PROFILE, DEFAULT_PROFILE_LABEL,
 };
+use serde_json::value::RawValue;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -30,20 +32,21 @@ pub struct Facts {
     pub synced_at: Option<String>,
 }
 
-/// The two fields of the credentials file Traygent looks at. No `Debug`: a token must never
-/// reach a log by accident.
-#[derive(serde::Deserialize)]
-struct Credentials {
-    #[serde(rename = "claudeAiOauth")]
-    oauth: Option<Oauth>,
-}
-
-#[derive(serde::Deserialize)]
-struct Oauth {
-    #[serde(rename = "refreshToken")]
-    refresh_token: Option<String>,
-    #[serde(rename = "subscriptionType")]
-    subscription: Option<String>,
+/// The refresh token and the plan of a credentials file, the only two fields Traygent looks
+/// at; `Ok(None)` without a `claudeAiOauth`, an error when it does not parse. A text may hold
+/// half a surrogate pair ([`text`]). The token must never reach a log or an error text.
+fn sign_in(bytes: &[u8]) -> Result<Option<[Option<String>; 2]>, ()> {
+    let set = |raw: &&RawValue| raw.get() != "null";
+    let file: RawEntries = serde_json::from_slice(without_bom(bytes)).map_err(drop)?;
+    let Some(oauth) = file.get("claudeAiOauth").filter(set) else {
+        return Ok(None);
+    };
+    let oauth = object(oauth).ok_or(())?;
+    let field = |name: &str| match oauth.get(name).filter(set) {
+        Some(raw) => text::read(raw.get()).map(Some).ok_or(()),
+        None => Ok(None),
+    };
+    Ok(Some([field("refreshToken")?, field("subscriptionType")?]))
 }
 
 /// Text from a file the CLI wrote: control characters dropped, capped, blank → none.
@@ -61,7 +64,7 @@ fn shown(text: Option<String>) -> Option<String> {
 fn account(state_file: &Path) -> Option<[Option<String>; 2]> {
     let small = std::fs::metadata(state_file).is_ok_and(|meta| meta.len() <= MAX_STATE_BYTES);
     let bytes = small.then(|| std::fs::read(state_file).ok()).flatten()?;
-    let state: RawEntries = serde_json::from_slice(super::files::without_bom(&bytes)).ok()?;
+    let state: RawEntries = serde_json::from_slice(without_bom(&bytes)).ok()?;
     let account = Node::from_raw(state.get("oauthAccount")?)?;
     let field = |name: &str| get(account.as_object()?, name)?.as_str().map(text::shown);
     Some(["emailAddress", "organizationName"].map(field))
@@ -82,18 +85,13 @@ fn credentials(file: &Path) -> (bool, Option<String>) {
     let Some(bytes) = read_capped(file) else {
         return (true, None);
     };
-    match serde_json::from_slice::<Credentials>(super::files::without_bom(&bytes)) {
-        Err(_) => (true, None),
-        Ok(Credentials { oauth: None }) => (false, None),
-        Ok(Credentials {
-            oauth:
-                Some(Oauth {
-                    refresh_token,
-                    subscription,
-                }),
-        }) => {
-            let signed_in = refresh_token.is_some_and(|token| !token.trim().is_empty());
-            (signed_in, subscription.filter(|_| signed_in))
+    match sign_in(&bytes) {
+        Err(()) => (true, None),
+        Ok(None) => (false, None),
+        Ok(Some([token, plan])) => {
+            let signed_in = token.is_some_and(|token| !token.trim().is_empty());
+            let plan = plan.filter(|_| signed_in);
+            (signed_in, plan.map(|plan| text::shown(&plan)))
         }
     }
 }
