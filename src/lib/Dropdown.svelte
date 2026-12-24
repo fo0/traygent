@@ -3,6 +3,7 @@
   import ChoiceList, { type ChoiceItem } from './ChoiceList.svelte';
   import Icon from './Icon.svelte';
   import { menuIndex, pressClosedPopup } from './menu';
+  import { repeatKey } from './rowStart';
 
   // A select-only combobox (WAI-ARIA APG) in place of the native `select`,
   // whose popup the WebView draws in its own style: the same list as the
@@ -94,10 +95,12 @@
   }
   function keydown(event: KeyboardEvent) {
     const { key } = event;
+    // Held on, neither key goes on to pick in the list it just opened.
+    if (repeatKey(event)) return event.preventDefault();
     if (!open) {
       if (key === 'Enter' && onEnter) {
         event.preventDefault();
-        if (!event.repeat) onEnter();
+        onEnter();
       } else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
         event.preventDefault();
         show();

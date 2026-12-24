@@ -136,6 +136,36 @@ test('a dropdown chip: keys pick, Escape closes only the list, Enter starts', as
   ).toBeVisible();
 });
 
+for (const key of ['Enter', 'Space'])
+  test(`${key} held on a list’s button opens it once and picks nothing; held on an option it picks once`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const agent = page
+      .locator('.recent-row')
+      .first()
+      .getByRole('combobox')
+      .first();
+    const list = page.getByRole('listbox');
+    const hold = async () => {
+      for (let press = 0; press < 4; press++) await page.keyboard.down(key);
+    };
+    await agent.focus();
+    // An odd and an even number of repeats: neither closes the list again.
+    await hold();
+    await expect(list).toBeVisible();
+    await page.keyboard.down(key);
+    await expect(list).toBeVisible();
+    await page.keyboard.up(key);
+    await expect(list).toBeVisible();
+    const before = await agent.getAttribute('data-value');
+    await page.keyboard.press('ArrowDown');
+    await hold();
+    await page.keyboard.up(key);
+    await expect(list).toHaveCount(0);
+    await expect(agent).not.toHaveAttribute('data-value', before!);
+  });
+
 /** The ring an option draws, or `none`. */
 const ring = (option: Locator) =>
   option.evaluate((node) => getComputedStyle(node).boxShadow);

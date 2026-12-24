@@ -441,7 +441,13 @@ test('„Fortsetzen“ is absent on a cloud row and where the agent has no such 
   snapshot.catalog.find((entry) => entry.id === 'opencode')!.sessions = ['new'];
   await serve(page, snapshot);
   for (const name of ['traygent', 'agent-tools']) {
-    await more(row(page, name)).click();
+    // Held on, the Enter that opens the menu runs into no other item either.
+    await more(row(page, name)).focus();
+    await page.keyboard.down('Enter');
+    await expect(item(page, 'Bearbeiten …')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(menu(page).getByRole('menuitem')).toHaveText([
       'Bearbeiten …',
       'Ordner öffnen',

@@ -8,6 +8,7 @@
  */
 
 import { hasDom } from './focus';
+import { repeatKey } from './rowStart';
 import { Typeahead, typeaheadIndex, typesText } from './typing';
 
 /** Where focus goes when the menu opens. */
@@ -141,6 +142,11 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     if (event.key === 'Escape') {
       event.preventDefault();
       close(true);
+      return;
+    }
+    // Still down from the press that opened the menu: it chooses nothing.
+    if (repeatKey(event)) {
+      event.preventDefault();
       return;
     }
     // Focus moves back out of the menu first, so the browser's own Tab step

@@ -169,7 +169,6 @@
     use:place={at}
     use:menu={{ trigger, opener, initial, onClose: () => (open = false) }}
   >
-    <!-- A held Enter that opened the menu never runs into the start. -->
     {#if onContinue}
       <button
         type="button"
@@ -178,7 +177,6 @@
         aria-disabled={continueOff ? 'true' : undefined}
         title={continueOff || `${text.continueTitle} (${text.shiftClick})`}
         onclick={(event) => !continueOff && choose(() => onContinue(event))}
-        onkeydown={(event) => repeatKey(event) && event.preventDefault()}
       >
         <Icon name="history" size={14} />{text.continue}
       </button>

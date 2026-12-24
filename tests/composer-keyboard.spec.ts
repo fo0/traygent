@@ -133,6 +133,29 @@ for (const [way, open, list] of [
     await expect(field(page)).toHaveValue('demo-user/traygent');
   });
 
+for (const [name, list] of [
+  ['Zuletzt verwendete Ordner', menu],
+  ['GitHub-Repositories', repoMenu],
+] as const)
+  test(`Enter held on „${name}“ opens the list and picks nothing`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await composer(page).getByRole('button', { name }).focus();
+    await page.keyboard.down('Enter');
+    const first = list(page).getByRole('menuitem').first();
+    await expect(first).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(first).toBeFocused();
+    await expect(field(page)).toHaveValue('');
+    // A new press does.
+    await page.keyboard.press('Enter');
+    await expect(list(page)).toHaveCount(0);
+    await expect(field(page)).not.toHaveValue('');
+  });
+
 test('a character typed in the menu lands behind the text of the field, once', async ({
   page,
 }) => {
