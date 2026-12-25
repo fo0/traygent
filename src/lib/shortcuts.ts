@@ -81,6 +81,18 @@ export function isSaveShortcut(event: KeyPress) {
   );
 }
 
+/**
+ * Window handler of a staged dialog: Ctrl+S saves like „Speichern“, once per
+ * press; never the webview's own save.
+ */
+export function saveOnShortcut(save: () => Promise<void>) {
+  return (event: KeyboardEvent) => {
+    if (!isSaveShortcut(event) || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat) void save();
+  };
+}
+
 /** Maps a key press to a panel shortcut, independent of focus and state. */
 export function shortcutFor(event: KeyPress): Shortcut | null {
   const command = event.ctrlKey || event.metaKey;

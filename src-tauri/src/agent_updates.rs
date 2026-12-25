@@ -99,16 +99,9 @@ fn bundled(path: &str, cli: &str) -> bool {
             .any(|folder| path.contains(folder) && !(store && folder.starts_with(STORE)))
 }
 
-/// The PowerShell argv of the process list; the script travels as `-EncodedCommand`, so
-/// nothing of it reaches PowerShell's argument parsing (docs/adr/0003).
+/// The PowerShell argv of the process list.
 pub fn list_args() -> Vec<String> {
-    let script = crate::launch::quote::encode_command(LIST_SCRIPT);
-    let flags = ["-NoProfile", "-NonInteractive", "-EncodedCommand"];
-    flags
-        .into_iter()
-        .map(String::from)
-        .chain([script])
-        .collect()
+    crate::launch::quote::hidden_script_args(LIST_SCRIPT)
 }
 
 /// The CLI's own update command (docs/AGENT_RECIPES.md, `InstallInfo.update`).

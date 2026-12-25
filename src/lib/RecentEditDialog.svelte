@@ -36,7 +36,7 @@
     storedEdit,
     type ModelMode,
   } from './recentEdit';
-  import { isSaveShortcut } from './shortcuts';
+  import { saveOnShortcut } from './shortcuts';
   import type {
     AgentId,
     EnvId,
@@ -146,19 +146,17 @@
   const model = $derived(
     keepAgentModel ? '' : modelProblem(options.model, agent),
   );
+  const shimLabel = $derived(
+    shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
+  );
   /** As the row's ▶ checks them: an npm `.cmd` shim re-parses the arguments. */
   const args = $derived(
     argsProblem(options.extraArgs) ||
-      (shimStart(snapshot, agent, env)
-        ? shimArgsProblem(options.extraArgs)
-        : ''),
+      (shimLabel ? shimArgsProblem(options.extraArgs) : ''),
   );
   const effort = $derived(keepAgentModel ? '' : effortProblem(entry, options));
   const portsProblem = $derived(
     docker ? typed.problem || launchPortsProblem({ env, ports }) : '',
-  );
-  const shimLabel = $derived(
-    shimStart(snapshot, agent, env) ? (entry?.label ?? agent) : '',
   );
   const sentCloud = $derived(
     cloudInputs(agent, env, { prompt, environment: cloudEnv }),
@@ -222,15 +220,9 @@
       if (alive) saving = false;
     }
   }
-  /** Ctrl+S saves like „Speichern“; never the webview's own save. */
-  function saveKey(event: KeyboardEvent) {
-    if (!isSaveShortcut(event) || event.isComposing) return;
-    event.preventDefault();
-    if (!event.repeat) void save();
-  }
 </script>
 
-<svelte:window onkeydown={saveKey} />
+<svelte:window onkeydown={saveOnShortcut(save)} />
 
 <Modal
   title={folderName(recent.folder)}

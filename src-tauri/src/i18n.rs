@@ -32,20 +32,6 @@ impl Lang {
         }
     }
 
-    /// The language of a locale name (`de`, `de-AT`, `de_DE.UTF-8`): German for a `de`
-    /// language subtag, English for everything else.
-    pub fn from_locale(name: &str) -> Self {
-        let language = name
-            .trim()
-            .split(['-', '_', '.', '@'])
-            .next()
-            .unwrap_or_default();
-        match language.eq_ignore_ascii_case("de") {
-            true => Self::De,
-            false => Self::En,
-        }
-    }
-
     /// The language of a Windows `LANGID` (`GetUserDefaultUILanguage`): its primary language
     /// id — the low ten bits — is `LANG_GERMAN` for every German sublanguage.
     pub fn from_langid(id: u16) -> Self {

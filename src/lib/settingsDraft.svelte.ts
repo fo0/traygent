@@ -1,4 +1,9 @@
-import { resetAgent, resetCloud, resetDocker } from './draftReset';
+import {
+  resetAgent,
+  resetCloud,
+  resetDocker,
+  restoreProfile,
+} from './draftReset';
 import { toggleEnv } from './environments';
 import { errorMessage } from './format';
 import { t } from './i18n';
@@ -8,12 +13,11 @@ import { typedPorts } from './ports';
 import { DEFAULT_PROFILE, newProfileProblem, profileId } from './profiles';
 import {
   MAX_QUOTA_PROFILES,
-  QUOTA_READ_DEFAULTS,
-  quotaReadOn,
+  quotaReads,
   shownQuotaProfiles,
   type QuotaMetric,
 } from './quotaTypes';
-import type { AgentId, AgentProfile, AppSettings, EnvId } from './types';
+import type { AgentId, AppSettings, EnvId } from './types';
 import { toggleAgent } from './shownAgents';
 import { settingsProblems, type SettingsField } from './validation';
 
@@ -146,7 +150,7 @@ export class SettingsDraft {
     const stored = this.saved.profiles?.[agent] ?? [];
     const kept = stored.find((item) => item.id === profile.id);
     if (kept) {
-      this.#restore(agent, { ...kept, label });
+      restoreProfile(this.value, this.saved, agent, { ...kept, label });
       return '';
     }
     // Only a staged removal or rename hides a clash with the baseline.
@@ -178,41 +182,6 @@ export class SettingsDraft {
     if (added && !list.some((item) => item.id === id)) list.push({ ...added });
     this.saved = settings;
     this.value = value;
-  }
-
-  /**
-   * Undoes a staged removal: the saved entry, mark included, at its saved
-   * place with the typed name; the saved default too when it was this one.
-   */
-  #restore(agent: AgentId, profile: AgentProfile) {
-    const order = (this.saved.profiles?.[agent] ?? []).map((item) => item.id);
-    const place = (item: AgentProfile) => {
-      const index = order.indexOf(item.id);
-      return index < 0 ? order.length : index;
-    };
-    const list = [...(this.value.profiles[agent] ?? []), profile];
-    this.value.profiles[agent] = list.sort((a, b) => place(a) - place(b));
-    // The removal moved a saved default to „Standard“; it comes back too.
-    if (
-      this.saved.agentProfile?.[agent] === profile.id &&
-      (this.value.agentProfile[agent] ?? DEFAULT_PROFILE) === DEFAULT_PROFILE
-    )
-      this.value.agentProfile[agent] = profile.id;
-    // So does its saved place in the quota tile, while there is room: the
-    // staged list itself, as the start profile already counts as shown.
-    const saved = this.saved.quotaProfiles?.[agent] ?? [];
-    const shown = this.value.quotaProfiles?.[agent];
-    const rank = (id: string) =>
-      saved.includes(id) ? saved.indexOf(id) : saved.length;
-    if (
-      shown &&
-      shown.length < MAX_QUOTA_PROFILES &&
-      saved.includes(profile.id) &&
-      !shown.includes(profile.id)
-    )
-      this.value.quotaProfiles![agent] = [...shown, profile.id].sort(
-        (a, b) => rank(a) - rank(b),
-      );
   }
 
   /**
@@ -261,20 +230,11 @@ export class SettingsDraft {
    * so the save never leaves another agent to a type default.
    */
   setQuotaRead(agent: AgentId, on: boolean) {
-    const reads = { ...QUOTA_READ_DEFAULTS };
-    for (const id of Object.keys(reads) as AgentId[])
-      reads[id] = id === agent ? on : quotaReadOn(this.value, id);
+    const reads = { ...quotaReads(this.value), [agent]: on };
     // Back at an older snapshot's implicit defaults: nothing staged.
-    if (
-      !this.saved.quotaReads &&
-      (Object.keys(reads) as AgentId[]).every(
-        (id) => reads[id] === quotaReadOn(this.saved, id),
-      )
-    ) {
+    if (!this.saved.quotaReads && same(reads, quotaReads(this.saved)))
       delete this.value.quotaReads;
-      return;
-    }
-    this.value.quotaReads = reads;
+    else this.value.quotaReads = reads;
   }
 
   /** The quota tile's profiles of `agent` as staged; the default profile starts. */

@@ -1,14 +1,14 @@
 //! The container's side of the bridge: the server entry Claude Code gets, the small client it
 //! starts and what is read of the user's own Playwright entry (ADR-0022).
+use super::random::is_token;
 use super::server::{token_shaped, TOKEN_VAR};
+use super::tools::text;
 use crate::profiles::files::load;
 use crate::profiles::node::{get, Entries, Node};
 use crate::profiles::state::MAX_STATE_BYTES;
-use serde_json::Value;
 use std::path::Path;
 
 const FLAG: &str = "--chrome=";
-const TOKEN_DIGITS: usize = 32;
 const DEFAULT_NAME: &str = "playwright";
 const PORT_VAR: &str = "TRAYGENT_CHROME_PORT";
 const TICKET_VAR: &str = "TRAYGENT_CHROME_TOKEN";
@@ -40,8 +40,7 @@ impl Access {
     pub(crate) fn parse(argument: &str) -> Option<Self> {
         let (port, token) = argument.strip_prefix(FLAG)?.split_once(':')?;
         let port = port.parse().ok().filter(|port| *port != 0)?;
-        let hex = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
-        (token.len() == TOKEN_DIGITS && token.bytes().all(hex)).then(|| Self {
+        is_token(token).then(|| Self {
             port,
             token: token.into(),
         })
@@ -49,7 +48,6 @@ impl Access {
 
     /// The MCP server entry of the session.
     pub(crate) fn server(&self) -> Node {
-        let text = |value: &str| Node::Leaf(Value::from(value));
         let env = vec![
             (PORT_VAR.into(), text(&self.port.to_string())),
             (TICKET_VAR.into(), text(&self.token)),

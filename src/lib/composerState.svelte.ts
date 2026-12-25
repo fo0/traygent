@@ -208,10 +208,9 @@ export class Composer {
 
   cyclePermission() {
     this.#cycles += 1;
-    const entry = this.#snapshot && catalogEntry(this.#snapshot, this.agent);
     this.options.permission = nextPermission(
       this.options.permission,
-      entry?.permissions ?? [],
+      this.#entry?.permissions ?? [],
     );
   }
 
@@ -238,7 +237,7 @@ export class Composer {
    * has its own set per agent (`cloudStart.ts`).
    */
   get sessions(): SessionMode[] {
-    const entry = this.#snapshot && catalogEntry(this.#snapshot, this.agent);
+    const entry = this.#entry;
     const modes = entry?.sessions.length ? entry.sessions : ['new' as const];
     return this.env === 'cloud' ? cloudSessions(this.agent, modes) : modes;
   }

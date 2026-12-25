@@ -17,7 +17,6 @@ import {
   dateTime,
   errorMessage,
   fallbackError,
-  ipcErrorMessage,
   plural,
   relativeTime,
 } from './format';
@@ -31,22 +30,6 @@ describe('errorMessage', () => {
   it('falls back for anything else', () => {
     expect(errorMessage({ code: 1 })).toBe(fallbackError());
     expect(errorMessage(undefined, 'Eigener Text.')).toBe('Eigener Text.');
-  });
-});
-
-describe('ipcErrorMessage', () => {
-  it('shows the native error string', () => {
-    expect(ipcErrorMessage('Token wurde abgelehnt.')).toBe(
-      'Token wurde abgelehnt.',
-    );
-  });
-  it('never shows JavaScript internals, blank strings or other values', () => {
-    expect(
-      ipcErrorMessage(new TypeError('x is undefined'), 'Eigener Text.'),
-    ).toBe('Eigener Text.');
-    expect(ipcErrorMessage('  ', 'Eigener Text.')).toBe('Eigener Text.');
-    expect(ipcErrorMessage({ code: 1 })).toBe(fallbackError());
-    expect(ipcErrorMessage(undefined)).toBe(fallbackError());
   });
 });
 

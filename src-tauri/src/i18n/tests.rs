@@ -37,24 +37,6 @@ fn an_explicit_language_overrides_the_system() {
 }
 
 #[test]
-fn only_a_german_locale_name_is_german() {
-    for name in [
-        "de",
-        "DE",
-        "de-DE",
-        "de-AT",
-        "de_CH",
-        "de_DE.UTF-8",
-        " de-LI ",
-    ] {
-        assert_eq!(Lang::from_locale(name), Lang::De, "{name}");
-    }
-    for name in ["", "en", "en-US", "fr-FR", "nl-DE", "den", "C", "POSIX"] {
-        assert_eq!(Lang::from_locale(name), Lang::En, "{name}");
-    }
-}
-
-#[test]
 fn only_a_german_langid_is_german() {
     // de-DE, de-CH, de-AT, de-LU, de-LI and the neutral German id.
     for id in [0x0407, 0x0807, 0x0c07, 0x1007, 0x1407, 0x0007] {
