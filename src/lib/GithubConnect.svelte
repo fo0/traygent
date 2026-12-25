@@ -79,9 +79,10 @@
   >
     {phase === 'checking' ? text.checking : text.check}
   </button>
-  {#if local}
-    {#if local.message}<p class="github-note">{local.message}</p>{/if}
-    {#if local.accounts.length}
+  <!-- Always present, so what the check found is announced, not only shown. -->
+  <div class="github-found" role="status">
+    {#if local?.message}<p class="github-note">{local.message}</p>{/if}
+    {#if local?.accounts.length}
       <div class="local-accounts" role="radiogroup" aria-label={text.accounts}>
         {#each local.accounts as account (account.login)}
           <label class="local-account" class:off={!account.importable}>
@@ -100,22 +101,22 @@
         {/each}
       </div>
     {/if}
-    {#if selected}
-      <div class="github-import">
-        <p class="github-note" id="github-consent">
-          {text.consent(selected)}
-        </p>
-        <button
-          type="button"
-          class="secondary-button compact"
-          aria-describedby="github-consent"
-          aria-disabled={busy ? 'true' : undefined}
-          onclick={() => void importLocal()}
-        >
-          {phase === 'importing' ? text.importing : text.import}
-        </button>
-      </div>
-    {/if}
+  </div>
+  {#if selected}
+    <div class="github-import">
+      <p class="github-note" id="github-consent">
+        {text.consent(selected)}
+      </p>
+      <button
+        type="button"
+        class="secondary-button compact"
+        aria-describedby="github-consent"
+        aria-disabled={busy ? 'true' : undefined}
+        onclick={() => void importLocal()}
+      >
+        {phase === 'importing' ? text.importing : text.import}
+      </button>
+    </div>
   {/if}
   {#if localError}<p class="field-error" role="alert">{localError}</p>{/if}
 </div>

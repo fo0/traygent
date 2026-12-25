@@ -93,6 +93,16 @@
   align-items: flex-start;
   gap: 8px;
 }
+/* The live region around the check's result; empty, it takes no gap either. */
+.github-found {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 8px;
+}
+.github-found:not(:has(*)) {
+  margin-top: -8px;
+}
 .github-note {
   margin: 0;
   color: var(--text-3);
