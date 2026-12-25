@@ -73,15 +73,9 @@ pub struct JunctionLinker {
     pub powershell: String,
 }
 
-/// The PowerShell argv; the script travels as `-EncodedCommand`.
+/// The PowerShell argv of [`LINK_SCRIPT`].
 pub fn junction_args() -> Vec<String> {
-    let script = crate::launch::quote::encode_command(LINK_SCRIPT);
-    let flags = ["-NoProfile", "-NonInteractive", "-EncodedCommand"];
-    flags
-        .into_iter()
-        .map(String::from)
-        .chain([script])
-        .collect()
+    crate::launch::quote::hidden_script_args(LINK_SCRIPT)
 }
 
 /// The [`LINKS_ENV`] values for `links`, usually one. A path that is not Unicode or holds a

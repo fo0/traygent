@@ -52,6 +52,16 @@ pub fn encode_command(script: &str) -> String {
     base64(&bytes)
 }
 
+/// The PowerShell argv of a script Traygent runs hidden; it travels as `-EncodedCommand`, so
+/// nothing of it reaches PowerShell's argument parsing (docs/adr/0003).
+pub fn hidden_script_args(script: &str) -> Vec<String> {
+    ["-NoProfile", "-NonInteractive", "-EncodedCommand"]
+        .map(String::from)
+        .into_iter()
+        .chain([encode_command(script)])
+        .collect()
+}
+
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard Base64 with padding (RFC 4648 §4), what `[Convert]::FromBase64String` reads.
