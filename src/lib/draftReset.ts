@@ -1,13 +1,14 @@
 /*
- * Hiding a part of the staged settings (Docker, Cloud, an agent) takes its fields out
- * of view. Each of them that is invalid goes back to its saved value and the
- * valid edits stay staged, so a hidden field never blocks „Speichern“ and
- * nothing half-typed is saved (ADR-0007, ADR-0016).
+ * Staged settings going back to their saved value. Hiding a part (Docker,
+ * Cloud, an agent) resets each invalid field in it and keeps the valid edits,
+ * so a hidden field never blocks „Speichern“ and nothing half-typed is saved
+ * (ADR-0007, ADR-0016). A removed profile typed again gets its entry back.
  */
 import { emptyCodexCloud } from './codexCloud';
 import { emptyShare } from './profileShare';
 import { DEFAULT_PROFILE } from './profiles';
-import type { AgentId, AppSettings } from './types';
+import { MAX_QUOTA_PROFILES } from './quotaTypes';
+import type { AgentId, AgentProfile, AppSettings } from './types';
 import type { SettingsField } from './validation';
 
 type Problems = Partial<Record<SettingsField, string>>;
@@ -74,4 +75,43 @@ export function resetAgent(
       ];
     }
   }
+}
+
+/** Sorts ids by their place in `saved`; one that is not in it goes last. */
+const bySaved = (saved: string[]) => {
+  const place = (id: string) =>
+    saved.includes(id) ? saved.indexOf(id) : saved.length;
+  return (a: string, b: string) => place(a) - place(b);
+};
+
+/**
+ * Undoes a staged removal: the saved entry, mark included, at its saved
+ * place with the typed name; the saved default too when it was this one.
+ */
+export function restoreProfile(
+  value: AppSettings,
+  saved: AppSettings,
+  agent: AgentId,
+  profile: AgentProfile,
+) {
+  const order = bySaved((saved.profiles?.[agent] ?? []).map(({ id }) => id));
+  const list = [...(value.profiles[agent] ?? []), profile];
+  value.profiles[agent] = list.sort((a, b) => order(a.id, b.id));
+  // The removal moved a saved default to „Standard“; it comes back too.
+  if (
+    saved.agentProfile?.[agent] === profile.id &&
+    (value.agentProfile[agent] ?? DEFAULT_PROFILE) === DEFAULT_PROFILE
+  )
+    value.agentProfile[agent] = profile.id;
+  // So does its saved place in the quota tile, while there is room: the
+  // staged list itself, as the start profile already counts as shown.
+  const tile = saved.quotaProfiles?.[agent] ?? [];
+  const shown = value.quotaProfiles?.[agent];
+  if (
+    shown &&
+    shown.length < MAX_QUOTA_PROFILES &&
+    tile.includes(profile.id) &&
+    !shown.includes(profile.id)
+  )
+    value.quotaProfiles![agent] = [...shown, profile.id].sort(bySaved(tile));
 }

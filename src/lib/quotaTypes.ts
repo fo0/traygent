@@ -106,7 +106,7 @@ export function configuredQuotaBars(
  * undocumented endpoint); OpenCode Go uses the user's own API key
  * (ADR-0014, ADR-0015). Mirrors `settings::default_quota_read` in Rust.
  */
-export const QUOTA_READ_DEFAULTS: Record<AgentId, boolean> = {
+const QUOTA_READ_DEFAULTS: Record<AgentId, boolean> = {
   claude: false,
   opencode: true,
   codex: false,
@@ -124,6 +124,14 @@ export function quotaReadOn(
   if (!hasQuota(agent)) return false;
   const value = settings.quotaReads?.[agent];
   return typeof value === 'boolean' ? value : QUOTA_READ_DEFAULTS[agent];
+}
+
+/** The quota read switch of every agent (`quotaReadOn`). */
+export function quotaReads(settings: Pick<AppSettings, 'quotaReads'>) {
+  const reads = { ...QUOTA_READ_DEFAULTS };
+  for (const agent of Object.keys(reads) as AgentId[])
+    reads[agent] = quotaReadOn(settings, agent);
+  return reads;
 }
 
 /** At most this many profiles share the quota tile: each one is one more read. */
