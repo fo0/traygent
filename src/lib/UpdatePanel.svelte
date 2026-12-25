@@ -123,9 +123,14 @@
         </ul>{/if}
       <div class="update-phase" tabindex="-1" bind:this={phaseBox}>
         {#if phase === 'downloading'}
-          <div class="update-progress" role="status">
+          <!-- The status is the phase alone: with the percentage in it, a
+               screen reader would read out every step of the download. -->
+          <div class="update-progress">
             <label for="update-download">
-              {text.downloading}{percent === undefined ? '' : ` ${percent} %`}
+              <span role="status">{text.downloading}</span>{percent ===
+              undefined
+                ? ''
+                : ` ${percent} %`}
             </label>
             {#if percent === undefined}<progress id="update-download"
               ></progress>{:else}<progress

@@ -163,6 +163,8 @@ test('an available update installs in the app: changelog, progress, check, resta
     .click();
   const bar = panel.getByRole('progressbar', { name: 'Lädt … 42 %' });
   await expect(bar).toHaveAttribute('value', '42');
+  // The status names the phase only, never each percentage.
+  await expect(panel.getByRole('status')).toHaveText('Lädt …');
   // „Installieren“ gave way to the progress: its box takes the focus, not
   // <body>, and keeps it through every phase.
   const phaseBox = panel.locator('.update-phase');
