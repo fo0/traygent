@@ -36,7 +36,7 @@
     storedEdit,
     type ModelMode,
   } from './recentEdit';
-  import { isSaveShortcut } from './shortcuts';
+  import { saveOnShortcut } from './shortcuts';
   import type {
     AgentId,
     EnvId,
@@ -222,15 +222,9 @@
       if (alive) saving = false;
     }
   }
-  /** Ctrl+S saves like „Speichern“; never the webview's own save. */
-  function saveKey(event: KeyboardEvent) {
-    if (!isSaveShortcut(event) || event.isComposing) return;
-    event.preventDefault();
-    if (!event.repeat) void save();
-  }
 </script>
 
-<svelte:window onkeydown={saveKey} />
+<svelte:window onkeydown={saveOnShortcut(save)} />
 
 <Modal
   title={folderName(recent.folder)}

@@ -23,7 +23,7 @@
     type SettingsTab,
     type TabBadge,
   } from './settingsTabs';
-  import { isSaveShortcut } from './shortcuts';
+  import { saveOnShortcut } from './shortcuts';
   import { listedAgents, shownAgents } from './shownAgents';
   import { appliedTheme, applyTheme, rememberTheme } from './theme';
   import type {
@@ -214,16 +214,9 @@
     onClose();
     return true;
   }
-
-  /** Ctrl+S saves like „Speichern“; never the webview's own save. */
-  function saveKey(event: KeyboardEvent) {
-    if (!isSaveShortcut(event) || event.isComposing) return;
-    event.preventDefault();
-    if (!event.repeat) void save();
-  }
 </script>
 
-<svelte:window onkeydown={saveKey} />
+<svelte:window onkeydown={saveOnShortcut(save)} />
 
 <Modal
   title={t().appSettings.dialog.title}
