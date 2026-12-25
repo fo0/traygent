@@ -1,4 +1,4 @@
-//! Step 3 of #35: the directories the owner's script shared, the state file's whole-value
+//! Step 3 of #35: the directories a profile script shared, the state file's whole-value
 //! keys and the runtime fields of a project entry, which stay with their profile.
 use super::*;
 use crate::profiles::json::Shared;

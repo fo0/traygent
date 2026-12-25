@@ -70,8 +70,8 @@ fn a_good_run_gives_the_windows_once_within_the_limit() {
     );
     assert_eq!(quota.detail, None);
     assert_eq!(quota.retry_after_secs, None);
-    assert_eq!(quota.windows[&QuotaMetric::Week].used, 82.0);
-    assert_eq!(quota.windows[&QuotaMetric::Fable].used, 74.0);
+    assert_eq!(quota.windows[&QuotaMetric::Week].used, 40.0);
+    assert_eq!(quota.windows[&QuotaMetric::Fable].used, 25.0);
     assert_eq!(*fake.runs.lock().unwrap(), [(plan(), READ_LIMIT)]);
 
     let agy_sub = include_bytes!("../../../../fixtures/antigravity-usage/subscription.json");
@@ -84,8 +84,8 @@ fn a_good_run_gives_the_windows_once_within_the_limit() {
         &now(),
     );
     assert_eq!(agy_quota.detail, None);
-    assert_eq!(agy_quota.windows[&QuotaMetric::Week].used, 3.7);
-    assert_eq!(agy_quota.windows[&QuotaMetric::Session].used, 2.6);
+    assert_eq!(agy_quota.windows[&QuotaMetric::Week].used, 12.3);
+    assert_eq!(agy_quota.windows[&QuotaMetric::Session].used, 25.7);
     assert_eq!(agy_quota.windows[&QuotaMetric::PartnerWeek].used, 0.0);
     assert_eq!(agy_quota.windows[&QuotaMetric::Partner].used, 0.0);
 }
@@ -146,7 +146,7 @@ fn the_log_names_the_exit_the_windows_and_never_the_output() {
     let (debug, info) = lines(AgentId::Claude, "team", &good, &quota, took);
     assert_eq!(
         debug,
-        "quota claude profile=team -> cli exit=0 1500ms windows=2 week=82 fable=74"
+        "quota claude profile=team -> cli exit=0 1500ms windows=2 week=40 fable=25"
     );
     assert_eq!(info, None);
     for (end, exit) in [

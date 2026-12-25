@@ -197,10 +197,10 @@ no newline) · `leaf` = part after the last `\` or `/` · `n` = every byte of `l
 ### OpenCode in Docker
 
 The starter builds `opencode-container:latest` from an embedded Dockerfile (decoded: `FROM node:22-trixie`, optional
-corp CA, apt `git git-lfs gh curl ca-certificates openssh-client tini`, git-credential wrappers, `npm i -g
+custom CA, apt `git git-lfs gh curl ca-certificates openssh-client tini`, git-credential wrappers, `npm i -g
 @opencode/cli@latest` + delete `@opencode/cli/node_modules`, entrypoint that copies `/etc/opencode/global`, appends
 loopback to `NO_PROXY`, `USER node`, `ENTRYPOINT tini -- opencode-entry.sh`, `CMD opencode --standalone`). It is bound
-to a company LiteLLM gateway (generated `opencode.json`, `LLM_*` env, per-project `opencode-data-<leaf>-<hash>`).
+to one specific LLM gateway (generated `opencode.json`, `LLM_*` env, per-project `opencode-data-<leaf>-<hash>`).
 **Recommendation: do not reuse it** (no build step, no gateway coupling): plain `node:22-trixie` + first-run install
 of the single-platform binary into a named volume via the official V2 installer (`--no-modify-path`, installs to
 `$HOME/.opencode/bin`; read from the script, not executed here — UNVERIFIED end to end). An official image

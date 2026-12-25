@@ -8,9 +8,9 @@
 
 ## Context
 
-[ADR-0009](0009-agent-profiles-with-linked-config-directories.md) syncs `settings.json` as a whole file (newest wins) and merges only the keys `mcpServers` and `projects` of `.claude.json`, telling a removed entry from an added one by the entry names kept in the marker. The owner's `Claude-Manager.ps1`, which the profiles replace, does more (#35): it merges `settings.json` key by key against a stored base and keeps the keys that carry a sign-in or route requests (`forceLoginOrgUUID`, `apiKeyHelper`, the auth variables of `env`, …) in their profile. Copied as a whole, a profile pinned to one organization pins every other profile to it.
+[ADR-0009](0009-agent-profiles-with-linked-config-directories.md) syncs `settings.json` as a whole file (newest wins) and merges only the keys `mcpServers` and `projects` of `.claude.json`, telling a removed entry from an added one by the entry names kept in the marker. A script of the kind the profiles replace can do more (#35): it merges `settings.json` key by key against a stored base and keeps the keys that carry a sign-in or route requests (`forceLoginOrgUUID`, `apiKeyHelper`, the auth variables of `env`, …) in their profile. Copied as a whole, a profile pinned to one organization pins every other profile to it.
 
-The names-only base could not tell which side changed an entry both still hold, so an edit to one project field and another edit to a different field of the same project left one of them lost. The script also shares more directories (`hooks`, `todos`, `session-env`), and the owner keeps tool state of his own (`.caveman-sessions`, `orca-state.json`) that a fixed recipe cannot know.
+The names-only base could not tell which side changed an entry both still hold, so an edit to one project field and another edit to a different field of the same project left one of them lost. Such a script also shares more directories (`hooks`, `todos`, `session-env`), and users keep state of other tools there (`.caveman-sessions`, `orca-state.json`) that a fixed recipe cannot know.
 
 ## Decision
 

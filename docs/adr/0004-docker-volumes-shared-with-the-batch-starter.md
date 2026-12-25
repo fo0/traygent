@@ -9,7 +9,7 @@
 
 Users of `fo0/agent-tools` already run Claude Code in Docker through `claude/cli-starter.bat`, with their login, settings and the installed CLI in the named volumes `claude-code-tools` (`/home/node/.local`) and `claude-code-config` (`/home/node/.claude-volume`, `CLAUDE_CONFIG_DIR=…/config`, `~/.claude` a symlink to it). agent-tools ADR-0007 keeps agent state in named volumes, never bind-mounts; its ADR-0009 explains why the config volume must not be mounted at `~/.claude`. A second login, or a second copy of the CLI, would be friction for exactly the people Traygent is for.
 
-The OpenCode starter builds its own image bound to a company LLM gateway, and there is no Codex starter. OpenCode and Codex keep their session lists per working directory, so every folder mounted at the same `/workspace` would share one list and `--continue` would pick another project's session.
+The OpenCode starter builds its own image bound to one specific LLM gateway, and there is no Codex starter. OpenCode and Codex keep their session lists per working directory, so every folder mounted at the same `/workspace` would share one list and `--continue` would pick another project's session.
 
 ## Decision
 
@@ -40,7 +40,7 @@ We will run every Docker session from a plain `node:22-trixie` image (changeable
 ## Alternatives Considered
 
 - **Traygent-owned volumes for Claude too** — rejected: forces a second login and a second CLI install.
-- **Reuse the OpenCode starter's image** — rejected: needs a build step and is bound to one company's gateway.
+- **Reuse the OpenCode starter's image** — rejected: needs a build step and is bound to one specific gateway.
 - **One `/workspace` for every agent** — rejected for OpenCode and Codex: their per-cwd session lists would mix projects.
 - **Bind-mount the host's config directories** — rejected: agent-tools ADR-0007 keeps agent state in named volumes.
 
