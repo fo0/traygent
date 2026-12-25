@@ -7,9 +7,9 @@
 
 ## Context
 
-The owner uses several Claude subscriptions on one machine and until now kept them apart with a script (`Claude-Manager`): one command per subscription, a login per subscription, and a copy step that brings the second one's configuration in line with the first (#33). He wants Traygent to own that: profiles per agent, chosen per start, without signing in again — and whatever profile is chosen, skills, agents, commands, plugins, settings, MCP servers and history are the same.
+Users with several Claude subscriptions on one machine have to keep them apart themselves, for example with a script: one command per subscription, a login per subscription, and a copy step that brings the second one's configuration in line with the first (#33). Traygent should own that: profiles per agent, chosen per start, without signing in again — and whatever profile is chosen, skills, agents, commands, plugins, settings, MCP servers and history are the same.
 
-Claude Code keeps its sign-in in `.credentials.json` inside its configuration directory on Windows, and its documentation names one configuration directory per account (`CLAUDE_CONFIG_DIR`) as the way to stay signed in to several accounts. A second directory starts empty, though: everything the user configured lives in the first one. Copying it, as the script did, is a snapshot — a skill added or a session held in one profile is missing in the other until the next copy, and two copies of the same history drift apart.
+Claude Code keeps its sign-in in `.credentials.json` inside its configuration directory on Windows, and its documentation names one configuration directory per account (`CLAUDE_CONFIG_DIR`) as the way to stay signed in to several accounts. A second directory starts empty, though: everything the user configured lives in the first one. Copying it, as such a script does, is a snapshot — a skill added or a session held in one profile is missing in the other until the next copy, and two copies of the same history drift apart.
 
 ## Decision
 
@@ -47,7 +47,7 @@ The model (`settings.profiles`, `settings.agentProfile`, `LaunchRequest.profile`
 ## Alternatives Considered
 
 - **One configuration directory and a long-lived token per profile** (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN` from the OS vault) — rejected as the default: nothing to sync, but that token only makes model requests (no Remote Control, no claude.ai connectors), expires after a year, and a secret would have to travel into every session's environment.
-- **Copy everything, as the script did** — rejected: a snapshot per run, duplicated history, and no answer to changes made in the second profile.
+- **Copy everything, as such a script does** — rejected: a snapshot per run, duplicated history, and no answer to changes made in the second profile.
 - **Swap `.credentials.json` in the one home before each start** — rejected: two sessions of different profiles could not run side by side, and a refreshed token would be written into the wrong slot.
 - **File symlinks for the loose files too** — rejected: they need Developer Mode or elevation on Windows, and the CLI replaces these files on write, which would break the link.
 - **A junction crate** — not taken: a new runtime dependency for one call that PowerShell already offers (`New-Item -ItemType Junction`), needed only when a link is missing.
