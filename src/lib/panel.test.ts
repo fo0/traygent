@@ -402,6 +402,33 @@ describe('Panel', () => {
     );
   });
 
+  it('detects a CLI whose install it opened when the panel is shown later', async () => {
+    const checkedAt = '2026-12-25T09:00:00Z';
+    const later = Date.parse(checkedAt) + 60_000;
+    const base = snapshot({ checkedAt });
+    const missing = {
+      ...base,
+      recents: [],
+      environments: [],
+      agents: base.agents.map((status) => ({
+        ...status,
+        state: 'missing' as const,
+      })),
+    };
+    const refreshDetection = vi.fn(async () => missing);
+    const fails = vi.fn(async () => {});
+    const panel = panelWith({ refreshDetection, installAgent: fails });
+    panel.accept(missing);
+    fails.mockRejectedValueOnce('Terminal fehlt.');
+    await expect(panel.installAgent('codex')).rejects.toBe('Terminal fehlt.');
+    await panel.redetection.check(later);
+    expect(refreshDetection).not.toHaveBeenCalled();
+    await panel.installAgent('codex');
+    await panel.redetection.check(later);
+    expect(refreshDetection).toHaveBeenCalledOnce();
+    expect(panel.notices.items).toEqual([]);
+  });
+
   it('opens the install terminal without detecting again at once', async () => {
     const refreshDetection = vi.fn(async () => snapshot());
     const installAgent = vi.fn(async () => {});

@@ -14,6 +14,7 @@ import {
 } from './notices.svelte';
 import { ProfileActions } from './profileActions.svelte';
 import { RecentActions, type RunningStart } from './recentActions';
+import { Redetection } from './redetect';
 import type {
   AgentId,
   AppSettings,
@@ -53,6 +54,8 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
+  /** Detects again when the panel is shown and still waits for something. */
+  readonly redetection: Redetection;
   /** Removing and editing a „Workspaces“ row, with „Rückgängig“. */
   readonly #recents: RecentActions;
   #starting: RunningStart | null = null;
@@ -89,6 +92,12 @@ export class Panel {
       accept: (value) => this.accept(value),
       saveSettings: (value) => this.saveSettings(value),
       current: () => this.snapshot,
+    });
+    this.redetection = new Redetection({
+      detect: bridge.refreshDetection,
+      accept: (value) => this.accept(value),
+      current: () => this.snapshot,
+      refreshing: () => this.refreshing,
     });
   }
 
@@ -276,11 +285,13 @@ export class Panel {
   }
 
   /**
-   * Opens the install terminal; rejects on failure. No detection follows:
-   * the install is still running, the user refreshes (F5) once it is done.
+   * Opens the install terminal; rejects on failure. The install is still
+   * running: the user refreshes (F5) once it is done, or the panel detects
+   * again the next time it is shown (`redetect.ts`).
    */
   async installAgent(agent: AgentId) {
     await this.#bridge.installAgent(agent);
+    this.redetection.awaitInstall(agent);
   }
 
   /** The short notice after an install flow closed its dialog. */

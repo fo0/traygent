@@ -13,6 +13,7 @@
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
   import { createTargetPaste } from './lib/pasteTarget';
+  import { redetectOnShow } from './lib/redetect';
   import { createShortcuts } from './lib/shortcuts';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
@@ -43,8 +44,12 @@
       if (native) updater.checkAtStartup();
     });
     const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
+    const stopRedetect = native
+      ? redetectOnShow(() => void panel.redetection.check())
+      : undefined;
     return () => {
       stopChecks?.();
+      stopRedetect?.();
       stop();
     };
   });

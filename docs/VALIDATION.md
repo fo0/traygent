@@ -192,6 +192,8 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 93. **App updates.** An automatic update waits while a session is connected to Chrome; an install by click goes ahead.
 94. **Log.** Only `chrome bridge: connected`, `ended after …` and `refused: …` appear, never a ticket, a token or an address.
 
-## Paste anywhere — Windows check (#238)
+## Paste and detection on showing — Windows check (#238)
 
 95. **Paste anywhere.** Copy a folder with Explorer's „Als Pfad kopieren“, open the tray popup and press Ctrl+V: „Neue Session“ opens with the path, Enter starts it. The same with the focus on a „Workspaces“ row and with a GitHub URL.
+96. **Docker after Traygent.** Quit Docker Desktop, start Traygent, then Docker Desktop. Once its engine runs, opening the popup turns the footer to „bereit“ without F5 and without a message or a window flashing up; opening it again starts no further detection (`traygent.log`).
+97. **Fresh install.** Open an install terminal from **Einstellungen → Agenten**; after it finished, opening the popup shows the agent as ready.

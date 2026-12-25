@@ -435,7 +435,11 @@ extra-name rules equal to Rust's (_Profiles → Extra entries_). Per-agent flags
 
 Detection runs off the UI thread at startup and on `refresh_detection`; while it runs the
 snapshot has `detecting: true`, and the shell emits `traygent:snapshot` with the finished
-snapshot. `refresh_detection` returns at once with `detecting: true`.
+snapshot. `refresh_detection` returns at once with `detecting: true`. The panel also calls it by
+itself, without a notice or a quota read, when it is shown or focused (`redetect.ts`): Docker is
+`stopped` or `unavailable` while the composer shows it or a row starts there, or an agent whose
+install terminal the panel opened since the app started is still not `ready` locally. Never while
+a detection, a refresh or an agent update runs, nor within 30 s of the last detection.
 
 Profiles in the contract (`profileTypes.ts` ↔ `models/profiles.rs`): `AgentCatalogEntry.profiles`
 (Claude Code only), `AppSettings.profiles` (`Record<AgentId, AgentProfile[]>`, `{ id, label,
