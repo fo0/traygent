@@ -1,5 +1,5 @@
 //! The agent-update part of the IPC data model (#16), mirrored from `src/lib/agentUpdateTypes.ts`.
-use super::AgentId;
+use super::{is_false, AgentId};
 use serde::{Deserialize, Serialize};
 
 /// Where an agent's last update run stands.
@@ -31,10 +31,6 @@ pub struct AgentDockerUpdate {
     /// What kept the Docker update from running; only for `inUse`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by: Option<String>,
-}
-
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 /// The last update run of one agent's CLI (local and/or Docker volume) since the app started.
