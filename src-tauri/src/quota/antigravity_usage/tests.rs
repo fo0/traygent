@@ -6,20 +6,20 @@ const SUBSCRIPTION: &[u8] =
     include_bytes!("../../../../fixtures/antigravity-usage/subscription.json");
 
 #[test]
-fn parses_the_real_subscription_fixture_with_epoch_zero_omitted() {
+fn parses_the_subscription_fixture_with_epoch_zero_omitted() {
     let quota = parse(SUBSCRIPTION);
     assert_eq!(quota.detail, None);
     assert_eq!(quota.retry_after_secs, None);
     assert_eq!(quota.windows.len(), 4);
-    assert_eq!(quota.windows[&QuotaMetric::Week].used, 3.7);
+    assert_eq!(quota.windows[&QuotaMetric::Week].used, 12.3);
     assert_eq!(
         quota.windows[&QuotaMetric::Week].reset_at.as_deref(),
-        Some("2026-12-13T16:41:06Z")
+        Some("2026-12-14T12:00:00Z")
     );
-    assert_eq!(quota.windows[&QuotaMetric::Session].used, 2.6);
+    assert_eq!(quota.windows[&QuotaMetric::Session].used, 25.7);
     assert_eq!(
         quota.windows[&QuotaMetric::Session].reset_at.as_deref(),
-        Some("2026-12-07T03:22:48Z")
+        Some("2026-12-08T12:30:00Z")
     );
     // Epoch-0 reset times (`1970-01-01T00:00:00Z`) are dropped so unused buckets stay `0 %`.
     assert_eq!(quota.windows[&QuotaMetric::PartnerWeek].used, 0.0);

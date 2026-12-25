@@ -203,8 +203,8 @@ test('antigravity quota appears when enabled and reads partner buckets', async (
       codex: { windows: { week: { used: 94, resetAt } }, detail: null },
       antigravity: {
         windows: {
-          week: { used: 3.7, resetAt },
-          session: { used: 2.6, resetAt },
+          week: { used: 12.3, resetAt },
+          session: { used: 25.7, resetAt },
           partner: { used: 0, resetAt: null },
           partnerWeek: { used: 12, resetAt },
         },
@@ -223,8 +223,8 @@ test('antigravity quota appears when enabled and reads partner buckets', async (
   await expect(antigravity.locator('.quota-fill')).toHaveCount(1);
   await antigravity.getByRole('radio', { name: 'Antigravity' }).check();
   await expect(antigravity.locator('.quota-metric')).toHaveText([
-    'Woche 3,7 %',
-    'Session 2,6 %',
+    'Woche 12,3 %',
+    'Session 25,7 %',
     'Partner-Woche 12 %',
     'Partner 0 %',
   ]);

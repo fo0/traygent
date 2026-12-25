@@ -23,8 +23,8 @@ fn the_subscription_sample_gives_the_week_and_fable_windows() {
     assert_eq!(
         quota,
         json!({"windows": {
-            "week": {"used": 82.0, "resetAt": "2026-11-29T06:59:00Z"},
-            "fable": {"used": 74.0, "resetAt": "2026-11-29T07:00:00Z"}
+            "week": {"used": 40.0, "resetAt": "2026-11-30T07:59:00Z"},
+            "fable": {"used": 25.0, "resetAt": "2026-11-30T08:00:00Z"}
         }, "detail": null})
     );
 }
