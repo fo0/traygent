@@ -158,13 +158,16 @@ test('an available update installs in the app: changelog, progress, check, resta
     path: testInfo.outputPath('update-available-360.png'),
   });
 
+  // The live region is there before the install, so each step is announced.
+  const step = panel.getByRole('status');
+  await expect(step).toHaveText('');
   await panel
     .getByRole('button', { name: 'Installieren', exact: true })
     .click();
   const bar = panel.getByRole('progressbar', { name: 'Lädt … 42 %' });
   await expect(bar).toHaveAttribute('value', '42');
   // The status names the phase only, never each percentage.
-  await expect(panel.getByRole('status')).toHaveText('Lädt …');
+  await expect(step).toHaveText('Lädt …');
   // „Installieren“ gave way to the progress: its box takes the focus, not
   // <body>, and keeps it through every phase.
   const phaseBox = panel.locator('.update-phase');
