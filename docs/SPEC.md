@@ -435,7 +435,11 @@ extra-name rules equal to Rust's (_Profiles → Extra entries_). Per-agent flags
 
 Detection runs off the UI thread at startup and on `refresh_detection`; while it runs the
 snapshot has `detecting: true`, and the shell emits `traygent:snapshot` with the finished
-snapshot. `refresh_detection` returns at once with `detecting: true`.
+snapshot. `refresh_detection` returns at once with `detecting: true`. The panel also calls it by
+itself, without a notice or a quota read, when it is shown or focused (`redetect.ts`): Docker is
+`stopped` or `unavailable` while the composer shows it or a row starts there, or an agent whose
+install terminal the panel opened since the app started is still not `ready` locally. Never while
+a detection, a refresh or an agent update runs, nor within 30 s of the last detection.
 
 Profiles in the contract (`profileTypes.ts` ↔ `models/profiles.rs`): `AgentCatalogEntry.profiles`
 (Claude Code only), `AppSettings.profiles` (`Record<AgentId, AgentProfile[]>`, `{ id, label,
@@ -501,6 +505,9 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 - A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
   kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed
   quotes and any other paste stay as they are.
+- Ctrl+V outside a text field and without an open dialog (`pasteTarget.ts`): one line that
+  classifies as folder or repository (quotes stripped as above) unfolds „Neue Session“, replaces
+  the field's text and leaves the focus there; it starts nothing. Any other text does nothing.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
   picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer). A picked suggestion becomes `owner/name`. Without an account the list
