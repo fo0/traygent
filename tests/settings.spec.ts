@@ -152,6 +152,16 @@ test('Umgebung: default environment, terminal and Docker image save together', a
   await expect(socket).toBeChecked();
   const chrome = dialog.getByRole('checkbox', { name: 'Chrome auf diesem PC' });
   await expect(chrome).not.toBeChecked();
+  // The tooltips on the rows reach assistive tech as descriptions too.
+  for (const [name, hint] of [
+    ['Node-Version mit mise', /^mise installiert/],
+    ['GitHub-Token weitergeben', /für git und gh im Container$/],
+    ['Docker-Socket durchreichen', /jeden Host-Ordner einbinden$/],
+    ['Chrome auf diesem PC', /mit allen deinen Anmeldungen/],
+  ] as const)
+    await expect(
+      dialog.getByRole('checkbox', { name }),
+    ).toHaveAccessibleDescription(hint);
   await dialog.getByText('Chrome auf diesem PC').click();
   await expect(chrome).toBeChecked();
   const node = dialog.getByRole('checkbox', { name: 'Node-Version mit mise' });
@@ -340,6 +350,7 @@ test('„Ein Fenster für alle Sessions“: Windows Terminal only, staged until 
   const shared = dialog.getByRole('checkbox', {
     name: 'Ein Fenster für alle Sessions',
   });
+  await expect(shared).toHaveAccessibleDescription(/Windows-Terminal-Fenster$/);
   const terminal = dialog.getByRole('radiogroup', { name: 'Terminal' });
   await expect(shared).not.toBeChecked();
   await expect(

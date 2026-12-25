@@ -171,6 +171,7 @@
       <input
         type="checkbox"
         class="switch-input"
+        title={text.sharedWindowHint}
         bind:checked={draft.value.sharedWindow}
       />
       <span class="switch" aria-hidden="true"></span>
@@ -227,6 +228,7 @@
       <input
         type="checkbox"
         class="switch-input"
+        title={text.manageNodeHint}
         bind:checked={draft.value.docker.manageNode}
       />
       <span class="switch" aria-hidden="true"></span>
@@ -236,6 +238,7 @@
       <input
         type="checkbox"
         class="switch-input"
+        title={text.ghTokenHint}
         bind:checked={draft.value.docker.ghToken}
       />
       <span class="switch" aria-hidden="true"></span>
@@ -245,6 +248,7 @@
       <input
         type="checkbox"
         class="switch-input"
+        title={text.socketHint}
         bind:checked={draft.value.docker.socket}
       />
       <span class="switch" aria-hidden="true"></span>
@@ -254,6 +258,7 @@
       <input
         type="checkbox"
         class="switch-input"
+        title={text.chromeHint}
         bind:checked={draft.value.docker.chrome}
       />
       <span class="switch" aria-hidden="true"></span>

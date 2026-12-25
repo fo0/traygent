@@ -377,7 +377,12 @@
       {/if}
       {#if docker}
         <label class="switch-row" title={text.edit.socketTitle}>
-          <input type="checkbox" class="switch-input" bind:checked={socket} />
+          <input
+            type="checkbox"
+            class="switch-input"
+            title={text.edit.socketTitle}
+            bind:checked={socket}
+          />
           <span class="switch" aria-hidden="true"></span>
           <span>{text.edit.socket}</span>
         </label>
