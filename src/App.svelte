@@ -12,6 +12,7 @@
   import { dismissPanel } from './lib/dismiss';
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
+  import { createTargetPaste } from './lib/pasteTarget';
   import { createShortcuts } from './lib/shortcuts';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
@@ -87,20 +88,24 @@
     )
       modals.close();
   });
+  /** Ctrl+L and a pasted target: the folder field, open, focused and selected. */
+  function folderField() {
+    // Folded fields open first, as a press on their line would.
+    document
+      .querySelector<HTMLElement>('.composer-toggle[aria-expanded="false"]')
+      ?.click();
+    flushSync();
+    const field = document.querySelector<HTMLInputElement>('.folder-input');
+    field?.focus();
+    field?.select();
+    return field;
+  }
+  const blocked = () => modals.kind !== null;
+  const pasteTarget = createTargetPaste({ blocked, field: folderField });
   const shortcuts = createShortcuts({
-    blocked: () => modals.kind !== null,
+    blocked,
     refresh: () => void (canRefresh && refreshPanel()),
-    folder: () => {
-      // Folded fields open first, as a press on their line would.
-      document
-        .querySelector<HTMLElement>('.composer-toggle[aria-expanded="false"]')
-        ?.click();
-      flushSync();
-      const field = document.querySelector<HTMLInputElement>('.folder-input');
-      field?.focus();
-      field?.select();
-      return !!field;
-    },
+    folder: () => !!folderField(),
     // Like the gear button, which stays disabled until a snapshot exists.
     settings: () => {
       if (!snapshot) return false;
@@ -125,6 +130,7 @@
 
 <svelte:window
   onkeydown={shortcuts}
+  onpaste={pasteTarget}
   oncontextmenu={native ? blockBrowserMenu : undefined}
 />
 

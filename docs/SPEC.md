@@ -501,6 +501,9 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 - A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
   kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed
   quotes and any other paste stay as they are.
+- Ctrl+V outside a text field and without an open dialog (`pasteTarget.ts`): one line that
+  classifies as folder or repository (quotes stripped as above) unfolds „Neue Session“, replaces
+  the field's text and leaves the focus there; it starts nothing. Any other text does nothing.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
   picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer). A picked suggestion becomes `owner/name`. Without an account the list

@@ -191,3 +191,7 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 92. **A project's own server.** One named `playwright` in `.mcp.json` stays the only one of that name.
 93. **App updates.** An automatic update waits while a session is connected to Chrome; an install by click goes ahead.
 94. **Log.** Only `chrome bridge: connected`, `ended after …` and `refused: …` appear, never a ticket, a token or an address.
+
+## Paste anywhere — Windows check (#238)
+
+95. **Paste anywhere.** Copy a folder with Explorer's „Als Pfad kopieren“, open the tray popup and press Ctrl+V: „Neue Session“ opens with the path, Enter starts it. The same with the focus on a „Workspaces“ row and with a GitHub URL.
