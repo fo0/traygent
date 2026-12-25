@@ -12,17 +12,6 @@ export function errorMessage(cause: unknown, fallback = fallbackError()) {
       : fallback;
 }
 
-/**
- * User-facing text for a rejected native command. Tauri rejects with the Rust
- * error string (in the app language, written for the user); an `Error` can only come from
- * JavaScript internals and would surface English internals, so it and any
- * other value get the fallback. The demo bridge throws its own `Error`s and
- * keeps `errorMessage`.
- */
-export function ipcErrorMessage(cause: unknown, fallback = fallbackError()) {
-  return typeof cause === 'string' && cause.trim() ? cause : fallback;
-}
-
 /** A count with its noun form, e.g. `1 Agent` or `3 Agenten`. */
 export function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
