@@ -112,6 +112,18 @@ test('every settings tab reads English', async ({ page }) => {
   await expect(save(dialog)).toHaveAttribute('title', 'No changes');
 });
 
+test('„Sign in again“ is named by what it shows, then the profile', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Default details' }).click();
+  // Speech control finds a button by its visible text (WCAG 2.5.3).
+  await expect(
+    dialog.getByRole('button', { name: 'Sign in again: Default' }),
+  ).toHaveText('Sign in again');
+});
+
 test('a validation error and its tab mark read English', async ({ page }) => {
   await page.goto('/');
   const dialog = await openSettings(page);

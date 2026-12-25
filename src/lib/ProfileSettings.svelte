@@ -251,7 +251,7 @@
       <Icon name={draft.adding ? 'refresh' : 'plus'} size={14} />
     </button>
   </div>
-  {#if typed || problem}<p id="profile-error" class="field-error">
+  {#if typed || problem}<p id="profile-error" class="field-error" role="alert">
       {typed || problem}
     </p>{/if}
   <!-- Nothing to share with before a second profile exists. -->

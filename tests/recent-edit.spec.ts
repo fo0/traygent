@@ -102,6 +102,9 @@ test('a Docker row stores its Docker socket; a Lokal row has no switch', async (
     name: 'Docker-Socket durchreichen',
   });
   await expect(socket).toBeChecked();
+  await expect(socket).toHaveAccessibleDescription(
+    /jeden Host-Ordner einbinden$/,
+  );
   const save = dialog.getByRole('button', { name: 'Speichern' });
   await expect(save).toHaveAttribute('aria-disabled', 'true');
   await dialog.getByText('Docker-Socket durchreichen').click();

@@ -59,9 +59,9 @@ test('Cloud: enable, add an environment, start Codex with a prompt', async ({
   await id.fill('-bad');
   await name.fill('Alter Name');
   await name.press('Enter');
-  await expect(
-    dialog.getByText('Die ID eines Cloud-Environments ist ungültig.'),
-  ).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Die ID eines Cloud-Environments ist ungültig.',
+  );
   await id.fill('env_demo_api');
   await name.press('Enter');
   const list = dialog.getByRole('list', { name: 'Cloud-Environments' });

@@ -123,16 +123,13 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.update-progress {
+.update-step {
   margin-top: 10px;
-}
-.update-progress label {
-  display: block;
-  margin-bottom: 5px;
   color: var(--text-2);
 }
-.update-progress progress {
+.update-phase progress {
   width: 100%;
+  margin-top: 5px;
   height: 8px;
   accent-color: var(--accent);
 }

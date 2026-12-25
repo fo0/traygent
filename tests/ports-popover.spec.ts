@@ -71,7 +71,7 @@ test('a click on padding or the error line keeps focus in the field', async ({
   const field = popover(page).getByRole('textbox', { name: 'Eigener Port' });
   await field.fill('abc');
   await field.press('Enter');
-  const error = popover(page).locator('.field-error');
+  const error = popover(page).getByRole('alert');
   await expect(error).toHaveText('Port „abc“ ist ungültig.');
   await error.click();
   await expect(field).toBeFocused();

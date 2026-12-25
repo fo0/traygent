@@ -123,7 +123,8 @@ export const agentSettings = {
     signingIn: 'Signing in · Cancel',
     inBrowser: 'Sign in in the browser',
     signInAgain: 'Sign in again',
-    signInAgainNamed: (name: string) => `Sign in ${name} again`,
+    /** Starts with the visible „Sign in again“ (WCAG 2.5.3). */
+    signInAgainNamed: (name: string) => `Sign in again: ${name}`,
     name: 'Name',
     keepsFolder: 'Folder and ID stay',
     mark: 'Initials',

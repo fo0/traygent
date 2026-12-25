@@ -274,8 +274,11 @@ test('GitHub tab: disconnect, connect by token, import the gh sign-in', async ({
   await disconnectIn(dialog);
   // A connected token never comes back shown.
   await expect(token).toHaveAttribute('type', 'password');
+  // The live region is there before the check, so its result is announced.
+  const found = dialog.getByRole('status');
+  await expect(found).toHaveText('');
   await dialog.getByRole('button', { name: 'Lokale Anmeldung prüfen' }).click();
-  const logins = dialog.getByRole('radiogroup', {
+  const logins = found.getByRole('radiogroup', {
     name: 'Anmeldungen der GitHub CLI',
   });
   await expect(logins.getByRole('radio', { name: 'demo-user' })).toBeChecked();

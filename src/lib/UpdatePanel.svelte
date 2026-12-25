@@ -41,6 +41,12 @@
   const published = $derived(info ? releaseDate(info.date) : '');
   const bullets = $derived(info ? changelogSummary(info.notes) : []);
   const text = $derived(t().appSettings.update);
+  /** The running install step in words; empty while none runs. */
+  const step = $derived(
+    phase === 'downloading' || phase === 'verifying' || phase === 'installing'
+      ? text[phase]
+      : '',
+  );
 
   // „Installieren“ gives way to the progress bar: the focus moves to the
   // phase box around it instead of dropping to <body>, and back to the
@@ -122,25 +128,25 @@
           {#each bullets as bullet, index (index)}<li>{bullet}</li>{/each}
         </ul>{/if}
       <div class="update-phase" tabindex="-1" bind:this={phaseBox}>
+        <!-- Always present, so each step is announced; the percentage stays
+             outside, or a screen reader would read out every one of them. -->
+        <p class={step ? 'update-step' : undefined}>
+          <span id="update-step" role="status">
+            {step}
+          </span>{#if phase === 'downloading' && percent !== undefined}<span
+              id="update-percent"
+            >
+              {` ${percent} %`}
+            </span>{/if}
+        </p>
         {#if phase === 'downloading'}
-          <div class="update-progress" role="status">
-            <label for="update-download">
-              {text.downloading}{percent === undefined ? '' : ` ${percent} %`}
-            </label>
-            {#if percent === undefined}<progress id="update-download"
-              ></progress>{:else}<progress
-                id="update-download"
-                max="100"
-                value={percent}
-              ></progress>{/if}
-          </div>
-        {:else if phase === 'verifying'}
-          <p class="update-line" role="status">{text.verifying}</p>
-        {:else if phase === 'installing'}
-          <p class="update-line" role="status">
-            {text.installing}
-          </p>
-        {:else}
+          {#if percent === undefined}<progress aria-labelledby="update-step"
+            ></progress>{:else}<progress
+              aria-labelledby="update-step update-percent"
+              max="100"
+              value={percent}
+            ></progress>{/if}
+        {:else if !step}
           {#if error}<div class="alert danger" role="alert">
               <Icon name="warning" size={14} /><span>{error}</span>
             </div>{/if}
