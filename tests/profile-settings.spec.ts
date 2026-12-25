@@ -43,7 +43,8 @@ test('Settings → Agenten → „Profile“: an added profile signs in before �
   const field = dialog.getByRole('textbox', { name: 'Neues Profil' });
   await field.fill('team');
   await field.press('Enter');
-  await expect(dialog.getByText('Profil gibt es schon.')).toBeVisible();
+  // An alert: the focus stays in the field, so nothing else says it.
+  await expect(dialog.getByRole('alert')).toHaveText('Profil gibt es schon.');
   await field.fill('Kunde A');
   await expect(field).toHaveAttribute(
     'title',

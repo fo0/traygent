@@ -177,7 +177,7 @@
       <Icon name="plus" size={14} />
     </button>
   </div>
-  {#if problem}<p id={errorId} class="field-error">
+  {#if problem}<p id={errorId} class="field-error" role="alert">
       {problem}
     </p>{/if}
 </div>

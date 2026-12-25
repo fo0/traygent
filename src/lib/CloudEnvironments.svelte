@@ -216,7 +216,11 @@
       <Icon name="plus" size={14} />
     </button>
   </div>
-  {#if typed || problem}<p id="cloud-env-error" class="field-error">
+  {#if typed || problem}<p
+      id="cloud-env-error"
+      class="field-error"
+      role="alert"
+    >
       {typed || problem}
     </p>{/if}
   {#if note}<p class="install-note" role="status">
