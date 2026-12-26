@@ -23,6 +23,8 @@ pub trait Fs: Sync {
         default_dir: &str,
         share: &ProfileShare,
     ) -> bool;
+    /// What the drive letter stands for right now.
+    fn drive(&self, letter: char) -> crate::dev_drive::DriveKind;
 }
 
 /// The real file system.
@@ -74,6 +76,10 @@ impl Fs for RealFs {
         use std::path::Path;
         let (dir, default_dir) = (Path::new(dir), Path::new(default_dir));
         crate::profiles::sync::refuses_sign_in(agent, dir, default_dir, share)
+    }
+
+    fn drive(&self, letter: char) -> crate::dev_drive::DriveKind {
+        crate::dev_drive::kind(letter)
     }
 }
 

@@ -5,6 +5,7 @@ mod desktop_agent_updates;
 mod desktop_agents;
 mod desktop_auto_update;
 mod desktop_cloud;
+mod desktop_dev_drive;
 mod desktop_github;
 mod desktop_ipc;
 mod desktop_lang;
@@ -36,6 +37,10 @@ fn main() {
         &mut std::io::stdout().lock(),
     );
     if let Some(code) = ports {
+        std::process::exit(code);
+    }
+    // The elevated half of „Neues Dev Drive“ (ADR-0023): it does this one thing and exits.
+    if let Some(code) = traygent_core::dev_drive::create::handle(std::env::args_os().skip(1)) {
         std::process::exit(code);
     }
     desktop::run();

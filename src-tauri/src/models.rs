@@ -275,6 +275,10 @@ pub struct LaunchRequest {
     /// none for any other environment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudStart>,
+    /// The letter of the Dev Drive the user chose (ADR-0023); Local only. A repository is used
+    /// or cloned there instead of in the clone root; a folder must already be on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dev_drive: Option<char>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

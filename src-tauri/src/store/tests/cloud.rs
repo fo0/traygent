@@ -47,6 +47,7 @@ fn the_list_the_shown_cloud_and_a_cloud_row_survive_a_save_and_a_load() {
         docker_socket: false,
         ports: Vec::new(),
         cloud: Some(inputs.clone()),
+        dev_drive: None,
     };
     recents::upsert(&mut state.recents, &request, chrono::Utc::now());
     save(&dir.0, &state).unwrap();

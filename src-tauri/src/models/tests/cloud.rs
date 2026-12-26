@@ -14,6 +14,7 @@ fn request(env: EnvId, cloud: Option<CloudStart>) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         cloud,
+        dev_drive: None,
     }
 }
 

@@ -344,6 +344,19 @@ pub fn recent_edit(action: &str, outcome: Result<(), &str>) -> String {
     }
 }
 
+/// A Dev Drive created or a project moved onto one (ADR-0023): counts or the reason, never a
+/// path.
+pub fn dev_drive(action: &str, outcome: Result<&str, &str>, took: Duration) -> String {
+    let ms = took.as_millis();
+    match outcome {
+        Ok(facts) => format!("dev drive {action} -> ok{facts} {ms}ms"),
+        Err(error) => format!(
+            "dev drive {action} -> failed {ms}ms reason={}",
+            reason(error)
+        ),
+    }
+}
+
 /// One read of the GitHub repository list: the count or the reason, never a name or login;
 /// `superseded` when the account changed meanwhile and the listing was dropped (`current`
 /// false).

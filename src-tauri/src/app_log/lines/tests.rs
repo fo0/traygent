@@ -44,6 +44,7 @@ fn request() -> LaunchRequest {
             prompt: PROMPT.into(),
             environment: Some(CLOUD_ENV.into()),
         }),
+        dev_drive: None,
     }
 }
 

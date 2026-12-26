@@ -2,6 +2,7 @@
 //! the release's NSIS EXE after verifying its published size and SHA-256; builds with a
 //! compiled-in updater key install Tauri-signed packages instead. Either way one
 //! `install_update` call downloads, verifies and starts the installer, then Traygent exits.
+use crate::desktop_dev_drive::DevDriveState;
 use serde::Serialize;
 use std::{
     process::{Command, Stdio},
@@ -235,6 +236,7 @@ async fn install(
     let state = app.state::<UpdateState>();
     let _busy = state.begin()?;
     let candidate = state.candidate()?.ok_or(NOT_CHECKED)?;
+    app.state::<DevDriveState>().refuse_while_moving()?;
     match candidate {
         Candidate::Release(asset) => {
             app_log::info(&format!("update install: start version {}", asset.version));
@@ -242,7 +244,7 @@ async fn install(
         }
         Candidate::Signed(update) => {
             app_log::info(&format!("update install: start version {}", update.version));
-            install_signed(*update, on_progress).await
+            install_signed(&app, *update, on_progress).await
         }
     }
 }
@@ -254,9 +256,11 @@ async fn install_release(
 ) -> Result<(), String> {
     let bytes = download_release(&asset, on_progress.clone()).await?;
     // The user's click does not wait for what runs, but nothing new begins from here on.
+    let closing = EXIT_GATE.close();
+    app.state::<DevDriveState>().refuse_while_moving()?;
     start_release(
         app,
-        EXIT_GATE.close(),
+        closing,
         asset,
         bytes,
         &installer::NSIS_UPDATE_ARGS,
@@ -327,6 +331,7 @@ pub(crate) async fn start_release(
 }
 
 async fn install_signed(
+    app: &tauri::AppHandle,
     update: Update,
     on_progress: Channel<DownloadProgress>,
 ) -> Result<(), String> {
@@ -357,6 +362,7 @@ async fn install_signed(
     app_log::info("update install: verified, starting the installer");
     // Opens again when the installer does not start.
     let closing = EXIT_GATE.close();
+    app.state::<DevDriveState>().refuse_while_moving()?;
     // On Windows the plugin starts the installer and exits the process itself.
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await

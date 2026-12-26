@@ -89,6 +89,7 @@ pub(crate) fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest
         docker_socket: false,
         ports: Vec::new(),
         cloud: None,
+        dev_drive: None,
     }
 }
 

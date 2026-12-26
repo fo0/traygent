@@ -118,3 +118,6 @@ jobs:
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --bin traygent
       - name: Test the core on Windows
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features updates
+      # Needs administrator rights and Windows 11 or Server 2025: both given on this runner.
+      - name: Create a real Dev Drive and move a project onto it
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features updates --lib dev_drive -- --ignored
