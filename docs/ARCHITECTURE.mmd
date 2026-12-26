@@ -32,6 +32,7 @@ flowchart TD
         DesktopUpdates["desktop_updates.rs update commands"]
         DesktopLog["desktop_log.rs open_log_folder, tray Log-Ordner öffnen"]
         DesktopCloud("desktop_cloud.rs codex_cloud_environments")
+        DesktopDevDrive("desktop_dev_drive.rs Dev Drive commands, --create-dev-drive")
         TrayPopup["tray_popup.rs and windows.rs Win32"]
         Plugins["plugins: single-instance, dialog, opener, updater"]
     end
@@ -48,6 +49,7 @@ flowchart TD
         RepoRs["repo.rs classification, clone folder and URL"]
         OriginRs["repo/origin.rs one git config read of a cloud folder's origin"]
         CloudEnvsRs["cloud_envs.rs and cloud_envs/* gate, pages, http, log"]
+        DevDriveRs["dev_drive.rs and dev_drive/* volumes, create, relocate, links, worktrees"]
         GithubRs["github.rs and github/* api, http, gh, discover, process, vault, secret"]
         StoreRs["store.rs versioned state.json"]
         SettingsRs["settings.rs, settings/profiles.rs, settings/share.rs, settings/codex_cloud.rs defaults and validation"]
@@ -128,6 +130,11 @@ flowchart TD
     DesktopRs --> DesktopUpdates
     DesktopRs --> DesktopLog
     DesktopRs --> DesktopCloud
+    DesktopRs --> DesktopDevDrive
+    IpcTs -- "Tauri IPC, camelCase JSON" --> DesktopDevDrive
+    DesktopDevDrive -- "short lock, plan and commit rows" --> ServiceRs
+    DesktopDevDrive -- "worker, no lock" --> DevDriveRs
+    LaunchPrepRs --> DevDriveRs
     IpcTs -- "Tauri IPC, camelCase JSON" --> DesktopCloud
     DesktopCloud -- "worker, no lock" --> CloudEnvsRs
     CloudEnvsRs -- "Codex CLI sign-in, pinned host" --> CodexCloud

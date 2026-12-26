@@ -1,6 +1,6 @@
 # ADR-0006: Default Clone Root in a Traygent Folder
 
-- **Status:** Accepted
+- **Status:** Accepted; partly superseded — ▶ on a repository recent whose drive is gone by [ADR-0023](0023-start-projects-on-a-windows-dev-drive.md)
 - **Date:** 2026-11-04
 - **Decider(s):** owner
 - **Tags:** launch, github
