@@ -1,6 +1,8 @@
 //! The copying itself: every entry of a project into the unfinished copy, on a few threads,
-//! each file written through to the disk before it counts.
-use super::{Entry, Kind, Move, Phase, Progress, Trouble, CANCELLED};
+//! each file written out to the disk before it counts.
+use super::{
+    patiently, stop_if_cancelled, Entry, Kind, Move, Phase, Progress, Trouble, COPY_PATIENCE,
+};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -52,10 +54,12 @@ pub(super) fn copy(
                     let Some(entry) = rest.get(next.fetch_add(1, Ordering::Relaxed)) else {
                         return;
                     };
-                    let result = match job.cancel.load(Ordering::Relaxed) {
-                        true => Err(CANCELLED.to_string()),
-                        false => copy_one(job, entry, staging, origins).map_err(message),
-                    };
+                    let result = stop_if_cancelled(job).and_then(|()| {
+                        copy_one(job, entry, staging, origins).map_err(|trouble| {
+                            let cancelled = stop_if_cancelled(job).err();
+                            cancelled.unwrap_or_else(|| trouble.message())
+                        })
+                    });
                     if let Err(error) = result {
                         stopped.store(true, Ordering::Relaxed);
                         failed
@@ -82,6 +86,14 @@ pub(super) fn copy(
     for folder in &folders {
         attributes::copy(&job.from.join(&folder.path), &staging.join(&folder.path));
     }
+    // One file is enough: the names of all of them and the disk's own cache go with it.
+    let is_file = |entry: &&&Entry| matches!(entry.kind, Kind::File { .. });
+    if let Some(file) = rest.iter().rev().find(is_file) {
+        let place = staging.join(&file.path);
+        opened(&place, job.cancel, fs::File::sync_all)
+            .map_err(Trouble::at(&place))
+            .map_err(message)?;
+    }
     Ok(())
 }
 
@@ -89,38 +101,75 @@ fn copy_one(job: &Move, entry: &Entry, staging: &Path, origins: &[PathBuf]) -> R
     let (from, to) = (job.from.join(&entry.path), staging.join(&entry.path));
     let done = match &entry.kind {
         Kind::Link(link) => link.clone().moved(&entry.path, origins, job.to).create(&to),
-        _ => copy_file(&from, &to),
+        _ => copy_file(&from, &to, job.cancel),
     };
     done.map_err(Trouble::at(&from))
 }
 
-/// Windows copies the content, the attributes and the time of the last change, but only into
-/// its cache: a disk that fills up then would lose the file without a word, after the old
-/// folder is gone. So each file is written through, and an error of the disk shows here.
-#[cfg(windows)]
-fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
+/// A copy lands in the cache of Windows first: a disk that fills up later would lose the file
+/// without a word, after the old folder is gone. So the content of each file is written out at
+/// once, and an error of the disk shows here.
+fn copy_file(from: &Path, to: &Path, stop: &AtomicBool) -> io::Result<()> {
     fs::copy(from, to)?;
-    let rights = fs::metadata(to)?.permissions();
+    // Windows did that with the copy.
+    #[cfg(not(windows))]
+    fs::File::open(to)?.set_modified(fs::metadata(from)?.modified()?)?;
+    opened(to, stop, write_out)
+}
+
+/// Hands the file to `action` with the right to write, also a read-only one.
+fn opened(
+    path: &Path,
+    stop: &AtomicBool,
+    action: fn(&fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    let rights = fs::metadata(path)?.permissions();
     let sealed = rights.readonly();
     if sealed {
         let mut open = rights.clone();
         #[allow(clippy::permissions_set_readonly_false)]
         open.set_readonly(false);
-        fs::set_permissions(to, open)?;
+        fs::set_permissions(path, open)?;
     }
-    fs::OpenOptions::new().write(true).open(to)?.sync_all()?;
+    // A virus scanner looks at new files.
+    let open = || fs::OpenOptions::new().write(true).open(path);
+    action(&patiently(COPY_PATIENCE, stop, open)?)?;
     match sealed {
-        true => fs::set_permissions(to, rights),
+        true => fs::set_permissions(path, rights),
         false => Ok(()),
     }
 }
 
+/// The content alone. `sync_all` also has the disk empty its own cache, which made 4000 small
+/// files take 52 s instead of 8; [`copy`] does that once, at the end.
+#[cfg(windows)]
+fn write_out(file: &fs::File) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Wdk::Storage::FileSystem::NtFlushBuffersFileEx;
+    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+    /// `FLUSH_FLAGS_FILE_DATA_ONLY` of `ntifs.h`.
+    const DATA_ONLY: u32 = 1;
+    let mut outcome = IO_STATUS_BLOCK::default();
+    // SAFETY: the handle and the block outlive the call, and no parameters are passed.
+    let status = unsafe {
+        NtFlushBuffersFileEx(
+            file.as_raw_handle(),
+            DATA_ONLY,
+            std::ptr::null(),
+            0,
+            &mut outcome,
+        )
+    };
+    match status {
+        0 => Ok(()),
+        // Slower, but known to every file system, and with an error that says what it is.
+        _ => file.sync_all(),
+    }
+}
+
 #[cfg(not(windows))]
-fn copy_file(from: &Path, to: &Path) -> io::Result<()> {
-    fs::copy(from, to)?;
-    let copied = fs::File::open(to)?;
-    copied.set_modified(fs::metadata(from)?.modified()?)?;
-    copied.sync_all()
+fn write_out(file: &fs::File) -> io::Result<()> {
+    file.sync_data()
 }
 
 /// A folder's own attributes: Git hides `.git` on Windows.

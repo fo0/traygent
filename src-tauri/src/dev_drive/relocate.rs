@@ -170,7 +170,8 @@ pub fn run(job: &Move) -> Result<Moved, String> {
     let take_aside = || {
         let renamed = patiently(IN_USE_PATIENCE, job.cancel, || fs::rename(job.from, &old));
         renamed.map_err(|error| {
-            stop_if_cancelled(job).map_or_else(|cancelled| cancelled, |()| in_use(error).into())
+            let cancelled = stop_if_cancelled(job).err();
+            cancelled.unwrap_or_else(|| in_use(error).into())
         })
     };
     take_aside()?;

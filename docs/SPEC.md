@@ -591,8 +591,8 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   `DevDrive-<letter>.vhdx`, `-2` and so on when that name is taken, never an existing one.
 - Moving (`dev_drive/relocate.rs`): project in use → refused before a byte is copied; read, check
   the room (whole 4 KiB clusters and one more per entry, 256 MiB left over), copy to
-  `<name>.traygent-move-<nonce>` beside the new place with every file written through to the disk,
-  rename the old folder aside, compare, give the copy its name, repair Git worktrees, delete the
+  `<name>.traygent-move-<nonce>` beside the new place, where the content of every file is written
+  out at once and the disk synchronized at the end, rename the old folder aside, compare, give the copy its name, repair Git worktrees, delete the
   old folder. An error or a cancel before the copy gets its name leaves the project where it was.
   What cannot be deleted of the old folder is a warning that stays.
 - What follows a move: the dates of files, read-only and hidden files and folders; junctions and
