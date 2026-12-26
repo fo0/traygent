@@ -418,7 +418,7 @@ fn a_tampered_image_never_reaches_docker() {
 }
 
 #[test]
-fn ports_become_p_flags_right_before_the_image_for_every_agent() {
+fn ports_are_settled_right_before_docker_run_for_every_agent() {
     for agent in AgentId::ALL {
         let mut req = request(agent, EnvId::Docker, r"C:\Code\demo");
         req.ports = vec![
@@ -428,23 +428,22 @@ fn ports_become_p_flags_right_before_the_image_for_every_agent() {
             "9000-9001:4000-4001".into(),
         ];
         let plan = plan(&req, &console(), &resolved(None)).unwrap();
-        let args = docker_args(&script(&plan));
-        let image = args.iter().position(|arg| arg == "node:22-trixie").unwrap();
-        assert_eq!(
-            args[image - 6..image],
-            [
-                "-p",
-                "127.0.0.1:3000:3000",
-                "-p",
-                "0.0.0.0:8080:80/udp",
-                "-p",
-                "127.0.0.1:9000-9001:4000-4001"
-            ],
-            "{agent:?}"
+        let script = script(&plan);
+        let steps = format!(
+            "$tgPorts='-p','127.0.0.1:3000:3000','-p','0.0.0.0:8080:80/udp','-p','127.0.0.1:9000-9001:4000-4001'; \
+             $tgOut=@(& 'C:\\Program Files\\Traygent\\traygent.exe' '--docker-ports' 'de' '{DOCKER}' @tgPorts | "
         );
-        assert_eq!(args.iter().filter(|arg| *arg == "-p").count(), 3);
-        assert_eq!(args[image + 1..image + 3], ["bash", "-c"]);
-        for arg in plan.args.iter().chain(&args) {
+        assert_eq!(script.matches(&steps).count(), 1, "{agent:?}: {script}");
+        // Nothing between the check and the call but the statement's own end.
+        let (_, rest) = script.split_once(&steps).unwrap();
+        let (check, call) = rest.split_once(&format!("; & '{DOCKER}' ")).unwrap();
+        assert!(
+            check.ends_with("$tgPorts=$tgOut -notmatch '^\\[' }"),
+            "{check}"
+        );
+        let options = call.split(" 'node:22-trixie' 'bash' '-c' ").next().unwrap();
+        assert!(options.contains(" @tgPorts '--rm' "), "{options}");
+        for arg in plan.args.iter().chain(&docker_args(&script)) {
             assert!(!arg.is_empty() && !arg.contains('"'), "{arg}");
         }
     }
@@ -454,8 +453,9 @@ fn ports_become_p_flags_right_before_the_image_for_every_agent() {
 fn no_ports_publish_nothing() {
     for agent in AgentId::ALL {
         let req = request(agent, EnvId::Docker, r"C:\Code\demo");
-        let args = docker_args(&script(&plan(&req, &console(), &resolved(None)).unwrap()));
-        assert!(!args.iter().any(|arg| arg == "-p"), "{agent:?}");
+        let script = script(&plan(&req, &console(), &resolved(None)).unwrap());
+        assert!(!script.contains("tgPorts"), "{agent:?}");
+        assert!(!docker_args(&script).iter().any(|arg| arg == "-p"));
     }
 }
 
@@ -507,5 +507,5 @@ fn port_flags_keep_windows_terminal_args_free_of_separators() {
         assert!(!arg.is_empty() && !arg.contains(['"', ';', '%']), "{arg}");
     }
     let script = script(&plan);
-    assert!(script.contains("'-p' '0.0.0.0:5173:5173' '-p' '127.0.0.1:53:53/udp' 'node:22-trixie'"));
+    assert!(script.contains("$tgPorts='-p','0.0.0.0:5173:5173','-p','127.0.0.1:53:53/udp'; "));
 }

@@ -73,7 +73,12 @@ fn initialize_offers_the_server_nothing_and_answers_with_known_parts() {
     );
     let answer = to_client(server(&mut filter, greeting("Playwright")));
     let instructions = answer["result"]["instructions"].as_str().unwrap();
-    for part in ["browser_snapshot", "published", "http://127.0.0.1:<port>"] {
+    for part in [
+        "browser_snapshot",
+        "published",
+        "http://127.0.0.1:<port>",
+        crate::launch::docker::publish::PORTS_VAR,
+    ] {
         assert!(instructions.contains(part), "{part}");
     }
     assert_eq!(

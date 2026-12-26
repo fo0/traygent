@@ -19,7 +19,7 @@ const INTERNAL: i64 = -32603;
 const SERVER: &str = "Playwright";
 const LIST_CHANGED: &str = "notifications/tools/list_changed";
 const NOT_PLAYWRIGHT: &str = "the server is not Playwright";
-const INSTRUCTIONS: &str = "This server controls Chrome on the user's Windows PC, not a browser in this container. Files it writes stay on that PC, so read a page with browser_snapshot, not through a linked file. No file can be uploaded. A web server in this container is reachable only when its port is published, as http://127.0.0.1:<port>; under localhost Chrome would also send it the cookies of the user's other local apps.";
+const INSTRUCTIONS: &str = "This server controls Chrome on the user's Windows PC, not a browser in this container. Files it writes stay on that PC, so read a page with browser_snapshot, not through a linked file. No file can be uploaded. A web server in this container is reachable only when its port is published, as http://127.0.0.1:<port>, with the host port from TRAYGENT_PORTS (IP:HOST:CONTAINER), which can differ from the container's; under localhost Chrome would also send it the cookies of the user's other local apps.";
 
 /// What becomes of one line.
 #[derive(Debug, PartialEq, Eq)]

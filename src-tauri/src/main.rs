@@ -31,5 +31,12 @@ fn main() {
     if let Some(code) = config {
         std::process::exit(code);
     }
+    let ports = traygent_core::launch::docker::publish::handle(
+        std::env::args_os().skip(1),
+        &mut std::io::stdout().lock(),
+    );
+    if let Some(code) = ports {
+        std::process::exit(code);
+    }
     desktop::run();
 }

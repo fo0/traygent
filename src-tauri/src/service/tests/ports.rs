@@ -41,7 +41,7 @@ fn a_docker_launch_records_its_normalized_ports() {
     req.ports = vec!["5173".into(), " ".into()];
     let prepared = service.prepare_launch(&req, &host, &fs, "n").unwrap();
     assert_eq!(prepared.request.ports, ["127.0.0.1:5173:5173"]);
-    assert!(script(&prepared.plan).contains("'-p' '127.0.0.1:5173:5173'"));
+    assert!(script(&prepared.plan).contains("'-p','127.0.0.1:5173:5173'"));
     let recent = service.record_launch(&prepared.request, Utc::now());
     assert_eq!(recent.ports, ["127.0.0.1:5173:5173"]);
     assert_eq!(

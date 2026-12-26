@@ -4,6 +4,7 @@
 //! OpenCode's and Antigravity's state live in named volumes. The init script travels as `TRAYGENT_INIT` (Base64 in the PS
 //! script, LF only) and is sourced by a fixed loader, which keeps `"$@"` intact.
 use super::quote::{literal_args, ps_literal, set_env_base64};
+use super::texts::DOCKER_MISSING;
 use super::Resolved;
 use crate::i18n::Text;
 use crate::models::{AgentId, AppSettings};
@@ -15,6 +16,7 @@ mod antigravity;
 pub mod claude_config;
 mod home;
 mod init;
+pub mod publish;
 pub use home::AgentHome;
 pub use init::{init_script, DOCKER_CLI_FALLBACK, DOCKER_SOCK, LANG_VAR};
 
@@ -93,8 +95,8 @@ pub fn project_dir_name(folder: &str) -> String {
 }
 
 /// A Docker launch: PS statements that set env vars from Base64, statements right before the
-/// call (the vault token read), the `docker` arguments and the cleanup that runs
-/// in a `finally` however the container ends (drop the fetched token from the session).
+/// call (the vault token read, the free host ports), the `docker` arguments without the
+/// published ports ([`publish::SPLAT`]) and the cleanup that runs in a `finally` however the container ends (drop the fetched token from the session).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DockerRun {
     pub env: Vec<String>,
@@ -117,8 +119,8 @@ fn push(args: &mut Vec<String>, parts: &[&str]) {
 
 /// The whole `docker run …` argv for `agent` in `folder` (already normalized, no UNC). The
 /// image is checked again here: it lands in the argv right before the command, where a value
-/// like `--privileged` would turn into a flag. Each of `access.ports` becomes `-p <spec>`
-/// right before the image; `access.socket` mounts the host socket and prepends its init.
+/// like `--privileged` would turn into a flag. `access.ports` are settled by the last `fetch`
+/// statement, right before the call ([`publish`]); `access.socket` mounts the host socket and prepends its init.
 pub fn run(
     agent: AgentId,
     folder: &str,
@@ -397,8 +399,9 @@ pub fn run(
             "COLORTERM=truecolor",
         ],
     );
-    for port in access.ports {
-        push(&mut args, &["-p", port]);
+    if !access.ports.is_empty() {
+        let docker = resolved.docker.as_deref().ok_or(DOCKER_MISSING)?;
+        fetch.push(publish::steps(exe, docker, access.ports));
     }
     push(&mut args, &[image.as_str()]);
     push(&mut args, &["bash", "-c", LOADER, "traygent"]);

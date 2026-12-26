@@ -34,7 +34,7 @@ Versions seen: Claude Code npm `2.1.317`; OpenCode `@opencode/cli` `2.2.5` (`lat
    `$env:X=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('<b64>'))`. The whole script then reaches
    PowerShell as `-NoLogo -NoExit -EncodedCommand <Base64 of the UTF-16LE script>`: the Base64 alphabet has no
    `;`, `%`, quote or space, so neither wt.exe nor PowerShell's argument parser ever sees one; inside, every value
-   stays a single-quoted literal. Over ~30000 encoded characters (Windows caps a command line at 32767) the launch
+   stays a single-quoted literal. Over ~31000 encoded characters (Windows caps a command line at 32767) the launch
    fails with an error in the app language. Secrets never appear in the script text: fetch them inside the session and forward
    by name (`docker run -e GH_TOKEN`). Read the selected vault credential after the host clone, immediately before Docker. Clear the session variable in `finally` even on failure.
    The same `try` wraps every agent call (local too). Its `finally` block runs `[Environment]::Exit(0)` unless the call threw
