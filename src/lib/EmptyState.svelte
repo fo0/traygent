@@ -4,6 +4,8 @@
   export interface EmptyAction {
     label: string;
     icon: IconName;
+    /** It runs: off and its icon turns, but it keeps the focus. */
+    busy?: boolean;
     run: () => void;
   }
 </script>
@@ -36,7 +38,14 @@
     </span>{:else}<Icon name={icon} size={iconSize} />{/if}
   <h3>{title}</h3>
   {#if text}<p>{text}</p>{/if}
-  {#if action}<button class="text-button" onclick={() => action.run()}>
+  {#if action}<button
+      type="button"
+      class="text-button"
+      class:spinning={action.busy}
+      aria-disabled={action.busy ? 'true' : undefined}
+      aria-busy={action.busy ? 'true' : undefined}
+      onclick={() => !action.busy && action.run()}
+    >
       {action.label}<Icon name={action.icon} size={14} />
     </button>{/if}
 </div>

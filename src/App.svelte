@@ -36,8 +36,8 @@
     document.querySelector('.tray .content')?.scrollTo({ top: 0 });
   }
 
-  /** A load error offers a retry before any snapshot exists. */
-  const canRefresh = $derived(!!snapshot || !!panel.error);
+  /** A load error offers a retry before any snapshot exists, also while it runs. */
+  const canRefresh = $derived(!!snapshot || !!panel.error || panel.refreshing);
 
   onMount(() => {
     const stop = panel.load(() => {
@@ -166,6 +166,7 @@
         onInstall={(agent) => modals.openInstall(agent)}
         onEdit={(recent) => modals.openRecent(recent.id)}
         onConnectGithub={() => modals.openSettings('github')}
+        onRetry={refreshPanel}
       />
     </div>
     <StatusBanners
