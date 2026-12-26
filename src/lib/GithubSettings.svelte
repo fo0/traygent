@@ -130,7 +130,9 @@
       <button
         type="button"
         class="text-button"
+        class:spinning={listing}
         aria-disabled={listing ? 'true' : undefined}
+        aria-busy={listing ? 'true' : undefined}
         onclick={() => void refresh()}
       >
         <Icon name="refresh" size={13} />{text.refresh}

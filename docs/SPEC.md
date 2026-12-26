@@ -307,8 +307,8 @@ The dot sits in the tab's upper right corner and moves no label.
   block (info tip „Eigene Anmeldung je Profil, alles andere wird abgeglichen. Weitere Ordner und
   Dateien werden wie die eingebauten abgeglichen.“): „Jetzt
   synchronisieren“ beside the heading (immediate, `sync_profiles`, tooltip „Automatisch alle 15
-  Minuten“), „Standard-Profil“ (staged), one single-line row per profile — „Standard“ first —
-  with a chevron toggle and its name (tooltip: the full name, then „Details“ / „Details schließen“ or
+  Minuten“; its icon turns while a sync runs), „Standard-Profil“ (staged), one single-line row
+  per profile — „Standard“ first — with a chevron toggle and its name (tooltip: the full name, then „Details“ / „Details schließen“ or
   why a new name is refused), a sign-in dot (#43: green `--ok` signed in, red `--fail`
   signed out; `role="img"` named „Angemeldet“ while signed in, hidden from assistive tech while
   signed out, as the account text says it already; none until the snapshot
@@ -395,8 +395,8 @@ The dot sits in the tab's upper right corner and moves no label.
   only: recents of a hidden agent restart unchanged; detection, quota commands and agent CLI
   updates still cover it.
 - **GitHub**: the one account (`login · Token` / `login · gh CLI`, „Trennen“ with inline
-  confirm, „Aktualisieren“ for the listing) or, without one, two ways to connect: „Lokale
-  Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
+  confirm, „Aktualisieren“ for the listing, its icon turning while one is read) or, without one,
+  two ways to connect: „Lokale Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
   (an eye button, „Token anzeigen“ with `aria-pressed`, shows it in plain text; masked again
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
   („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner
