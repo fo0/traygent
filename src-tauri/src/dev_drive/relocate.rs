@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-mod copy;
+pub(super) mod copy;
 
 const IN_USE: Text = Text::new(
     "The folder is in use. End the sessions and programs that work in it. Nothing was moved.",

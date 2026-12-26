@@ -206,3 +206,115 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
         }
     }
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "probe"]
+fn a_probe() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Command;
+    use windows_sys::Win32::System::Ioctl::{DISK_PERFORMANCE, IOCTL_DISK_PERFORMANCE};
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    let shell = |script: &str| {
+        let ran = Command::new("powershell").args(["-NoProfile", "-Command", script]).output().unwrap();
+        println!("PROBE $ {script}\n{}{}", String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+    };
+    let dir = crate::testing::TempDir::new("probe-dev-drive");
+    let create = |letter: char, file: &std::path::Path| {
+        create::handle([create::CLI_ARG.into(), letter.to_string().into(), MIN_SIZE_GB.to_string().into(), file.as_os_str().to_os_string()])
+    };
+    println!("PROBE create {:?}", create('V', &dir.0.join("DevDrive.vhdx")));
+    std::fs::create_dir_all(r"V:\Traygent").unwrap();
+    shell(r"icacls V:\; icacls V:\Traygent; icacls $env:USERPROFILE");
+
+    // 1. Does the flush reach the disk?
+    let device = std::fs::OpenOptions::new().access_mode(0).share_mode(7).open(r"\\.\V:").unwrap();
+    let written = || -> i64 {
+        let mut out: DISK_PERFORMANCE = unsafe { std::mem::zeroed() };
+        let mut size = 0u32;
+        let ok = unsafe { DeviceIoControl(device.as_raw_handle(), IOCTL_DISK_PERFORMANCE, std::ptr::null(), 0, (&raw mut out).cast(), std::mem::size_of::<DISK_PERFORMANCE>() as u32, &mut size, std::ptr::null_mut()) };
+        assert!(ok != 0, "{}", std::io::Error::last_os_error());
+        out.BytesWritten
+    };
+    for (round, mode) in ["none", "data", "full", "none", "data", "full"].into_iter().enumerate() {
+        let (mut hits, mut bytes) = (0, 0);
+        for n in 0..60u8 {
+            let path = format!(r"V:\Traygent\{round}-{n}.js");
+            std::fs::write(&path, vec![n; 3000 + 40_000 * (n as usize % 2)]).unwrap();
+            let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+            let before = written();
+            match mode { "data" => relocate::copy::write_out(&file).unwrap(), "full" => file.sync_all().unwrap(), _ => {} }
+            let now = written() - before;
+            bytes += now;
+            hits += i32::from(now >= if n % 2 == 0 { 3000 } else { 43_000 });
+        }
+        println!("PROBE {mode}: {hits} of 60 files on the disk at once, {bytes} bytes (content {})", 30 * 3000 + 30 * 43_000);
+    }
+
+    // 2. What keeps a folder from being renamed?
+    for base in [dir.0.join("open"), std::path::PathBuf::from(r"V:\open")] {
+        for (name, share) in [("read", 1), ("read-write", 3), ("all", 7)] {
+            let (a, b) = (base.join(name), base.join(format!("{name}-moved")));
+            std::fs::create_dir_all(a.join("sub")).unwrap();
+            std::fs::write(a.join("sub/f.txt"), "x").unwrap();
+            let held = std::fs::OpenOptions::new().read(true).write(true).share_mode(share).open(a.join("sub/f.txt")).unwrap();
+            println!("PROBE file open, share {share}: {:?}", std::fs::rename(&a, &b));
+            drop(held);
+            let a = if b.exists() { b } else { a };
+            let c = base.join(format!("{name}-again"));
+            const BACKUP: u32 = 0x0200_0000;
+            let held = std::fs::OpenOptions::new().read(true).share_mode(share).custom_flags(BACKUP).open(a.join("sub")).unwrap();
+            println!("PROBE subfolder open, share {share}: {:?}", std::fs::rename(&a, &c));
+            drop(held);
+            let a = if c.exists() { c } else { a };
+            let d = base.join(format!("{name}-third"));
+            let held = std::fs::OpenOptions::new().read(true).share_mode(share).custom_flags(BACKUP).open(&a).unwrap();
+            println!("PROBE folder itself open, share {share}: {:?}", std::fs::rename(&a, &d));
+            drop(held);
+        }
+        let (a, b) = (base.join("cwd"), base.join("cwd-moved"));
+        std::fs::create_dir_all(a.join("sub")).unwrap();
+        let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).current_dir(a.join("sub")).stdout(std::process::Stdio::null()).spawn().unwrap();
+        println!("PROBE process in subfolder: {:?}", std::fs::rename(&a, &b));
+        child.kill().unwrap(); child.wait().unwrap();
+        let script = "const fs=require('fs');fs.openSync('log.txt','a');console.log('up');setTimeout(()=>{},30000)";
+        let (a, b) = (base.join("node"), base.join("node-moved"));
+        std::fs::create_dir_all(&a).unwrap();
+        let mut child = Command::new("node").args(["-e", &script.replace("log.txt", &a.join("log.txt").display().to_string().replace('\\', "/"))]).stdout(std::process::Stdio::piped()).spawn().unwrap();
+        let mut line = [0u8; 2];
+        std::io::Read::read_exact(child.stdout.as_mut().unwrap(), &mut line).unwrap();
+        println!("PROBE node has a log open: {:?}", std::fs::rename(&a, &b));
+        child.kill().unwrap(); child.wait().unwrap();
+    }
+
+    // 3. The disk below fills up.
+    let host = dir.0.join("host.vhdx");
+    let script = dir.0.join("host.txt");
+    std::fs::write(&script, format!("create vdisk file=\"{0}\" maximum=2600 type=expandable\r\nselect vdisk file=\"{0}\"\r\nattach vdisk\r\ncreate partition primary\r\nformat fs=ntfs quick\r\nassign letter=H\r\n", host.display())).unwrap();
+    shell(&format!("diskpart /s '{}'", script.display()));
+    println!("PROBE create on H {:?}", create('W', std::path::Path::new(r"H:\DevDrive.vhdx")));
+    shell("Get-Volume H,W | Format-Table DriveLetter,FileSystem,Size,SizeRemaining");
+    let from = dir.0.join("big");
+    std::fs::create_dir_all(&from).unwrap();
+    for n in 0..1500 { std::fs::write(from.join(format!("{n}.bin")), vec![n as u8 | 1; 2 << 20]).unwrap(); }
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    for (mode, nonce) in [("data", "aaaaaa"), ("none", "bbbbbb")] {
+        if mode == "none" { std::env::set_var("NO_FLUSH", "1"); }
+        let started = std::time::Instant::now();
+        let job = relocate::Move { from: &from, to: std::path::Path::new(r"W:\big"), nonce, free: u64::MAX, cancel: &cancel, progress: &|_| {} };
+        let moved = relocate::run(&job);
+        println!("PROBE host full, {mode}: {:?} after {:?}", moved.as_ref().map(|m| m.files), started.elapsed());
+        println!("PROBE old folder there: {} with {} files", from.exists(), std::fs::read_dir(&from).map_or(0, |all| all.count()));
+        if let Ok(moved) = moved {
+            drop(moved);
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let bad = (0..1500).filter(|n| std::fs::read(format!(r"W:\big\{n}.bin")).map_or(true, |c| c.len() != 2 << 20)).count();
+            println!("PROBE unreadable files at the new place: {bad}");
+        }
+        shell("Get-Volume H,W | Format-Table DriveLetter,FileSystem,Size,SizeRemaining");
+    }
+    std::env::remove_var("NO_FLUSH");
+    shell(r"Get-WinEvent -FilterHashtable @{LogName='System';Id=50,140,153,157,27} -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List Id,ProviderName,Message; Dismount-DiskImage -ImagePath H:\DevDrive.vhdx | Out-Null");
+    shell(&format!("Dismount-DiskImage -ImagePath '{}' | Out-Null; Dismount-DiskImage -ImagePath '{}' | Out-Null", host.display(), dir.0.join("DevDrive.vhdx").display()));
+}

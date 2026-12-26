@@ -143,7 +143,8 @@ fn opened(
 /// The content alone. `sync_all` also has the disk empty its own cache, which made 4000 small
 /// files take 52 s instead of 8; [`copy`] does that once, at the end.
 #[cfg(windows)]
-fn write_out(file: &fs::File) -> io::Result<()> {
+pub(in crate::dev_drive) fn write_out(file: &fs::File) -> io::Result<()> {
+    if std::env::var_os("NO_FLUSH").is_some() { return Ok(()); }
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Wdk::Storage::FileSystem::NtFlushBuffersFileEx;
     use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
@@ -160,6 +161,10 @@ fn write_out(file: &fs::File) -> io::Result<()> {
             &mut outcome,
         )
     };
+    if status != 0 {
+        static N: AtomicUsize = AtomicUsize::new(0);
+        if N.fetch_add(1, Ordering::Relaxed) < 5 { println!("PROBE flush status {status:#x} info {}", outcome.Information); }
+    }
     match status {
         0 => Ok(()),
         // Slower, but known to every file system, and with an error that says what it is.
