@@ -205,6 +205,8 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 
 ## Docker in a WSL folder — Windows check (#249)
 
+Run in part on 2026-12-26 on Windows 11 with Docker Desktop 4.103 and Windows PowerShell 5.1, on a PC without a distribution of its own: `docker run -v` with `\\wsl.localhost\…` and `\\wsl$\…` for a missing distribution ends with 127 and mounts nothing. For 104 a volume (`ext4`) stood in for the WSL folder, 5000 small files, medians of three runs on `C:\` and in the volume: creating them 12.7 s and 0.12 s, `git init` and `git add -A` 44.4 s and 0.30 s, `git status` 0.75 s and 0.009 s. Still open: 100–103, and 104 in a real WSL folder.
+
 100. **Mount.** With the WSL integration on for the distribution, Claude Code, OpenCode, Codex and Antigravity each start in Docker in `\\wsl.localhost\<distro>\home\<user>\<project>`, and once in the same folder as `\\wsl$\…`. The container sees the files, and a file the agent creates belongs to the distribution's user.
 101. **Integration off.** With the integration off for the distribution the start fails, and the last lines name the distribution and the setting. Docker must not start on an empty folder instead.
 102. **Clone.** With the Klon-Ordner in WSL, a repository with a `gradlew` clones there and starts in Docker: `git status` in the container is clean, the files end their lines with LF, and `./gradlew` runs.

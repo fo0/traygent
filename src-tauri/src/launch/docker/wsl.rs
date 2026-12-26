@@ -20,7 +20,12 @@ pub(super) fn init() -> String {
     )
 }
 
-/// A line after a `docker run` that failed itself (125) and so may have refused the mount.
+/// The codes of a `docker run` that may have refused the mount: 125 when it failed itself, and
+/// 127, which the CLI makes of a daemon error with „no such file or directory“. That is Docker
+/// Desktop's answer for a distribution it does not reach (seen on Windows, #249).
+pub(in crate::launch) const MOUNT_FAILED: &str = "125,127";
+
+/// A line after such a code.
 pub(in crate::launch) fn mount_hint(distro: &str) -> String {
     crate::tr!(
         en: "[traygent] If Docker could not mount the folder: turn on the WSL integration for “{distro}” in the Docker settings.",

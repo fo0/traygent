@@ -1176,7 +1176,7 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`, #249), which it mounts from the Linux file
   system. There the init first warns when the session user cannot write to the folder and, where Git notes
   `core.filemode=false`, gives the files the index holds as executable their bit back; the repository's
-  configuration stays. After a `docker run` that fails itself (125) the terminal names the distribution whose WSL
+  configuration stays. After a `docker run` that ends with 125 or 127 (Docker reached no such distribution) the terminal names the distribution whose WSL
   integration to turn on.
 - Window title: `<agent glyph> <folder name>` (Claude Code ✳, OpenCode ▣, Codex ❯, Antigravity ▲; a repository
   start's folder name is the repository name). Windows Terminal tabs get `--title` plus

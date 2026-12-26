@@ -282,7 +282,8 @@ fn build(
             ));
             if let Some(distro) = wsl {
                 call.push(format!(
-                    "if ($LASTEXITCODE -eq 125) {{ Write-Host {} }}",
+                    "if ($LASTEXITCODE -in {}) {{ Write-Host {} }}",
+                    docker::wsl::MOUNT_FAILED,
                     ps_literal(&docker::wsl::mount_hint(distro))
                 ));
             }

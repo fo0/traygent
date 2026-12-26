@@ -36,7 +36,8 @@ fn a_wsl_folder_is_mounted_as_it_is_for_every_agent() {
 
 #[test]
 fn only_a_wsl_folder_gets_its_init_block_and_the_hint() {
-    let hint = "if ($LASTEXITCODE -eq 125) { Write-Host '[traygent] Falls Docker den Ordner nicht \
+    let hint =
+        "if ($LASTEXITCODE -in 125,127) { Write-Host '[traygent] Falls Docker den Ordner nicht \
                 einbinden konnte: In den Docker-Einstellungen die WSL-Integration für „Ubuntu“ \
                 einschalten.' }; $tgCode=$LASTEXITCODE";
     for agent in AGENTS {
@@ -44,7 +45,7 @@ fn only_a_wsl_folder_gets_its_init_block_and_the_hint() {
         assert!(wsl.contains(hint), "{wsl}");
         assert!(init_of(&wsl).starts_with(&wsl::init()), "{agent:?}");
         let drive = start(agent, r"C:\Code\shop");
-        assert!(!drive.contains("-eq 125"), "{drive}");
+        assert!(!drive.contains("-in 125,127"), "{drive}");
         assert!(!init_of(&drive).contains("core.filemode"), "{agent:?}");
     }
 }
