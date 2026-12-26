@@ -1,5 +1,6 @@
 //! Windows paths of the host and where a Docker Claude session sees them.
 use crate::i18n::Text;
+use crate::launch::wsl_distro;
 use crate::models::AgentId;
 use crate::profiles::files::{load, MAX_FILE_BYTES};
 use crate::profiles::node::{Entries, Node};
@@ -20,26 +21,27 @@ const INVALID_LINUX_WORKSPACE: Text = Text::new(
     "Ungültiger Linux-Arbeitsordner.",
 );
 
-/// A Windows path with a drive letter (`C:\…` or `C:/…`), as its drive and components.
+/// A Windows path with a drive letter (`C:\…` or `C:/…`) or into a WSL distribution
+/// (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`), as its root and components.
 /// `.` and `..` components make it no path to map: only a plain path is genuine.
 #[derive(Clone, Debug)]
 pub(super) struct WindowsPath {
-    drive: u8,
+    root: Root,
     pub(super) parts: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Root {
+    Drive(u8),
+    /// The distribution's name in lower case.
+    Wsl(String),
 }
 
 impl WindowsPath {
     pub(super) fn parse(text: &str) -> Option<Self> {
-        let bytes = text.as_bytes();
-        let absolute = bytes.len() >= 3
-            && bytes[0].is_ascii_alphabetic()
-            && bytes[1] == b':'
-            && matches!(bytes[2], b'\\' | b'/');
-        if !absolute {
-            return None;
-        }
+        let (root, rest) = Root::split(text)?;
         let mut parts = Vec::new();
-        for part in text[3..].split(['\\', '/']) {
+        for part in rest.split(['\\', '/']) {
             match part {
                 "" => {}
                 "." | ".." => return None,
@@ -47,16 +49,15 @@ impl WindowsPath {
                 _ => parts.push(part.to_string()),
             }
         }
-        Some(Self {
-            drive: bytes[0].to_ascii_lowercase(),
-            parts,
-        })
+        Some(Self { root, parts })
     }
 
-    /// The components below `root`, compared case-insensitively as Windows does.
+    /// The components below `root`, compared case-insensitively on a drive as Windows does,
+    /// exactly in WSL.
     fn below(&self, root: &WindowsPath) -> Option<&[String]> {
-        let same = |a: &String, b: &String| a == b || a.to_lowercase() == b.to_lowercase();
-        let inside = self.drive == root.drive
+        let drive = matches!(self.root, Root::Drive(_));
+        let same = |a: &String, b: &String| a == b || drive && a.to_lowercase() == b.to_lowercase();
+        let inside = self.root == root.root
             && self.parts.len() >= root.parts.len()
             && root.parts.iter().zip(&self.parts).all(|(a, b)| same(a, b));
         inside.then(|| &self.parts[root.parts.len()..])
@@ -64,6 +65,25 @@ impl WindowsPath {
 
     fn same(&self, other: &WindowsPath) -> bool {
         self.below(other).is_some_and(|rest| rest.is_empty())
+    }
+}
+
+impl Root {
+    /// The root of an absolute path and what follows it.
+    fn split(text: &str) -> Option<(Self, &str)> {
+        let bytes = text.as_bytes();
+        let drive = bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/');
+        if drive {
+            return Some((Self::Drive(bytes[0].to_ascii_lowercase()), &text[3..]));
+        }
+        let folder = text.replace('/', "\\");
+        let distro = wsl_distro(&folder)?;
+        // `\\<host>\<distro>`: replacing the separators kept every length.
+        let end = 2 + folder[2..].find('\\')? + 1 + distro.len();
+        Some((Self::Wsl(distro.to_lowercase()), &text[end..]))
     }
 }
 

@@ -537,7 +537,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   rename that keeps failing (10 tries in 5 s) stops there too, keeps the clone and names its path.
   What a killed clone leaves stays until the user deletes it: another start may still be cloning
   there. Git missing → „Git ist nicht installiert.“. The token is never
-  used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual.
+  used for the clone. A Docker start clones on the host, then bind-mounts the folder as usual. A
+  clone into WSL gets `-c core.autocrlf=input`, so its files end their lines with LF.
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
   otherwise from the repository (clone into the current Klon-Ordner, ADR-0006).
@@ -1171,6 +1172,12 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   quote or space, so wt.exe never splits or expands it (ADR-0003).
 - Folder must exist, be absolute, be a directory; reject control chars, device paths (`\\?\`, `\\.\`), alternate streams and reserved names. Extra args: split on
   whitespace, reject control chars and quotes; each becomes its own literal.
+- Docker refuses a network folder („Docker kann keine Netzwerkpfade einbinden. …“) except one in a WSL
+  distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`, #249), which it mounts from the Linux file
+  system. There the init first warns when the session user cannot write to the folder and, where Git notes
+  `core.filemode=false`, gives the files the index holds as executable their bit back; the repository's
+  configuration stays. After a `docker run` that ends with 125 or 127 (Docker reached no such distribution) the terminal names the distribution whose WSL
+  integration to turn on.
 - Window title: `<agent glyph> <folder name>` (Claude Code ✳, OpenCode ▣, Codex ❯, Antigravity ▲; a repository
   start's folder name is the repository name). Windows Terminal tabs get `--title` plus
   `--suppressApplicationTitle`; Claude Code also gets `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`

@@ -22,7 +22,7 @@ pub mod quote;
 pub(crate) mod texts;
 
 pub(crate) use folder::is_windows_absolute;
-pub use folder::{is_network_path, normalize_folder};
+pub use folder::{is_network_path, normalize_folder, wsl_distro};
 pub use login::{
     hidden_antigravity_usage_plan, hidden_login_plan, hidden_usage_plan, login_plan, HiddenLogin,
     ANTIGRAVITY_USAGE_ARGS, CLAUDE_LOGIN_OVERRIDES, USAGE_ARGS,
@@ -219,7 +219,8 @@ fn build(
             }
         }
         EnvId::Docker | EnvId::Wsl => {
-            if is_network_path(&folder) {
+            let wsl = wsl_distro(&folder);
+            if is_network_path(&folder) && wsl.is_none() {
                 return Err(DOCKER_NETWORK_PATH.into());
             }
             let docker = resolved.docker.as_deref().ok_or(DOCKER_MISSING)?;
@@ -279,6 +280,13 @@ fn build(
                 quote::literal_args(&docker_args[1..]),
                 quote::literal_args(agent_args)
             ));
+            if let Some(distro) = wsl {
+                call.push(format!(
+                    "if ($LASTEXITCODE -in {}) {{ Write-Host {} }}",
+                    docker::wsl::MOUNT_FAILED,
+                    ps_literal(&docker::wsl::mount_hint(distro))
+                ));
+            }
             // The token leaves the session however docker ends, also on Ctrl+C or an error.
             script.push(run_agent(label, &call, &run.cleanup));
         }

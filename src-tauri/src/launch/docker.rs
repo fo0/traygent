@@ -17,6 +17,7 @@ pub mod claude_config;
 mod home;
 mod init;
 pub mod publish;
+pub(super) mod wsl;
 pub use home::AgentHome;
 pub use init::{init_script, DOCKER_CLI_FALLBACK, DOCKER_SOCK, LANG_VAR};
 
@@ -117,7 +118,7 @@ fn push(args: &mut Vec<String>, parts: &[&str]) {
     args.extend(parts.iter().map(|part| part.to_string()));
 }
 
-/// The whole `docker run …` argv for `agent` in `folder` (already normalized, no UNC). The
+/// The whole `docker run …` argv for `agent` in `folder` (already normalized, UNC only in WSL). The
 /// image is checked again here: it lands in the argv right before the command, where a value
 /// like `--privileged` would turn into a flag. `access.ports` are settled by the last `fetch`
 /// statement, right before the call ([`publish`]); `access.socket` mounts the host socket and prepends its init.
@@ -143,6 +144,9 @@ pub fn run(
             0,
             "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN\n",
         );
+    }
+    if super::wsl_distro(folder).is_some() {
+        init.insert_str(0, &wsl::init());
     }
     let mut env = vec![set_env_base64("TRAYGENT_INIT", &init)];
     let mut fetch = Vec::new();

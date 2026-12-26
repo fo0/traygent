@@ -442,8 +442,14 @@ Start installiert“). First start pulls ~0.4 GB image + CLI download: never sup
 ## 6. Pitfalls checklist
 
 - `-v C:\path:/workspace` works with the Windows docker CLI (drive colon handled); spaces fine as one argv element;
-  prefer `-v` over `--mount` (commas in paths break `--mount`'s CSV). UNC (`\\server\share`) and `\\wsl$\` paths are
-  not bind-mountable from Docker Desktop — reject with an error in the app language. (UNVERIFIED on this machine; standard behavior.)
+  prefer `-v` over `--mount` (commas in paths break `--mount`'s CSV). Network folders
+  (`\\server\share`) are not bind-mountable from Docker Desktop — reject with an error in the app language.
+- A folder in a WSL distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`, the distribution in any case) mounts
+  as `ext4` once Docker Desktop's WSL integration is on for the distribution. Off, the run ends with 127 („accessing
+  specified distro mount service … no such file or directory“). A folder that is missing there is created silently, owned
+  by root, so the start checks it first. (Seen on Windows with Docker Desktop 4.103 and `docker run -v` from PowerShell,
+  #249.) It keeps its Linux owners and modes, unlike a `C:\` bind, where everything shows as 0777: the init block of
+  `launch/docker/wsl.rs` handles both.
 - `docker run -v <file>` with a missing source silently creates a _directory_ there (starter EISDIR class) — mount
   `.gitconfig` only when it exists as a file.
 - CRLF: never write a Batch/Windows-generated script for bash to execute; the env + `printenv` loader keeps it LF

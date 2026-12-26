@@ -38,7 +38,14 @@ pub(super) fn steps(
         return Err(texts::not_absolute("Git"));
     }
     let (parent, name) = folder.rsplit_once('\\').ok_or(NO_REPO)?;
-    let args = ["clone", "--", &crate::repo::clone_url(&repo)].map(String::from);
+    let mut args = vec!["clone"];
+    if super::wsl_distro(folder).is_some() {
+        // Files in a Linux file system end their lines with LF, whatever Windows Git is set to.
+        args.extend(["-c", "core.autocrlf=input"]);
+    }
+    let url = crate::repo::clone_url(&repo);
+    args.extend(["--", &url]);
+    let args: Vec<String> = args.into_iter().map(String::from).collect();
     Ok([
         format!(
             "$tgOwner={}; $tgClone=$tgOwner+{}",

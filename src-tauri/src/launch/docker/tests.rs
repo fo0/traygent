@@ -7,6 +7,7 @@ mod antigravity;
 mod claude_config;
 mod repair;
 mod socket;
+mod wsl;
 
 #[test]
 fn a_codex_shim_must_run_before_it_can_skip_installation() {
@@ -346,7 +347,7 @@ fn the_selected_account_token_is_fetched_in_the_session_and_forwarded_name_only(
 #[test]
 fn docker_rejects_network_paths_and_needs_the_cli() {
     let settings = console();
-    for folder in [r"\\server\share\repo", r"\\wsl$\Ubuntu\home\max"] {
+    for folder in [r"\\server\share\repo", r"\\wsl.localhost", r"\\wsl$"] {
         let error = plan(
             &request(AgentId::Claude, EnvId::Docker, folder),
             &settings,
@@ -354,7 +355,7 @@ fn docker_rejects_network_paths_and_needs_the_cli() {
         )
         .unwrap_err();
         assert!(
-            error.starts_with("Docker kann keine Netzwerk- oder WSL-Pfade einbinden."),
+            error.starts_with("Docker kann keine Netzwerkpfade einbinden."),
             "{folder}"
         );
     }

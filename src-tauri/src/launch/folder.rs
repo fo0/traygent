@@ -49,7 +49,7 @@ pub(crate) fn is_windows_absolute(path: &str) -> bool {
 /// names, `.`/`..` segments and segments ending in `.` or a space are refused: Windows
 /// rewrites the last two silently, so `is_dir`, `Set-Location`, docker `-v` and the recent
 /// id would see different strings. A plain UNC path is allowed (Docker refuses it on its
-/// own). Existence is checked by the caller.
+/// own, except for a folder in WSL). Existence is checked by the caller.
 pub fn normalize_folder(folder: &str) -> Result<String, String> {
     let folder = folder.trim();
     if folder.chars().any(char::is_control) {
@@ -116,6 +116,16 @@ fn is_reserved_name(segment: &str) -> bool {
 
 pub fn is_network_path(folder: &str) -> bool {
     folder.starts_with(r"\\")
+}
+
+/// The distribution of a normalized folder inside WSL: `\\wsl.localhost\<distro>\…` or the
+/// older `\\wsl$\<distro>\…`. Docker mounts such a folder, unlike any other network path.
+pub fn wsl_distro(folder: &str) -> Option<&str> {
+    let mut segments = folder.strip_prefix(r"\\")?.split('\\');
+    let host = segments.next()?;
+    let wsl = ["wsl.localhost", "wsl$"];
+    wsl.iter().find(|name| host.eq_ignore_ascii_case(name))?;
+    segments.next().filter(|distro| !distro.is_empty())
 }
 
 #[cfg(test)]

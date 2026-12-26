@@ -202,3 +202,21 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 
 98. **Second session with the same port.** Start two workspaces in Docker with port 3000, the second one while the first runs: the second terminal says that port 3000 is in use and names 3001, `docker ps` shows `127.0.0.1:3001->3000/tcp`, and `echo $TRAYGENT_PORTS` in the container prints `127.0.0.1:3001:3000`. After both ended, the second workspace gets 3000 again.
 99. **Taken by another program.** With a dev server on Windows on port 5173 (one bound to `127.0.0.1`, one to all addresses) a Docker start with 5173 moves to 5174, and no Windows firewall prompt appears. The same for a port from `netsh interface ipv4 show excludedportrange protocol=tcp`.
+
+## Docker in a WSL folder — Windows check (#249)
+
+Run on 2026-12-26 on Windows with Docker Desktop 4.103, Windows PowerShell 5.1 and Ubuntu 26.04 in WSL, with plain `docker run` calls and the init block of `launch/docker/wsl.rs`, not from the tray app. Confirmed: the mount of 100 for both path forms, 101 up to the exit code 127, 102 for the clone, LF, `gradlew` and a clean `git status`, 103, and 104 without `npm install`. A file watcher in the container reports a file written from Windows in the WSL folder and misses it on `C:\`. Still open: 100 with the four agents and the hint of 101, both from the tray app.
+
+5000 small files in a container, median of three runs while other containers were running:
+
+| Step                     | WSL folder | Docker volume | Folder on `C:\` |
+| ------------------------ | ---------- | ------------- | --------------- |
+| Create the files         | 0.14 s     | 0.11 s        | 8.6 s           |
+| `git init`, `git add -A` | 0.32 s     | 0.29 s        | 61.2 s          |
+| `git status`             | 0.006 s    | 0.017 s       | 1.3 s           |
+
+100. **Mount.** With the WSL integration on for the distribution, Claude Code, OpenCode, Codex and Antigravity each start in Docker in `\\wsl.localhost\<distro>\home\<user>\<project>`, and once in the same folder as `\\wsl$\…`. The container sees the files, and a file the agent creates belongs to the distribution's user.
+101. **Integration off.** With the integration off for the distribution the start fails, and the last lines name the distribution and the setting. Docker must not start on an empty folder instead.
+102. **Clone.** With the Klon-Ordner in WSL, a repository with a `gradlew` clones there and starts in Docker: `git status` in the container is clean, the files end their lines with LF, and `./gradlew` runs.
+103. **Foreign folder.** In a folder of `root` the terminal says that the agent cannot write to it.
+104. **Speed.** `git status` and `npm install` of the same project in a container, once on `C:\` and once in WSL.
