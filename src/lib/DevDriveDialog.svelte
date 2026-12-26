@@ -86,7 +86,7 @@
       {project}
       {wsl}
       {to}
-      fixed={!!given || (wsl && actions.distros.length === 1)}
+      fixed={wsl ? actions.distros.every((name) => name === to) : !!given}
       {start}
       {actions}
       {dockerReady}

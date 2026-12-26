@@ -266,6 +266,32 @@ fn worktrees_work_after_the_move_in_every_layout() {
 }
 
 #[test]
+fn a_name_windows_would_cut_short_is_known() {
+    let cut = |name: &str| loses_its_end(OsStr::new(name));
+    assert!(cut("shop.") && cut("shop ") && cut(".. ."));
+    assert!(!cut(".git") && !cut("a.b") && !cut(" shop"));
+}
+
+/// `shop.` opens `shop`, so the copy would hold that twice and lose the other.
+#[cfg(windows)]
+#[test]
+fn a_file_windows_cannot_name_keeps_the_project_where_it_is() {
+    let dir = TempDir::new("relocate-dot");
+    let folder = dir.0.join("shop");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("notes"), "one").unwrap();
+    let odd = fs::canonicalize(&folder).unwrap().join("notes.");
+    fs::write(&odd, "two").unwrap();
+    let error = read(&folder, &AtomicBool::new(false)).unwrap_err();
+    assert!(
+        error.contains("notes.“ konnte nicht kopiert werden"),
+        "{error}"
+    );
+    // Nor could the clean-up of the test.
+    fs::remove_file(&odd).unwrap();
+}
+
+#[test]
 fn a_submodule_does_not_leave_its_repository() {
     let setup = Setup::new("move-submodule");
     let git = setup.dir.0.join("old/.git/modules/shop");

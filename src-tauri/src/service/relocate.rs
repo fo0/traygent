@@ -89,7 +89,9 @@ impl Goal {
     fn holds(&self, folder: &str) -> bool {
         match self {
             Self::Drive(letter) => dev_drive::letter_of(folder) == Some(*letter),
-            Self::Wsl { distro, .. } => launch::wsl_distro(folder) == Some(distro),
+            Self::Wsl { distro, .. } => {
+                launch::wsl_distro(folder).is_some_and(|name| name.eq_ignore_ascii_case(distro))
+            }
         }
     }
 }

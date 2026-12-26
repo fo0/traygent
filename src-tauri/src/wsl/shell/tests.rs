@@ -37,6 +37,9 @@ fn a_script_answers_or_says_why_not() {
         failed(1, "No such distribution")
     );
     assert_eq!(run("exit 3\n"), failed(3, ""));
+    let full = "x: Cannot write: No space left on device";
+    let late = format!("echo 'x: something else' >&2; echo '{full}' >&2; exit 2\n");
+    assert_eq!(run(&late), failed(2, full));
     // More than the pipes hold, on both at once.
     let much = run("seq 200000; seq 200000 >&2\n").unwrap();
     assert!(much.ends_with(b"\n200000\n"));

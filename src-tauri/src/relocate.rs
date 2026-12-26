@@ -7,6 +7,7 @@
 use crate::i18n::Text;
 use links::{plain, Link};
 use serde::Serialize;
+use std::ffi::OsStr;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -397,13 +398,20 @@ fn read(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
             if cancel.load(Ordering::Relaxed) {
                 return Err(CANCELLED.into());
             }
-            let found = entry.and_then(|entry| {
-                let path = folder.join(entry.file_name());
-                let kind = kind(&entry.path(), &entry.metadata()?)?;
-                Ok(kind.map(|kind| Entry { path, kind }))
-            });
-            let found = found
+            let entry = entry
                 .map_err(Trouble::at(&place))
+                .map_err(|trouble| trouble.message())?;
+            let name = entry.file_name();
+            let found = || {
+                if cfg!(windows) && loses_its_end(&name) {
+                    return Err(io::ErrorKind::InvalidInput.into());
+                }
+                let kind = kind(&entry.path(), &entry.metadata()?)?;
+                let path = folder.join(&name);
+                Ok(kind.map(|kind| Entry { path, kind }))
+            };
+            let found = found()
+                .map_err(Trouble::at(&entry.path()))
                 .map_err(|trouble| trouble.message())?;
             let Some(entry) = found else {
                 continue;
@@ -415,6 +423,12 @@ fn read(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
         }
     }
     Ok(entries)
+}
+
+/// Windows drops a dot or blank at the end of a name on the way to a file, so `shop.` would
+/// open `shop`: the wrong content, and nobody would notice.
+fn loses_its_end(name: &OsStr) -> bool {
+    name.to_string_lossy().ends_with(['.', ' '])
 }
 
 /// None for a pipe or a socket.

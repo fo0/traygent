@@ -33,11 +33,11 @@
     snapshot: Snapshot;
     /** A start runs; no row starts meanwhile. */
     launching: boolean;
-    /** The Dev Drives of this PC; null until read. */
+    /** The Dev Drives and distributions of this PC; null until read. */
     devDrives: DevDrives | null;
     onRestart: (recent: RecentSession, session: SessionMode) => void;
     onEdit: (recent: RecentSession) => void;
-    /** „Auf Dev Drive verschieben …“. */
+    /** „Auf Dev Drive verschieben …“ or „In WSL verschieben …“. */
     onMove: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     onCopyFolder: (path: string) => void;

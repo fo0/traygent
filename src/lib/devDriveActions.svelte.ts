@@ -34,11 +34,12 @@ export interface ProjectMove {
 const LEFT_NOTICE = 'dev-drive-left';
 
 /**
- * The Dev Drives of this PC and what the user has done with them (ADR-0023).
+ * The Dev Drives and WSL distributions of this PC and what the user has done
+ * with them (ADR-0023, ADR-0024).
  * Reading them is all that happens unasked.
  */
 export class DevDriveActions {
-  /** Null until read; nothing about Dev Drives shows without support. */
+  /** Null until read; nothing of either shows where Windows has none. */
   overview = $state.raw<DevDrives | null>(null);
   /** What runs: its dialog cannot close meanwhile. */
   running = $state<'create' | 'move' | null>(null);

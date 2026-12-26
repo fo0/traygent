@@ -47,10 +47,19 @@ impl Setup {
         free: u64,
         progress: &(dyn Fn(Progress) + Sync),
     ) -> Result<relocate::Moved, String> {
+        self.run_in(Shell::here(), Box::new(move || free), progress)
+    }
+
+    fn run_in(
+        &self,
+        shell: Shell,
+        free: Box<dyn Fn() -> u64 + Sync>,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> Result<relocate::Moved, String> {
         let from = self.from();
         let there = format!("{HOST}{}", self.to().to_str().unwrap().replace('/', "\\"));
         let between = [from.to_str().unwrap(), &there];
-        let place = Wsl::with("Ubuntu", Shell::here(), between, free, "abc123").unwrap();
+        let place = Wsl::with("Ubuntu", shell, between, free, "abc123").unwrap();
         let job = Move {
             from: &from,
             nonce: "abc123",
@@ -152,6 +161,87 @@ fn a_place_that_is_taken_or_too_small_is_refused() {
     assert_eq!(error.unwrap_err(), EXISTS.get());
     assert_eq!(setup.run(FREE, &|_| {}).unwrap_err(), EXISTS.get());
     fs::remove_file(&to).unwrap();
+    setup.untouched();
+}
+
+impl Setup {
+    /// This system with a program of its own: an `sh` script.
+    fn with_program(&self, name: &str, script: &str) -> Shell {
+        let folder = self.dir.0.join("bin");
+        fs::create_dir_all(&folder).unwrap();
+        let program = folder.join(name);
+        fs::write(&program, format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        Shell::with_programs(&folder)
+    }
+}
+
+/// The disk file of a distribution cannot grow on a full drive: Linux keeps what it could not
+/// write in its memory, and all looks well until it is asked to write everything out.
+#[test]
+fn a_copy_that_did_not_reach_the_disk_undoes_the_move() {
+    let error = "sync: error syncing 'x': Input/output error";
+    let failing =
+        |when: &str| format!("case \"$*\" in {when}) echo \"{error}\" >&2; exit 1;; esac");
+    let help = "[ \"$1\" = --help ] && exec /bin/sync --help";
+    let free = || Box::new(|| FREE);
+    // The copy, then the project under its new name.
+    for when in ["*traygent-move*", "*shop"] {
+        let setup = Setup::new("wsl-sync");
+        let shell = setup.with_program("sync", &format!("{help}\n{}", failing(when)));
+        let said = setup.run_in(shell, free(), &|_| {}).unwrap_err();
+        let wanted = format!("„Ubuntu“ meldet: {error}. Es wurde nichts verschoben.");
+        assert_eq!(said, wanted, "{when}");
+        setup.untouched();
+    }
+    // Linux noticed nothing, but the drive of Windows is full by now.
+    let setup = Setup::new("wsl-host-full");
+    let asked = std::sync::atomic::AtomicU64::new(0);
+    let shrinking = Box::new(move || match asked.fetch_add(1, Ordering::Relaxed) {
+        0 => FREE,
+        _ => HOST_SPARE - 1,
+    });
+    let said = setup.run_in(Shell::here(), shrinking, &|_| {}).unwrap_err();
+    assert_eq!(said, NO_ROOM.get());
+    setup.untouched();
+}
+
+#[test]
+fn a_switch_without_an_answer_is_taken_back() {
+    // The project has its new name when the distribution is lost.
+    let setup = Setup::new("wsl-lost");
+    let once = setup.dir.0.join("once");
+    let once = once.display();
+    let script =
+        format!("[ -e {once} ] || {{ : >{once}; /bin/mv \"$@\"; exit 9; }}\nexec /bin/mv \"$@\"");
+    let shell = setup.with_program("mv", &script);
+    let said = setup.run_in(shell, Box::new(|| FREE), &|_| {}).unwrap_err();
+    assert_eq!(
+        said,
+        "„Ubuntu“ antwortet nicht. Es wurde nichts verschoben."
+    );
+    setup.untouched();
+    // And it stays lost: a copy is left, and the message says where.
+    let setup = Setup::new("wsl-lost-for-good");
+    let shell = setup.with_program("mv", "/bin/mv -n \"$@\"; exit 9");
+    let said = setup.run_in(shell, Box::new(|| FREE), &|_| {}).unwrap_err();
+    assert!(
+        said.contains("Es wurde nichts verschoben, aber dort liegt"),
+        "{said}"
+    );
+    assert!(setup.from().join("readme.md").exists());
+}
+
+#[test]
+fn a_distribution_without_the_tools_is_refused_before_the_copy() {
+    let setup = Setup::new("wsl-lacking");
+    let shell = setup.with_program("tar", "echo 'tar (busybox) 1.37.0'");
+    let copying = AtomicBool::new(false);
+    let said = setup.run_in(shell, Box::new(|| FREE), &|progress| {
+        copying.fetch_or(progress.phase == Phase::Copying, Ordering::Relaxed);
+    });
+    assert_eq!(said.unwrap_err(), LACKING.get());
+    assert!(!copying.into_inner());
     setup.untouched();
 }
 
@@ -270,4 +360,9 @@ fn a_worktree_outside_keeps_the_project_where_it_is() {
     let link = format!("gitdir: {}\n", main.display());
     fs::write(setup.from().join(".git"), link).unwrap();
     assert_eq!(setup.run(FREE, &|_| {}).unwrap_err(), TIED.get());
+    // One in the network counts unseen: looking would sign in to a server the project names.
+    let link = "gitdir: //server/share/main/.git/worktrees/shop\n";
+    fs::write(setup.from().join(".git"), link).unwrap();
+    let is_tied = setup.run(FREE, &|_| {});
+    assert_eq!(is_tied.is_err(), cfg!(windows));
 }

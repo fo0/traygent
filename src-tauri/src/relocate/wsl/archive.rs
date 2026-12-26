@@ -17,22 +17,28 @@ const TARGET: std::ops::Range<usize> = 157..257;
 
 pub(super) struct Archive<W> {
     out: W,
+    /// An entry was begun and is not complete: `tar` would take whatever followed for its
+    /// content, and the content of the next file for entries.
+    open: bool,
 }
 
 impl<W: Write> Archive<W> {
     pub(super) fn new(out: W) -> Self {
-        Self { out }
+        Self { out, open: false }
     }
 
     pub(super) fn folder(&mut self, path: &str) -> io::Result<()> {
-        self.entry(FOLDER, path, "", 0o755, 0, SystemTime::now())
+        self.entry(FOLDER, path, "", 0o755, 0, SystemTime::now())?;
+        self.close()
     }
 
     pub(super) fn link(&mut self, path: &str, target: &str) -> io::Result<()> {
-        self.entry(LINK, path, target, 0o777, 0, SystemTime::now())
+        self.entry(LINK, path, target, 0o777, 0, SystemTime::now())?;
+        self.close()
     }
 
-    /// Exactly `size` bytes of `content`; fewer are an error, more are left.
+    /// Exactly `size` bytes of `content`; fewer are an error, more are left. After an error
+    /// nothing can follow.
     pub(super) fn file(
         &mut self,
         path: &str,
@@ -45,13 +51,27 @@ impl<W: Write> Archive<W> {
         if io::copy(&mut content.take(size), &mut self.out)? != size {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
-        self.pad(size)
+        self.pad(size)?;
+        self.close()
     }
 
     /// Two empty blocks: without them `tar` could take a cut stream for a whole one.
     pub(super) fn finish(mut self) -> io::Result<()> {
+        self.begin()?;
         self.out.write_all(&[0; 2 * BLOCK])?;
         self.out.flush()
+    }
+
+    fn begin(&mut self) -> io::Result<()> {
+        match std::mem::replace(&mut self.open, true) {
+            true => Err(io::ErrorKind::Other.into()),
+            false => Ok(()),
+        }
+    }
+
+    fn close(&mut self) -> io::Result<()> {
+        self.open = false;
+        Ok(())
     }
 
     fn entry(
@@ -63,6 +83,7 @@ impl<W: Write> Archive<W> {
         size: u64,
         modified: SystemTime,
     ) -> io::Result<()> {
+        self.begin()?;
         for (kind, text) in [(LONG_TARGET, target), (LONG_NAME, path)] {
             if text.len() > NAME.len() {
                 let size = text.len() as u64 + 1;

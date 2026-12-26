@@ -25,8 +25,9 @@ const UPDATE_WAITS: Text = Text::new(
     "A Dev Drive is being created or a project moved. Install the update after that.",
     "Es wird gerade ein Dev Drive angelegt oder ein Projekt verschoben. Bitte das Update danach installieren.",
 );
-/// How long an exit waits for a move to take itself back: the file it copies and the names.
-const EXIT_WAIT: Duration = Duration::from_secs(10);
+/// How long an exit waits for a move to take itself back: the file it copies and the names,
+/// for WSL also the answers of the distribution.
+const EXIT_WAIT: Duration = Duration::from_secs(30);
 
 /// One creation or move at a time.
 #[derive(Default)]

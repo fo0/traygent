@@ -26,7 +26,7 @@
     /** `to` is a WSL distribution, not the letter of a Dev Drive. */
     wsl: boolean;
     to: string;
-    /** The start chose it already, or there is only one: no question about it. */
+    /** The start chose it already, or there is no other: no question about it. */
     fixed: boolean;
     /** The session starts right after. */
     start: boolean;
@@ -112,9 +112,10 @@
   }
 </script>
 
-{#snippet path(value: string)}<span
+{#snippet path(value: string, live?: 'polite')}<span
     class="field-cell recent-folder-path mono"
     title={value}
+    aria-live={live}
   >
     <bdi>{value}</bdi>
   </span>{/snippet}
@@ -138,7 +139,7 @@
             {label}
             {items}
             value={to}
-            onChange={(id) => (id === ADD_DRIVE ? onAdd() : onTo(id))}
+            onChange={(id) => (!wsl && id === ADD_DRIVE ? onAdd() : onTo(id))}
             busy={running}
             variant="field"
           />
@@ -147,7 +148,10 @@
       <span class="field-label">{text.move.from}</span>
       {@render path(plan?.from ?? project.folder)}
       <span class="field-label">{text.move.to}</span>
-      {@render path(plan?.to ?? (wsl && !error ? text.wsl.starting : ''))}
+      {@render path(
+        plan?.to ?? (wsl && !error ? text.wsl.starting : ''),
+        'polite',
+      )}
     </div>
     <div class="dev-drive-foot">
       <span id="dev-drive-step" role="status">

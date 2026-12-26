@@ -3,7 +3,10 @@
 //! its own path, so whatever stays in the project becomes relative and holds in both.
 use crate::relocate::links::{self, resolve, rest, stays_inside, Link};
 use crate::relocate::worktrees::{self, GITDIR};
+use crate::relocate::Entry;
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
 
 /// The project as it is named from both sides.
 pub(super) struct Names<'a> {
@@ -12,6 +15,37 @@ pub(super) struct Names<'a> {
     /// The folder a container saw it under, and the one it will.
     pub was: &'a str,
     pub will_be: &'a str,
+    pub written: Written<'a>,
+}
+
+/// The paths of the project as its entries are written. Windows takes a name in any case,
+/// Linux does not.
+pub(super) struct Written<'a> {
+    entries: &'a [Entry],
+    by_name: OnceLock<HashMap<String, &'a Path>>,
+}
+
+impl<'a> Written<'a> {
+    pub(super) fn new(entries: &'a [Entry]) -> Self {
+        Self {
+            entries,
+            by_name: OnceLock::new(),
+        }
+    }
+
+    /// `path`, as far as it leads to an entry.
+    fn find(&self, path: &Path) -> PathBuf {
+        let lower = |path: &Path| path.to_string_lossy().to_lowercase();
+        let by_name = self.by_name.get_or_init(|| {
+            let paths = self.entries.iter().map(|entry| entry.path.as_path());
+            paths.map(|path| (lower(path), path)).collect()
+        });
+        let known = path.ancestors().find_map(|part| {
+            let entry = by_name.get(&lower(part))?;
+            Some(entry.join(path.strip_prefix(part).ok()?))
+        });
+        known.unwrap_or_else(|| path.into())
+    }
 }
 
 /// What a path in the project leads to.
@@ -26,14 +60,14 @@ enum Target {
 
 /// The path of an entry; none when Linux could not hold its name.
 pub(super) fn name(path: &Path) -> Option<String> {
-    let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
-    Some(
-        parts?
-            .iter()
-            .map(|part| unmapped(part))
-            .collect::<Vec<_>>()
-            .join("/"),
-    )
+    let part = |part: &std::ffi::OsStr| {
+        let part = part.to_str()?;
+        let plain = unmapped(part);
+        // A name that only now would lead somewhere else.
+        (plain == part || plain != "." && plain != "..").then_some(plain)
+    };
+    let parts: Option<Vec<String>> = path.iter().map(part).collect();
+    Some(parts?.join("/"))
 }
 
 /// Linux writes the characters Windows forbids in a name as private ones, 0xF000 higher.
@@ -55,10 +89,15 @@ impl Names<'_> {
         };
         let linux = link.kind == links::Kind::Linux;
         if link.target.is_relative() && stays_inside(at, &link.target) {
-            return as_it_is();
+            let to = resolve(at.parent()?, &link.target);
+            let written = self.written.find(&to);
+            return match written == to {
+                true => as_it_is(),
+                false => relative(at, &written),
+            };
         }
         match self.follow(at, &link.target, linux) {
-            Target::Inside(to) => relative(at, &to),
+            Target::Inside(to) => relative(at, &self.written.find(&to)),
             Target::Outside(path) => mounted(&path),
             Target::Linux => as_it_is(),
         }
@@ -75,6 +114,7 @@ impl Names<'_> {
         let Target::Inside(to) = self.follow(file, &named, true) else {
             return None;
         };
+        let to = self.written.find(&to);
         let path = match prefix {
             GITDIR => relative(file, &to)?,
             _ => format!("{}/{}", self.will_be, name(&to)?),
@@ -82,11 +122,15 @@ impl Names<'_> {
         Some(format!("{prefix}{path}\n"))
     }
 
-    /// Whether `file` ties the project to a worktree or repository outside it.
+    /// Whether `file` ties the project to a worktree or repository outside it. One in the
+    /// network counts without a look: a project may name any server there.
     pub(super) fn is_tied(&self, root: &Path, file: &Path) -> bool {
         let named = worktrees::prefix(file).and_then(|of| worktrees::read(&root.join(file), of));
         match named.map(|named| self.follow(file, &named, true)) {
-            Some(Target::Outside(path)) => path.exists(),
+            Some(Target::Outside(path)) => {
+                let network = |text: &str| crate::launch::is_network_path(&text.replace('/', "\\"));
+                path.to_str().is_some_and(network) || path.exists()
+            }
             _ => false,
         }
     }

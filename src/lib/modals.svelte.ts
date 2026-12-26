@@ -31,7 +31,7 @@ export class Modals {
   installFlow = $state(false);
   /** The id of the „Workspaces“ entry „Bearbeiten …“ opened. */
   recentId = $state<string | null>(null);
-  /** What the Dev Drive dialog does. */
+  /** What the dialog of Dev Drives and moves does. */
   devDrive = $state.raw<DevDriveFlow>({});
   #settle: ((result: string | null) => void) | undefined;
   /** Element that opened the first of possibly chained dialogs. */
@@ -66,7 +66,7 @@ export class Modals {
     this.show('recent');
   };
   /**
-   * The Dev Drive dialog; resolves once it closed with the project's new
+   * The dialog of Dev Drives and moves; resolves once it closed with the project's new
    * folder or the new drive's letter, null when nothing came of it.
    */
   openDevDrive = (flow: DevDriveFlow) => {

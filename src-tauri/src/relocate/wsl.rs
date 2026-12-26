@@ -12,7 +12,7 @@ use crate::launch::docker::workspace;
 use crate::wsl::shell::{self, quote, Shell};
 use crate::wsl::{Distro, Home};
 use archive::{seconds, Archive};
-use paths::Names;
+use paths::{Names, Written};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -33,12 +33,23 @@ const NAME: Text = Text::new(
     "A file name in this folder is not valid in Linux. Nothing was moved.",
     "Ein Dateiname in diesem Ordner ist unter Linux ungültig. Es wurde nichts verschoben.",
 );
+const LACKING: Text = Text::new(
+    "This distribution lacks GNU tar, find or sync. Nothing was moved.",
+    "Dieser Distribution fehlt GNU tar, find oder sync. Es wurde nichts verschoben.",
+);
+/// What the move relies on; the small systems of a container distribution have less.
+const TOOLS: &str = "tar --version | grep -q 'GNU tar' || exit 1\n\
+    find / -maxdepth 0 -printf '' || exit 1\n\
+    sync --help 2>&1 | grep -q -e --file-system\n";
 /// A question or a rename.
 const SHORT: Duration = Duration::from_secs(60);
 /// Writing everything out, listing or deleting a large project.
 const LONG: Duration = Duration::from_secs(15 * 60);
 /// Files up to this size are read on several threads at once.
 const SMALL: u64 = 1 << 20;
+/// Less left on the Windows drive after the copy: the disk file of the distribution may not
+/// have got the room for all of it, which Linux learns too late or never.
+const HOST_SPARE: u64 = 64 * 1024 * 1024;
 /// How a script says that the new place is taken.
 const TAKEN: i32 = 3;
 
@@ -49,7 +60,7 @@ pub struct Wsl<'a> {
     to: String,
     staging: String,
     /// Bytes free on the Windows drive that holds the distribution.
-    host_free: u64,
+    host_free: Box<dyn Fn() -> u64 + Sync>,
     /// The folder a container sees it under, before and after.
     workspaces: [String; 2],
     /// What was copied, by the entry's index.
@@ -82,15 +93,16 @@ impl<'a> Wsl<'a> {
         nonce: &str,
     ) -> Option<Self> {
         let shell = Shell::new(host, &distro.name, &home.user);
-        let free = distro.drive.map_or(u64::MAX, crate::dev_drive::free);
-        Self::with(&distro.name, shell, [from, to], free, nonce)
+        let drive = distro.drive;
+        let free = move || drive.map_or(u64::MAX, crate::dev_drive::free);
+        Self::with(&distro.name, shell, [from, to], Box::new(free), nonce)
     }
 
     fn with(
         distro: &'a str,
         shell: Shell,
         [from, to]: [&str; 2],
-        host_free: u64,
+        host_free: Box<dyn Fn() -> u64 + Sync>,
         nonce: &str,
     ) -> Option<Self> {
         let path = crate::wsl::linux_path(to)?;
@@ -111,6 +123,7 @@ impl<'a> Wsl<'a> {
             origins: &project.origins,
             was,
             will_be,
+            written: Written::new(&project.entries),
         }
     }
 
@@ -119,7 +132,7 @@ impl<'a> Wsl<'a> {
         match trouble {
             shell::Trouble::Cancelled => CANCELLED.into(),
             shell::Trouble::Failed(Some(TAKEN), _) => EXISTS.into(),
-            shell::Trouble::Failed(..) if said.contains("No space left") => NO_ROOM.into(),
+            shell::Trouble::Failed(..) if said.contains(shell::NO_SPACE) => NO_ROOM.into(),
             shell::Trouble::Failed(..) if !said.is_empty() => crate::tr!(
                 en: "“{distro}” reports: {said}. Nothing was moved.",
                 de: "„{distro}“ meldet: {said}. Es wurde nichts verschoben."
@@ -158,7 +171,11 @@ impl Place for Wsl<'_> {
         if project.files().any(|file| names.is_tied(job.from, file)) {
             return Err(TIED.into());
         }
-        Ok(())
+        match self.shell.run(TOOLS, SHORT, job.cancel) {
+            Ok(_) => Ok(()),
+            Err(shell::Trouble::Failed(Some(1), _)) => Err(LACKING.into()),
+            Err(trouble) => Err(self.trouble(&trouble)),
+        }
     }
 
     /// The distribution tells what its disk may hold, not what is there for it.
@@ -174,7 +191,7 @@ impl Place for Wsl<'_> {
             fields.skip(2).find_map(|field| field.parse::<u64>().ok())
         });
         let blocks = blocks.ok_or_else(|| self.trouble(&shell::Trouble::Silent))?;
-        Ok(blocks.saturating_mul(1024).min(self.host_free))
+        Ok(blocks.saturating_mul(1024).min((self.host_free)()))
     }
 
     fn copy(&self, job: &Move, project: &Project) -> Result<(), String> {
@@ -197,7 +214,8 @@ impl Place for Wsl<'_> {
             };
             writer.write(BufWriter::with_capacity(SMALL as usize, input))
         };
-        let program = ["tar", "-x", "-f", "-", "-C", "/"];
+        // Its clock may lag behind the one that wrote the files.
+        let program = ["tar", "--warning=no-timestamp", "-x", "-f", "-", "-C", "/"];
         let fed = self.shell.feed(&program, LONG, job.cancel, write);
         if let Some(error) = failed.into_inner() {
             return Err(error);
@@ -210,8 +228,12 @@ impl Place for Wsl<'_> {
             Ok((Err(_), _)) => return Err(self.trouble(&shell::Trouble::Silent)),
             Err(trouble) => return Err(self.trouble(&trouble)),
         }
-        let write_out = format!("sync -f -- {staging} 2>/dev/null || sync\n");
-        self.run(&write_out, LONG, job.cancel).map(drop)
+        // Its answer counts: only now does the disk say what it could not hold.
+        self.run(&format!("sync -f -- {staging}\n"), LONG, job.cancel)?;
+        match (self.host_free)() < HOST_SPARE {
+            true => Err(NO_ROOM.into()),
+            false => Ok(()),
+        }
     }
 
     /// The old folder against what was read of it, and the copy against what was written.
@@ -265,13 +287,15 @@ impl Place for Wsl<'_> {
 
     fn switch(&self, job: &Move) -> Result<(), String> {
         let (staging, to) = (quote(&self.staging), quote(&self.to));
-        let script = format!(
-            "{}mv -T -- {staging} {to} || exit 1\nsync -f -- {to} 2>/dev/null || sync\nexit 0\n",
-            self.unless_taken()
-        );
-        // Not to be cancelled: whether the name was given would be anybody's guess.
+        let rename = format!("{}mv -T -- {staging} {to} || exit 1\n", self.unless_taken());
         stop_if_cancelled(job)?;
-        self.run(&script, SHORT, &AtomicBool::new(false)).map(drop)
+        let named = self.run(&rename, SHORT, &AtomicBool::new(false));
+        // The old folder goes next: the new name has to be on the disk before.
+        let named = named.and_then(|_| {
+            let write_out = format!("sync -f -- {to}\n");
+            self.run(&write_out, LONG, job.cancel)
+        });
+        named.map(drop).map_err(|error| self.take_back(error))
     }
 
     fn settle(&self, _: &Project) {}
@@ -285,6 +309,22 @@ impl Place for Wsl<'_> {
 }
 
 impl Wsl<'_> {
+    /// After a switch that failed, or whose answer never came: the copy is an unfinished one
+    /// again, so „nothing was moved“ is true.
+    fn take_back(&self, error: String) -> String {
+        let (staging, to) = (quote(&self.staging), quote(&self.to));
+        let script = format!("[ -e {staging} ] || mv -T -- {to} {staging}\n");
+        let Err(trouble) = self.shell.run(&script, SHORT, &AtomicBool::new(false)) else {
+            return error;
+        };
+        crate::app_log::info(&format!("move: switch not taken back: {trouble:?}"));
+        let (distro, to) = (self.distro, &self.to);
+        crate::tr!(
+            en: "“{distro}” does not answer. Nothing was moved, but a copy may be left there at “{to}”.",
+            de: "„{distro}“ antwortet nicht. Es wurde nichts verschoben, aber dort liegt vielleicht noch eine Kopie unter „{to}“."
+        )
+    }
+
     /// Everything in the copy by its path there.
     fn list(&self, job: &Move) -> Result<HashMap<String, Listed>, String> {
         let staging = quote(&self.staging);
@@ -414,14 +454,14 @@ impl Writer<'_> {
 }
 
 /// What follows the beginning of a large file: it can be cancelled and shows how far it is.
-struct Watched<'a> {
+struct Watched<'a, 'w> {
     file: File,
-    writer: &'a Writer<'a>,
+    writer: &'a Writer<'w>,
     path: &'a Path,
     meter: &'a Meter<'a>,
 }
 
-impl Read for Watched<'_> {
+impl Read for Watched<'_, '_> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let fail = |error| self.writer.fail(error);
         stop_if_cancelled(self.writer.job).map_err(fail)?;

@@ -21,10 +21,16 @@ fn seen(text: &str) -> String {
 
 fn target(at: &str, target: impl Into<PathBuf>, kind: links::Kind) -> String {
     let origins = [path("/dev/shop"), path("/real/shop")];
+    let folder = |path: &str| Entry {
+        path: path.split('/').collect(),
+        kind: crate::relocate::Kind::Folder,
+    };
+    let entries = ["packages", "packages/ui", "src"].map(folder);
     let names = Names {
         origins: &origins,
         was: WAS,
         will_be: WILL_BE,
+        written: Written::new(&entries),
     };
     let link = Link {
         target: target.into(),
@@ -61,6 +67,22 @@ fn a_link_of_windows_into_the_project_holds_wherever_it_is_mounted() {
 }
 
 #[test]
+fn a_link_gets_the_case_its_target_is_written_in() {
+    let junction = path("/Dev/Shop/Packages/UI/gone");
+    let junction = |at: &str| target(at, junction.clone(), links::Kind::Junction);
+    if cfg!(windows) {
+        assert_eq!(junction("src/ui"), "../packages/ui/gone");
+    }
+    let symbolic = links::Kind::Symbolic { folder: true };
+    let to = path("/dev/shop/Packages/ui");
+    assert_eq!(target("src/ui", to, symbolic), "../packages/ui");
+    let to: PathBuf = ["..", "Packages", "ui"].iter().collect();
+    assert_eq!(target("src/ui", to, symbolic), "../packages/ui");
+    let linux = links::Kind::Linux;
+    assert_eq!(target("src/ui", "../Packages/ui", linux), "../packages/ui");
+}
+
+#[test]
 fn a_link_of_linux_keeps_its_words_unless_it_names_the_old_folder() {
     let linux = |at: &str, to: &str| target(at, to, links::Kind::Linux);
     assert_eq!(
@@ -85,6 +107,10 @@ fn a_name_gets_the_characters_back_that_windows_forbids() {
         named("a/b\u{f03a}c\u{f022}\u{f05c}/d\u{f02e}"),
         "a/b:c\"\\/d."
     );
+    // One that would lead out of its folder is none.
+    for name in ["a/\u{f02e}\u{f02e}/b", "\u{f02e}"] {
+        assert_eq!(super::name(Path::new(name)), None);
+    }
     // Private characters that stand for nothing stay, as does a slash.
     assert_eq!(
         named("\u{f041}\u{f02f}\u{f100}ü"),

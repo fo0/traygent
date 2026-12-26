@@ -99,3 +99,18 @@ fn a_file_that_shrank_is_an_error() {
         .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
 }
+
+/// Else `tar` reads the content of the next file as entries, whose paths lead anywhere.
+#[test]
+fn nothing_follows_an_entry_that_broke_off() {
+    let mut stream = Vec::new();
+    let mut archive = Archive::new(&mut stream);
+    let now = SystemTime::now();
+    let short = archive.file("a", 0o644, now, 1024, &b"short"[..]);
+    assert_eq!(short.unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+    assert!(archive.file("b", 0o644, now, 1, &b"x"[..]).is_err());
+    assert!(archive.folder("c").is_err());
+    assert!(archive.link("d", "a").is_err());
+    assert!(archive.finish().is_err());
+    assert_eq!(stream.len(), BLOCK + "short".len());
+}

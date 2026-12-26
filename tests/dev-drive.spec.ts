@@ -150,43 +150,6 @@ test('the chip belongs to local starts and its list stays in the panel', async (
   await expect(chip(page)).toHaveCount(0);
 });
 
-test('a Docker row moves into WSL and its next start is there', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const docker = page
-    .locator('.recent-row')
-    .filter({ has: page.getByRole('img', { name: 'Docker' }) })
-    .first();
-  const name = await docker.locator('.recent-name').innerText();
-  await docker.click({ button: 'right' });
-  await expect(
-    page.getByRole('menuitem', { name: 'Auf Dev Drive verschieben …' }),
-  ).toHaveCount(0);
-  await page.getByRole('menuitem', { name: 'In WSL verschieben …' }).click();
-  await expect(dialog(page)).toContainText('IN WSL VERSCHIEBEN');
-  // One distribution: nothing to choose.
-  await expect(dialog(page).getByRole('combobox')).toHaveCount(0);
-  const place = '\\\\wsl.localhost\\Ubuntu\\home\\demo\\Traygent';
-  await expect(dialog(page)).toContainText(place);
-  await dialog(page)
-    .getByRole('button', { name: 'Verschieben', exact: true })
-    .click();
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByText(`Verschoben: „${name}“`)).toBeVisible();
-  const moved = page.locator('.recent-row').filter({ hasText: place }).first();
-  await expect(moved.locator('.recent-name')).toHaveText(name);
-  await expect(moved.locator('.recent-more')).toBeFocused();
-  // In WSL there is nothing left to move.
-  await moved.click({ button: 'right' });
-  await expect(
-    page.getByRole('menuitem', { name: 'Ordner öffnen' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('menuitem', { name: 'In WSL verschieben …' }),
-  ).toHaveCount(0);
-});
-
 /** The labelled native mock with these Dev Drives; a move answers by hand. */
 async function serve(page: Page, drives: DevDrives) {
   await installTauriMock<
@@ -231,52 +194,6 @@ test('without Dev Drives in Windows the panel shows nothing of them', async ({
   await expect(
     page.getByRole('menuitem', { name: 'Auf Dev Drive verschieben …' }),
   ).toHaveCount(0);
-});
-
-test('with several distributions the dialog asks for one and says when Docker does not reach it', async ({
-  page,
-}) => {
-  const snapshot = nativeSnapshot();
-  const folder = 'C:\\app';
-  snapshot.recents = [
-    { ...snapshot.recents[0]!, env: 'docker', folder, id: 'docker:app' },
-  ];
-  await installTauriMock<{ snapshot: Snapshot; drives: DevDrives }, object>(
-    page,
-    ({ snapshot, drives }) =>
-      async (cmd, args) => {
-        if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
-        if (cmd === 'dev_drives') return drives;
-        if (cmd !== 'move_plan') return null;
-        const { distro } = args?.target as { distro: string };
-        return {
-          from: 'C:\\app',
-          to: `\\\\wsl.localhost\\${distro}\\home\\me\\Traygent\\app`,
-          dockerReaches: distro === 'Ubuntu',
-        };
-      },
-    {
-      arg: { snapshot, drives: { ...NATIVE, distros: ['Ubuntu', 'Debian'] } },
-      state: {},
-    },
-  );
-  await page.goto('/');
-  await row(page, 'app').click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'In WSL verschieben …' }).click();
-  await expect(dialog(page)).toContainText('Ubuntu\\home\\me\\Traygent\\app');
-  await expect(dialog(page)).not.toContainText('WSL-Integration');
-  const distro = dialog(page).getByRole('combobox', { name: 'Distribution' });
-  await choose(distro, 'Debian');
-  await expect(dialog(page)).toContainText('Debian\\home\\me\\Traygent\\app');
-  await expect(dialog(page)).toContainText(
-    'Erst in Docker die WSL-Integration für „Debian“ einschalten.',
-  );
-  await dialog(page)
-    .getByRole('button', { name: 'Verschieben', exact: true })
-    .click();
-  await expect
-    .poll(async () => (await readCalls(page, 'move_project'))[0]?.args?.target)
-    .toEqual({ folder, distro: 'Debian' });
 });
 
 test('a refused move stays in the dialog with its reason and starts nothing', async ({

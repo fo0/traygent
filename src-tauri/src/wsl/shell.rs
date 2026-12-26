@@ -13,6 +13,9 @@ const GRACE: Duration = Duration::from_secs(5);
 /// How much of a complaint is passed on, in characters.
 const SAID: usize = 300;
 
+/// How Linux says that a disk is full.
+pub(crate) const NO_SPACE: &str = "No space left";
+
 /// Runs programs in one distribution as one user.
 pub(crate) struct Shell {
     /// What stands before the program.
@@ -51,6 +54,16 @@ impl Shell {
     #[cfg(all(test, unix))]
     pub(crate) fn here() -> Self {
         Self { prefix: Vec::new() }
+    }
+
+    /// The same with the programs of `folder` before those of the system.
+    #[cfg(all(test, unix))]
+    pub(crate) fn with_programs(folder: &std::path::Path) -> Self {
+        let path = std::env::var("PATH").unwrap();
+        let path = format!("PATH={}:{path}", folder.display());
+        Self {
+            prefix: vec!["env".into(), path],
+        }
     }
 
     /// What the `sh` script prints, once it ended well within `patience`.
@@ -165,12 +178,14 @@ fn all(stream: Option<impl Read>) -> Vec<u8> {
     read
 }
 
-/// The first line is the reason: `tar` ends with a general one. `wsl.exe` itself uses the
-/// other stream.
+/// The first line is the reason: `tar` ends with a general one. A full disk is told wherever
+/// it stands. `wsl.exe` itself uses the other stream.
 fn said(errors: &[u8], output: &[u8]) -> String {
     let texts = [errors, output].map(String::from_utf8_lossy);
-    let mut lines = texts.iter().flat_map(|text| text.lines()).map(str::trim);
-    let line = lines.find(|line| !line.is_empty()).unwrap_or_default();
+    let lines = || texts.iter().flat_map(|text| text.lines()).map(str::trim);
+    let full = lines().find(|line| line.contains(NO_SPACE));
+    let line = full.or_else(|| lines().find(|line| !line.is_empty()));
+    let line = line.unwrap_or_default();
     line.chars().take(SAID).collect()
 }
 
