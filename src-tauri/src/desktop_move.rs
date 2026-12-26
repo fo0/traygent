@@ -304,4 +304,74 @@ mod tests {
         there("cd /; rm -rf \"$OLDPWD\"");
         assert!(!Path::new(&to).exists());
     }
+
+    #[test]
+    #[ignore = "throwaway"]
+    fn a_drive_that_fills_up() {
+        let host = Host::current();
+        let goal = Destination::Distro("small".into()).goal(&host).unwrap();
+        let Goal::Wsl { distro, home } = goal else {
+            unreachable!();
+        };
+        let nonce = service::nonce();
+        let from = std::env::temp_dir().join(format!("full-{nonce}"));
+        std::fs::create_dir_all(&from).unwrap();
+        let content = |seed: u64| -> Vec<u8> {
+            let mut x = seed * 2 + 1;
+            (0..1 << 19)
+                .flat_map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    x.to_le_bytes()
+                })
+                .collect()
+        };
+        for n in 0..300 {
+            std::fs::write(from.join(format!("{n}.bin")), content(n)).unwrap();
+        }
+        let to = format!(r"\\wsl.localhost\{distro}\home\{}\Traygent\full", home.user);
+        let found = wsl::find(&distro).unwrap();
+        assert_eq!(found.drive, Some('X'));
+        println!("free on X: {}", dev_drive::free('X'));
+        let from_text = from.to_str().unwrap();
+        let place = Wsl::new(&host, &found, &home, [from_text, &to], &nonce).unwrap();
+        let filled = AtomicBool::new(false);
+        let last = std::sync::Mutex::new(None);
+        let started = Instant::now();
+        let job = Move {
+            from: &from,
+            nonce: &nonce,
+            kept: &|| None,
+            cancel: &AtomicBool::new(false),
+            progress: &|progress: Progress| {
+                if last.lock().unwrap().replace(progress.phase) != Some(progress.phase) {
+                    println!("{:?} {:?}", started.elapsed(), progress);
+                }
+                if progress.copied > 100 << 20 && !filled.swap(true, Ordering::SeqCst) {
+                    for part in 0..50 {
+                        let free = dev_drive::free('X');
+                        if free < 1 << 20 {
+                            break;
+                        }
+                        let file = std::fs::File::create(format!(r"X:\fill{part}")).unwrap();
+                        let _ = file.set_len(free - (free >> 4).min(1 << 19));
+                    }
+                    println!("filled, free on X: {}", dev_drive::free('X'));
+                }
+            },
+        };
+        let moved = relocate::run(&job, &place);
+        println!(
+            "{:?} free {} {moved:?}",
+            started.elapsed(),
+            dev_drive::free('X')
+        );
+        assert!(filled.load(Ordering::SeqCst));
+        assert!(moved.is_err());
+        for n in 0..300 {
+            let file = from.join(format!("{n}.bin"));
+            assert!(std::fs::read(file).unwrap() == content(n), "{n}");
+        }
+    }
 }

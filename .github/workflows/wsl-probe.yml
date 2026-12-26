@@ -1,0 +1,71 @@
+name: WSL probe
+on:
+  push:
+    branches: [claude/wsl-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [Ubuntu-24.04, Ubuntu-26.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+          shared-key: windows-check
+          cache-bin: false
+          save-if: false
+      - shell: bash
+        run: mkdir -p dist && echo '<!doctype html>' > dist/index.html
+      - name: Install the distribution
+        timeout-minutes: 6
+        run: |
+          wsl --install -d ${{ matrix.distro }} --no-launch
+          wsl -d ${{ matrix.distro }} -u root --exec /usr/sbin/useradd -m -u 1000 -s /bin/bash dev
+          wsl -d ${{ matrix.distro }} -u root --exec sh -c "uname -r; sync --version | head -1; mv --version | head -1; tar --version | head -1; find --version | head -1; df --version | head -1; mount | grep ' / '"
+          exit 0
+      - name: Build
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --no-run
+      - name: Move a project into the distribution
+        if: always()
+        timeout-minutes: 5
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --bin traygent a_real_distribution -- --ignored
+      - name: The engine on Windows
+        if: always()
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --lib -- relocate wsl running
+      - name: What a sync of each file costs
+        if: always()
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          printf '%s\n' 'cd /home/dev; mkdir many; cd many' 'seq 4000 | while read n; do echo "$n" > f$n; done' \
+            't() { s=$(date +%s%N); "$@"; echo "$(( ($(date +%s%N) - s) / 1000000 )) ms: $1 $2"; }' \
+            't sync -f .' 'each() { find . -type f -exec sync -d -- {} +; }' 't each file' 't each again' > probe.sh
+          tr -d '\r' < probe.sh | wsl.exe -d ${{ matrix.distro }} -u dev --cd / --exec sh -s
+      - name: A drive that fills up
+        if: always()
+        timeout-minutes: 20
+        run: |
+          @"
+          create vdisk file=D:\small.vhdx maximum=9000 type=expandable
+          select vdisk file=D:\small.vhdx
+          attach vdisk
+          create partition primary
+          format fs=ntfs quick
+          assign letter=X
+          "@ | Set-Content -Encoding ascii disk.txt
+          diskpart /s disk.txt
+          wsl --install -d ${{ matrix.distro }} --name small --location X:\small --no-launch
+          wsl -d small -u root --exec /usr/sbin/useradd -m -u 1000 -s /bin/bash dev
+          Get-PSDrive X
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --bin traygent a_drive_that_fills_up -- --ignored --nocapture
+          Get-PSDrive X
+          exit $LASTEXITCODE
