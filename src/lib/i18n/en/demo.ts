@@ -80,6 +80,13 @@ export const demo = {
       'To pass the token on, connect an account under GitHub or turn off “Pass on GitHub token”.',
     recentGone: 'This workspace is no longer in “Workspaces”.',
   },
+  /** `demoDevDrive.ts`: as `service/dev_drive.rs`. */
+  devDrive: {
+    gone: (letter: string) => `${letter}: is not a Dev Drive.`,
+    taken: 'This drive letter is taken. Nothing was created.',
+    exists: (to: string) => `“${to}” already exists.`,
+    notOn: (letter: string) => `The folder is not on ${letter}: yet.`,
+  },
   /** `demoAgentUpdates.ts`: a start while the agent's CLI updates. */
   updating: (agent: string) => `${agent} is being updated.`,
   /** `demoCloud.ts`: as `launch/cloud.rs`, `service/cloud.rs`, `cloud_envs.rs`. */

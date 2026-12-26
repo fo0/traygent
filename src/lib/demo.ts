@@ -9,6 +9,7 @@ import {
   cloudNotEnabled,
   demoCloudEnvironments,
 } from './demoCloud';
+import { DemoDevDrives, movedRecents } from './demoDevDrive';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
 import { demoLanguage, demoRelabel, demoSnapshot } from './demoData';
@@ -58,6 +59,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
   let detectionTimer: ReturnType<typeof setTimeout> | undefined;
   let listingTimer: ReturnType<typeof setTimeout> | undefined;
   const cloudGate = new DemoCloudGate();
+  const devDrives = new DemoDevDrives();
   const delay = () =>
     new Promise<void>((resolve) => setTimeout(resolve, latency));
   const copy = () => structuredClone(data);
@@ -259,6 +261,28 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     },
     /** The demo writes no log file: nothing to show. */
     async openLogFolder() {},
+    async devDrives(location) {
+      await delay();
+      return devDrives.overview(location);
+    },
+    async createDevDrive(request) {
+      await delay();
+      devDrives.create(request);
+      return devDrives.overview(null);
+    },
+    async devDrivePlan(target) {
+      await delay();
+      return devDrives.plan(data, target);
+    },
+    async moveToDevDrive(target, onProgress) {
+      const { from, to } = devDrives.plan(data, target);
+      if (!(await devDrives.move(onProgress, latency))) return null;
+      if (from) change({ recents: movedRecents(data.recents, from, to) });
+      return { folder: to, snapshot: copy() };
+    },
+    async cancelDevDriveMove() {
+      devDrives.cancel();
+    },
     async observe(callback) {
       listeners.add(callback);
       return () => listeners.delete(callback);

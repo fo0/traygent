@@ -144,6 +144,11 @@ export interface LaunchRequest {
    * ignored elsewhere and omitted there.
    */
   cloud?: CloudStart;
+  /**
+   * The letter of the Dev Drive the user chose for this start (ADR-0023);
+   * Local only. A repository is cloned there; a folder must already be on it.
+   */
+  devDrive?: string;
 }
 
 export interface RecentSession {

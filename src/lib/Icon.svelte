@@ -157,6 +157,18 @@
       wire('8.5,11.5 5,15 8.5,18.5'),
     ],
     plus: [line(12, 5, 12, 19), line(5, 12, 19, 12)],
+    // A Dev Drive: a disk with its light, seen from the front.
+    drive: [
+      {
+        tag: 'path',
+        attributes: {
+          d: 'M3.5 13.5 6.2 6.4a2 2 0 0 1 1.9-1.4h7.8a2 2 0 0 1 1.9 1.4l2.7 7.1',
+        },
+      },
+      box(3.5, 13.5, 17, 5.5),
+      line(16.8, 16.3, 17, 16.3),
+      line(6.8, 16.3, 11, 16.3),
+    ],
     // Extra arguments a recent session passes: code brackets.
     code: [
       wire('8.5,7 3.5,12 8.5,17'),

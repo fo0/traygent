@@ -15,6 +15,7 @@
   import { agentSwitchEdit } from './rowAgent';
   import { profileSwitchEdit } from './rowProfile';
   import { RESTART_COOLDOWN, RestartGate } from './rowStart';
+  import type { DevDriveFlow } from './modals.svelte';
   import type { Panel } from './panel.svelte';
   import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
@@ -23,6 +24,7 @@
     panel,
     onInstall,
     onEdit,
+    onDevDrive,
     onConnectGithub,
     onRetry,
   }: {
@@ -32,6 +34,8 @@
     onInstall: (agent: AgentId) => void;
     /** „Bearbeiten …“ of a „Workspaces“ row. */
     onEdit: (recent: RecentSession) => void;
+    /** Opens the Dev Drive dialog; resolves once it closed. */
+    onDevDrive: (flow: DevDriveFlow) => Promise<string | null>;
     /** Opens Einstellungen → GitHub. */
     onConnectGithub: () => void;
     /** Loads again after the first snapshot failed; settles with the answer. */
@@ -49,6 +53,10 @@
   $effect(() => {
     const value = snapshot;
     if (value) untrack(() => composer.sync(value));
+  });
+  $effect(() => {
+    const move = panel.devDrives.moved;
+    if (move) untrack(() => composer.follow(move));
   });
 
   /** The composer replaces the pressed button: its focus goes there. */
@@ -186,7 +194,9 @@
         {snapshot}
         {composer}
         quotas={panel.quotas}
+        devDrives={panel.devDrives}
         launching={panel.launching}
+        {onDevDrive}
         onLaunch={(request) => panel.launch(request)}
         onFolded={hold}
         {onInstall}
@@ -231,6 +241,11 @@
         launching={panel.launching}
         onRestart={restart}
         {onEdit}
+        devDrives={panel.devDrives.overview}
+        onMove={(recent) => {
+          const { folder, repo } = recent;
+          void onDevDrive({ project: { folder, repo }, recent });
+        }}
         onOpenFolder={(path) => void panel.openFolder(path)}
         onCopyFolder={(path) => void panel.copyFolder(path)}
         onRemove={remove}

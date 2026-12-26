@@ -186,11 +186,13 @@
   gap: 4px;
   min-width: 0;
 }
-/* Fit Claude’s profile and ports alongside the three labelled choices. */
-.option-chips:has(.profile-chip):has(.ports-chip) {
+/* Fit Claude’s profile and ports, or Dev Drive, alongside the three labelled
+   choices. */
+.option-chips:has(.profile-chip):has(.ports-chip, .dev-drive-chip) {
   column-gap: 2px;
 }
-.option-chips:has(.profile-chip):has(.ports-chip) .chip:not(.chip-icon) {
+.option-chips:has(.profile-chip):has(.ports-chip, .dev-drive-chip)
+  .chip:not(.chip-icon) {
   gap: 2px;
   padding-inline: 3px;
 }
@@ -202,7 +204,8 @@
   min-height: 30px;
   padding: 0 10px;
 }
-.composer-actions:has(.profile-chip):has(.ports-chip) .composer-start {
+.composer-actions:has(.profile-chip):has(.ports-chip, .dev-drive-chip)
+  .composer-start {
   padding-inline: 5px;
 }
 /* Why a press on „Starten“ did nothing, under it until nothing blocks. */

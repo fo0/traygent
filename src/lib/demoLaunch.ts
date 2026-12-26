@@ -20,6 +20,7 @@ import {
   fromCloud,
   toCloud,
 } from './demoCloud';
+import { devDriveRoot, driveLetter } from './devDrive';
 import { t } from './i18n';
 import { normalizePorts } from './ports';
 import {
@@ -88,9 +89,12 @@ export function demoLaunch(
     throw new Error(text.noGithubAccount);
   // A repository start reuses the folder it brings (a recent's restart),
   // else starts in its clone folder, as natively; nothing clones.
-  const root =
-    data.settings.github.cloneRoot.trim() || data.github.defaultCloneRoot;
+  const root = request.devDrive
+    ? devDriveRoot(request.devDrive)
+    : data.settings.github.cloneRoot.trim() || data.github.defaultCloneRoot;
   const target = repo && !given ? cloneFolder(root, repo) : request.folder;
+  if (request.devDrive && driveLetter(target) !== request.devDrive)
+    throw new Error(t().demo.devDrive.notOn(request.devDrive));
   // Normalized like natively: the recent stores what the start published
   // and the selected profile („Standard“ is omitted).
   const { profile: wanted, ...rest } = request;

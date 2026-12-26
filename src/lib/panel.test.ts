@@ -18,6 +18,13 @@ function snapshot(value: Partial<Snapshot> = {}): Snapshot {
   return { ...base, demo: false, ...value };
 }
 const idle = async () => () => {};
+const noDevDrives = (location: string | null) => ({
+  supported: false,
+  drives: [],
+  letters: [],
+  location: location ?? '',
+  maxSizeGb: 0,
+});
 
 function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
   return {
@@ -47,6 +54,11 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
     profileLogin: async () => snapshot(),
     cancelProfileLogin: async () => false,
     openLogFolder: async () => {},
+    devDrives: async (location) => noDevDrives(location),
+    createDevDrive: async () => noDevDrives(null),
+    devDrivePlan: async ({ folder }) => ({ to: folder }),
+    moveToDevDrive: async () => null,
+    cancelDevDriveMove: async () => {},
     ...overrides,
   };
 }

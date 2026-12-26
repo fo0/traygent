@@ -1,0 +1,64 @@
+/*
+ * Dev Drives (ADR-0023): the composer's mark-only chip with its corner badge
+ * and the dialog that creates one or moves a project. Tokens from
+ * 00-tokens.css only.
+ */
+.dev-drive-chip {
+  display: inline-flex;
+}
+/* The chip may stand at either end of its line: the list keeps to the form's
+   right edge, under „Starten“, so it is in view at every width. */
+.composer-actions {
+  position: relative;
+}
+.dev-drive-chip .dropdown {
+  position: static;
+}
+.dev-drive-chip .choice-list {
+  right: 0;
+  left: auto;
+  min-width: 180px;
+}
+.dev-drive-chip .chip {
+  position: relative;
+}
+.dev-drive-chip[data-on='true'] .chip {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* On the chip's corner: it covers no glyph and takes no width. */
+.dev-drive-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 1px 3px;
+  border-radius: 6px;
+  background: var(--hover);
+  box-shadow: 0 0 0 1.5px var(--surface);
+  color: var(--text-2);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.dev-drive-chip[data-on='true'] .dev-drive-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The status takes the help line's place, the bar the room below it: nothing
+   jumps when a task begins. */
+.dev-drive-foot {
+  min-height: 34px;
+  margin-top: 14px;
+  color: var(--text-3);
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+}
+.dev-drive-foot progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 5px;
+  accent-color: var(--accent);
+}

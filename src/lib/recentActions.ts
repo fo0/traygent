@@ -1,7 +1,7 @@
 import { agentLabel } from './agents';
 import type { Bridge, RecentEdit } from './bridgeTypes';
 import { envInfo } from './envInfo';
-import { folderName } from './folderPath';
+import { folderName, isBelow } from './folderPath';
 import { errorMessage } from './format';
 import { t } from './i18n';
 import {
@@ -50,6 +50,8 @@ export class RecentActions {
   #deps: RecentDeps;
   /** Changes run one after the other: each reads what the one before left. */
   #queue: Promise<unknown> = Promise.resolve();
+  /** The rows of each „Rückgängig“ on offer, by its notice's key. */
+  #offered = new Map<string, RecentSession[]>();
 
   constructor(deps: RecentDeps) {
     this.#deps = deps;
@@ -130,6 +132,15 @@ export class RecentActions {
     if (!changed) throw new Error(t().dashboard.notices.gone);
   }
 
+  /** The project in `folder` moved: a row brought back would name its old place. */
+  forget(folder: string) {
+    for (const [key, rows] of this.#offered)
+      if (rows.some((row) => isBelow(row.folder, folder))) {
+        this.#deps.notices.clear(key);
+        this.#offered.delete(key);
+      }
+  }
+
   /** Runs the newest „Rückgängig“ still on screen; whether there was one. */
   undoNewest() {
     const notice = undoNotice(this.#deps.notices.items);
@@ -145,6 +156,7 @@ export class RecentActions {
     // The row that went: the dropped one of a switch.
     const { folder, agent, env } = undo.rows.at(-1)!;
     const snapshot = this.#deps.current();
+    this.#offered.set(removedKey(id), undo.rows);
     notices.removed(
       id,
       () => t().dashboard.notices[undo.text](folderName(folder)),

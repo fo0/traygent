@@ -7,7 +7,9 @@ import {
 } from './cloudStart';
 import { STANDARD_ENVIRONMENT } from './codexCloud';
 import { fittedOptions, followedOptions } from './composerOptions';
+import type { ProjectMove } from './devDriveActions.svelte';
 import { shownEnv, shownEnvs } from './environments';
+import { isBelow } from './folderPath';
 import { rebase, same } from './jsonValues';
 import {
   DEFAULT_PROFILE,
@@ -18,7 +20,7 @@ import {
 } from './profiles';
 import { typedPorts } from './ports';
 import { shownAgent, shownAgents } from './shownAgents';
-import { classifyTarget, type Target } from './target';
+import { classifyTarget, repoLabel, type Target } from './target';
 import type {
   AgentId,
   AppSettings,
@@ -71,6 +73,11 @@ export class Composer {
    * default, back to it after every start and agent change, like `profile`.
    */
   cloudEnvironment = $state(STANDARD_ENVIRONMENT);
+  /**
+   * The letter of the Dev Drive the next Local start uses, `''` for none
+   * (ADR-0023); never set by itself, back to none after every start.
+   */
+  devDrive = $state('');
   /** The snapshot the form follows; null until the first one. */
   #snapshot = $state.raw<Snapshot | null>(null);
   /** Counts `resetOptions`: a settling start sees one that came since. */
@@ -270,6 +277,7 @@ export class Composer {
         this.#snapshot?.settings.docker.socket && { dockerSocket: true }),
       ...(this.profileApplies &&
         this.profile !== DEFAULT_PROFILE && { profile: this.profile }),
+      ...(this.env === 'local' && this.devDrive && { devDrive: this.devDrive }),
       ...(cloud && {
         cloud: cloudStart(
           this.agent,
@@ -281,6 +289,23 @@ export class Composer {
     };
   }
 
+  /**
+   * A project moved: a field that names it follows, so the next start neither
+   * misses it nor clones its repository a second time.
+   */
+  follow({ from, to, repo }: ProjectMove) {
+    const { target } = this;
+    const named =
+      target.kind === 'repo'
+        ? !!repo &&
+          repoLabel(target.repo).toLowerCase() === repoLabel(repo).toLowerCase()
+        : isBelow(this.folder, from);
+    if (!named) return;
+    const inside =
+      target.kind === 'repo' ? '' : this.folder.trim().slice(from.length);
+    this.folder = `${to}${inside}`;
+  }
+
   /** What a start takes back to the defaults, read at its press. */
   pressed() {
     return {
@@ -290,6 +315,7 @@ export class Composer {
       session: this.session,
       profile: this.profile,
       cloudEnvironment: this.cloudEnvironment,
+      devDrive: this.devDrive,
       ports: $state.snapshot(this.ports),
       portText: this.portText,
       prompt: this.prompt,
@@ -309,6 +335,7 @@ export class Composer {
     this.resetPorts();
     this.portText = '';
     this.prompt = '';
+    this.devDrive = '';
     const next = rebase(pressed, this.pressed(), now);
     if (now.cycles !== pressed.cycles)
       next.options.permission = now.options.permission;
@@ -316,6 +343,7 @@ export class Composer {
     this.session = next.session;
     this.profile = next.profile;
     this.cloudEnvironment = next.cloudEnvironment;
+    this.devDrive = next.devDrive;
     this.ports = next.ports;
     this.portText = next.portText;
     this.prompt = next.prompt;

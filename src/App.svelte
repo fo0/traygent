@@ -3,6 +3,7 @@
   import AppBar from './lib/AppBar.svelte';
   import AppFooter from './lib/AppFooter.svelte';
   import Dashboard from './lib/Dashboard.svelte';
+  import DevDriveDialog from './lib/DevDriveDialog.svelte';
   import RecentEditDialog from './lib/RecentEditDialog.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import StatusBanners from './lib/StatusBanners.svelte';
@@ -43,6 +44,7 @@
     const stop = panel.load(() => {
       if (native) updater.checkAtStartup();
     });
+    void panel.devDrives.refresh();
     const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
     const stopRedetect = native
       ? redetectOnShow(() => void panel.redetection.check())
@@ -61,8 +63,8 @@
     if (native && recovering && next) updater.checkAtStartup();
   }
   /**
-   * A „Bearbeiten …“ save that changes the agent or environment re-keys its
-   * row, so the opener „⋯“ is gone: focus returns to the same row's new „⋯“
+   * A „Bearbeiten …“ save that changes the agent or environment, or a move to
+   * a Dev Drive, re-keys its row, so the opener „⋯“ is gone: focus returns to the same row's new „⋯“
    * instead.
    */
   let edited: Pick<RecentSession, 'agent' | 'env' | 'folder'> | null = null;
@@ -165,6 +167,7 @@
         {panel}
         onInstall={(agent) => modals.openInstall(agent)}
         onEdit={(recent) => modals.openRecent(recent.id)}
+        onDevDrive={modals.openDevDrive}
         onConnectGithub={() => modals.openSettings('github')}
         onRetry={refreshPanel}
       />
@@ -240,4 +243,17 @@
       onClose={modals.close}
     />
   {/if}
+{/if}
+{#if modals.kind === 'devDrive'}
+  <DevDriveDialog
+    flow={modals.devDrive}
+    actions={panel.devDrives}
+    returnFocus={editReturnFocus}
+    onPickFolder={(initial) => bridge.pickFolder(initial)}
+    onDone={(result) => {
+      const { recent } = modals.devDrive;
+      if (result && recent) edited = { ...recent, folder: result };
+      modals.closeDevDrive(result);
+    }}
+  />
 {/if}

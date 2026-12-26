@@ -6,6 +6,7 @@ import { common } from './common';
 import { composer } from './composer';
 import { dashboard } from './dashboard';
 import { demo } from './demo';
+import { devDrive } from './devDrive';
 
 export const de: Messages = {
   common,
@@ -13,5 +14,6 @@ export const de: Messages = {
   dashboard,
   agentSettings,
   appSettings,
+  devDrive,
   demo,
 };

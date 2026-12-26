@@ -1,7 +1,19 @@
 import type { SettingsTab } from './settingsTabs';
-import type { AgentId } from './types';
+import type { AgentId, RecentSession, RepoRef } from './types';
 
-export type ModalKind = 'settings' | 'recent';
+export type ModalKind = 'settings' | 'recent' | 'devDrive';
+
+/** What the Dev Drive dialog is asked for (ADR-0023). */
+export interface DevDriveFlow {
+  /** The project to move; without one the dialog only creates a drive. */
+  project?: { folder: string; repo?: RepoRef | undefined };
+  /** The drive a start already chose; else the dialog asks. */
+  drive?: string;
+  /** The session starts once the project has moved. */
+  start?: boolean;
+  /** The row whose menu asked. */
+  recent?: RecentSession;
+}
 
 /**
  * Which dialog is open and where focus returns afterwards. Dialogs own only
@@ -17,6 +29,9 @@ export class Modals {
   installFlow = $state(false);
   /** The id of the „Workspaces“ entry „Bearbeiten …“ opened. */
   recentId = $state<string | null>(null);
+  /** What the Dev Drive dialog does. */
+  devDrive = $state.raw<DevDriveFlow>({});
+  #settle: ((result: string | null) => void) | undefined;
   /** Element that opened the first of possibly chained dialogs. */
   opener: HTMLElement | null = null;
 
@@ -47,6 +62,24 @@ export class Modals {
   openRecent = (id: string) => {
     this.recentId = id;
     this.show('recent');
+  };
+  /**
+   * The Dev Drive dialog; resolves once it closed with the project's new
+   * folder or the new drive's letter, null when nothing came of it.
+   */
+  openDevDrive = (flow: DevDriveFlow) => {
+    // It may come late, after a lookup: a dialog opened since keeps its place.
+    if (this.kind) return Promise.resolve(null);
+    this.devDrive = flow;
+    this.show('devDrive');
+    return new Promise<string | null>((resolve) => (this.#settle = resolve));
+  };
+  /** Closes it with its result. */
+  closeDevDrive = (result: string | null) => {
+    const settle = this.#settle;
+    this.#settle = undefined;
+    this.close();
+    settle?.(result);
   };
   /** „Installieren …“ of the composer or a row: Agenten at that agent. */
   openInstall = (agent: AgentId) => {

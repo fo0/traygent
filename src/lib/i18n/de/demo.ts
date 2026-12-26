@@ -70,6 +70,12 @@ export const demo: typeof Source = {
       'Für die Token-Weitergabe bitte unter GitHub ein Konto verbinden oder „GitHub-Token weitergeben“ ausschalten.',
     recentGone: 'Dieser Workspace steht nicht mehr in „Workspaces“.',
   },
+  devDrive: {
+    gone: (letter: string) => `${letter}: ist kein Dev Drive.`,
+    taken: 'Dieser Laufwerksbuchstabe ist belegt. Es wurde nichts angelegt.',
+    exists: (to: string) => `„${to}“ gibt es schon.`,
+    notOn: (letter: string) => `Der Ordner liegt noch nicht auf ${letter}:.`,
+  },
   updating: (agent: string) => `${agent} wird gerade aktualisiert.`,
   cloud: {
     toCloud:

@@ -51,6 +51,43 @@ describe('Composer', () => {
     expect(composer.request()).not.toHaveProperty('dockerSocket');
   });
 
+  it('uses a Dev Drive only when one was chosen, for one local start', () => {
+    const { composer } = loaded();
+    expect(composer.request()).not.toHaveProperty('devDrive');
+    composer.devDrive = 'V';
+    expect(composer.request().devDrive).toBe('V');
+    composer.selectEnv('docker');
+    expect(composer.request()).not.toHaveProperty('devDrive');
+    composer.selectEnv('local');
+    // The choice belongs to the project, not to the agent.
+    composer.selectAgent('codex');
+    expect(composer.request().devDrive).toBe('V');
+    const pressed = composer.pressed();
+    composer.launched(pressed);
+    expect(composer.devDrive).toBe('');
+    // One picked while the start ran is for the next one.
+    composer.devDrive = 'W';
+    composer.launched(pressed);
+    expect(composer.devDrive).toBe('W');
+  });
+
+  it('follows a project that moved, and nothing else', () => {
+    const composer = new Composer();
+    const repo = { owner: 'fo0', name: 'shop' };
+    const move = { from: 'C:\\work\\shop', to: 'V:\\Traygent\\shop', repo };
+    const after = (folder: string, moved: typeof move | object = move) => {
+      composer.folder = folder;
+      composer.follow({ ...move, ...moved });
+      return composer.folder;
+    };
+    expect(after('c:\\WORK\\shop')).toBe('V:\\Traygent\\shop');
+    expect(after('C:\\work\\shop\\api')).toBe('V:\\Traygent\\shop\\api');
+    expect(after('FO0/shop')).toBe('V:\\Traygent\\shop');
+    for (const other of ['C:\\work\\shop2', 'fo0/other', ''])
+      expect(after(other)).toBe(other);
+    expect(after('fo0/shop', { repo: undefined })).toBe('fo0/shop');
+  });
+
   it('changes only the next start, never the defaults', () => {
     const { composer, snapshot } = loaded();
     composer.options.model = 'opus';
