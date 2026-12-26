@@ -104,6 +104,20 @@ describe('moving a project', () => {
     expect(actions.progress).toBeNull();
   });
 
+  it('goes into a WSL distribution, too', async () => {
+    const { actions, texts } = setup();
+    const distro = { folder: PROJECT, distro: 'Ubuntu' };
+    expect(await actions.plan(distro)).toEqual({
+      from: PROJECT,
+      to: '\\\\wsl.localhost\\Ubuntu\\home\\demo\\Traygent\\traygent',
+      dockerReaches: true,
+    });
+    expect(await actions.move(distro, PROJECT)).toBe(
+      '\\\\wsl.localhost\\Ubuntu\\home\\demo\\Traygent\\traygent',
+    );
+    expect(texts()).toEqual([['Verschoben: „traygent“', 'subtle']]);
+  });
+
   it('answers null when it was cancelled, and nothing changed', async () => {
     const { actions, bridge, shown, texts } = setup();
     const moving = actions.move(target, PROJECT);
@@ -120,7 +134,7 @@ describe('moving a project', () => {
   it('keeps a warning about the old folder on screen', async () => {
     const snapshot = demoSnapshot();
     const { actions, texts } = setup({
-      moveToDevDrive: async () => ({
+      moveProject: async () => ({
         folder: 'V:\\Traygent\\app',
         snapshot,
         warning: 'Something is left.',
@@ -132,7 +146,7 @@ describe('moving a project', () => {
 
   it('is over after an error, too', async () => {
     const { actions } = setup({
-      moveToDevDrive: async () => {
+      moveProject: async () => {
         throw 'The folder is in use.';
       },
     });

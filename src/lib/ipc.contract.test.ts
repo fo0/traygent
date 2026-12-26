@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { DevDriveTarget, NewDevDrive } from './devDriveTypes';
+import type { MoveTarget, NewDevDrive } from './devDriveTypes';
 import { COMMAND_NAMES, type Command, type Commands } from './ipc';
 import type {
   AgentId,
@@ -103,10 +103,10 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
   cancel_profile_login: { agent: 'claude' as AgentId, profile: 'team' },
   dev_drives: { location: null },
   create_dev_drive: { request: {} as NewDevDrive },
-  dev_drive_plan: { target: {} as DevDriveTarget },
-  move_to_dev_drive: {
-    target: {} as DevDriveTarget,
-    onProgress: {} as Commands['move_to_dev_drive']['args']['onProgress'],
+  move_plan: { target: {} as MoveTarget },
+  move_project: {
+    target: {} as MoveTarget,
+    onProgress: {} as Commands['move_project']['args']['onProgress'],
   },
 };
 

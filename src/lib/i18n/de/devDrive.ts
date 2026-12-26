@@ -43,4 +43,12 @@ export const devDrive: typeof Source = {
     cancelling: 'Wird abgebrochen …',
     moved: (name: string) => `Verschoben: „${name}“`,
   },
+  wsl: {
+    menu: 'In WSL verschieben …',
+    title: 'In WSL verschieben',
+    label: 'Distribution',
+    starting: 'WSL startet …',
+    helpDocker: (distro: string) =>
+      `Erst in Docker die WSL-Integration für „${distro}“ einschalten.`,
+  },
 };

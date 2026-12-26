@@ -248,6 +248,9 @@
   <DevDriveDialog
     flow={modals.devDrive}
     actions={panel.devDrives}
+    dockerReady={panel.snapshot?.environments.some(
+      ({ env, state }) => env === 'docker' && state === 'ready',
+    ) ?? false}
     returnFocus={editReturnFocus}
     onPickFolder={(initial) => bridge.pickFolder(initial)}
     onDone={(result) => {

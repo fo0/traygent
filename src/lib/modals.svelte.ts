@@ -3,12 +3,14 @@ import type { AgentId, RecentSession, RepoRef } from './types';
 
 export type ModalKind = 'settings' | 'recent' | 'devDrive';
 
-/** What the Dev Drive dialog is asked for (ADR-0023). */
+/** What the dialog that moves projects is asked for (ADR-0023, ADR-0024). */
 export interface DevDriveFlow {
   /** The project to move; without one the dialog only creates a drive. */
   project?: { folder: string; repo?: RepoRef | undefined };
   /** The drive a start already chose; else the dialog asks. */
   drive?: string;
+  /** It goes into WSL instead (ADR-0024). */
+  wsl?: boolean;
   /** The session starts once the project has moved. */
   start?: boolean;
   /** The row whose menu asked. */

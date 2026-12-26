@@ -3,7 +3,7 @@
   import Dropdown from './Dropdown.svelte';
   import { ADD_DRIVE, inOneDrive } from './devDrive';
   import type { DevDriveActions } from './devDriveActions.svelte';
-  import type { DevDrivePlan, DevDriveTarget } from './devDriveTypes';
+  import type { MovePlan, MoveTarget } from './devDriveTypes';
   import { focusLost } from './focus';
   import { errorMessage } from './format';
   import { t } from './i18n';
@@ -11,23 +11,28 @@
 
   let {
     project,
-    drive,
+    wsl,
+    to,
     fixed,
     start,
     actions,
-    onDrive,
+    dockerReady,
+    onTo,
     onAdd,
     onMoved,
     onCancel,
   }: {
     project: NonNullable<DevDriveFlow['project']>;
-    drive: string;
-    /** The start chose the drive already: no question about it. */
+    /** `to` is a WSL distribution, not the letter of a Dev Drive. */
+    wsl: boolean;
+    to: string;
+    /** The start chose it already, or there is only one: no question about it. */
     fixed: boolean;
     /** The session starts right after. */
     start: boolean;
     actions: DevDriveActions;
-    onDrive: (letter: string) => void;
+    dockerReady: boolean;
+    onTo: (id: string) => void;
     /** „Neues Dev Drive …“. */
     onAdd: () => void;
     onMoved: (folder: string) => void;
@@ -35,14 +40,18 @@
   } = $props();
   const text = $derived(t().devDrive);
   const running = $derived(actions.running === 'move');
-  const target = $derived<DevDriveTarget>({
+  const target = $derived<MoveTarget>({
     folder: project.folder,
     ...(project.repo && { repo: { ...project.repo } }),
-    drive,
+    ...(wsl ? { distro: to } : { drive: to }),
   });
+  const label = $derived(wsl ? text.wsl.label : text.label);
+  const items = $derived(
+    wsl ? actions.distros.map((id) => ({ id, label: id })) : actions.items(to),
+  );
 
-  /** Where it goes from and to; read anew for each drive. */
-  let plan = $state.raw<DevDrivePlan | null>(null);
+  /** Where it goes from and to; read anew for each choice. */
+  let plan = $state.raw<MovePlan | null>(null);
   let error = $state('');
   $effect(() => {
     let stale = false;
@@ -62,7 +71,9 @@
   const help = $derived(
     inOneDrive(plan?.from ?? project.folder)
       ? text.move.helpOneDrive
-      : text.move.help,
+      : dockerReady && plan?.dockerReaches === false
+        ? text.wsl.helpDocker(to)
+        : text.move.help,
   );
   const progress = $derived(actions.progress);
   const percent = $derived(
@@ -120,14 +131,14 @@
   <div class="modal-body">
     <div class="field-grid">
       {#if !fixed}
-        <label for="dev-drive-target">{text.label}</label>
+        <label for="dev-drive-target">{label}</label>
         <div class="field-cell">
           <Dropdown
             id="dev-drive-target"
-            label={text.label}
-            items={actions.items(drive)}
-            value={drive}
-            onChange={(id) => (id === ADD_DRIVE ? onAdd() : onDrive(id))}
+            {label}
+            {items}
+            value={to}
+            onChange={(id) => (id === ADD_DRIVE ? onAdd() : onTo(id))}
             busy={running}
             variant="field"
           />
@@ -136,7 +147,7 @@
       <span class="field-label">{text.move.from}</span>
       {@render path(plan?.from ?? project.folder)}
       <span class="field-label">{text.move.to}</span>
-      {@render path(plan?.to ?? '')}
+      {@render path(plan?.to ?? (wsl && !error ? text.wsl.starting : ''))}
     </div>
     <div class="dev-drive-foot">
       <span id="dev-drive-step" role="status">

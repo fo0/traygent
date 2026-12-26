@@ -59,19 +59,21 @@ export const defaultSize = (sizes: readonly number[]) =>
 export const defaultLetter = (letters: readonly string[]) =>
   letters.find((letter) => letter >= 'V') ?? letters.at(-1) ?? '';
 
+/** Where a „Workspaces“ row can move to. */
+export type MoveGoal = 'drive' | 'wsl';
+
 /**
- * Whether a „Workspaces“ row offers „Auf Dev Drive verschieben …“: a local
- * one (Docker gains nothing there) on a drive that is no Dev Drive yet.
+ * Where the row's project would be faster, from any drive of Windows: a local
+ * one on a Dev Drive, unless it is there; one for Docker in WSL (ADR-0024),
+ * as a Dev Drive gains a container nothing.
  */
-export function movable(
+export function moveGoal(
   overview: DevDrives | null,
   { env, folder }: Pick<RecentSession, 'env' | 'folder'>,
-) {
+): MoveGoal | undefined {
   const letter = driveLetter(folder);
-  return (
-    !!overview?.supported &&
-    env === 'local' &&
-    !!letter &&
-    !overview.drives.some((drive) => drive.letter === letter)
-  );
+  if (!overview || !letter) return undefined;
+  if (env === 'docker') return overview.distros.length ? 'wsl' : undefined;
+  const there = overview.drives.some((drive) => drive.letter === letter);
+  return env === 'local' && overview.supported && !there ? 'drive' : undefined;
 }

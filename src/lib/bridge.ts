@@ -56,10 +56,10 @@ const nativeBridge: Bridge = {
   openLogFolder: () => call('open_log_folder'),
   devDrives: (location) => call('dev_drives', { location }),
   createDevDrive: (request) => call('create_dev_drive', { request }),
-  devDrivePlan: (target) => call('dev_drive_plan', { target }),
-  moveToDevDrive: (target, onProgress) =>
-    call('move_to_dev_drive', { target, onProgress: channel(onProgress) }),
-  cancelDevDriveMove: () => call('cancel_dev_drive_move'),
+  movePlan: (target) => call('move_plan', { target }),
+  moveProject: (target, onProgress) =>
+    call('move_project', { target, onProgress: channel(onProgress) }),
+  cancelMove: () => call('cancel_move'),
 };
 
 /** Snapshots the native shell pushes (`traygent:snapshot`). */

@@ -1,15 +1,15 @@
 /*
- * Invented Dev Drives of the browser preview: one is there, a new one appears
- * at once and a move only counts up. Nothing is read from or written to the
+ * Invented Dev Drives and a WSL distribution of the browser preview: one drive
+ * is there, a new one appears at once and a move only counts up. Nothing is read from or written to the
  * machine; the checks are the native ones the demo can know.
  */
 import { devDriveRoot, driveLetter } from './devDrive';
 import type {
   DevDrive,
-  DevDrivePlan,
-  DevDriveProgress,
+  MovePlan,
+  MoveProgress,
   DevDrives,
-  DevDriveTarget,
+  MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
 import { folderName } from './folderPath';
@@ -44,6 +44,7 @@ export class DemoDevDrives {
       ),
       location: location ?? `${DEMO_HOME}\\DevDrives`,
       maxSizeGb: HOST_FREE,
+      distros: ['Ubuntu'],
     };
   }
 
@@ -56,16 +57,20 @@ export class DemoDevDrives {
   }
 
   /** As natively; the folders in „Workspaces“ are the ones that exist. */
-  plan(data: Snapshot, { folder, repo, drive }: DevDriveTarget): DevDrivePlan {
-    if (!this.#drives.some((item) => item.letter === drive))
-      throw new Error(t().demo.devDrive.gone(drive));
+  plan(data: Snapshot, target: MoveTarget): MovePlan {
+    const { folder, repo } = target;
+    const wsl = 'distro' in target;
+    if (!wsl && !this.#drives.some((item) => item.letter === target.drive))
+      throw new Error(t().demo.devDrive.gone(target.drive));
     const exists = (path: string) =>
       data.recents.some(
         (item) => item.folder.toLowerCase() === path.toLowerCase(),
       );
     const given = folder.trim();
-    if (driveLetter(given) === drive) return { to: given };
-    const root = devDriveRoot(drive);
+    if (!wsl && driveLetter(given) === target.drive) return { to: given };
+    const root = wsl
+      ? `\\\\wsl.localhost\\${target.distro}\\home\\demo\\Traygent`
+      : devDriveRoot(target.drive);
     const to = repo ? cloneFolder(root, repo) : `${root}\\${folderName(given)}`;
     if (!given && repo) {
       const clone = cloneFolder(
@@ -75,11 +80,11 @@ export class DemoDevDrives {
       return exists(to) || !exists(clone) ? { to } : { from: clone, to };
     }
     if (exists(to)) throw new Error(t().demo.devDrive.exists(to));
-    return { from: given, to };
+    return { from: given, to, ...(wsl && { dockerReaches: true }) };
   }
 
   /** Counts up, one step every `pace` ms; false when it was cancelled. */
-  async move(onProgress: (progress: DevDriveProgress) => void, pace: number) {
+  async move(onProgress: (progress: MoveProgress) => void, pace: number) {
     this.#cancelled = false;
     for (let step = 0; step <= STEPS; step++) {
       if (this.#cancelled) return false;

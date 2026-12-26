@@ -1,10 +1,10 @@
 // The bridge contract: what the native shell and the browser demo both serve.
 import type {
-  DevDriveMoved,
-  DevDrivePlan,
-  DevDriveProgress,
+  ProjectMoved,
+  MovePlan,
+  MoveProgress,
   DevDrives,
-  DevDriveTarget,
+  MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
 import type { AgentQuota } from './quotaTypes';
@@ -112,13 +112,13 @@ export interface Bridge {
   /** Natively Windows asks for administrator rights first. */
   createDevDrive(request: NewDevDrive): Promise<DevDrives>;
   /** Whether the project has to move first; changes nothing. */
-  devDrivePlan(target: DevDriveTarget): Promise<DevDrivePlan>;
-  /** Moves the project; `null` when `cancelDevDriveMove` stopped it. */
-  moveToDevDrive(
-    target: DevDriveTarget,
-    onProgress: (progress: DevDriveProgress) => void,
-  ): Promise<DevDriveMoved | null>;
-  cancelDevDriveMove(): Promise<void>;
+  movePlan(target: MoveTarget): Promise<MovePlan>;
+  /** Moves the project; `null` when `cancelMove` stopped it. */
+  moveProject(
+    target: MoveTarget,
+    onProgress: (progress: MoveProgress) => void,
+  ): Promise<ProjectMoved | null>;
+  cancelMove(): Promise<void>;
 }
 
 /** Pushed snapshots, e.g. a finished detection; resolves to the unsubscribe. */

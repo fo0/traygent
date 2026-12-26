@@ -7,7 +7,7 @@ import {
   driveItems,
   driveLetter,
   inOneDrive,
-  movable,
+  moveGoal,
   sizeChoices,
 } from './devDrive';
 import type { DevDrives } from './devDriveTypes';
@@ -19,6 +19,7 @@ const overview = (value: Partial<DevDrives> = {}): DevDrives => ({
   letters: ['E', 'W'],
   location: 'C:\\Users\\demo\\DevDrives',
   maxSizeGb: 412,
+  distros: ['Ubuntu'],
   ...value,
 });
 
@@ -66,19 +67,32 @@ describe('a new Dev Drive', () => {
   });
 });
 
-describe('„Auf Dev Drive verschieben …“', () => {
-  const row = { env: 'local', folder: 'C:\\app' } as const;
-  it('stands on local rows that are not on a Dev Drive', () => {
-    expect(movable(overview(), row)).toBe(true);
+describe('where a „Workspaces“ row can move to', () => {
+  const local = { env: 'local', folder: 'C:\\app' } as const;
+  const docker = { ...local, env: 'docker' } as const;
+  it('is a Dev Drive for a local row that is not on one', () => {
+    expect(moveGoal(overview(), local)).toBe('drive');
     // Without a drive yet, the dialog creates one first.
-    expect(movable(overview({ drives: [] }), row)).toBe(true);
-    expect(movable(overview(), { ...row, folder: 'v:\\app' })).toBe(false);
-    expect(movable(overview(), { ...row, env: 'docker' })).toBe(false);
-    expect(movable(overview(), { ...row, folder: '\\\\nas\\app' })).toBe(false);
+    expect(moveGoal(overview({ drives: [] }), local)).toBe('drive');
+    for (const folder of ['v:\\app', '\\\\nas\\app'])
+      expect(moveGoal(overview(), { ...local, folder })).toBeUndefined();
   });
 
-  it('stands nowhere where Windows knows no Dev Drives', () => {
-    expect(movable(null, row)).toBe(false);
-    expect(movable(overview({ supported: false }), row)).toBe(false);
+  it('is WSL for a Docker row on any drive of Windows', () => {
+    expect(moveGoal(overview(), docker)).toBe('wsl');
+    expect(moveGoal(overview(), { ...docker, folder: 'V:\\app' })).toBe('wsl');
+    const folder = '\\\\wsl.localhost\\Ubuntu\\home\\demo\\app';
+    expect(moveGoal(overview(), { ...docker, folder })).toBeUndefined();
+    expect(moveGoal(overview({ distros: [] }), docker)).toBeUndefined();
+  });
+
+  it('is nowhere where Windows has neither', () => {
+    expect(moveGoal(null, local)).toBeUndefined();
+    expect(moveGoal(null, docker)).toBeUndefined();
+    const old = overview({ supported: false });
+    expect(moveGoal(old, local)).toBeUndefined();
+    // An older Windows can have WSL.
+    expect(moveGoal(old, docker)).toBe('wsl');
+    expect(moveGoal(old, { env: 'cloud', folder: 'C:\\app' })).toBeUndefined();
   });
 });

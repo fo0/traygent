@@ -1,6 +1,6 @@
 /**
  * Dev Drives (ADR-0023): the composer's chip, the dialog that creates one or
- * moves a project onto one, and the „Workspaces“ menu item.
+ * moves a project onto one or into WSL, and the „Workspaces“ menu items.
  */
 export const devDrive = {
   label: 'Dev Drive',
@@ -45,5 +45,14 @@ export const devDrive = {
     },
     cancelling: 'Cancelling…',
     moved: (name: string) => `Moved: “${name}”`,
+  },
+  /** The same dialog for a Docker project (ADR-0024). */
+  wsl: {
+    menu: 'Move to WSL…',
+    title: 'Move to WSL',
+    label: 'Distribution',
+    starting: 'WSL is starting…',
+    helpDocker: (distro: string) =>
+      `First turn on Docker’s WSL integration for “${distro}”.`,
   },
 };

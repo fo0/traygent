@@ -10,16 +10,20 @@
   import { repoLabel } from './target';
 
   // The one dialog of the Dev Drives (ADR-0023): it creates one, or asks
-  // before a project moves onto one — creating it first when there is none.
+  // before a project moves onto one — creating it first when there is none —
+  // or into WSL (ADR-0024).
   let {
     flow,
     actions,
+    dockerReady,
     returnFocus,
     onPickFolder,
     onDone,
   }: {
     flow: DevDriveFlow;
     actions: DevDriveActions;
+    /** Docker answers now. */
+    dockerReady: boolean;
     returnFocus: () => HTMLElement | null | undefined;
     onPickFolder: (initial: string | null) => Promise<string | null>;
     /** The project's new folder, or the new letter; null when nothing came of it. */
@@ -27,9 +31,12 @@
   } = $props();
   const text = $derived(t().devDrive);
   // One dialog serves one flow: it never changes while the dialog is open.
-  const { project, start = false, drive: given } = untrack(() => flow);
-  const first = () => given ?? actions.drives[0]?.letter ?? '';
-  let drive = $state(untrack(first));
+  const { project, start = false, wsl = false } = untrack(() => flow);
+  const given = untrack(() => flow.drive);
+  const first = () =>
+    wsl ? actions.distros[0] : (given ?? actions.drives[0]?.letter);
+  /** The letter of the drive, or the name of the distribution. */
+  let to = $state(untrack(first) ?? '');
   let creating = $state(untrack(() => !project || !first()));
   const busy = $derived(actions.running !== null);
   const name = $derived(
@@ -45,12 +52,12 @@
 
   function created(letter: string) {
     if (!project) return onDone(letter);
-    drive = letter;
+    to = letter;
     creating = false;
   }
   /** Back to the question while there is one, else out. */
   function cancelCreate() {
-    if (project && drive) creating = false;
+    if (project && to) creating = false;
     else onDone(null);
   }
 </script>
@@ -59,7 +66,9 @@
   title={creating ? text.create.title : name}
   eyebrow={(creating
     ? name || text.label
-    : text.move.title
+    : wsl
+      ? text.wsl.title
+      : text.move.title
   ).toLocaleUpperCase()}
   {returnFocus}
   closeDisabled={busy}
@@ -75,11 +84,13 @@
   {:else if project}
     <DevDriveMove
       {project}
-      {drive}
-      fixed={!!given}
+      {wsl}
+      {to}
+      fixed={!!given || (wsl && actions.distros.length === 1)}
       {start}
       {actions}
-      onDrive={(letter) => (drive = letter)}
+      {dockerReady}
+      onTo={(id) => (to = id)}
       onAdd={() => (creating = true)}
       onMoved={onDone}
       onCancel={() => onDone(null)}

@@ -2,7 +2,7 @@
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
   import { ctrlHeld } from './ctrlHeld';
-  import { movable } from './devDrive';
+  import { moveGoal } from './devDrive';
   import type { DevDrives } from './devDriveTypes';
   import {
     profileLabel,
@@ -90,7 +90,8 @@
         {launching}
         {onRestart}
         {onEdit}
-        onMove={movable(devDrives, recent) ? onMove : undefined}
+        moveTo={moveGoal(devDrives, recent)}
+        {onMove}
         {onOpenFolder}
         {onCopyFolder}
         {onRemove}
