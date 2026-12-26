@@ -256,8 +256,9 @@ fn a_submodule_does_not_leave_its_repository() {
     fs::write(inner.join(".git"), "gitdir: ../../.git/modules/lib\n").unwrap();
     // Nor is one in a worktree that lies in the project too.
     let entry = setup.from().join(".git/worktrees/one");
-    fs::create_dir_all(entry.join("modules/lib")).unwrap();
-    fs::write(entry.join("modules/lib/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let lib = entry.join("modules/modules/lib");
+    fs::create_dir_all(&lib).unwrap();
+    fs::write(lib.join("HEAD"), "ref: refs/heads/main\n").unwrap();
     let place = |tree: &Path| format!("{}\n", tree.join(".git").display());
     // One in a worktree outside is.
     fs::write(entry.join("gitdir"), place(&setup.dir.0.join("old/one"))).unwrap();

@@ -20,6 +20,10 @@ export function driveLetter(path: string) {
   return /^\s*([a-z]):/i.exec(path)?.[1]?.toUpperCase() ?? '';
 }
 
+/** A folder in OneDrive: what leaves it is deleted in the cloud, too. */
+export const inOneDrive = (path: string) =>
+  /\\OneDrive( - [^\\]+)?\\/i.test(path);
+
 /** `V:\Traygent`, the folder that holds the projects, as natively. */
 export const devDriveRoot = (letter: string) => `${letter}:\\Traygent`;
 

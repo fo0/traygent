@@ -31,6 +31,8 @@ export const devDrive: typeof Source = {
     from: 'Von',
     to: 'Nach',
     help: 'Sessions vorher beenden, „Fortsetzen“ findet sie danach nicht.',
+    helpOneDrive:
+      'OneDrive löscht auch seine Cloud-Kopie. Sessions vorher beenden.',
     action: 'Verschieben',
     andStart: 'Verschieben und starten',
     phases: {

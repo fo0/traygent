@@ -66,14 +66,16 @@ pub(super) fn submodule<'a>(root: &Path, mut files: impl Iterator<Item = &'a Pat
     })
 }
 
-/// `worktrees/<name>` of a file in its `modules`, where the submodules of that worktree are.
+/// `worktrees/<name>` of a file in its `modules`, where the submodules of that worktree are;
+/// one of them may be called `modules/…` itself.
 fn with_submodules(file: &Path) -> Option<&Path> {
     if file.file_name()? != "HEAD" {
         return None;
     }
-    let modules = file.ancestors().find(|path| path.ends_with("modules"))?;
-    let entry = modules.parent()?;
-    entry.parent()?.ends_with("worktrees").then_some(entry)
+    let modules = file.ancestors().filter(|path| path.ends_with("modules"));
+    modules
+        .filter_map(Path::parent)
+        .find(|entry| entry.parent().is_some_and(|of| of.ends_with("worktrees")))
 }
 
 /// What stands before the path in a file that names the other side of a worktree; none for any

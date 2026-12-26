@@ -96,12 +96,14 @@ A [Dev Drive](https://learn.microsoft.com/windows/dev-drive/) is a drive of Wind
 
 - **Start on one.** Pick the drive on the **Dev Drive** chip and press **Starten**. The choice holds for this start; its letter stands on the chip's corner. A repository Traygent has not cloned yet is cloned to `V:\Traygent\<owner>\<name>`. A project that lies elsewhere has to move first: the panel shows **Von** (from) and **Nach** (to) and asks. **Verschieben und starten** moves it, **Abbrechen** changes nothing.
 - **Move without starting.** **Auf Dev Drive verschieben …** in the **⋯** menu of a Lokal row. All rows of that folder follow.
-- **Create one.** **Neues Dev Drive …** at the end of the list. Choose the size, the letter and the folder for its file (`DevDrive-V.vhdx`), then confirm the Windows prompt for administrator rights. The file starts small and grows with what you put in, up to that size. A Dev Drive you made in the Windows settings shows up by itself.
+- **Create one.** **Neues Dev Drive …** at the end of the list. Choose the size, the letter and the folder for its file (`DevDrive-V.vhdx`), then confirm the Windows prompt for administrator rights. The file starts small and grows with what you put in, up to that size. Keep room on the drive the file lies on: when that one is full, Windows can drop the Dev Drive. A Dev Drive you made in the Windows settings shows up by itself.
 - **It stays.** The drive belongs to Windows, not to the session: it is there after you close the terminal, quit Traygent or restart the PC.
 
 Before a move, end the sessions, editors and dev servers that work in the folder; while one of them holds it, Traygent says so and moves nothing. The project is copied, compared and only then removed from its old place, so an error or **Abbrechen** leaves it where it was. Good to know afterwards:
 
 - **Fortsetzen** and the agent's own session list start empty for the new folder: the agents keep sessions by path.
+- A project moved out of OneDrive is no longer backed up there: OneDrive deletes its copy in the cloud and on your other PCs, as with every folder you take out of it. The dialog says so.
+- Other Windows accounts of the same PC can read the project on the Dev Drive and add files to it, unlike in your user folder. On a PC you share, set the rights of `V:\Traygent` in its properties.
 - Files that hold absolute paths of their own need to be made again, for example a Python `.venv`. `node_modules` and Git worktrees keep working.
 - Programs that open the old path (an editor's recent list, a shortcut) need the new one.
 - A folder named `….traygent-move-…` is what a move left when the PC went down in the middle. Look into it before you delete it.

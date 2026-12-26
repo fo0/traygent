@@ -6,6 +6,7 @@ import {
   defaultSize,
   driveItems,
   driveLetter,
+  inOneDrive,
   movable,
   sizeChoices,
 } from './devDrive';
@@ -32,6 +33,13 @@ describe('Dev Drives in lists', () => {
       },
     ]);
     expect(addDriveItem().id).toBe(ADD_DRIVE);
+  });
+
+  it('tell a project in OneDrive, wherever that lies', () => {
+    expect(inOneDrive('C:\\Users\\demo\\OneDrive\\shop')).toBe(true);
+    expect(inOneDrive('D:\\OneDrive - Contoso\\code\\shop')).toBe(true);
+    expect(inOneDrive('C:\\Users\\demo\\onedrive-tools\\shop')).toBe(false);
+    expect(inOneDrive('C:\\Code\\OneDrive')).toBe(false);
   });
 
   it('read a drive letter from a local path only', () => {

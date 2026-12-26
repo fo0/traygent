@@ -601,8 +601,9 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   the full path of its target; both sides of every Git worktree, also of a bare repository or one
   in a subfolder; every row of the folder or of one below it, where a row that already had the new
   path gives way to the one started last. Folders get new dates.
+- „Von“ in OneDrive: the help line says that OneDrive deletes its copy in the cloud, too.
 - While it runs: no start in that folder or at its new place, no second creation or move, no app
-  update („Installieren“ says so); the dialog cannot be closed, „Abbrechen“ stops the copying.
+  update („Installieren“ says so, also while a drive is created); the dialog cannot be closed, „Abbrechen“ stops the copying.
   „Traygent beenden“ cancels it and waits up to 10 s for the project to be back.
 - Refused: a folder that holds or is Windows, a program folder, `ProgramData`, the user profile,
   `AppData` or anything in it, a folder of the profile that holds more than one project

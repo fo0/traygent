@@ -34,6 +34,8 @@ export const devDrive = {
     from: 'From',
     to: 'To',
     help: 'End its sessions first; “Continue” cannot reach them later.',
+    helpOneDrive:
+      'OneDrive deletes its cloud copy too. End its sessions first.',
     action: 'Move',
     andStart: 'Move and start',
     phases: {

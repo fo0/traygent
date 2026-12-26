@@ -211,10 +211,6 @@ impl Service {
 
 /// Whether `folder` is one the user profile consists of, not a project the user put there.
 fn of_profile(profile: &str, folder: &str) -> bool {
-    let Some(below) = recents::below(folder, profile) else {
-        return false;
-    };
-    let names: Vec<&str> = below.split('\\').filter(|name| !name.is_empty()).collect();
     let known = |name: &str| {
         PROFILE_FOLDERS
             .iter()
@@ -225,12 +221,24 @@ fn of_profile(profile: &str, folder: &str) -> bool {
         let brand = name.split(" - ").next().unwrap_or_default();
         brand.eq_ignore_ascii_case("OneDrive")
     };
-    match names[..] {
+    // It can lie anywhere, and then holds the others.
+    if let [.., of, name] = names(folder)[..] {
+        if one_drive(name) || one_drive(of) && known(name) {
+            return true;
+        }
+    }
+    let Some(below) = recents::below(folder, profile) else {
+        return false;
+    };
+    match names(below)[..] {
         [] => true,
-        [name] => name.starts_with('.') || known(name) || one_drive(name),
-        [first, name] if one_drive(first) => known(name),
+        [name] => name.starts_with('.') || known(name),
         [first, ..] => first.eq_ignore_ascii_case("AppData"),
     }
+}
+
+fn names(path: &str) -> Vec<&str> {
+    path.split('\\').filter(|name| !name.is_empty()).collect()
 }
 
 /// Whether `folder` is `inner` or one of its parents, in Windows' eyes.

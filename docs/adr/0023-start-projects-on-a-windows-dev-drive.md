@@ -12,7 +12,7 @@ A Dev Drive is a ReFS volume of Windows 11 made for source code: Defender scans 
 
 The owner wants to pick a Dev Drive for a project, create one and move existing projects onto one, all from Traygent. Nothing of it may happen by itself.
 
-Measured on a Windows test machine: creating one in a virtual disk file takes 16 seconds. A disk attached with the lifetime of its process is gone with that process. A normal user can read, write and rename on the new drive.
+Measured on a Windows test machine: creating one in a virtual disk file takes 16 seconds. A disk attached with the lifetime of its process is gone with that process. A normal user can read, write and rename on the new drive. A folder with an open file in it cannot be renamed, however its program opened the file. Writing the content of each copied file out at once, without having the disk empty its own cache each time, brings all of it to the disk: 4000 small files take 8 seconds instead of 52. When the drive below the virtual disk fills up during a move, that write fails and the project stays where it was, but Windows drops the Dev Drive.
 
 ## Decision
 
@@ -21,8 +21,8 @@ We will let the user choose a Dev Drive for the next local start, create one in 
 - **Choice.** The composer's chip is off at every start and off again after it. A start on a chosen drive clones a repository there. A folder elsewhere is never moved by the start: Rust refuses it (`LaunchRequest.devDrive`), and the panel asks first.
 - **Place.** Projects go to `X:\Traygent\<name>`, a repository to `X:\Traygent\<owner>\<name>`.
 - **Creating.** `traygent.exe` starts itself once more through the Windows prompt with `--create-dev-drive <letter> <GB> "<file>"`. That process does nothing else and answers with its exit code. It creates a growing `.vhdx`, attaches it permanently and at every Windows start, and has Windows PowerShell partition and format that one disk, after checking that it is as empty and as large as the one just made. On a failure it detaches and deletes what it made. It never touches an existing file or partition.
-- **Moving.** Traygent copies beside the new place, writes every file through to the disk, compares, and switches over with renames. Until the switch an error, a cancel or the end of Traygent leaves the project where it was, and a project in use is refused before anything is copied. Links inside the project and the paths of its Git worktrees follow. The rows in „Workspaces“ follow too. The old folder is deleted last.
-- **What stays.** Folders that Windows, the user profile, Traygent or the clone root live in are not moved, nor is a link, a network folder or a submodule.
+- **Moving.** Traygent copies beside the new place, writes every file out to the disk, compares, and switches over with renames. Until the switch an error, a cancel or the end of Traygent leaves the project where it was, and a project in use is refused before anything is copied. Links inside the project and the paths of its Git worktrees follow. The rows in „Workspaces“ follow too. The old folder is deleted last.
+- **What stays.** Folders that Windows, the user profile, Traygent or the clone root live in are not moved, nor is a link, a network folder or a folder tied to one outside it by a submodule.
 - **A drive that is gone.** ▶ on a row whose drive is missing says so. It does not clone the repository somewhere else.
 
 ## Consequences
@@ -38,6 +38,8 @@ We will let the user choose a Dev Drive for the next local start, create one in 
 - A move needs room for a second copy until it is done, and it takes as long as copying does.
 - When Traygent is killed or the PC goes down during a move, folders named `….traygent-move-…` stay until the user deletes them; ended in the moment of the switch, the project is complete under such a name.
 - Agents keep their sessions by folder. „Fortsetzen“ does not find those from before a move, and files that hold absolute paths of their own (a Python `.venv`) need to be made anew.
+- Other accounts of the PC can read a project on the new drive and add files to it, unlike in the user profile (BACKLOG 158).
+- A project that leaves OneDrive is deleted in the cloud, too. The question says so.
 - The file of a virtual disk grows and does not shrink by itself. Traygent neither resizes nor removes a Dev Drive: Windows does.
 
 ### Neutral

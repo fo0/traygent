@@ -236,7 +236,7 @@ async fn install(
     let state = app.state::<UpdateState>();
     let _busy = state.begin()?;
     let candidate = state.candidate()?.ok_or(NOT_CHECKED)?;
-    app.state::<DevDriveState>().refuse_while_moving()?;
+    app.state::<DevDriveState>().refuse_while_busy()?;
     match candidate {
         Candidate::Release(asset) => {
             app_log::info(&format!("update install: start version {}", asset.version));
@@ -257,7 +257,7 @@ async fn install_release(
     let bytes = download_release(&asset, on_progress.clone()).await?;
     // The user's click does not wait for what runs, but nothing new begins from here on.
     let closing = EXIT_GATE.close();
-    app.state::<DevDriveState>().refuse_while_moving()?;
+    app.state::<DevDriveState>().refuse_while_busy()?;
     start_release(
         app,
         closing,
@@ -362,7 +362,7 @@ async fn install_signed(
     app_log::info("update install: verified, starting the installer");
     // Opens again when the installer does not start.
     let closing = EXIT_GATE.close();
-    app.state::<DevDriveState>().refuse_while_moving()?;
+    app.state::<DevDriveState>().refuse_while_busy()?;
     // On Windows the plugin starts the installer and exits the process itself.
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await

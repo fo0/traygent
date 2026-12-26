@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Dropdown from './Dropdown.svelte';
-  import { ADD_DRIVE } from './devDrive';
+  import { ADD_DRIVE, inOneDrive } from './devDrive';
   import type { DevDriveActions } from './devDriveActions.svelte';
   import type { DevDrivePlan, DevDriveTarget } from './devDriveTypes';
   import { focusLost } from './focus';
@@ -59,6 +59,11 @@
     return () => (stale = true);
   });
 
+  const help = $derived(
+    inOneDrive(plan?.from ?? project.folder)
+      ? text.move.helpOneDrive
+      : text.move.help,
+  );
   const progress = $derived(actions.progress);
   const percent = $derived(
     progress?.phase === 'copying' && progress.total
@@ -135,7 +140,7 @@
     </div>
     <div class="dev-drive-foot">
       <span id="dev-drive-step" role="status">
-        {running ? step : text.move.help}
+        {running ? step : help}
       </span>{#if running && percent !== undefined}<span id="dev-drive-percent">
           {` ${percent} %`}
         </span>{/if}

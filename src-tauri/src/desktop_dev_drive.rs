@@ -26,9 +26,9 @@ const BUSY: Text = Text::new(
     "Eine Dev-Drive-Aufgabe läuft bereits.",
 );
 
-const MOVE_RUNS: Text = Text::new(
-    "A project is being moved to a Dev Drive. Install the update after that.",
-    "Ein Projekt wird gerade auf ein Dev Drive verschoben. Bitte das Update danach installieren.",
+const UPDATE_WAITS: Text = Text::new(
+    "A Dev Drive task is running. Install the update after that.",
+    "Eine Dev-Drive-Aufgabe läuft gerade. Bitte das Update danach installieren.",
 );
 /// How long an exit waits for a move to take itself back: the file it copies and the names.
 const EXIT_WAIT: Duration = Duration::from_secs(10);
@@ -54,10 +54,10 @@ impl DevDriveState {
     }
 
     /// For „Installieren“, whose installer ends Traygent. Asked after the exit gate closed,
-    /// so no move begins behind its back.
-    pub(crate) fn refuse_while_moving(&self) -> Result<(), String> {
-        match self.moving.load(Ordering::SeqCst) {
-            true => Err(MOVE_RUNS.into()),
+    /// so nothing begins behind its back.
+    pub(crate) fn refuse_while_busy(&self) -> Result<(), String> {
+        match self.busy.load(Ordering::SeqCst) {
+            true => Err(UPDATE_WAITS.into()),
             false => Ok(()),
         }
     }
@@ -141,9 +141,10 @@ pub async fn dev_drives(location: Option<String>) -> Result<DevDrives, String> {
 pub async fn create_dev_drive(app: AppHandle, request: NewDevDrive) -> Result<DevDrives, String> {
     let started = Instant::now();
     let created = async {
-        let _pass = EXIT_GATE.enter()?;
         let state = app.state::<DevDriveState>();
+        // In this order: whoever closes the gate then sees the task, or the task the gate.
         let _busy = state.begin()?;
+        let _pass = EXIT_GATE.enter()?;
         let activity = app.state::<crate::desktop_auto_update::ActivityState>();
         let _dialog = activity.dialog();
         let owner = owner(&app);
@@ -196,7 +197,7 @@ pub async fn move_to_dev_drive(
     let moved = async {
         let state = app.state::<DevDriveState>();
         let _busy = state.begin()?;
-        // In this order: whoever closes the gate then sees the move, or the move the gate.
+        // The gate last, as above.
         let _moving = Moving::begin(&state);
         let _pass = EXIT_GATE.enter()?;
         run_move(&app, target, on_progress, &mut facts).await
@@ -314,21 +315,21 @@ mod tests {
     }
 
     #[test]
-    fn an_exit_does_not_wait_forever_and_an_update_not_at_all() {
+    fn an_exit_does_not_wait_forever() {
         let state = DevDriveState::default();
-        let moving = Moving::begin(&state);
+        let _moving = Moving::begin(&state);
         state.stop_move(Duration::from_millis(50));
-        assert_eq!(state.refuse_while_moving().unwrap_err(), MOVE_RUNS.get());
-        drop(moving);
-        assert!(state.refuse_while_moving().is_ok());
+        assert!(state.moving.load(Ordering::SeqCst));
     }
 
     #[test]
-    fn a_second_task_is_refused_while_one_runs() {
+    fn a_second_task_and_an_update_are_refused_while_one_runs() {
         let state = DevDriveState::default();
         let busy = state.begin().unwrap();
         assert_eq!(state.begin().err().unwrap(), BUSY.get());
+        assert_eq!(state.refuse_while_busy().unwrap_err(), UPDATE_WAITS.get());
         drop(busy);
+        assert!(state.refuse_while_busy().is_ok());
         assert!(state.begin().is_ok());
     }
 }

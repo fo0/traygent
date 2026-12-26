@@ -86,8 +86,9 @@ fn a_project_keeps_its_name_and_a_repository_its_owner() {
 #[test]
 #[ignore = "creates a Dev Drive on this PC"]
 fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
+    use std::io::Read;
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-    use std::process::Command;
+    use std::process::{Command, Stdio};
     let dir = crate::testing::TempDir::new("real-dev-drive");
     let used = volumes::used_letters();
     let letter = ('D'..='Z').rev().find(|l| !has(used, *l)).unwrap();
@@ -125,6 +126,23 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
         .into_iter()
         .find(|volume| Some(volume.letter) == letter_of(dir.0.to_str().unwrap()))
         .unwrap();
+    // A file the move wrote out is on the disk, not in the cache of Windows.
+    let device = std::fs::OpenOptions::new()
+        .access_mode(0)
+        .share_mode(7)
+        .open(format!(r"\\.\{letter}:"))
+        .unwrap();
+    const CONTENT: usize = 40_000;
+    for n in 0..20 {
+        let path = format!("{}{n}.bin", root(letter));
+        std::fs::create_dir_all(root(letter)).unwrap();
+        std::fs::write(&path, [n; CONTENT]).unwrap();
+        let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let before = written(&device);
+        relocate::copy::write_out(&file).unwrap();
+        assert!(written(&device) - before >= CONTENT as i64, "{path}");
+    }
+
     // The virtual disk promises 50 GB; what counts is what its file can still grow by.
     let growth = host.free + std::fs::metadata(&file).unwrap().len();
     assert!(volume.free <= growth && volume.free > 0, "{volume:?}");
@@ -172,15 +190,38 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
         cancel: &cancel,
         progress: &|_| {},
     };
-    // An open file, as a session's program holds one, keeps everything where it is.
-    let held = std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(1)
-        .open(from.join("a.txt"))
+    let stays = |why: &str| {
+        assert!(relocate::run(&job("aaaaaa")).is_err(), "{why}");
+        assert!(from.join("a.txt").exists() && !to.exists(), "{why}");
+    };
+    // An open file keeps everything where it is, also one its program lets others delete.
+    for share in [1, 7] {
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(share)
+            .open(from.join("a.txt"))
+            .unwrap();
+        stays("open file");
+        drop(held);
+    }
+    // So does a terminal in the folder, as every session has one.
+    let mut terminal = Command::new("cmd")
+        .args(["/c", "echo up& pause"])
+        .current_dir(&from)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert!(relocate::run(&job("aaaaaa")).is_err());
-    assert!(from.join("a.txt").exists() && !to.exists());
-    drop(held);
+    let mut up = [0; 2];
+    terminal
+        .stdout
+        .as_mut()
+        .unwrap()
+        .read_exact(&mut up)
+        .unwrap();
+    stays("terminal");
+    terminal.kill().unwrap();
+    terminal.wait().unwrap();
 
     relocate::run(&job("bbbbbb")).unwrap().clean_up().unwrap();
     assert!(!from.exists());
@@ -194,6 +235,30 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
     assert_eq!(link, to.join(r"node_modules\.pnpm\left-pad"));
     assert!(to.join(r"node_modules\left-pad\index.js").exists());
     drop(undo);
+
+    /// The bytes the disk took so far.
+    fn written(device: &std::fs::File) -> i64 {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::System::Ioctl::{DISK_PERFORMANCE, IOCTL_DISK_PERFORMANCE};
+        use windows_sys::Win32::System::IO::DeviceIoControl;
+        let mut counters = DISK_PERFORMANCE::default();
+        let mut size = 0;
+        // SAFETY: the handle, the counters and the size outlive the call.
+        let done = unsafe {
+            DeviceIoControl(
+                device.as_raw_handle(),
+                IOCTL_DISK_PERFORMANCE,
+                std::ptr::null(),
+                0,
+                (&raw mut counters).cast(),
+                size_of::<DISK_PERFORMANCE>() as u32,
+                &mut size,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(done, 0, "{}", std::io::Error::last_os_error());
+        counters.BytesWritten
+    }
 
     /// Ejects the virtual disk, so its file can go with the temp dir.
     struct Undo(std::path::PathBuf);

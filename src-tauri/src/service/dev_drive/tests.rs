@@ -163,6 +163,8 @@ fn folders_windows_the_user_or_traygent_live_in_never_move() {
         r"C:\Users\max\Desktop",
         r"C:\Users\max\OneDrive - Contoso",
         r"C:\Users\max\OneDrive\Desktop",
+        r"D:\OneDrive",
+        r"D:\Cloud\OneDrive\Pictures",
         r"C:\Users\max\OneDrive - Contoso\Dokumente",
         r"C:\Users\max\.ssh",
         r"C:\Users\max\.claude",
