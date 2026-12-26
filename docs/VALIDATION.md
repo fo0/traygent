@@ -205,7 +205,15 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 
 ## Docker in a WSL folder — Windows check (#249)
 
-Run in part on 2026-12-26 on Windows 11 with Docker Desktop 4.103 and Windows PowerShell 5.1, on a PC without a distribution of its own: `docker run -v` with `\\wsl.localhost\…` and `\\wsl$\…` for a missing distribution ends with 127 and mounts nothing. For 104 a volume (`ext4`) stood in for the WSL folder, 5000 small files, medians of three runs on `C:\` and in the volume: creating them 12.7 s and 0.12 s, `git init` and `git add -A` 44.4 s and 0.30 s, `git status` 0.75 s and 0.009 s. Still open: 100–103, and 104 in a real WSL folder.
+Run on 2026-12-26 on Windows with Docker Desktop 4.103, Windows PowerShell 5.1 and Ubuntu 26.04 in WSL, with plain `docker run` calls and the init block of `launch/docker/wsl.rs`, not from the tray app. Confirmed: the mount of 100 for both path forms, 101 up to the exit code 127, 102 for the clone, LF, `gradlew` and a clean `git status`, 103, and 104 without `npm install`. A file watcher in the container reports a file written from Windows in the WSL folder and misses it on `C:\`. Still open: 100 with the four agents and the hint of 101, both from the tray app.
+
+5000 small files in a container, median of three runs while other containers were running:
+
+| Step                     | WSL folder | Docker volume | Folder on `C:\` |
+| ------------------------ | ---------- | ------------- | --------------- |
+| Create the files         | 0.14 s     | 0.11 s        | 8.6 s           |
+| `git init`, `git add -A` | 0.32 s     | 0.29 s        | 61.2 s          |
+| `git status`             | 0.006 s    | 0.017 s       | 1.3 s           |
 
 100. **Mount.** With the WSL integration on for the distribution, Claude Code, OpenCode, Codex and Antigravity each start in Docker in `\\wsl.localhost\<distro>\home\<user>\<project>`, and once in the same folder as `\\wsl$\…`. The container sees the files, and a file the agent creates belongs to the distribution's user.
 101. **Integration off.** With the integration off for the distribution the start fails, and the last lines name the distribution and the setting. Docker must not start on an empty folder instead.
