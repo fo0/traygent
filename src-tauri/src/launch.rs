@@ -35,7 +35,7 @@ use texts::{
 };
 
 /// Windows caps a command line at 32767 characters; the program and wt options need room too.
-const MAX_ENCODED_CHARS: usize = 30_000;
+const MAX_ENCODED_CHARS: usize = 31_000;
 /// The Windows Terminal window every tab opens in when `sharedWindow` is on.
 pub const SHARED_WINDOW: &str = "traygent";
 /// Exit codes of a normal end: success, SIGINT (128 + 2) and STATUS_CONTROL_C_EXIT
@@ -252,32 +252,33 @@ fn build(
             {
                 return Err(PROFILE_UNRESOLVED.into());
             }
+            let mut splats = String::new();
+            let mut agent_splat = "";
             match agent {
                 AgentId::Claude => {
-                    let linked = if let Some(mounts) = profile_mounts {
+                    if let Some(mounts) = profile_mounts {
                         script.push(mounts);
-                        " @tgProfileMounts"
-                    } else {
-                        ""
-                    };
-                    // Traygent's own options come first: what the user passes stays last and wins.
-                    let (docker_args, agent_args) = run.args.split_at(run.args.len() - agent_args);
-                    call.push(format!(
-                        "& {} 'run'{linked} @tgHookMount{} @tgClaudeArgs{}",
-                        ps_literal(docker),
-                        quote::literal_args(&docker_args[1..]),
-                        quote::literal_args(agent_args)
-                    ));
+                        splats.push_str(" @tgProfileMounts");
+                    }
+                    splats.push_str(" @tgHookMount");
+                    agent_splat = " @tgClaudeArgs";
                 }
                 AgentId::Antigravity if resolved.docker_home.is_some() => {
-                    call.push(format!(
-                        "& {} 'run' @tgAgyMounts{}",
-                        ps_literal(docker),
-                        quote::literal_args(&run.args[1..])
-                    ));
+                    splats.push_str(" @tgAgyMounts");
                 }
-                _ => call.push(invoke(docker, &run.args)),
+                _ => {}
             }
+            if !ports.is_empty() {
+                splats.push_str(docker::publish::SPLAT);
+            }
+            // Traygent's own options come first: what the user passes stays last and wins.
+            let (docker_args, agent_args) = run.args.split_at(run.args.len() - agent_args);
+            call.push(format!(
+                "& {} 'run'{splats}{}{agent_splat}{}",
+                ps_literal(docker),
+                quote::literal_args(&docker_args[1..]),
+                quote::literal_args(agent_args)
+            ));
             // The token leaves the session however docker ends, also on Ctrl+C or an error.
             script.push(run_agent(label, &call, &run.cleanup));
         }

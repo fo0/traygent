@@ -11,6 +11,8 @@ use crate::i18n::Text;
 use crate::models::PortPreset;
 use std::net::Ipv4Addr;
 
+pub mod free;
+
 /// At most this many entries per list.
 pub const MAX_PORTS: usize = 20;
 /// At most this many ports per range entry (`A-B` with `B - A + 1`).
@@ -61,19 +63,12 @@ struct Spec {
 
 impl Spec {
     fn canonical(&self) -> String {
-        let range = |(first, last): (u16, u16)| {
-            if first == last {
-                first.to_string()
-            } else {
-                format!("{first}-{last}")
-            }
-        };
         let protocol = if self.udp { "/udp" } else { "" };
         format!(
             "{}:{}:{}{protocol}",
             self.ip,
-            range(self.host),
-            range(self.container)
+            shown_range(self.host),
+            shown_range(self.container)
         )
     }
 
@@ -82,6 +77,15 @@ impl Spec {
         let first = self.host.0.max(other.host.0);
         let last = self.host.1.min(other.host.1);
         (self.udp == other.udp && first <= last).then_some(first)
+    }
+}
+
+/// `3000`, or `3000-3002` for more than one port.
+fn shown_range((first, last): (u16, u16)) -> String {
+    if first == last {
+        first.to_string()
+    } else {
+        format!("{first}-{last}")
     }
 }
 

@@ -197,3 +197,8 @@ Run on 2026-12-24 on Windows 11 with Docker Desktop, Claude Code 2.1.358, Chrome
 95. **Paste anywhere.** Copy a folder with Explorer's „Als Pfad kopieren“, open the tray popup and press Ctrl+V: „Neue Session“ opens with the path, Enter starts it. The same with the focus on a „Workspaces“ row and with a GitHub URL.
 96. **Docker after Traygent.** Quit Docker Desktop, start Traygent, then Docker Desktop. Once its engine runs, opening the popup turns the footer to „bereit“ without F5 and without a message or a window flashing up; opening it again starts no further detection (`traygent.log`).
 97. **Fresh install.** Open an install terminal from **Einstellungen → Agenten**; after it finished, opening the popup shows the agent as ready.
+
+## Taken host ports — Windows check (#247)
+
+98. **Second session with the same port.** Start two workspaces in Docker with port 3000, the second one while the first runs: the second terminal says that port 3000 is in use and names 3001, `docker ps` shows `127.0.0.1:3001->3000/tcp`, and `echo $TRAYGENT_PORTS` in the container prints `127.0.0.1:3001:3000`. After both ended, the second workspace gets 3000 again.
+99. **Taken by another program.** With a dev server on Windows on port 5173 (one bound to `127.0.0.1`, one to all addresses) a Docker start with 5173 moves to 5174, and no Windows firewall prompt appears. The same for a port from `netsh interface ipv4 show excludedportrange protocol=tcp`.
