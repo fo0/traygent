@@ -1,3 +1,4 @@
+use super::drive::Drive;
 use super::*;
 use crate::testing::TempDir;
 use std::sync::Mutex;
@@ -39,14 +40,14 @@ impl Setup {
     }
 
     fn run(&self, free: u64, progress: &(dyn Fn(Progress) + Sync)) -> Result<Moved, String> {
-        run(&Move {
+        let job = Move {
             from: &self.from(),
-            to: &self.to(),
             nonce: "abc123",
-            free,
+            kept: &|| None,
             cancel: &self.cancel,
             progress,
-        })
+        };
+        run(&job, &Drive::new(&self.to(), free, "abc123"))
     }
 
     /// The names next to the project's old and new place: nothing temporary may stay.
@@ -118,7 +119,7 @@ fn a_project_too_large_stays_where_it_is() {
     let error = setup.run(100 << 20, &|_| {}).unwrap_err();
     assert_eq!(
         error,
-        "Das Projekt braucht 0,3 GB, auf dem Dev Drive sind 0,1 GB frei. Es wurde nichts verschoben."
+        "Das Projekt braucht 0,3 GB, am neuen Ort sind 0,1 GB frei. Es wurde nichts verschoben."
     );
     setup.untouched();
 }
@@ -155,6 +156,29 @@ fn a_place_taken_at_the_last_moment_undoes_the_move() {
     assert_eq!(fs::read_to_string(&to).unwrap(), "somebody else's");
     fs::remove_file(&to).unwrap();
     setup.untouched();
+}
+
+#[test]
+fn a_folder_a_container_uses_stays_even_when_that_begins_late() {
+    let setup = Setup::new("move-kept");
+    let (from, to) = (setup.from(), setup.to());
+    for asked in [0, 1] {
+        let times = std::sync::atomic::AtomicUsize::new(0);
+        let kept = || {
+            let now = times.fetch_add(1, Ordering::Relaxed);
+            (now == asked).then(|| "a container".to_string())
+        };
+        let job = Move {
+            from: &from,
+            nonce: "abc123",
+            kept: &kept,
+            cancel: &setup.cancel,
+            progress: &|_| {},
+        };
+        let error = run(&job, &Drive::new(&to, FREE, "abc123")).unwrap_err();
+        assert_eq!(error, "a container");
+        setup.untouched();
+    }
 }
 
 #[test]
@@ -292,6 +316,18 @@ fn a_file_overwritten_during_the_copy_undoes_the_move() {
     });
     assert_eq!(error.unwrap_err(), CHANGED.get());
     setup.untouched();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_socket_is_left_behind() {
+    let setup = Setup::new("move-socket");
+    let place = setup.from().join("daemon.sock");
+    let _socket = std::os::unix::net::UnixListener::bind(&place).unwrap();
+    let moved = setup.run(FREE, &|_| {}).unwrap();
+    assert_eq!(moved.files, 6);
+    moved.clean_up().unwrap();
+    assert!(!exists(&setup.to().join("daemon.sock")));
 }
 
 #[cfg(unix)]

@@ -1,32 +1,23 @@
 //! Windows Dev Drives as the place of local projects (docs/SPEC.md → Dev Drive, ADR-0023):
-//! which drives of this PC are one, a new one in a virtual disk file ([`create`]) and an
-//! existing project's move onto one ([`relocate`]). Nothing here runs unasked: the panel
-//! calls each step after the user chose it.
-use crate::i18n::Text;
+//! which drives of this PC are one, a new one in a virtual disk file ([`create`]) and where an
+//! existing project goes that [`crate::relocate`] moves onto one. Nothing here runs unasked:
+//! the panel calls each step after the user chose it.
 use crate::launch::normalize_folder;
 use crate::models::RepoRef;
+use crate::repo;
+use crate::wsl::Distro;
 use serde::{Deserialize, Serialize};
 
 pub mod create;
-mod links;
-pub mod relocate;
 mod volumes;
-mod worktrees;
 
 pub(crate) use volumes::kind;
 
 /// Windows refuses a Dev Drive below 50 GB in its settings; its API does not.
 pub const MIN_SIZE_GB: u64 = 50;
 const GB: u64 = 1024 * 1024 * 1024;
-/// The folder on a Dev Drive that holds the projects, like the clone root in the profile.
-const ROOT: &str = "Traygent";
 /// First Windows 11 build with Dev Drives (22H2, by its October 2023 update).
 const FIRST_BUILD: u32 = 22_621;
-
-const NO_NAME: Text = Text::new(
-    "This folder cannot be moved: it has no name of its own.",
-    "Dieser Ordner kann nicht verschoben werden: Er hat keinen eigenen Namen.",
-);
 
 /// What a drive letter stands for right now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -65,6 +56,8 @@ pub struct DevDrives {
     pub location: String,
     /// The largest size its volume has room for, in GB; below [`MIN_SIZE_GB`] none fits.
     pub max_size_gb: u64,
+    /// The other place a project can move to: the WSL distributions, by name (ADR-0024).
+    pub distros: Vec<String>,
 }
 
 /// One fixed volume as [`volumes`] reads it.
@@ -89,6 +82,7 @@ pub fn overview(location: Option<&str>, user_profile: Option<&str>) -> Result<De
         volumes::used_letters(),
         volumes::windows_build(),
         location,
+        crate::wsl::distros(),
     ))
 }
 
@@ -106,7 +100,13 @@ fn default_location(user_profile: Option<&str>) -> String {
         .unwrap_or_default()
 }
 
-fn describe(volumes: &[Volume], used: u32, build: u32, location: String) -> DevDrives {
+fn describe(
+    volumes: &[Volume],
+    used: u32,
+    build: u32,
+    location: String,
+    distros: Vec<Distro>,
+) -> DevDrives {
     let drives: Vec<DevDrive> = volumes
         .iter()
         .filter(|volume| volume.dev_drive)
@@ -124,6 +124,7 @@ fn describe(volumes: &[Volume], used: u32, build: u32, location: String) -> DevD
         letters: ('D'..='Z').filter(|letter| !has(used, *letter)).collect(),
         max_size_gb: host.map_or(0, |volume| volume.free / GB),
         location,
+        distros: distros.into_iter().map(|distro| distro.name).collect(),
     }
 }
 
@@ -148,22 +149,12 @@ pub fn letter_of(folder: &str) -> Option<char> {
 
 /// `<letter>:\Traygent`, where clones and moved projects live.
 pub fn root(letter: char) -> String {
-    format!(r"{letter}:\{ROOT}")
+    format!(r"{letter}:\{}", repo::ROOT)
 }
 
-/// Where the project lives on the Dev Drive: a repository as `<owner>\<name>` like in the
-/// clone root, any other folder under its own name.
+/// Where the project lives on the Dev Drive.
 pub fn destination(letter: char, folder: &str, repo: Option<&RepoRef>) -> Result<String, String> {
-    let root = root(letter);
-    if let Some(repo) = repo {
-        return crate::repo::clone_folder(&root, repo);
-    }
-    let name = folder
-        .rsplit('\\')
-        .next()
-        .filter(|name| !name.is_empty() && !name.contains(':'))
-        .ok_or(NO_NAME)?;
-    normalize_folder(&format!(r"{root}\{name}"))
+    repo::folder_in(&root(letter), folder, repo)
 }
 
 pub fn not_a_dev_drive(letter: char) -> String {

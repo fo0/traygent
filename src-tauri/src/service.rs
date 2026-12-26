@@ -21,14 +21,15 @@ mod dev_drive;
 mod github;
 mod launch_prep;
 mod profiles;
+mod relocate;
 mod texts;
 pub use agent_updates::{NO_LOCAL_AGENT, UPDATE_DETECTING, UPDATE_RUNNING};
 pub use chrome::{CHROME_FAILED, CHROME_NO_NODE};
 pub use cloud::OriginRead;
-pub use dev_drive::{DevDrivePlan, DevDriveTarget};
 pub use github::Listing;
 pub use launch_prep::{Prepared, PROFILE_MISSING};
 pub use profiles::{SignIn, PROFILE_SYNC_INTERVAL, PROFILE_SYNC_TICK, SYNC_WARNING};
+pub use relocate::{Destination, Goal, Movable, MovePlan};
 pub use texts::{RECENT_GONE, SAVE_FAILED};
 
 pub struct Service {
@@ -59,7 +60,7 @@ pub struct Service {
     profiles: profiles::ProfileState,
     /// Lets Docker sessions control Chrome on this PC (`service/chrome.rs`).
     chrome: crate::chrome_bridge::Bridge,
-    /// The folder a move to a Dev Drive is copying (`service/dev_drive.rs`).
+    /// The folder a move is copying, and its new place (`service/relocate.rs`).
     moving: Option<[String; 2]>,
 }
 

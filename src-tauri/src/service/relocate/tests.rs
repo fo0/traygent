@@ -23,12 +23,20 @@ fn repo() -> RepoRef {
     }
 }
 
-fn target(folder: &str, repo: Option<RepoRef>, drive: char) -> DevDriveTarget {
-    DevDriveTarget {
-        folder: folder.into(),
-        repo,
-        drive,
-    }
+fn target(folder: &str, repo: Option<RepoRef>, drive: char) -> (Movable, Goal) {
+    let folder = folder.into();
+    (Movable { folder, repo }, Goal::Drive(drive))
+}
+
+/// Into the home of `max` in the distribution „Ubuntu“.
+fn into_wsl(folder: &str, repo: Option<RepoRef>) -> (Movable, Goal) {
+    let home = wsl::Home {
+        user: "max".into(),
+        folder: "/home/max".into(),
+        docker: true,
+    };
+    let distro = "Ubuntu".into();
+    (target(folder, repo, 'V').0, Goal::Wsl { distro, home })
 }
 
 fn folder_request(folder: &str) -> LaunchRequest {
@@ -56,8 +64,8 @@ impl Setup {
         }
     }
 
-    fn plan(&self, target: &DevDriveTarget, fs: &FakeFs) -> Result<DevDrivePlan, String> {
-        self.service.dev_drive_plan(target, &windows_host(), fs)
+    fn plan(&self, (project, goal): &(Movable, Goal), fs: &FakeFs) -> Result<MovePlan, String> {
+        self.service.move_plan(project, goal, &windows_host(), fs)
     }
 
     fn prepare(&self, request: &LaunchRequest, fs: &FakeFs) -> Result<LaunchRequest, String> {
@@ -67,10 +75,11 @@ impl Setup {
     }
 }
 
-fn plan(from: Option<&str>, to: &str) -> DevDrivePlan {
-    DevDrivePlan {
+fn plan(from: Option<&str>, to: &str) -> MovePlan {
+    MovePlan {
         from: from.map(String::from),
         to: to.into(),
+        docker_reaches: None,
     }
 }
 
@@ -215,6 +224,35 @@ fn a_link_a_network_folder_and_a_missing_one_are_refused() {
 }
 
 #[test]
+fn a_project_goes_to_the_home_in_wsl_or_to_a_clone_root_there() {
+    const ROOT: &str = r"\\wsl.localhost\Ubuntu\home\max\Traygent";
+    let mut setup = Setup::new("wsl-folder");
+    let moved = setup.plan(&into_wsl(SHOP, None), &fs()).unwrap();
+    assert_eq!(moved.from.as_deref(), Some(SHOP));
+    assert_eq!(moved.to, format!(r"{ROOT}\shop"));
+    assert_eq!(moved.docker_reaches, Some(true));
+    let row = setup.plan(&into_wsl(SHOP, Some(repo())), &fs()).unwrap();
+    assert_eq!(row.to, format!(r"{ROOT}\fo0\traygent"));
+    // Wherever in the distribution: it is there.
+    let inside = r"\\wsl.localhost\Ubuntu\srv\shop";
+    let there = fs().dir(inside);
+    let stays = setup.plan(&into_wsl(inside, None), &there).unwrap();
+    assert_eq!((stays.from, stays.to.as_str()), (None, inside));
+    let taken = fs().dir(&format!(r"{ROOT}\shop"));
+    assert!(setup.plan(&into_wsl(SHOP, None), &taken).is_err());
+    // The clone root counts only in this distribution.
+    for (root, to) in [
+        (r"\\wsl$\Ubuntu\srv\code", r"\\wsl$\Ubuntu\srv\code\shop"),
+        (r"\\wsl$\Debian\srv\code", &format!(r"{ROOT}\shop")),
+        (r"D:\code", &format!(r"{ROOT}\shop")),
+    ] {
+        setup.service.state.settings.github.clone_root = root.into();
+        let moved = setup.plan(&into_wsl(SHOP, None), &fs()).unwrap();
+        assert_eq!(moved.to, to);
+    }
+}
+
+#[test]
 fn a_local_start_clones_onto_the_chosen_drive_only() {
     let setup = Setup::new("dev-drive-start");
     let wanted = LaunchRequest {
@@ -270,8 +308,9 @@ fn while_a_project_moves_nothing_starts_in_it_and_no_second_one_moves() {
     let mut setup = Setup::new("dev-drive-moving");
     let host = windows_host();
     let there = fs().dir(r"C:\work\shop\api").dir(r"C:\work\shop2");
-    let wanted = target(SHOP, None, 'V');
-    let (from, to) = setup.service.begin_move(&wanted, &host, &there).unwrap();
+    let (project, goal) = target(SHOP, None, 'V');
+    let begun = setup.service.begin_move(&project, &goal, &host, &there);
+    let (from, to) = begun.unwrap();
     assert_eq!((from.as_str(), to.as_str()), (SHOP, r"V:\Traygent\shop"));
     for folder in [SHOP, r"c:\WORK\shop", r"C:\work\shop\api"] {
         let folder_fs = fs().dir(folder);
@@ -284,8 +323,8 @@ fn while_a_project_moves_nothing_starts_in_it_and_no_second_one_moves() {
     // Its new place is taken too: no start clones into it meanwhile.
     assert!(setup.service.refuse_moving(r"V:\Traygent\shop").is_err());
     assert!(setup.service.refuse_moving(r"V:\Traygent\other").is_ok());
-    let second = target(r"C:\work\shop2", None, 'V');
-    let refused = setup.service.begin_move(&second, &host, &there);
+    let (second, goal) = target(r"C:\work\shop2", None, 'V');
+    let refused = setup.service.begin_move(&second, &goal, &host, &there);
     assert_eq!(refused.unwrap_err(), MOVING.get());
     setup.service.end_move();
     assert!(setup.prepare(&folder_request(SHOP), &there).is_ok());

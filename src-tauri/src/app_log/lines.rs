@@ -344,16 +344,13 @@ pub fn recent_edit(action: &str, outcome: Result<(), &str>) -> String {
     }
 }
 
-/// A Dev Drive created or a project moved onto one (ADR-0023): counts or the reason, never a
-/// path.
-pub fn dev_drive(action: &str, outcome: Result<&str, &str>, took: Duration) -> String {
+/// A Dev Drive created, or a project moved onto one or into WSL (ADR-0023, ADR-0024): counts
+/// or the reason, never a path.
+pub fn storage(action: &str, outcome: Result<&str, &str>, took: Duration) -> String {
     let ms = took.as_millis();
     match outcome {
-        Ok(facts) => format!("dev drive {action} -> ok{facts} {ms}ms"),
-        Err(error) => format!(
-            "dev drive {action} -> failed {ms}ms reason={}",
-            reason(error)
-        ),
+        Ok(facts) => format!("{action} -> ok{facts} {ms}ms"),
+        Err(error) => format!("{action} -> failed {ms}ms reason={}", reason(error)),
     }
 }
 

@@ -68,3 +68,20 @@ fn links_with_a_long_target_are_read_and_written_as_they_are() {
     assert!(place.join("a.txt").exists());
     std::fs::remove_dir(&place).unwrap();
 }
+
+/// Such a link of a container on a Windows drive: Windows reads and writes it, follows it not.
+#[cfg(windows)]
+#[test]
+fn a_link_of_linux_is_read_and_written_as_it_is() {
+    let dir = crate::testing::TempDir::new("links-linux");
+    let link = Link {
+        target: "../ts/bin/tsc-ü".into(),
+        kind: Kind::Linux,
+    };
+    let place = dir.0.join("tsc");
+    link.create(&place).unwrap();
+    assert!(std::fs::symlink_metadata(&place).unwrap().is_symlink());
+    assert_eq!(read(&place).unwrap(), link);
+    let origins = [dir.0.clone()];
+    assert_eq!(link.clone().moved(Path::new("tsc"), &origins, &dir.0), link);
+}

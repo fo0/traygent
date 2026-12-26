@@ -211,6 +211,12 @@ impl Host {
         self.under(&self.system_root, &["System32", "netstat.exe"])
             .unwrap_or_else(|| r"C:\Windows\System32\netstat.exe".into())
     }
+
+    /// `wsl.exe`, by the rule of [`Host::taskkill`].
+    pub fn wsl(&self) -> String {
+        self.under(&self.system_root, &["System32", "wsl.exe"])
+            .unwrap_or_else(|| r"C:\Windows\System32\wsl.exe".into())
+    }
 }
 
 /// An absolute directory without `%`: `C:\…` or UNC on Windows, `/…` elsewhere.

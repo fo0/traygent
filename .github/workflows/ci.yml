@@ -121,3 +121,14 @@ jobs:
       # Needs administrator rights and Windows 11 or Server 2025: both given on this runner.
       - name: Create a real Dev Drive and move a project onto it
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features updates --lib dev_drive -- --ignored
+      # Downloaded from Microsoft: when that fails, the next step is skipped, not red.
+      - name: Install a WSL distribution
+        id: wsl
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root --exec /usr/sbin/useradd -m -u 1000 -s /bin/bash dev
+      - name: Move a project into the distribution
+        if: steps.wsl.outcome == 'success'
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --features desktop --bin traygent a_real_distribution -- --ignored
