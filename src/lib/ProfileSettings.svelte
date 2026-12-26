@@ -90,6 +90,8 @@
   /** The one profile whose details are open. */
   let opened = $state('');
   let busy = $state(false);
+  /** This dialog's sync, or one started before it was opened again. */
+  const syncing = $derived(busy || actions.syncing);
   /** The success note, built when shown: it follows a language switch. */
   let note = $state<() => string>(() => '');
   let failure = $state('');
@@ -165,8 +167,10 @@
     <!-- Off via aria-disabled: it keeps focus while the sync runs. --><button
       type="button"
       class="text-button profile-sync"
+      class:spinning={syncing}
       title={text.syncAuto}
-      aria-disabled={busy || actions.syncing ? 'true' : undefined}
+      aria-disabled={syncing ? 'true' : undefined}
+      aria-busy={syncing ? 'true' : undefined}
       onclick={() =>
         void act(
           () => actions.sync(),

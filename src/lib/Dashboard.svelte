@@ -9,6 +9,7 @@
   import { quotaContexts } from './quotaContexts';
   import { catalogEntry, sentOptions } from './agents';
   import { cloudOptions } from './cloudStart';
+  import { focusLost, landing } from './focus';
   import { errorMessage } from './format';
   import { t } from './i18n';
   import { agentSwitchEdit } from './rowAgent';
@@ -23,6 +24,7 @@
     onInstall,
     onEdit,
     onConnectGithub,
+    onRetry,
   }: {
     snapshot: Snapshot | null;
     panel: Panel;
@@ -32,8 +34,12 @@
     onEdit: (recent: RecentSession) => void;
     /** Opens Einstellungen → GitHub. */
     onConnectGithub: () => void;
+    /** Loads again after the first snapshot failed; settles with the answer. */
+    onRetry: () => Promise<void>;
   } = $props();
-  const loading = $derived(!snapshot);
+  /** No snapshot, and none on its way: the panel says so and offers a retry. */
+  const failed = $derived(!snapshot && !!panel.error);
+  const loading = $derived(!snapshot && !failed);
   const text = $derived(t().dashboard);
   const composer = new ComposerState();
   /** Shared by the rows, so a re-rendered row keeps its cooldown. */
@@ -44,6 +50,13 @@
     const value = snapshot;
     if (value) untrack(() => composer.sync(value));
   });
+
+  /** The composer replaces the pressed button: its focus goes there. */
+  async function retry() {
+    await onRetry();
+    await tick();
+    if (focusLost()) landing()?.focus();
+  }
 
   onMount(() => panel.quotas.observe());
   $effect(() => {
@@ -183,7 +196,20 @@
       />
     {:else}
       <div class="composer">
-        <EmptyState icon="robot" iconSize={20} title={text.loading} />
+        <!-- Before the first snapshot only a retry sets `refreshing`. -->
+        <EmptyState
+          icon={failed ? 'warning' : 'robot'}
+          iconSize={20}
+          title={failed ? text.loadFailed : text.loading}
+          action={failed || panel.refreshing
+            ? {
+                label: text.retry,
+                icon: 'refresh',
+                busy: panel.refreshing,
+                run: () => void retry(),
+              }
+            : undefined}
+        />
       </div>
     {/if}
   </section>

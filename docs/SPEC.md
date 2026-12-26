@@ -48,6 +48,10 @@ entry starting with them, the same letter again to the one after it (`typing.ts`
 ## Dashboard (single panel, compact — `agent_docs/ux_rules.md` is binding)
 
 1. AppBar: brand · refresh-detection icon · settings gear.
+   When the first snapshot fails, the composer's card reads „Laden fehlgeschlagen“ with „Erneut
+   versuchen“ (the reason in the error line above the footer) instead of „Lädt …“. The button does
+   what the refresh does, turns its icon and keeps the focus while it runs; the loaded composer
+   takes the focus over.
 2. **Neue Session** composer (one card, no prose), directly under the AppBar like RepoWatch's
    search field — no visible section heading; the section is named for assistive tech only and
    the checked agent is the page's focus landing. The agent row always shows; everything below it
@@ -303,8 +307,8 @@ The dot sits in the tab's upper right corner and moves no label.
   block (info tip „Eigene Anmeldung je Profil, alles andere wird abgeglichen. Weitere Ordner und
   Dateien werden wie die eingebauten abgeglichen.“): „Jetzt
   synchronisieren“ beside the heading (immediate, `sync_profiles`, tooltip „Automatisch alle 15
-  Minuten“), „Standard-Profil“ (staged), one single-line row per profile — „Standard“ first —
-  with a chevron toggle and its name (tooltip: the full name, then „Details“ / „Details schließen“ or
+  Minuten“; its icon turns while a sync runs), „Standard-Profil“ (staged), one single-line row
+  per profile — „Standard“ first — with a chevron toggle and its name (tooltip: the full name, then „Details“ / „Details schließen“ or
   why a new name is refused), a sign-in dot (#43: green `--ok` signed in, red `--fail`
   signed out; `role="img"` named „Angemeldet“ while signed in, hidden from assistive tech while
   signed out, as the account text says it already; none until the snapshot
@@ -391,8 +395,8 @@ The dot sits in the tab's upper right corner and moves no label.
   only: recents of a hidden agent restart unchanged; detection, quota commands and agent CLI
   updates still cover it.
 - **GitHub**: the one account (`login · Token` / `login · gh CLI`, „Trennen“ with inline
-  confirm, „Aktualisieren“ for the listing) or, without one, two ways to connect: „Lokale
-  Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
+  confirm, „Aktualisieren“ for the listing, its icon turning while one is read) or, without one,
+  two ways to connect: „Lokale Anmeldung prüfen“ (lists gh sign-ins, one consent line, „Übernehmen“) and a masked token field
   (an eye button, „Token anzeigen“ with `aria-pressed`, shows it in plain text; masked again
   after a connect) with „Verbinden“. Account actions apply at once; the clone root
   („Klon-Ordner“, placeholder the default; typed or picked with its folder button, „Klon-Ordner

@@ -28,6 +28,8 @@ export const dashboard: typeof Source = {
   },
   ctrl: 'Strg',
   loading: 'Lädt …',
+  loadFailed: 'Laden fehlgeschlagen',
+  retry: 'Erneut versuchen',
   newSession: 'Neue Session',
   detection: {
     running: 'Erkennung läuft …',

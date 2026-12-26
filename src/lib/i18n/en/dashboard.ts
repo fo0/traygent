@@ -38,6 +38,9 @@ export const dashboard = {
   /** The Control key as tooltips name it, e.g. „Strg+S“. */
   ctrl: 'Ctrl',
   loading: 'Loading…',
+  /** The first snapshot failed; its reason stands above the footer. */
+  loadFailed: 'Loading failed',
+  retry: 'Try again',
   newSession: 'New session',
   detection: {
     running: 'Detecting…',
