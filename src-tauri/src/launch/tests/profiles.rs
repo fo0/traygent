@@ -144,14 +144,15 @@ fn docker_requires_the_selected_profiles_home_and_keeps_ambient_auth_out() {
     let mut settings = profiled();
     settings.docker.gh_token = true;
     selected.git = Some(r"C:\Program Files\Git\cmd\git.exe".into());
-    let plan = clone_plan(
-        &request,
-        &settings,
-        &selected,
+    // A folder in WSL adds its own init block (#249).
+    for root in [
         r"C:\Users\Max O'Neil\Traygent",
-    )
-    .unwrap();
-    assert!(plan.args.last().unwrap().len() <= MAX_ENCODED_CHARS);
+        r"\\wsl.localhost\Ubuntu-24.04\home\max\Traygent",
+    ] {
+        request.folder = format!(r"{root}\fixture\demo");
+        let plan = clone_plan(&request, &settings, &selected, root).unwrap();
+        assert!(plan.args.last().unwrap().len() <= MAX_ENCODED_CHARS);
+    }
 }
 
 const BUN_ROOM: &str =
