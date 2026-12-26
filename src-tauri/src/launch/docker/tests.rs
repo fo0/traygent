@@ -431,14 +431,14 @@ fn ports_are_settled_right_before_docker_run_for_every_agent() {
         let script = script(&plan);
         let steps = format!(
             "$tgPorts='-p','127.0.0.1:3000:3000','-p','0.0.0.0:8080:80/udp','-p','127.0.0.1:9000-9001:4000-4001'; \
-             $tgOut=@(& 'C:\\Program Files\\Traygent\\traygent.exe' '--docker-ports' 'de' '{DOCKER}' @tgPorts | "
+             try {{ $tgOut=@(& 'C:\\Program Files\\Traygent\\traygent.exe' '--docker-ports' 'de' '{DOCKER}' @tgPorts | "
         );
         assert_eq!(script.matches(&steps).count(), 1, "{agent:?}: {script}");
         // Nothing between the check and the call but the statement's own end.
         let (_, rest) = script.split_once(&steps).unwrap();
         let (check, call) = rest.split_once(&format!("; & '{DOCKER}' ")).unwrap();
         assert!(
-            check.ends_with("$tgPorts=$tgOut -notmatch '^\\[' }"),
+            check.ends_with("$tgPorts=$tgOut -notmatch '^\\[' } } catch { }"),
             "{check}"
         );
         let options = call.split(" 'node:22-trixie' 'bash' '-c' ").next().unwrap();

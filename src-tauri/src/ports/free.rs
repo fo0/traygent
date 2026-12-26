@@ -2,17 +2,55 @@
 //! often want the same dev-server port, and Docker refuses the second container.
 //!
 //! No single source knows every taken port, so three are asked: `docker ps` (what the engine
-//! has allocated), `netstat` (every listener of the PC, whatever address it is bound to) and a
+//! has allocated), `netstat` (every listener of the PC) and a
 //! bind on `127.0.0.1` (ports Windows has reserved, which no list shows). The container's
 //! port never changes. The answer is a snapshot: a port taken between it and `docker run`
 //! still fails there.
 use super::{parse, Spec};
 use crate::detect::Runner;
 use std::collections::BTreeSet;
-use std::net::{Ipv4Addr, TcpListener, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener, UdpSocket};
 
-/// Taken host ports as `(udp, port)`.
-type Taken = BTreeSet<(bool, u16)>;
+/// One host port, as a listener holds it or an entry asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct HostPort {
+    pub udp: bool,
+    pub ip: IpAddr,
+    pub port: u16,
+}
+
+impl HostPort {
+    /// Whether `self` cannot be published beside `other`: one port on the same address, or on
+    /// every address for either. `[::1]` counts for `127.0.0.1`, because a browser takes
+    /// `localhost` there first.
+    fn clashes(&self, other: &HostPort) -> bool {
+        let localhost =
+            self.ip == Ipv4Addr::LOCALHOST && other.ip == IpAddr::V6(Ipv6Addr::LOCALHOST);
+        let everywhere = self.ip.is_unspecified() || other.ip.is_unspecified();
+        self.udp == other.udp
+            && self.port == other.port
+            && (self.ip == other.ip || everywhere || localhost)
+    }
+}
+
+/// The host ports in use.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Taken(BTreeSet<HostPort>);
+
+impl Taken {
+    pub fn blocks(&self, wanted: &HostPort) -> bool {
+        self.0.iter().any(|listener| wanted.clashes(listener))
+    }
+}
+
+/// `127.0.0.1:3000`, `[::]:80`, `[fe80::1%5]:80` or `:::80` as the address and the text of its
+/// port. An address that cannot be read counts as every address.
+fn split_address(text: &str) -> Option<(IpAddr, &str)> {
+    let (ip, port) = text.rsplit_once(':')?;
+    let ip = ip.trim_matches(['[', ']']).split('%').next()?;
+    let ip = ip.parse().unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+    Some((ip, port))
+}
 
 /// One entry whose host port changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,10 +67,13 @@ fn read_docker(output: &str, taken: &mut Taken) {
         let Some((host, container)) = entry.trim().split_once("->") else {
             continue;
         };
-        let ports = host.rsplit_once(':').map_or(host, |(_, ports)| ports);
+        let Some((ip, ports)) = split_address(host) else {
+            continue;
+        };
         if let Ok((first, last)) = super::range(ports) {
             let udp = container.ends_with("/udp");
-            taken.extend((first..=last).map(|port| (udp, port)));
+            let ports = (first..=last).map(|port| HostPort { udp, ip, port });
+            taken.0.extend(ports);
         }
     }
 }
@@ -52,9 +93,11 @@ fn read_netstat(output: &str, taken: &mut Taken) {
             "UDP" => true,
             _ => continue,
         };
-        let port = local.rsplit_once(':').map(|(_, port)| super::port(port));
-        if let Some(Ok(port)) = port {
-            taken.insert((udp, port));
+        let Some((ip, port)) = split_address(local) else {
+            continue;
+        };
+        if let Ok(port) = super::port(port) {
+            taken.0.insert(HostPort { udp, ip, port });
         }
     }
 }
@@ -62,7 +105,7 @@ fn read_netstat(output: &str, taken: &mut Taken) {
 /// What Docker and Windows report as taken. A source that fails counts as empty: the start
 /// goes on, and Docker still refuses a port that is taken.
 pub fn taken(runner: &dyn Runner, docker: &str, netstat: &str) -> Taken {
-    let mut taken = Taken::new();
+    let mut taken = Taken::default();
     let run = |program: &str, args: &[&str]| {
         let output = runner.run(program, args).ok();
         output.filter(|output| output.success).map(|o| o.stdout)
@@ -91,7 +134,7 @@ pub fn bindable(udp: bool, port: u16) -> bool {
 /// another one asked for; one without a free place stays as it is.
 pub fn settle(
     specs: &[String],
-    free: impl Fn(bool, u16) -> bool,
+    free: impl Fn(&HostPort) -> bool,
 ) -> Result<(Vec<String>, Vec<Moved>), String> {
     let mut specs: Vec<Spec> = specs
         .iter()
@@ -100,7 +143,10 @@ pub fn settle(
     let mut reserved = specs.clone();
     let mut moved = Vec::new();
     for spec in &mut specs {
-        let usable = |spec: &Spec| (spec.host.0..=spec.host.1).all(|port| free(spec.udp, port));
+        let usable = |spec: &Spec| {
+            let (udp, ip) = (spec.udp, IpAddr::V4(spec.ip));
+            (spec.host.0..=spec.host.1).all(|port| free(&HostPort { udp, ip, port }))
+        };
         if usable(spec) {
             continue;
         }

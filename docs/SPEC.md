@@ -979,8 +979,8 @@ The same rule covers user-scope stdio MCP servers in the selected profile's `.cl
 - **A taken host port moves (#247).** Right before `docker run` the start script asks the private
   `--docker-ports` command (`launch/docker/publish.rs`), which moves every host port that is
   taken to the next free one: `127.0.0.1:3000:3000` becomes `127.0.0.1:3001:3000`. Taken is what
-  `docker ps` or `netstat -an` lists on any address, or what cannot be bound on `127.0.0.1`
-  (ports Windows has reserved). The IP and the container port stay, a range moves as a whole,
+  `docker ps` or `netstat -an` lists on the same address, on every address or, for `127.0.0.1`,
+  on `[::1]`, and what cannot be bound on `127.0.0.1` (ports Windows has reserved). The IP and the container port stay, a range moves as a whole,
   no entry moves onto another one's port, and one without a free place stays as it is. The
   terminal names each move; the container gets the result as `TRAYGENT_PORTS`
   (`IP:HOST:CONTAINER`, separated by commas). The saved ports never change, so the next start

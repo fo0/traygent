@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-/// Probe output beyond this is drained and dropped.
+/// The default cap of [`SystemRunner::max_output`].
 pub const MAX_OUTPUT: usize = 64 * 1024;
 pub const TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a timed-out run waits for `taskkill` to end its process tree.
@@ -45,6 +45,8 @@ pub struct SystemRunner {
     /// On a timeout, end the child's whole process tree first (Windows): an npm `.cmd` shim
     /// would otherwise leave its `node` grandchild running.
     pub kill_tree: bool,
+    /// Stdout beyond this is drained and dropped.
+    pub max_output: usize,
     /// Extra environment variables of the child: values that must not appear in its command
     /// line (docs/adr/0003).
     pub env: Vec<(String, String)>,
@@ -55,6 +57,7 @@ impl Default for SystemRunner {
         Self {
             timeout: TIMEOUT,
             kill_tree: false,
+            max_output: MAX_OUTPUT,
             env: Vec::new(),
         }
     }
@@ -92,8 +95,9 @@ impl Runner for SystemRunner {
         })?;
         let stdout = child.stdout.take();
         let (sender, receiver) = mpsc::channel();
+        let max_output = self.max_output;
         std::thread::spawn(move || {
-            let _ = sender.send(read_capped(stdout, MAX_OUTPUT));
+            let _ = sender.send(read_capped(stdout, max_output));
         });
         let deadline = Instant::now() + self.timeout;
         let status = loop {

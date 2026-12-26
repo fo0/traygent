@@ -8,7 +8,7 @@
 use crate::detect::{Host, Runner, SystemRunner};
 use crate::i18n::{self, Lang};
 use crate::launch::quote::{literal_args, ps_literal};
-use crate::ports::free;
+use crate::ports::free::{self, HostPort};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
 
@@ -16,10 +16,12 @@ use std::io::Write;
 pub const CLI_ARG: &str = "--docker-ports";
 /// The published ports in the container: canonical specs, separated by commas.
 pub const PORTS_VAR: &str = "TRAYGENT_PORTS";
+/// A busy PC has thousands of connections, about 70 bytes each in `netstat`.
+const MAX_LISTING: usize = 1024 * 1024;
 /// Where the `docker run` call takes them.
 pub const SPLAT: &str = " @tgPorts";
 
-/// Sets `$tgPorts`. When this executable fails, the ports stay as they were asked for. The
+/// Sets `$tgPorts`. When this executable fails or cannot start, the ports stay as they were asked for. The
 /// pipeline makes PowerShell 5.1 wait for a GUI-subsystem executable.
 pub fn steps(exe: &str, docker: &str, ports: &[String]) -> String {
     let flags: Vec<String> = ports
@@ -27,8 +29,8 @@ pub fn steps(exe: &str, docker: &str, ports: &[String]) -> String {
         .map(|port| format!("'-p',{}", ps_literal(port)))
         .collect();
     format!(
-        "$tgPorts={}; $tgOut=@(& {}{} @tgPorts | ? {{ $_ }}); \
-         if ($LASTEXITCODE -eq 0) {{ $tgOut -match '^\\[' | % {{ Write-Host $_ -F Yellow }}; $tgPorts=$tgOut -notmatch '^\\[' }}",
+        "$tgPorts={}; try {{ $tgOut=@(& {}{} @tgPorts | ? {{ $_ }}); \
+         if ($LASTEXITCODE -eq 0) {{ $tgOut -match '^\\[' | % {{ Write-Host $_ -F Yellow }}; $tgPorts=$tgOut -notmatch '^\\[' }} }} catch {{ }}",
         flags.join(","),
         ps_literal(exe),
         literal_args(&[CLI_ARG.into(), i18n::current().id().into(), docker.into()]),
@@ -48,7 +50,7 @@ fn notice(moved: &free::Moved) -> String {
     )
 }
 
-fn lines(specs: &[String], is_free: impl Fn(bool, u16) -> bool) -> Result<Vec<String>, String> {
+fn lines(specs: &[String], is_free: impl Fn(&HostPort) -> bool) -> Result<Vec<String>, String> {
     let (ports, moved) = free::settle(specs, is_free)?;
     let mut lines: Vec<String> = moved.iter().map(notice).collect();
     for port in &ports {
@@ -65,7 +67,10 @@ pub fn handle(args: impl IntoIterator<Item = OsString>, stdout: &mut dyn Write) 
         system_root: std::env::var("SystemRoot").ok(),
         ..Host::default()
     };
-    let runner = SystemRunner::default();
+    let runner = SystemRunner {
+        max_output: MAX_LISTING,
+        ..SystemRunner::default()
+    };
     handle_with(args, stdout, &runner, &host.netstat(), free::bindable)
 }
 
@@ -91,7 +96,7 @@ fn handle_with(
     });
     let specs: Vec<String> = flags.iter().filter(|flag| *flag != "-p").cloned().collect();
     let taken = free::taken(runner, docker, netstat);
-    let is_free = |udp, port| !taken.contains(&(udp, port)) && bindable(udp, port);
+    let is_free = |wanted: &HostPort| !taken.blocks(wanted) && bindable(wanted.udp, wanted.port);
     let written = lines(&specs, is_free)
         .ok()
         .and_then(|lines| writeln!(stdout, "{}", lines.join("\n")).ok());

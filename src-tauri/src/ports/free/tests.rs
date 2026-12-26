@@ -7,21 +7,21 @@ fn specs(list: &[&str]) -> Vec<String> {
 
 /// The settled specs when `taken` TCP ports are in use.
 fn settled(list: &[&str], taken: &[u16]) -> Vec<String> {
-    let free = |udp, port| udp || !taken.contains(&port);
+    let free = |wanted: &HostPort| wanted.udp || !taken.contains(&wanted.port);
     settle(&specs(list), free).unwrap().0
 }
 
 #[test]
 fn free_ports_stay() {
-    let (ports, moved) = settle(&specs(&["3000", "0.0.0.0:8080:80/udp"]), |_, _| true).unwrap();
+    let (ports, moved) = settle(&specs(&["3000", "0.0.0.0:8080:80/udp"]), |_| true).unwrap();
     assert_eq!(ports, ["127.0.0.1:3000:3000", "0.0.0.0:8080:80/udp"]);
     assert!(moved.is_empty());
 }
 
 #[test]
 fn a_taken_host_port_moves_up_and_the_container_port_stays() {
-    let (ports, moved) = settle(&specs(&["0.0.0.0:3000:80"]), |_, port| {
-        ![3000, 3001].contains(&port)
+    let (ports, moved) = settle(&specs(&["0.0.0.0:3000:80"]), |wanted| {
+        ![3000, 3001].contains(&wanted.port)
     })
     .unwrap();
     assert_eq!(ports, ["0.0.0.0:3002:80"]);
@@ -61,7 +61,7 @@ fn a_range_moves_as_a_whole() {
 
 #[test]
 fn without_a_free_place_the_entry_stays() {
-    let (ports, moved) = settle(&specs(&["65535", "3000"]), |_, _| false).unwrap();
+    let (ports, moved) = settle(&specs(&["65535", "3000"]), |_| false).unwrap();
     assert_eq!(ports, ["127.0.0.1:65535:65535", "127.0.0.1:3000:3000"]);
     assert!(moved.is_empty());
     assert_eq!(
@@ -72,7 +72,7 @@ fn without_a_free_place_the_entry_stays() {
 
 #[test]
 fn an_invalid_spec_is_refused() {
-    assert!(settle(&specs(&["--privileged"]), |_, _| true).is_err());
+    assert!(settle(&specs(&["--privileged"]), |_| true).is_err());
 }
 
 struct Lists;
@@ -89,6 +89,8 @@ impl Runner for Lists {
                 "\nAktive Verbindungen\n\n  Proto  Lokale Adresse  Remoteadresse  Status\n  \
                  TCP    0.0.0.0:8080    0.0.0.0:0      ABHÖREN\n  \
                  TCP    127.0.0.1:50123 127.0.0.1:443  HERGESTELLT\n  \
+                 TCP    192.168.1.5:7000 0.0.0.0:0     ABHÖREN\n  \
+                 TCP    [fe80::1%5]:7000 [::]:0        ABHÖREN\n  \
                  TCP    [::1]:4200      [::]:0         ABHÖREN\n  \
                  UDP    [::]:5353       *:*\n",
             ),
@@ -104,17 +106,34 @@ impl Runner for Lists {
 
 #[test]
 fn docker_and_windows_name_the_taken_ports() {
-    let expected = [
-        (false, 3000),
-        (false, 4200),
-        (false, 5173),
-        (false, 5174),
-        (false, 8080),
-        (true, 53),
-        (true, 5353),
-    ];
-    assert_eq!(taken(&Lists, "docker", "netstat"), Taken::from(expected));
-    assert!(taken(&Lists, "failing", "missing").is_empty());
+    let taken = taken(&Lists, "docker", "netstat");
+    let blocked = |udp, ip: &str, port| {
+        let ip = ip.parse().unwrap();
+        taken.blocks(&HostPort { udp, ip, port })
+    };
+    for port in [3000, 4200, 5173, 5174, 8080] {
+        assert!(blocked(false, "127.0.0.1", port), "{port}");
+        assert!(!blocked(true, "127.0.0.1", port), "{port}");
+    }
+    for port in [53, 5353] {
+        assert!(blocked(true, "127.0.0.1", port), "{port}");
+        assert!(!blocked(false, "127.0.0.1", port), "{port}");
+    }
+    // Exposed only, a client's own port, nothing at all.
+    for port in [9000, 50123, 3001] {
+        assert!(!blocked(false, "127.0.0.1", port), "{port}");
+    }
+    // A listener on one other address leaves the port free, unless every address is wanted.
+    assert!(!blocked(false, "127.0.0.1", 7000));
+    assert!(!blocked(false, "192.168.1.5", 3000));
+    assert!(blocked(false, "192.168.1.5", 7000));
+    assert!(blocked(false, "0.0.0.0", 7000));
+    assert!(blocked(false, "0.0.0.0", 3000));
+}
+
+#[test]
+fn a_source_that_fails_reports_nothing() {
+    assert_eq!(taken(&Lists, "failing", "missing"), Taken::default());
 }
 
 #[test]
