@@ -147,3 +147,21 @@ fn dot_segments_and_trailing_dots_or_spaces_are_refused() {
         assert!(normalize_folder(fine).is_ok(), "{fine}");
     }
 }
+
+#[test]
+fn only_a_folder_below_a_wsl_host_names_a_distribution() {
+    for (folder, distro) in [
+        (r"\\wsl.localhost\Ubuntu\home\max", Some("Ubuntu")),
+        (r"\\WSL.LocalHost\Ubuntu-24.04", Some("Ubuntu-24.04")),
+        (r"\\wsl$\Debian\srv\app", Some("Debian")),
+        (r"\\wsl.localhost", None),
+        (r"\\wsl$\", None),
+        (r"\\wsl\Ubuntu\home", None),
+        (r"\\wsl.localhost.example\Ubuntu\home", None),
+        (r"\\server\wsl$\Ubuntu", None),
+        (r"C:\wsl$\Ubuntu", None),
+        ("", None),
+    ] {
+        assert_eq!(wsl_distro(folder), distro, "{folder}");
+    }
+}

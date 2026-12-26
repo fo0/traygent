@@ -296,6 +296,7 @@ fn a_document_that_is_no_json_object_is_refused_and_a_bom_is_read() {
 fn roots_accept_drive_paths_and_a_clean_linux_workspace_only() {
     let roots = |s: &str, d: &str, w: &str, l: &str| Roots::new(s, d, w, l).map(|_| ());
     assert!(roots(TEAM, STANDARD, r"C:\", "/workspace/x/").is_ok());
+    assert!(roots(TEAM, STANDARD, r"\\wsl$\Ubuntu\home\max\shop", LINUX).is_ok());
     let cases = [
         (
             ("relative", STANDARD, WORKSPACE, LINUX),
@@ -307,6 +308,10 @@ fn roots_accept_drive_paths_and_a_clean_linux_workspace_only() {
         ),
         (
             (TEAM, STANDARD, "C:", LINUX),
+            "Ungültiger Windows-Arbeitsordner.",
+        ),
+        (
+            (TEAM, STANDARD, r"\\server\share\shop", LINUX),
             "Ungültiger Windows-Arbeitsordner.",
         ),
         (

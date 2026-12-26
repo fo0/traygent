@@ -89,6 +89,34 @@ fn the_workspace_is_known_by_its_windows_and_its_container_path() {
     }
 }
 
+/// Windows compares names on a drive case-insensitively, a Linux file system does not.
+#[test]
+fn a_workspace_in_wsl_is_known_by_both_host_names_and_exact_folders() {
+    let folder = r"\\wsl.localhost\Ubuntu\home\max\Shop";
+    let roots = Roots::new(TEAM, STANDARD, folder, LINUX).unwrap();
+    let map = |path: &str| roots.map(path, &Default::default());
+    for path in [
+        folder,
+        r"\\WSL$\ubuntu\home\max\Shop\",
+        "//wsl.localhost/Ubuntu/home/max/Shop",
+    ] {
+        assert!(roots.is_workspace(path), "{path}");
+    }
+    assert_eq!(
+        map(r"\\wsl$\Ubuntu\home\max\Shop\tools\Hook.js"),
+        Some(format!("{LINUX}/tools/Hook.js"))
+    );
+    for path in [
+        r"\\wsl.localhost\Ubuntu\home\max\shop\a.js",
+        r"\\wsl.localhost\Debian\home\max\Shop\a.js",
+        r"\\server\Ubuntu\home\max\Shop\a.js",
+        r"\\wsl.localhost\Ubuntu\home\max\Shop\..\a.js",
+        r"\\wsl.localhost",
+    ] {
+        assert_eq!(map(path), None, "{path}");
+    }
+}
+
 /// A repository could point its files at a network share.
 #[test]
 fn a_project_file_behind_a_link_counts_as_missing() {

@@ -25,8 +25,8 @@ pub const CLONE_FAILED: Text = Text::new(
     "[traygent] Das Repository konnte nicht geklont werden. Bitte die Meldungen oben prüfen.",
 );
 pub const DOCKER_NETWORK_PATH: Text = Text::new(
-    "Docker cannot mount network or WSL paths. Choose a local folder.",
-    "Docker kann keine Netzwerk- oder WSL-Pfade einbinden. Bitte einen lokalen Ordner wählen.",
+    "Docker cannot mount network paths. Choose a local folder or one in WSL.",
+    "Docker kann keine Netzwerkpfade einbinden. Bitte einen lokalen Ordner oder einen in WSL wählen.",
 );
 pub const INSTALL_DONE: Text = Text::new(
     "[traygent] Done. Then refresh the detection in Traygent.",

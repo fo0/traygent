@@ -442,8 +442,12 @@ Start installiert“). First start pulls ~0.4 GB image + CLI download: never sup
 ## 6. Pitfalls checklist
 
 - `-v C:\path:/workspace` works with the Windows docker CLI (drive colon handled); spaces fine as one argv element;
-  prefer `-v` over `--mount` (commas in paths break `--mount`'s CSV). UNC (`\\server\share`) and `\\wsl$\` paths are
-  not bind-mountable from Docker Desktop — reject with an error in the app language. (UNVERIFIED on this machine; standard behavior.)
+  prefer `-v` over `--mount` (commas in paths break `--mount`'s CSV). Network folders
+  (`\\server\share`) are not bind-mountable from Docker Desktop — reject with an error in the app language.
+- A folder in a WSL distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`) mounts when the
+  distribution's WSL integration is on in Docker Desktop (seen in microsoft/vscode-remote-release#11402; UNVERIFIED with
+  `docker run -v` from PowerShell, `docs/VALIDATION.md` 100). It keeps its Linux owners and modes, unlike a `C:\` bind,
+  where everything shows as 0777: the init block of `launch/docker/wsl.rs` handles both.
 - `docker run -v <file>` with a missing source silently creates a _directory_ there (starter EISDIR class) — mount
   `.gitconfig` only when it exists as a file.
 - CRLF: never write a Batch/Windows-generated script for bash to execute; the env + `printenv` loader keeps it LF
