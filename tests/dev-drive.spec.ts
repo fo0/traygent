@@ -161,9 +161,9 @@ async function serve(page: Page, drives: DevDrives) {
       async (cmd) => {
         if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
         if (cmd === 'dev_drives') return drives;
-        if (cmd === 'dev_drive_plan')
+        if (cmd === 'move_plan')
           return { from: 'C:\\app', to: 'V:\\Traygent\\app' };
-        if (cmd === 'move_to_dev_drive')
+        if (cmd === 'move_project')
           throw 'Der Ordner ist in Gebrauch. Es wurde nichts verschoben.';
         return null;
       },
@@ -176,6 +176,7 @@ const NATIVE: DevDrives = {
   letters: ['W'],
   location: 'C:\\Users\\demo\\DevDrives',
   maxSizeGb: 400,
+  distros: [],
 };
 
 test('without Dev Drives in Windows the panel shows nothing of them', async ({
@@ -205,17 +206,17 @@ test('a refused move stays in the dialog with its reason and starts nothing', as
   await chooseDrive(page, 'V:');
   // Choosing one asks the shell for nothing.
   const asked = await readCommands(page);
-  expect(asked).not.toContain('dev_drive_plan');
+  expect(asked).not.toContain('move_plan');
   await start(page).click();
   await expect(dialog(page)).toContainText('V:\\Traygent\\app');
-  expect(await readCommands(page)).not.toContain('move_to_dev_drive');
+  expect(await readCommands(page)).not.toContain('move_project');
   await dialog(page)
     .getByRole('button', { name: 'Verschieben und starten' })
     .click();
   await expect(dialog(page).getByRole('alert')).toHaveText(
     'Der Ordner ist in Gebrauch. Es wurde nichts verschoben.',
   );
-  const [call] = await readCalls(page, 'move_to_dev_drive');
+  const [call] = await readCalls(page, 'move_project');
   expect(call?.args?.target).toEqual({ folder: 'C:\\app', drive: 'V' });
   expect(await readCommands(page)).not.toContain('launch_session');
 });

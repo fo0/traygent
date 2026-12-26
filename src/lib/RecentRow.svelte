@@ -1,6 +1,7 @@
 <script lang="ts">
   import AgentBadge from './AgentBadge.svelte';
   import Icon from './Icon.svelte';
+  import type { MoveGoal } from './devDrive';
   import RecentAgentSwitch from './RecentAgentSwitch.svelte';
   import RecentMenu, { contextMenu } from './RecentMenu.svelte';
   import RecentMeta from './RecentMeta.svelte';
@@ -43,6 +44,7 @@
     launching,
     onRestart,
     onEdit,
+    moveTo,
     onMove,
     onOpenFolder,
     onCopyFolder,
@@ -74,8 +76,9 @@
     onRestart: (recent: RecentSession, session: SessionMode) => void;
     /** „Bearbeiten …“: the options and ports the start sends. */
     onEdit: (recent: RecentSession) => void;
-    /** „Auf Dev Drive verschieben …“; absent where it makes no sense. */
-    onMove?: ((recent: RecentSession) => void) | undefined;
+    /** Where it would be faster: „Auf Dev Drive …“ or „In WSL verschieben …“. */
+    moveTo: MoveGoal | undefined;
+    onMove: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     /** „Pfad kopieren“: the folder path on the clipboard. */
     onCopyFolder: (path: string) => void;
@@ -273,7 +276,8 @@
       continueOff={startOff(target, label, launching)}
       onContinue={continues ? (event) => launch(event, 'continue') : undefined}
       onEdit={() => onEdit(recent)}
-      onMove={onMove && (() => onMove(recent))}
+      {moveTo}
+      onMove={() => onMove(recent)}
       onOpenFolder={() => onOpenFolder(recent.folder)}
       onCopyFolder={() => onCopyFolder(recent.folder)}
       onRemove={() => onRemove(recent)}

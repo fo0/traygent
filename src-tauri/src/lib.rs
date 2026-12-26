@@ -19,12 +19,14 @@ pub mod profiles;
 pub mod quota;
 pub mod quota_paths;
 pub mod recents;
+pub mod relocate;
 pub mod repo;
 pub mod service;
 pub mod settings;
 pub mod spawn;
 pub mod startup;
 pub mod store;
+pub mod wsl;
 
 #[cfg(test)]
 pub(crate) mod testing;

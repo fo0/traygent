@@ -471,37 +471,37 @@ browser's first preferred language.
 
 Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel calls only via `src/lib/ipc.ts`):
 
-| command                            | args                                                                                                                   | result                                                                                      |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `snapshot`                         | –                                                                                                                      | `Snapshot` (cached detection)                                                               |
-| `get_agent_quota`                  | `{ agent, profile, env }`                                                                                              | `AgentQuota` (reported windows with usage and reset time; read off → no windows, no detail) |
-| `refresh_detection`                | –                                                                                                                      | `Snapshot` (re-probes CLIs + Docker)                                                        |
-| `save_settings`                    | `{ settings }`                                                                                                         | `Snapshot` (validated; invalid → Err)                                                       |
-| `launch_session`                   | `{ request }`                                                                                                          | `LaunchOutcome` (validates, opens terminal, records recent)                                 |
-| `remove_recent`                    | `{ id }`                                                                                                               | `Snapshot`                                                                                  |
-| `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove; the row is back, or an error says why not)                      |
-| `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket, cloud: CloudStart \| null }` | `Snapshot` (edit, no start; a row never moves into or out of Cloud)                         |
-| `codex_cloud_environments`         | –                                                                                                                      | `CodexCloudEnvironment[]` (on click; gated, writes nothing — _Cloud sessions_)              |
-| `pick_folder`                      | `{ initial?: string }`                                                                                                 | `string \| null` (native folder dialog)                                                     |
-| `install_agent`                    | `{ agent }`                                                                                                            | `void` (opens a terminal running the catalog install command)                               |
-| `open_folder`                      | `{ path }`                                                                                                             | `void` (Explorer)                                                                           |
-| `update_agents`                    | –                                                                                                                      | `Snapshot` (starts an agent-CLI update run, events follow)                                  |
-| `github_connect_token`             | `{ token }`                                                                                                            | `Snapshot` (verifies `/user`, vaults the token, lists repos)                                |
-| `github_local_accounts`            | –                                                                                                                      | `LocalAccounts` (gh sign-ins; reads no token)                                               |
-| `github_import_local`              | `{ login }`                                                                                                            | `Snapshot` (explicit consent: reads that gh token, as above)                                |
-| `github_disconnect`                | –                                                                                                                      | `Snapshot` (deletes the vault copy; gh stays signed in)                                     |
-| `github_refresh_repos`             | –                                                                                                                      | `Snapshot` (returns with `github.loading`, event follows)                                   |
-| `sync_profiles`                    | –                                                                                                                      | `Snapshot` (syncs every profile now, statuses in `profiles`)                                |
-| `profile_login`                    | `{ agent, profile }`                                                                                                   | `Snapshot` (hidden: after the sign-in; level „Debug“: once opened)                          |
-| `cancel_profile_login`             | `{ agent, profile }`                                                                                                   | `boolean` (ends that profile's sign-in; false: none running)                                |
-| `open_log_folder`                  | –                                                                                                                      | `void` (creates the log folder if missing, shows it in Explorer)                            |
-| `auto_install_update`              | `{ dialogOpen, onProgress }`                                                                                           | `'started' \| 'deferred' \| 'declined'` (the automatic install, _App updates_)              |
-| `dev_drives`                       | `{ location: string \| null }`                                                                                         | `DevDrives` (which there are and what a new one could be — _Dev Drive_)                     |
-| `create_dev_drive`                 | `{ request: NewDevDrive }`                                                                                             | `DevDrives` (after the Windows prompt)                                                      |
-| `dev_drive_plan`                   | `{ target: DevDriveTarget }`                                                                                           | `DevDrivePlan` (`from` only when the project has to move; changes nothing)                  |
-| `move_to_dev_drive`                | `{ target, onProgress }`                                                                                               | `DevDriveMoved \| null` (null: cancelled)                                                   |
-| `cancel_dev_drive_move`            | –                                                                                                                      | `void` (while it copies)                                                                    |
-| shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                   |
+| command                            | args                                                                                                                   | result                                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `snapshot`                         | –                                                                                                                      | `Snapshot` (cached detection)                                                                      |
+| `get_agent_quota`                  | `{ agent, profile, env }`                                                                                              | `AgentQuota` (reported windows with usage and reset time; read off → no windows, no detail)        |
+| `refresh_detection`                | –                                                                                                                      | `Snapshot` (re-probes CLIs + Docker)                                                               |
+| `save_settings`                    | `{ settings }`                                                                                                         | `Snapshot` (validated; invalid → Err)                                                              |
+| `launch_session`                   | `{ request }`                                                                                                          | `LaunchOutcome` (validates, opens terminal, records recent)                                        |
+| `remove_recent`                    | `{ id }`                                                                                                               | `Snapshot`                                                                                         |
+| `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove; the row is back, or an error says why not)                             |
+| `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket, cloud: CloudStart \| null }` | `Snapshot` (edit, no start; a row never moves into or out of Cloud)                                |
+| `codex_cloud_environments`         | –                                                                                                                      | `CodexCloudEnvironment[]` (on click; gated, writes nothing — _Cloud sessions_)                     |
+| `pick_folder`                      | `{ initial?: string }`                                                                                                 | `string \| null` (native folder dialog)                                                            |
+| `install_agent`                    | `{ agent }`                                                                                                            | `void` (opens a terminal running the catalog install command)                                      |
+| `open_folder`                      | `{ path }`                                                                                                             | `void` (Explorer)                                                                                  |
+| `update_agents`                    | –                                                                                                                      | `Snapshot` (starts an agent-CLI update run, events follow)                                         |
+| `github_connect_token`             | `{ token }`                                                                                                            | `Snapshot` (verifies `/user`, vaults the token, lists repos)                                       |
+| `github_local_accounts`            | –                                                                                                                      | `LocalAccounts` (gh sign-ins; reads no token)                                                      |
+| `github_import_local`              | `{ login }`                                                                                                            | `Snapshot` (explicit consent: reads that gh token, as above)                                       |
+| `github_disconnect`                | –                                                                                                                      | `Snapshot` (deletes the vault copy; gh stays signed in)                                            |
+| `github_refresh_repos`             | –                                                                                                                      | `Snapshot` (returns with `github.loading`, event follows)                                          |
+| `sync_profiles`                    | –                                                                                                                      | `Snapshot` (syncs every profile now, statuses in `profiles`)                                       |
+| `profile_login`                    | `{ agent, profile }`                                                                                                   | `Snapshot` (hidden: after the sign-in; level „Debug“: once opened)                                 |
+| `cancel_profile_login`             | `{ agent, profile }`                                                                                                   | `boolean` (ends that profile's sign-in; false: none running)                                       |
+| `open_log_folder`                  | –                                                                                                                      | `void` (creates the log folder if missing, shows it in Explorer)                                   |
+| `auto_install_update`              | `{ dialogOpen, onProgress }`                                                                                           | `'started' \| 'deferred' \| 'declined'` (the automatic install, _App updates_)                     |
+| `dev_drives`                       | `{ location: string \| null }`                                                                                         | `DevDrives` (which there are, what a new one could be, the WSL distributions — _Dev Drive_, _WSL_) |
+| `create_dev_drive`                 | `{ request: NewDevDrive }`                                                                                             | `DevDrives` (after the Windows prompt)                                                             |
+| `move_plan`                        | `{ target: MoveTarget }` (`folder`, `repo?` and `drive` or `distro`)                                                   | `MovePlan` (`from` only when the project has to move, `dockerReaches` for WSL; changes nothing)    |
+| `move_project`                     | `{ target, onProgress }`                                                                                               | `ProjectMoved \| null` (null: cancelled)                                                           |
+| `cancel_move`                      | –                                                                                                                      | `void` (while it copies)                                                                           |
+| shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                          |
 
 ## Repositories (GitHub, [ADR-0005](adr/0005-start-from-a-github-repository.md))
 
@@ -568,7 +568,7 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 
 Windows 11 only: `DevDrives.supported` is true from build 22621 on or once a Dev Drive is there.
 Without it the panel shows nothing of this section. Reading the drives is all that happens unasked
-(app start, opening „Neue Session“, opening the dialog); everything else follows a press.
+(app start, „Aktualisieren“, opening „Neue Session“, opening the dialog); everything else follows a press.
 
 - Chip „Dev Drive“ (mark only, corner badge _Beta_, last one of a Lokal start): „Aus“ (default),
   each Dev Drive with its free room, „Neues Dev Drive …“. A chosen one puts its letter on the
@@ -590,7 +590,7 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   drive that is no Dev Drive. Then the Windows prompt; `traygent.exe --create-dev-drive` does the
   work and answers with an exit code (`create.rs → Failure`). The file is
   `DevDrive-<letter>.vhdx`, `-2` and so on when that name is taken, never an existing one.
-- Moving (`dev_drive/relocate.rs`): project in use → refused before a byte is copied; read, check
+- Moving (`relocate.rs`, `relocate/drive.rs`): project in use by a program or a running container → refused before a byte is copied; read, check
   the room (whole 4 KiB clusters and one more per entry, 256 MiB left over), copy to
   `<name>.traygent-move-<nonce>` beside the new place, where the content of every file is written
   out at once and the disk synchronized at the end, rename the old folder aside, compare, give the copy its name, repair Git worktrees, delete the
@@ -604,7 +604,7 @@ Without it the panel shows nothing of this section. Reading the drives is all th
 - „Von“ in OneDrive: the help line says that OneDrive deletes its copy in the cloud, too.
 - While it runs: no start in that folder or at its new place, no second creation or move, no app
   update („Installieren“ says so, also while a drive is created); the dialog cannot be closed, „Abbrechen“ stops the copying.
-  „Traygent beenden“ cancels it and waits up to 10 s for the project to be back.
+  „Traygent beenden“ cancels it and waits up to 30 s for the project to be back.
 - Refused: a folder that holds or is Windows, a program folder, `ProgramData`, the user profile,
   `AppData` or anything in it, a folder of the profile that holds more than one project
   (`Documents`, `Desktop`, `OneDrive` and such a folder in it, … and every one with a dot in
@@ -612,6 +612,40 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   one with a drive letter; a folder tied to one outside it by a submodule (it is or holds one of a
   repository around it, or a worktree outside has one); a new place that already exists; a row
   whose folder is gone.
+
+## WSL ([ADR-0024](adr/0024-move-docker-projects-into-wsl.md), #254)
+
+„In WSL verschieben …“ in the row menu: Docker rows on a drive letter, a Dev Drive included, once
+this PC has a WSL 2 distribution (`DevDrives.distros`, from the registry, the default one first,
+without those of Docker, Rancher and Podman). It is the dialog and the move of _Dev Drive_ with
+another place; everything said there about rows, starts, updates, quitting and refusals holds here.
+
+- The dialog asks for the distribution only when there are several, or when the one it was opened
+  for is gone. „WSL startet …“ stands under „Nach“ until the distribution answered: it starts
+  when it is not running.
+- New place: `~/Traygent/<name>` of the user with the id 1000, a repository in
+  `~/Traygent/<owner>/<name>`; below the Klon-Ordner when that lies in this distribution. No such
+  user → refused.
+- Help line, one at a time: OneDrive deletes its copy; else „Erst in Docker die WSL-Integration für
+  „…“ einschalten.“ when Docker runs and has no socket in the distribution; else to end sessions.
+- Copying (`relocate/wsl.rs`): one GNU tar stream into `wsl.exe -d <distro> -u <user> --cd / --exec
+tar`, beside the new place as `<name>.traygent-move-<nonce>`. Scripts and paths go through
+  standard input only. After it `sync -f`, whose error counts, and at least 64 MiB left on the
+  drive of Windows that holds the distribution; before it room for the project on both.
+- Comparing: every entry of the old folder against what was read, every entry of the copy by name,
+  kind, size, second and link target against what was written.
+- Switching: `mv -T`, then `sync -f`. When either fails or does not answer, the old folder gets
+  its name back first, then the copy is renamed away and deleted; when the distribution does not
+  answer that either, the message names the folder where a copy may be left.
+- What changes on the way: a file that begins with `#!` or as an ELF program is executable (0755,
+  others 0644, read-only ones without the write bits; what else the repository marks gets its bit
+  at the start of a session); links into the project are relative, in the case their target is
+  written in; links out of it name `/mnt/<drive>/…`; `U+F0xx` in a name is the character Windows
+  forbids; `.git` files and `worktrees/*/gitdir` name the new place, the latter as a container sees
+  it. Pipes, sockets, alternate data streams, the hidden mark and access rights stay behind.
+- Refused beyond _Dev Drive_: a worktree or main repository outside the project, or in the network;
+  a name Linux cannot hold; a distribution without GNU tar, find and sync; a name that ends in a
+  dot or blank (for a Dev Drive, too: Windows would open another file).
 
 ## App updates ([ADR-0020](adr/0020-automatic-app-updates.md))
 

@@ -55,7 +55,7 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
-  /** Dev Drives: which there are, creating one, moving a project onto one. */
+  /** Dev Drives and WSL: which there are, creating one, moving a project there. */
   readonly devDrives: DevDriveActions;
   /** Detects again when the panel is shown and still waits for something. */
   readonly redetection: Redetection;

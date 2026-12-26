@@ -17,6 +17,7 @@ pub mod claude_config;
 mod home;
 mod init;
 pub mod publish;
+pub mod running;
 pub(super) mod wsl;
 pub use home::AgentHome;
 pub use init::{init_script, DOCKER_CLI_FALLBACK, DOCKER_SOCK, LANG_VAR};
@@ -95,6 +96,11 @@ pub fn project_dir_name(folder: &str) -> String {
     format!("{name}-{hash}")
 }
 
+/// Where a container has the folder.
+pub fn workspace(folder: &str) -> String {
+    format!("/workspace/{}", project_dir_name(folder))
+}
+
 /// A Docker launch: PS statements that set env vars from Base64, statements right before the
 /// call (the vault token read, the free host ports), the `docker` arguments without the
 /// published ports ([`publish::SPLAT`]) and the cleanup that runs in a `finally` however the container ends (drop the fetched token from the session).
@@ -135,7 +141,7 @@ pub fn run(
     settings::validate_image(agent, image)?;
     let pdn = project_dir_name(folder);
     // Trust decisions, project MCP servers and session lists can all be keyed by cwd.
-    let workspace = format!("/workspace/{pdn}");
+    let workspace = workspace(folder);
     let managed_claude = agent == AgentId::Claude && !settings.profiles.claude.is_empty();
     let mut init = init_script(agent, access.socket);
     if managed_claude {

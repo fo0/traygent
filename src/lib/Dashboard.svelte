@@ -244,7 +244,8 @@
         devDrives={panel.devDrives.overview}
         onMove={(recent) => {
           const { folder, repo } = recent;
-          void onDevDrive({ project: { folder, repo }, recent });
+          const wsl = recent.env === 'docker';
+          void onDevDrive({ project: { folder, repo }, recent, wsl });
         }}
         onOpenFolder={(path) => void panel.openFolder(path)}
         onCopyFolder={(path) => void panel.copyFolder(path)}

@@ -21,6 +21,7 @@ const DRIVES: DevDrives = {
   letters: ['W', 'X'],
   location: 'C:\\Users\\demo\\DevDrives',
   maxSizeGb: 400,
+  distros: [],
 };
 type State = { hold: string; letters: string[] };
 
@@ -35,11 +36,11 @@ function serve(page: Page, hold: string) {
         const target = args?.target as { folder: string } | undefined;
         const far = !target?.folder.startsWith('V:');
         if (cmd === 'dev_drives') return { ...drives, letters: state.letters };
-        if (cmd === 'dev_drive_plan')
+        if (cmd === 'move_plan')
           return far
             ? { from: target?.folder, to: 'V:\\Traygent\\app' }
             : { to: target?.folder };
-        if (cmd === 'move_to_dev_drive')
+        if (cmd === 'move_project')
           return { folder: 'V:\\Traygent\\app', snapshot };
         if (cmd === 'create_dev_drive') {
           state.letters = ['X'];
@@ -69,7 +70,7 @@ const launched = async (page: Page) =>
 test('a cancel that comes too late moves the project but starts nothing', async ({
   page,
 }) => {
-  const mock = await serve(page, 'move_to_dev_drive');
+  const mock = await serve(page, 'move_project');
   await press(page, 'C:\\app');
   await dialog(page)
     .getByRole('button', { name: 'Verschieben und starten' })
@@ -87,7 +88,7 @@ test('a cancel that comes too late moves the project but starts nothing', async 
 test('what is typed during the lookup is for the next start', async ({
   page,
 }) => {
-  const mock = await serve(page, 'dev_drive_plan');
+  const mock = await serve(page, 'move_plan');
   await press(page, 'V:\\one');
   await field(page).fill('zzz');
   await mock.configure({ hold: '' });
@@ -100,17 +101,17 @@ test('what is typed during the lookup is for the next start', async ({
 test('the question never takes the place of a dialog opened meanwhile', async ({
   page,
 }) => {
-  const mock = await serve(page, 'dev_drive_plan');
+  const mock = await serve(page, 'move_plan');
   await press(page, 'C:\\app');
   await page.keyboard.press('Control+,');
   await expect(dialog(page)).toContainText('Einstellungen');
   await mock.configure({ hold: '' });
   await expect
     .poll(() => readCommands(page))
-    .toEqual(expect.arrayContaining(['dev_drive_plan']));
+    .toEqual(expect.arrayContaining(['move_plan']));
   await expect(dialog(page)).toContainText('Einstellungen');
   expect(await launched(page)).toEqual([]);
-  expect(await readCommands(page)).not.toContain('move_to_dev_drive');
+  expect(await readCommands(page)).not.toContain('move_project');
 });
 
 test('a refused new drive offers the next letter and keeps the focus', async ({

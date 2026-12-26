@@ -1,10 +1,10 @@
 import type { Bridge } from './bridgeTypes';
 import { ADD_DRIVE, addDriveItem, driveItems } from './devDrive';
 import type {
-  DevDrivePlan,
-  DevDriveProgress,
+  MovePlan,
+  MoveProgress,
   DevDrives,
-  DevDriveTarget,
+  MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
 import { folderName } from './folderPath';
@@ -34,15 +34,16 @@ export interface ProjectMove {
 const LEFT_NOTICE = 'dev-drive-left';
 
 /**
- * The Dev Drives of this PC and what the user has done with them (ADR-0023).
+ * The Dev Drives and WSL distributions of this PC and what the user has done
+ * with them (ADR-0023, ADR-0024).
  * Reading them is all that happens unasked.
  */
 export class DevDriveActions {
-  /** Null until read; nothing about Dev Drives shows without support. */
+  /** Null until read; nothing of either shows where Windows has none. */
   overview = $state.raw<DevDrives | null>(null);
   /** What runs: its dialog cannot close meanwhile. */
   running = $state<'create' | 'move' | null>(null);
-  progress = $state.raw<DevDriveProgress | null>(null);
+  progress = $state.raw<MoveProgress | null>(null);
   /** A cancelled move still takes its copy away. */
   cancelling = $state(false);
   /** The last project that moved. */
@@ -59,6 +60,10 @@ export class DevDriveActions {
 
   get drives() {
     return this.overview?.drives ?? [];
+  }
+
+  get distros() {
+    return this.overview?.distros ?? [];
   }
 
   /**
@@ -107,8 +112,8 @@ export class DevDriveActions {
     }
   }
 
-  plan(target: DevDriveTarget): Promise<DevDrivePlan> {
-    return this.#deps.bridge.devDrivePlan(target);
+  plan(target: MoveTarget): Promise<MovePlan> {
+    return this.#deps.bridge.movePlan(target);
   }
 
   /**
@@ -116,11 +121,11 @@ export class DevDriveActions {
    * folder, null when the user cancelled it; rejects with the message in the
    * app language.
    */
-  async move(target: DevDriveTarget, from: string): Promise<string | null> {
+  async move(target: MoveTarget, from: string): Promise<string | null> {
     const { accept, bridge, notices, onMoved } = this.#deps;
     this.running = 'move';
     try {
-      const moved = await bridge.moveToDevDrive(target, (progress) => {
+      const moved = await bridge.moveProject(target, (progress) => {
         if (this.running === 'move') this.progress = progress;
       });
       if (!moved) return null;
@@ -166,7 +171,7 @@ export class DevDriveActions {
   cancel() {
     if (this.running !== 'move' || this.cancelling) return;
     this.cancelling = true;
-    this.#deps.bridge.cancelDevDriveMove().catch(() => {
+    this.#deps.bridge.cancelMove().catch(() => {
       this.cancelling = false;
     });
   }

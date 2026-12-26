@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-const GITDIR: &str = "gitdir: ";
+pub(super) const GITDIR: &str = "gitdir: ";
 
 /// A project's move: its new place and its old ones, the resolved one last.
 pub(super) struct Moved<'a> {
@@ -80,7 +80,7 @@ fn with_submodules(file: &Path) -> Option<&Path> {
 
 /// What stands before the path in a file that names the other side of a worktree; none for any
 /// other file.
-fn prefix(file: &Path) -> Option<&'static str> {
+pub(super) fn prefix(file: &Path) -> Option<&'static str> {
     let mut names = file.components().rev().map(|part| part.as_os_str());
     match names.next()?.to_str()? {
         ".git" => Some(GITDIR),
@@ -89,7 +89,7 @@ fn prefix(file: &Path) -> Option<&'static str> {
     }
 }
 
-fn read(file: &Path, prefix: &str) -> Option<PathBuf> {
+pub(super) fn read(file: &Path, prefix: &str) -> Option<PathBuf> {
     let text = fs::read_to_string(file).ok()?;
     Some(text.trim_end().strip_prefix(prefix)?.into())
 }
@@ -113,7 +113,7 @@ impl Moved<'_> {
         };
         if !holds {
             if let Err(error) = write(file, prefix, &is) {
-                crate::app_log::info(&format!("dev drive move: worktree not repaired: {error}"));
+                crate::app_log::info(&format!("move: worktree not repaired: {error}"));
             }
         }
         Some(is)

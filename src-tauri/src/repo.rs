@@ -15,6 +15,11 @@ pub const INVALID_OWNER: Text = Text::new(
 );
 pub const INVALID_NAME: Text = Text::new("Invalid repository name.", "Ungültiger Repository-Name.");
 
+pub(crate) const NO_NAME: Text = Text::new(
+    "This folder cannot be moved: it has no name of its own.",
+    "Dieser Ordner kann nicht verschoben werden: Er hat keinen eigenen Namen.",
+);
+
 /// What the folder field's trimmed text names.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -128,18 +133,39 @@ pub fn clone_url(repo: &RepoRef) -> String {
     format!("https://github.com/{}/{}.git", repo.owner, repo.name)
 }
 
+/// The folder that holds the projects: in the user profile, on a Dev Drive, in WSL.
+pub(crate) const ROOT: &str = "Traygent";
+
 /// `%USERPROFILE%\Traygent`, normalized; `''` when the profile is unset or no valid
 /// absolute Windows folder.
 pub fn default_clone_root(host: &Host) -> String {
     host.user_profile
         .as_deref()
-        .and_then(|profile| normalize_folder(&format!(r"{profile}\Traygent")).ok())
+        .and_then(|profile| normalize_folder(&format!(r"{profile}\{ROOT}")).ok())
         .unwrap_or_default()
 }
 
 /// `<root>\<owner>\<name>` for an already validated repository, validated like any folder.
 pub fn clone_folder(root: &str, repo: &RepoRef) -> Result<String, String> {
     normalize_folder(&format!(r"{root}\{}\{}", repo.owner, repo.name))
+}
+
+/// Where a project that moves below `root` goes: a repository to its [`clone_folder`], any
+/// other folder under its own name.
+pub(crate) fn folder_in(
+    root: &str,
+    folder: &str,
+    repo: Option<&RepoRef>,
+) -> Result<String, String> {
+    if let Some(repo) = repo {
+        return clone_folder(root, repo);
+    }
+    let name = folder
+        .rsplit('\\')
+        .next()
+        .filter(|name| !name.is_empty() && !name.contains(':'))
+        .ok_or(NO_NAME)?;
+    normalize_folder(&format!(r"{root}\{name}"))
 }
 
 #[cfg(test)]

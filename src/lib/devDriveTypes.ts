@@ -1,7 +1,7 @@
 /*
- * Dev Drives on the wire (docs/SPEC.md → Dev Drive, ADR-0023), as
- * `src-tauri/src/dev_drive.rs`, `service/dev_drive.rs` and
- * `desktop_dev_drive.rs` serve them.
+ * Dev Drives and moving projects on the wire (docs/SPEC.md → Dev Drive, WSL;
+ * ADR-0023, ADR-0024), as `src-tauri/src/dev_drive.rs`, `service/relocate.rs`
+ * and `desktop_move.rs` serve them.
  */
 import type { RepoRef, Snapshot } from './types';
 
@@ -25,6 +25,8 @@ export interface DevDrives {
   location: string;
   /** The largest size that fits there, in GB. */
   maxSizeGb: number;
+  /** The WSL distributions a Docker project can move to, the default first. */
+  distros: string[];
 }
 
 export interface NewDevDrive {
@@ -33,28 +35,29 @@ export interface NewDevDrive {
   location: string;
 }
 
-/** A project and the Dev Drive the user chose for it. */
-export interface DevDriveTarget {
+/** A project and the Dev Drive or WSL distribution the user chose for it. */
+export type MoveTarget = {
   /** `''` with a repository: wherever its clone is. */
   folder: string;
   repo?: RepoRef;
-  drive: string;
-}
+} & ({ drive: string } | { distro: string });
 
-export interface DevDrivePlan {
+export interface MovePlan {
   /** Where the project is now; absent when nothing has to move. */
   from?: string;
   to: string;
+  /** For WSL: whether Docker's integration is on for the distribution. */
+  dockerReaches?: boolean;
 }
 
-export interface DevDriveProgress {
+export interface MoveProgress {
   phase: 'reading' | 'copying' | 'finishing';
   /** Bytes. */
   copied: number;
   total: number;
 }
 
-export interface DevDriveMoved {
+export interface ProjectMoved {
   folder: string;
   snapshot: Snapshot;
   /** The project moved, but something of the old folder is left. */

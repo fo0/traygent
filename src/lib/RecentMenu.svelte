@@ -44,6 +44,7 @@
 <script lang="ts">
   import type { Action } from 'svelte/action';
   import Icon from './Icon.svelte';
+  import type { MoveGoal } from './devDrive';
   import { landing } from './focus';
   import { t } from './i18n';
   import { menu, openingFocus, type MenuFocus } from './menu';
@@ -58,6 +59,7 @@
     continueOff,
     onContinue,
     onEdit,
+    moveTo,
     onMove,
     onOpenFolder,
     onCopyFolder,
@@ -72,8 +74,9 @@
     /** „Fortsetzen“: the folder's last session; absent where none can be. */
     onContinue?: ((event: MouseEvent) => void) | undefined;
     onEdit: () => void;
-    /** „Auf Dev Drive verschieben …“; absent where it makes no sense. */
-    onMove?: (() => void) | undefined;
+    /** What „… verschieben …“ names; without one it does not show. */
+    moveTo: MoveGoal | undefined;
+    onMove: () => void;
     onOpenFolder: () => void;
     onCopyFolder: () => void;
     onRemove: () => Promise<void>;
@@ -192,7 +195,7 @@
     >
       <Icon name="edit" size={14} />{text.edit}
     </button>
-    {#if onMove}
+    {#if moveTo}
       <button
         type="button"
         role="menuitem"
@@ -201,7 +204,9 @@
         title={launching ? startRunning() : undefined}
         onclick={() => !launching && choose(onMove)}
       >
-        <Icon name="drive" size={14} />{t().devDrive.menu}
+        <Icon name="drive" size={14} />{moveTo === 'wsl'
+          ? t().devDrive.wsl.menu
+          : t().devDrive.menu}
       </button>
     {/if}
     <button

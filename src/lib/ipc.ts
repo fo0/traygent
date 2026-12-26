@@ -1,10 +1,10 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
-  DevDriveMoved,
-  DevDrivePlan,
-  DevDriveProgress,
+  ProjectMoved,
+  MovePlan,
+  MoveProgress,
   DevDrives,
-  DevDriveTarget,
+  MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
 import type { AgentQuota } from './quotaTypes';
@@ -172,15 +172,15 @@ export interface Commands {
   dev_drives: { args: { location: string | null }; result: DevDrives };
   /** Creates one after Windows asked for administrator rights. */
   create_dev_drive: { args: { request: NewDevDrive }; result: DevDrives };
-  /** Whether the project has to move first; changes nothing. */
-  dev_drive_plan: { args: { target: DevDriveTarget }; result: DevDrivePlan };
-  /** Moves the project; `null` when `cancel_dev_drive_move` stopped it. */
-  move_to_dev_drive: {
-    args: { target: DevDriveTarget; onProgress: Channel<DevDriveProgress> };
-    result: DevDriveMoved | null;
+  /** Whether the project has to move, and where to; changes nothing. */
+  move_plan: { args: { target: MoveTarget }; result: MovePlan };
+  /** Moves the project; `null` when `cancel_move` stopped it. */
+  move_project: {
+    args: { target: MoveTarget; onProgress: Channel<MoveProgress> };
+    result: ProjectMoved | null;
   };
   /** Stops a move while it still copies: the project stays where it is. */
-  cancel_dev_drive_move: { args: undefined; result: void };
+  cancel_move: { args: undefined; result: void };
   /** Hides the tray panel: the shell's dismissal, and Escape on the dashboard. */
   hide_panel: { args: undefined; result: void };
 }
@@ -220,9 +220,9 @@ const REGISTERED: Record<Command, true> = {
   open_log_folder: true,
   dev_drives: true,
   create_dev_drive: true,
-  dev_drive_plan: true,
-  move_to_dev_drive: true,
-  cancel_dev_drive_move: true,
+  move_plan: true,
+  move_project: true,
+  cancel_move: true,
   hide_panel: true,
 };
 export const COMMAND_NAMES: readonly string[] = Object.keys(REGISTERED);

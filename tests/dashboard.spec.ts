@@ -147,6 +147,7 @@ test('„Entfernen“ offers „Rückgängig“, which puts the row back', async
   await expect(menu.getByRole('menuitem')).toHaveText([
     'Fortsetzen',
     'Bearbeiten …',
+    'In WSL verschieben …',
     'Ordner öffnen',
     'Pfad kopieren',
     'Entfernen',

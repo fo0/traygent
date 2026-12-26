@@ -228,8 +228,18 @@ CI creates a real Dev Drive on Windows, recognizes it, moves a repository with a
 105. **Create.** „Neue Session“ → Lokal → **Dev Drive** → „Neues Dev Drive …“: the Windows prompt names Traygent, the popup is still there or comes back with the tray icon, and after „Ja“ the drive stands in the list and in Explorer. Once more with „Nein“: the dialog says so, no drive and no `.vhdx` file is left.
 106. **It stays.** Close every session, quit Traygent, restart Windows without starting Traygent: the drive is there under the same letter.
 107. **Start with a move.** Choose the drive and a folder on `C:`, press „Starten“: the question names both folders; „Abbrechen“ changes nothing; „Verschieben und starten“ opens the session in `X:\Traygent\<name>`, the rows of that folder show the new path and ▶ starts there.
-108. **In use.** Try to move the folder of a running session, then one with a file open in an editor: the reason appears and the project stays. The same after „Abbrechen“ in the middle of a large copy: nothing is left on the drive. Also with a Docker container or a WSL shell working in the folder: refused, or at least complete afterwards.
+108. **In use.** Try to move the folder of a running session, then one with a file open in an editor: the reason appears and the project stays. The same after „Abbrechen“ in the middle of a large copy: nothing is left on the drive. Also with a Docker container (refused, by its name) or a WSL shell working in the folder: refused, or at least complete afterwards.
 109. **Quit in the middle.** „Traygent beenden“ during a large copy: the project is where it was, nothing is left on the drive. „Installieren“ of an update meanwhile says that a Dev Drive task is running.
 110. **Clone.** A repository without a clone and the chosen drive: the terminal clones to `X:\Traygent\<owner>\<name>`.
 111. **Gone.** Detach the virtual disk in „Datenträgerverwaltung“, press ▶ on a row on it: the message names the missing drive and nothing is cloned elsewhere.
 112. **Speed.** The same `pnpm install` or build in a copy on `C:` and on the drive, each twice.
+
+## Moving into WSL — Windows check (#254)
+
+CI installs a real distribution on Windows and moves a repository with a worktree, a junction, links and names of a container into it (`desktop_move.rs`). On 2026-12-26 the same ran with Ubuntu 24.04 and 26.04, and once more on a drive that another program filled up during the copy: the move ended with an error and the project was complete at its old place. These need a PC with Docker Desktop:
+
+113. **Move and start.** Right-click a Docker row on `C:` → „In WSL verschieben …“: the question names both folders, „Verschieben“ shows the progress, the row shows `\\wsl.localhost\…` and keeps its options. ▶ starts the agent in Docker there, `git status` in the container is clean, and a file it writes belongs to the user of the distribution.
+114. **Container in the way.** The same while a Docker session of that row runs: the message names the container and nothing moves. After ending it the move works.
+115. **Integration off.** With Docker's WSL integration off for the distribution the dialog says so before the move.
+116. **Cold start.** After `wsl --shutdown` the dialog says „WSL startet …“ and fills in the new folder within a few seconds.
+117. **Cancel and quit.** „Abbrechen“ in the middle of a large copy, and once „Traygent beenden“: the project is where it was, and `ls -A ~/Traygent` in the distribution shows nothing that is left.

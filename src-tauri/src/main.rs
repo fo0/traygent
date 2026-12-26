@@ -10,6 +10,7 @@ mod desktop_github;
 mod desktop_ipc;
 mod desktop_lang;
 mod desktop_log;
+mod desktop_move;
 mod desktop_profiles;
 mod desktop_quota;
 mod desktop_startup;

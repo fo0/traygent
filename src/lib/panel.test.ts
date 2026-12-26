@@ -24,6 +24,7 @@ const noDevDrives = (location: string | null) => ({
   letters: [],
   location: location ?? '',
   maxSizeGb: 0,
+  distros: [],
 });
 
 function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
@@ -56,9 +57,9 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
     openLogFolder: async () => {},
     devDrives: async (location) => noDevDrives(location),
     createDevDrive: async () => noDevDrives(null),
-    devDrivePlan: async ({ folder }) => ({ to: folder }),
-    moveToDevDrive: async () => null,
-    cancelDevDriveMove: async () => {},
+    movePlan: async ({ folder }) => ({ to: folder }),
+    moveProject: async () => null,
+    cancelMove: async () => {},
     ...overrides,
   };
 }

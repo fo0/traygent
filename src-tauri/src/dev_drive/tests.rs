@@ -20,8 +20,18 @@ fn the_overview_lists_dev_drives_free_letters_and_the_room_for_a_new_one() {
         volume('D', false, 9),
         volume('V', true, 40),
     ];
-    let found = describe(&volumes, USED, 26_100, r"C:\Users\max\DevDrives".into());
+    let found = describe(
+        &volumes,
+        USED,
+        26_100,
+        r"C:\Users\max\DevDrives".into(),
+        vec![Distro {
+            name: "Ubuntu".into(),
+            drive: Some('C'),
+        }],
+    );
     assert!(found.supported);
+    assert_eq!(found.distros, ["Ubuntu"]);
     assert_eq!(
         found.drives,
         [DevDrive {
@@ -39,10 +49,11 @@ fn the_overview_lists_dev_drives_free_letters_and_the_room_for_a_new_one() {
 
 #[test]
 fn an_older_windows_offers_nothing_unless_a_dev_drive_is_there() {
-    let none = describe(&[volume('C', false, 200)], USED, 19_045, String::new());
+    let described = |volume, build| describe(&[volume], USED, build, String::new(), Vec::new());
+    let none = described(volume('C', false, 200), 19_045);
     assert!(!none.supported && none.drives.is_empty());
     assert_eq!(none.max_size_gb, 0);
-    assert!(describe(&[volume('E', true, 1)], USED, 0, String::new()).supported);
+    assert!(described(volume('E', true, 1), 0).supported);
 }
 
 #[test]
@@ -77,7 +88,10 @@ fn a_project_keeps_its_name_and_a_repository_its_owner() {
         destination('V', r"C:\work\anything", Some(&repo)).unwrap(),
         r"V:\Traygent\fo0\traygent"
     );
-    assert_eq!(destination('V', r"C:\", None).unwrap_err(), NO_NAME.get());
+    assert_eq!(
+        destination('V', r"C:\", None).unwrap_err(),
+        repo::NO_NAME.get()
+    );
 }
 
 /// Needs a real Dev Drive, administrator rights and minutes: run by hand or by the Windows
@@ -86,6 +100,7 @@ fn a_project_keeps_its_name_and_a_repository_its_owner() {
 #[test]
 #[ignore = "creates a Dev Drive on this PC"]
 fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
+    use crate::relocate::{self, drive};
     use std::io::Read;
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::process::{Command, Stdio};
@@ -139,7 +154,7 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
         std::fs::write(&path, [n; CONTENT]).unwrap();
         let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
         let before = written(&device);
-        relocate::copy::write_out(&file).unwrap();
+        drive::write_out(&file).unwrap();
         assert!(written(&device) - before >= CONTENT as i64, "{path}");
     }
 
@@ -182,16 +197,18 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
     let to = std::path::PathBuf::from(root(letter)).join("shop");
     std::fs::create_dir_all(to.parent().unwrap()).unwrap();
     let cancel = std::sync::atomic::AtomicBool::new(false);
-    let job = |nonce| relocate::Move {
-        from: &from,
-        to: &to,
-        nonce,
-        free: volume.free,
-        cancel: &cancel,
-        progress: &|_| {},
+    let relocated = |nonce| {
+        let job = relocate::Move {
+            from: &from,
+            nonce,
+            kept: &|| None,
+            cancel: &cancel,
+            progress: &|_| {},
+        };
+        relocate::run(&job, &drive::Drive::new(&to, volume.free, nonce))
     };
     let stays = |why: &str| {
-        assert!(relocate::run(&job("aaaaaa")).is_err(), "{why}");
+        assert!(relocated("aaaaaa").is_err(), "{why}");
         assert!(from.join("a.txt").exists() && !to.exists(), "{why}");
     };
     // An open file keeps everything where it is, also one its program lets others delete.
@@ -223,7 +240,7 @@ fn a_real_dev_drive_is_created_told_apart_and_moved_to() {
     terminal.kill().unwrap();
     terminal.wait().unwrap();
 
-    relocate::run(&job("bbbbbb")).unwrap().clean_up().unwrap();
+    relocated("bbbbbb").unwrap().clean_up().unwrap();
     assert!(!from.exists());
     assert_eq!(git(&["-C", &at(&to), "status", "--porcelain", "-uno"]), "");
     let tree = to.join(r".claude\worktrees\one");

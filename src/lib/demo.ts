@@ -270,17 +270,17 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       devDrives.create(request);
       return devDrives.overview(null);
     },
-    async devDrivePlan(target) {
+    async movePlan(target) {
       await delay();
       return devDrives.plan(data, target);
     },
-    async moveToDevDrive(target, onProgress) {
+    async moveProject(target, onProgress) {
       const { from, to } = devDrives.plan(data, target);
       if (!(await devDrives.move(onProgress, latency))) return null;
       if (from) change({ recents: movedRecents(data.recents, from, to) });
       return { folder: to, snapshot: copy() };
     },
-    async cancelDevDriveMove() {
+    async cancelMove() {
       devDrives.cancel();
     },
     async observe(callback) {

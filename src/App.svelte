@@ -59,12 +59,13 @@
   /** A refresh that recovers from a load error also runs the skipped startup update check. */
   async function refreshPanel() {
     const recovering = !panel.snapshot;
+    void panel.devDrives.refresh();
     const next = await panel.refresh();
     if (native && recovering && next) updater.checkAtStartup();
   }
   /**
-   * A „Bearbeiten …“ save that changes the agent or environment, or a move to
-   * a Dev Drive, re-keys its row, so the opener „⋯“ is gone: focus returns to the same row's new „⋯“
+   * A „Bearbeiten …“ save that changes the agent or environment, or a move of
+   * its project, re-keys its row, so the opener „⋯“ is gone: focus returns to the same row's new „⋯“
    * instead.
    */
   let edited: Pick<RecentSession, 'agent' | 'env' | 'folder'> | null = null;
@@ -248,6 +249,9 @@
   <DevDriveDialog
     flow={modals.devDrive}
     actions={panel.devDrives}
+    dockerReady={panel.snapshot?.environments.some(
+      ({ env, state }) => env === 'docker' && state === 'ready',
+    ) ?? false}
     returnFocus={editReturnFocus}
     onPickFolder={(initial) => bridge.pickFolder(initial)}
     onDone={(result) => {

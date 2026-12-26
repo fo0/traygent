@@ -1,20 +1,24 @@
-//! Moves a project folder to another drive without ever risking it. The folder is copied next
-//! to its new place, every file written through to the disk, then taken aside under a new
-//! name — which fails while a program still uses it — and compared with the copy. Only then
-//! does the copy get its name, and only after that is the old folder deleted. Until the last
-//! step the original is complete.
-use super::links::{self, plain, Link};
-use super::worktrees;
+//! Moves a project folder to a new [`Place`] without ever risking it: a Dev Drive
+//! ([`drive`], ADR-0023) or a WSL distribution ([`wsl`], ADR-0024). The folder is copied next
+//! to its new place, every file written out to the disk, then taken aside under a new name —
+//! which fails while a program still uses it — and compared with the copy. Only then does the
+//! copy get its name, and only after that is the old folder deleted. Until the last step the
+//! original is complete.
 use crate::i18n::Text;
-use copy::copy;
+use links::{plain, Link};
 use serde::Serialize;
+use std::ffi::OsStr;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-pub(super) mod copy;
+pub mod drive;
+mod links;
+mod meter;
+mod worktrees;
+pub mod wsl;
 
 const IN_USE: Text = Text::new(
     "The folder is in use. End the sessions and programs that work in it. Nothing was moved.",
@@ -36,26 +40,24 @@ const NOT_RENAMED: Text = Text::new(
     "The folder could not be renamed. Nothing was moved.",
     "Der Ordner ließ sich nicht umbenennen. Es wurde nichts verschoben.",
 );
-const COPY_HELD: Text = Text::new(
-    "A program holds the copy, often a virus scanner. Nothing was moved.",
-    "Ein Programm hält die Kopie fest, oft ein Virenscanner. Es wurde nichts verschoben.",
-);
 const SUBMODULE: Text = Text::new(
     "Git submodules tie this folder to one outside it. Nothing was moved.",
     "Git-Submodule verbinden diesen Ordner mit einem außerhalb. Es wurde nichts verschoben.",
+);
+const NO_ROOM: Text = Text::new(
+    "There is no room left at the new place. Nothing was moved.",
+    "Am neuen Ort ist kein Platz mehr. Es wurde nichts verschoben.",
 );
 /// The mark in the name of a copy that is not finished and of an old folder not yet deleted.
 const MARK: &str = "traygent-move";
 /// Left free on the target besides the project itself.
 const RESERVE: u64 = 256 * 1024 * 1024;
-/// What a small file takes on a Dev Drive.
+/// What a small file takes at either place.
 const CLUSTER: u64 = 4096;
 /// A folder in use stays in use; one an indexer looks into for a moment does not.
 const IN_USE_PATIENCE: Duration = Duration::from_millis(500);
 /// A virus scanner or indexer that looks into a folder just renamed lets go of it again.
 const BACK_PATIENCE: Duration = Duration::from_secs(5);
-/// The same for the files just written, which is much more to look into.
-const COPY_PATIENCE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,13 +79,69 @@ pub struct Progress {
 
 pub struct Move<'a> {
     pub from: &'a Path,
-    pub to: &'a Path,
     /// Tells this move's temporary names from an earlier one's.
     pub nonce: &'a str,
-    /// Bytes free on the target.
-    pub free: u64,
+    /// Why the folder must stay although Windows would rename it: a container uses it.
+    pub kept: &'a (dyn Fn() -> Option<String> + Sync),
     pub cancel: &'a AtomicBool,
     pub progress: &'a (dyn Fn(Progress) + Sync),
+}
+
+/// Where a project goes. Every message it answers with ends in „nothing was moved“.
+pub trait Place {
+    /// Whether something is there already.
+    fn taken(&self) -> Result<bool, String>;
+    /// Refuses a project that would not work there.
+    fn accepts(&self, job: &Move, project: &Project) -> Result<(), String>;
+    /// Bytes free there.
+    fn free(&self) -> Result<u64, String>;
+    /// Copies the project next to its new place, all of it written out to the disk.
+    fn copy(&self, job: &Move, project: &Project) -> Result<(), String>;
+    /// Whether the copy still is what lies in `old`, the project under its temporary name.
+    fn same(&self, job: &Move, project: &Project, old: &Path) -> Result<(), String>;
+    /// Gives the copy its name, unless something took the place meanwhile.
+    fn switch(&self, job: &Move) -> Result<(), String>;
+    /// After `error` ended the move, a switch without a clear answer included: makes sure that
+    /// nothing was moved, or adds to the message what is left.
+    fn take_back(&self, error: String) -> String {
+        error
+    }
+    /// What is left to do once the project is there; best effort.
+    fn settle(&self, project: &Project);
+    /// Deletes the unfinished copy.
+    fn discard(&self);
+}
+
+/// What there is to move.
+pub struct Project {
+    /// Everything in it, a folder before its content.
+    entries: Vec<Entry>,
+    /// Bytes.
+    total: u64,
+    /// Its paths: as given, and last the one with every link on the way to it resolved. Its
+    /// own links may name either.
+    origins: Vec<PathBuf>,
+}
+
+impl Project {
+    fn read(job: &Move) -> Result<Self, String> {
+        let entries = read(job.from, job.cancel)?;
+        let mut origins = vec![job.from.to_path_buf()];
+        origins.extend(fs::canonicalize(job.from).ok().map(|path| plain(&path)));
+        Ok(Self {
+            total: entries.iter().map(Entry::size).sum(),
+            entries,
+            origins,
+        })
+    }
+
+    fn files(&self) -> impl Iterator<Item = &Path> {
+        let is_file = |entry: &&Entry| matches!(entry.kind, Kind::File { .. });
+        self.entries
+            .iter()
+            .filter(is_file)
+            .map(|entry| entry.path.as_path())
+    }
 }
 
 /// The project is at its new place; [`Moved::clean_up`] deletes the old folder.
@@ -137,10 +195,7 @@ impl Trouble {
     fn message(&self) -> String {
         let path = self.path.display();
         match self.error.kind() {
-            io::ErrorKind::StorageFull => crate::tr!(
-                en: "The Dev Drive is full. Nothing was moved.",
-                de: "Das Dev Drive ist voll. Es wurde nichts verschoben."
-            ),
+            io::ErrorKind::StorageFull => NO_ROOM.into(),
             _ => crate::tr!(
                 en: "“{path}” could not be copied. Nothing was moved.",
                 de: "„{path}“ konnte nicht kopiert werden. Es wurde nichts verschoben."
@@ -156,18 +211,21 @@ pub fn cancelled(error: &str) -> bool {
 
 /// Everything up to the switch-over. On an error the project is where it was and the copy is
 /// gone.
-pub fn run(job: &Move) -> Result<Moved, String> {
+pub fn run(job: &Move, place: &dyn Place) -> Result<Moved, String> {
     (job.progress)(Progress {
         phase: Phase::Reading,
         copied: 0,
         total: 0,
     });
-    if exists(job.to) {
+    if place.taken()? {
         return Err(EXISTS.into());
     }
     let old = aside(job.from, job.nonce);
     // A folder in use is told before minutes of copying, not after.
     let take_aside = || {
+        if let Some(reason) = (job.kept)() {
+            return Err(reason);
+        }
         let renamed = patiently(IN_USE_PATIENCE, job.cancel, || fs::rename(job.from, &old));
         renamed.map_err(|error| {
             let cancelled = stop_if_cancelled(job).err();
@@ -177,59 +235,42 @@ pub fn run(job: &Move) -> Result<Moved, String> {
     take_aside()?;
     rename_back(&old, job.from)?;
 
-    let entries = read(job.from, job.cancel)?;
-    if worktrees::submodule(job.from, files(&entries)) {
+    let project = Project::read(job)?;
+    if worktrees::submodule(job.from, project.files()) {
         return Err(SUBMODULE.into());
     }
-    let total = entries.iter().map(Entry::size).sum();
-    let needed: u64 = entries.iter().map(Entry::footprint).sum();
-    if needed.saturating_add(RESERVE) > job.free {
-        return Err(too_little_room(needed, job.free));
+    place.accepts(job, &project)?;
+    let needed: u64 = project.entries.iter().map(Entry::footprint).sum();
+    let free = place.free()?;
+    if needed.saturating_add(RESERVE) > free {
+        return Err(too_little_room(needed, free));
     }
-    let staging = Staging(aside(job.to, job.nonce));
-    // The project may be reached through a link: its own links then name the resolved path.
-    let mut origins = vec![job.from.to_path_buf()];
-    origins.extend(fs::canonicalize(job.from).ok().map(|path| plain(&path)));
-    copy(job, &entries, total, &staging.0, &origins)?;
+    let mut copy = Unfinished(Some(place));
+    place.copy(job, &project)?;
     stop_if_cancelled(job)?;
 
     (job.progress)(Progress {
         phase: Phase::Finishing,
-        copied: total,
-        total,
+        copied: project.total,
+        total: project.total,
     });
     take_aside()?;
-    let switched = same(job, &old, &staging.0, &origins)
+    let switched = place
+        .same(job, &project, &old)
         .and_then(|()| stop_if_cancelled(job))
-        .and_then(|()| {
-            let into_place = || match exists(job.to) {
-                // Windows would put the folder in the place of a file.
-                true => Err(io::ErrorKind::AlreadyExists.into()),
-                false => fs::rename(&staging.0, job.to),
-            };
-            patiently(COPY_PATIENCE, job.cancel, into_place).map_err(|error| {
-                let reason = match () {
-                    () if job.cancel.load(Ordering::Relaxed) => CANCELLED,
-                    () if error.kind() == io::ErrorKind::AlreadyExists => EXISTS,
-                    () if held(&error) => COPY_HELD,
-                    () => NOT_RENAMED,
-                };
-                reason.to_string()
-            })
-        });
+        .and_then(|()| place.switch(job));
     if let Err(error) = switched {
-        rename_back(&old, job.from)?;
-        return Err(error);
+        // The project first: that needs nobody's answer.
+        let back = rename_back(&old, job.from);
+        let error = place.take_back(error);
+        return back.and(Err(error));
     }
-    let moved = worktrees::Moved {
-        root: job.to,
-        from: &origins,
-    };
-    worktrees::repair(&moved, files(&entries));
+    copy.0 = None;
+    place.settle(&project);
     Ok(Moved {
         old,
-        files: entries.len(),
-        bytes: total,
+        files: project.entries.len(),
+        bytes: project.total,
     })
 }
 
@@ -245,13 +286,6 @@ fn exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-fn files(entries: &[Entry]) -> impl Iterator<Item = &Path> {
-    let files = entries
-        .iter()
-        .filter(|entry| matches!(entry.kind, Kind::File { .. }));
-    files.map(|entry| entry.path.as_path())
-}
-
 /// `<name>.traygent-move-<nonce>` next to `path`.
 fn aside(path: &Path, nonce: &str) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
@@ -259,19 +293,13 @@ fn aside(path: &Path, nonce: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
-/// The unfinished copy; deleted when dropped, which is a no-op once it got its final name.
-struct Staging(PathBuf);
+/// Deletes an unfinished copy when dropped, on every way out.
+struct Unfinished<'a>(Option<&'a dyn Place>);
 
-impl Drop for Staging {
+impl Drop for Unfinished<'_> {
     fn drop(&mut self) {
-        let remove = || match fs::remove_dir_all(&self.0) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-            _ => Ok(()),
-        };
-        if let Err(error) = patiently(BACK_PATIENCE, &AtomicBool::new(false), remove) {
-            crate::app_log::info(&format!(
-                "dev drive move: unfinished copy not deleted: {error}"
-            ));
+        if let Some(place) = self.0 {
+            place.discard();
         }
     }
 }
@@ -320,7 +348,7 @@ fn rename_back(old: &Path, from: &Path) -> Result<(), String> {
     let started = Instant::now();
     while let Err(error) = fs::rename(old, from) {
         if started.elapsed() > BACK_PATIENCE {
-            crate::app_log::info(&format!("dev drive move: rename back failed: {error}"));
+            crate::app_log::info(&format!("move: rename back failed: {error}"));
             let old = old.display();
             return Err(crate::tr!(
                 en: "Nothing was moved, but the folder could not get its name back. It is complete at “{old}”.",
@@ -335,14 +363,14 @@ fn rename_back(old: &Path, from: &Path) -> Result<(), String> {
 fn too_little_room(needed: u64, free: u64) -> String {
     let (needed, free) = (gigabytes(needed + RESERVE), gigabytes(free));
     crate::tr!(
-        en: "The project needs {needed} GB, the Dev Drive has {free} GB free. Nothing was moved.",
-        de: "Das Projekt braucht {needed} GB, auf dem Dev Drive sind {free} GB frei. Es wurde nichts verschoben."
+        en: "The project needs {needed} GB, the new place has {free} GB free. Nothing was moved.",
+        de: "Das Projekt braucht {needed} GB, am neuen Ort sind {free} GB frei. Es wurde nichts verschoben."
     )
 }
 
 /// One decimal, in the app language's writing.
 fn gigabytes(bytes: u64) -> String {
-    let number = format!("{:.1}", bytes as f64 / super::GB as f64);
+    let number = format!("{:.1}", bytes as f64 / f64::from(1 << 30));
     match crate::i18n::current() {
         crate::i18n::Lang::En => number,
         crate::i18n::Lang::De => number.replace('.', ","),
@@ -363,7 +391,8 @@ impl Entry {
     }
 }
 
-/// Everything below `root`, a folder before its content. Links are not followed.
+/// Everything below `root`, a folder before its content. Links are not followed; pipes and
+/// sockets hold nothing and are left out.
 fn read(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
     let mut entries = Vec::new();
     let mut folders = vec![PathBuf::new()];
@@ -376,14 +405,24 @@ fn read(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
             if cancel.load(Ordering::Relaxed) {
                 return Err(CANCELLED.into());
             }
-            let found = entry.and_then(|entry| {
-                let path = folder.join(entry.file_name());
-                let kind = kind(&entry.path(), &entry.metadata()?)?;
-                Ok(Entry { path, kind })
-            });
-            let entry = found
+            let entry = entry
                 .map_err(Trouble::at(&place))
                 .map_err(|trouble| trouble.message())?;
+            let name = entry.file_name();
+            let found = || {
+                if cfg!(windows) && loses_its_end(&name) {
+                    return Err(io::ErrorKind::InvalidInput.into());
+                }
+                let kind = kind(&entry.path(), &entry.metadata()?)?;
+                let path = folder.join(&name);
+                Ok(kind.map(|kind| Entry { path, kind }))
+            };
+            let found = found()
+                .map_err(Trouble::at(&entry.path()))
+                .map_err(|trouble| trouble.message())?;
+            let Some(entry) = found else {
+                continue;
+            };
             if entry.kind == Kind::Folder {
                 folders.push(entry.path.clone());
             }
@@ -393,66 +432,44 @@ fn read(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
     Ok(entries)
 }
 
-fn kind(path: &Path, meta: &Metadata) -> io::Result<Kind> {
-    let file_type = meta.file_type();
-    if file_type.is_symlink() {
-        return links::read(path).map(Kind::Link);
-    }
-    if file_type.is_dir() {
-        return Ok(Kind::Folder);
-    }
-    if file_type.is_file() {
-        return Ok(Kind::File {
-            size: meta.len(),
-            modified: meta.modified()?,
-        });
-    }
-    // A pipe or socket: nothing to copy.
-    Err(io::ErrorKind::Unsupported.into())
+/// Windows drops a dot or blank at the end of a name on the way to a file, so `shop.` would
+/// open `shop`: the wrong content, and nobody would notice.
+fn loses_its_end(name: &OsStr) -> bool {
+    name.to_string_lossy().ends_with(['.', ' '])
 }
 
-/// Compares the old folder with the copy: the same names, kinds, sizes and times of the last
-/// change, and links as they were meant to become.
-fn same(job: &Move, old: &Path, copy: &Path, origins: &[PathBuf]) -> Result<(), String> {
-    let sorted = |root: &Path| match read(root, job.cancel) {
+/// None for a pipe or a socket.
+fn kind(path: &Path, meta: &Metadata) -> io::Result<Option<Kind>> {
+    let file_type = meta.file_type();
+    if file_type.is_symlink() {
+        return links::read(path).map(|link| Some(Kind::Link(link)));
+    }
+    if file_type.is_dir() {
+        return Ok(Some(Kind::Folder));
+    }
+    if !file_type.is_file() || links::is_pipe_or_socket(path, meta)? {
+        return Ok(None);
+    }
+    Ok(Some(Kind::File {
+        size: meta.len(),
+        modified: meta.modified()?,
+    }))
+}
+
+/// [`read`] sorted by path, for a comparison; its messages would name a path the project has
+/// only now.
+fn read_again(root: &Path, cancel: &AtomicBool) -> Result<Vec<Entry>, String> {
+    match read(root, cancel) {
         Ok(mut entries) => {
             entries.sort_by(|a, b| a.path.cmp(&b.path));
             Ok(entries)
         }
         Err(error) if cancelled(&error) => Err(error),
-        // Its message names a path the project has only now.
         Err(_) => Err(CHANGED.into()),
-    };
-    let equal = |left: Entry, right: Entry| {
-        left.path == right.path
-            && match (left.kind, right.kind) {
-                (Kind::Link(link), Kind::Link(copied)) => {
-                    link.moved(&left.path, origins, job.to) == copied
-                }
-                // Asked by its own name: the listing of a folder lags behind for a file that
-                // was written through a hard link elsewhere.
-                (Kind::File { .. }, copied @ Kind::File { .. }) => {
-                    let stat = |root: &Path| stat(&root.join(&left.path)).ok();
-                    let now = stat(old);
-                    now.is_some() && (now.as_ref() == Some(&copied) || now == stat(copy))
-                }
-                (one, other) => one == other,
-            }
-    };
-    let (left, right) = (sorted(old)?, sorted(copy)?);
-    if left.len() != right.len() {
-        return Err(CHANGED.into());
     }
-    for (left, right) in left.into_iter().zip(right) {
-        stop_if_cancelled(job)?;
-        if !equal(left, right) {
-            return Err(CHANGED.into());
-        }
-    }
-    Ok(())
 }
 
-fn stat(path: &Path) -> io::Result<Kind> {
+fn stat(path: &Path) -> io::Result<Option<Kind>> {
     kind(path, &fs::symlink_metadata(path)?)
 }
 

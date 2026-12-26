@@ -33,6 +33,7 @@ flowchart TD
         DesktopLog["desktop_log.rs open_log_folder, tray Log-Ordner öffnen"]
         DesktopCloud("desktop_cloud.rs codex_cloud_environments")
         DesktopDevDrive("desktop_dev_drive.rs Dev Drive commands, --create-dev-drive")
+        DesktopMove("desktop_move.rs move_plan, move_project, cancel_move")
         TrayPopup["tray_popup.rs and windows.rs Win32"]
         Plugins["plugins: single-instance, dialog, opener, updater"]
     end
@@ -49,7 +50,9 @@ flowchart TD
         RepoRs["repo.rs classification, clone folder and URL"]
         OriginRs["repo/origin.rs one git config read of a cloud folder's origin"]
         CloudEnvsRs["cloud_envs.rs and cloud_envs/* gate, pages, http, log"]
-        DevDriveRs["dev_drive.rs and dev_drive/* volumes, create, relocate, links, worktrees"]
+        DevDriveRs["dev_drive.rs and dev_drive/* volumes, create"]
+        RelocateRs["relocate.rs and relocate/* a project's move: engine, drive, wsl, links, worktrees"]
+        WslRs["wsl.rs and wsl/shell.rs distributions, programs in one"]
         GithubRs["github.rs and github/* api, http, gh, discover, process, vault, secret"]
         StoreRs["store.rs versioned state.json"]
         SettingsRs["settings.rs, settings/profiles.rs, settings/share.rs, settings/codex_cloud.rs defaults and validation"]
