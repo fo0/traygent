@@ -2,7 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Bridge, ObserveSnapshots } from './bridgeTypes';
 import { createDemoBridge } from './demo';
-import { call } from './ipc';
+import { call, channel } from './ipc';
 import type { Snapshot } from './types';
 
 export const native = isTauri();
@@ -54,6 +54,12 @@ const nativeBridge: Bridge = {
   cancelProfileLogin: (agent, profile) =>
     call('cancel_profile_login', { agent, profile }),
   openLogFolder: () => call('open_log_folder'),
+  devDrives: (location) => call('dev_drives', { location }),
+  createDevDrive: (request) => call('create_dev_drive', { request }),
+  devDrivePlan: (target) => call('dev_drive_plan', { target }),
+  moveToDevDrive: (target, onProgress) =>
+    call('move_to_dev_drive', { target, onProgress: channel(onProgress) }),
+  cancelDevDriveMove: () => call('cancel_dev_drive_move'),
 };
 
 /** Snapshots the native shell pushes (`traygent:snapshot`). */

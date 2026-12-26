@@ -220,3 +220,16 @@ Run on 2026-12-26 on Windows with Docker Desktop 4.103, Windows PowerShell 5.1 a
 102. **Clone.** With the Klon-Ordner in WSL, a repository with a `gradlew` clones there and starts in Docker: `git status` in the container is clean, the files end their lines with LF, and `./gradlew` runs.
 103. **Foreign folder.** In a folder of `root` the terminal says that the agent cannot write to it.
 104. **Speed.** `git status` and `npm install` of the same project in a container, once on `C:\` and once in WSL.
+
+## Dev Drive — Windows check (#252)
+
+CI creates a real Dev Drive on Windows, recognizes it, moves a repository with a worktree and a junction onto it and removes it again (`dev_drive/tests.rs`). These need a Windows 11 PC with a desktop:
+
+105. **Create.** „Neue Session“ → Lokal → **Dev Drive** → „Neues Dev Drive …“: the Windows prompt names Traygent, the popup is still there or comes back with the tray icon, and after „Ja“ the drive stands in the list and in Explorer. Once more with „Nein“: the dialog says so, no drive and no `.vhdx` file is left.
+106. **It stays.** Close every session, quit Traygent, restart Windows without starting Traygent: the drive is there under the same letter.
+107. **Start with a move.** Choose the drive and a folder on `C:`, press „Starten“: the question names both folders; „Abbrechen“ changes nothing; „Verschieben und starten“ opens the session in `X:\Traygent\<name>`, the rows of that folder show the new path and ▶ starts there.
+108. **In use.** Try to move the folder of a running session, then one with a file open in an editor: the reason appears and the project stays. The same after „Abbrechen“ in the middle of a large copy: nothing is left on the drive. Also with a Docker container or a WSL shell working in the folder: refused, or at least complete afterwards.
+109. **Quit in the middle.** „Traygent beenden“ during a large copy: the project is where it was, nothing is left on the drive. „Installieren“ of an update meanwhile says that a Dev Drive task is running.
+110. **Clone.** A repository without a clone and the chosen drive: the terminal clones to `X:\Traygent\<owner>\<name>`.
+111. **Gone.** Detach the virtual disk in „Datenträgerverwaltung“, press ▶ on a row on it: the message names the missing drive and nothing is cloned elsewhere.
+112. **Speed.** The same `pnpm install` or build in a copy on `C:` and on the drive, each twice.

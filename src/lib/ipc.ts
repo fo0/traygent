@@ -1,4 +1,12 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import type {
+  DevDriveMoved,
+  DevDrivePlan,
+  DevDriveProgress,
+  DevDrives,
+  DevDriveTarget,
+  NewDevDrive,
+} from './devDriveTypes';
 import type { AgentQuota } from './quotaTypes';
 import type {
   AgentId,
@@ -157,6 +165,22 @@ export interface Commands {
    * (#109); rejects with „Log-Ordner konnte nicht geöffnet werden.“
    */
   open_log_folder: { args: undefined; result: void };
+  /**
+   * The Dev Drives of this PC and what a new one could be (ADR-0023);
+   * `location` is the folder chosen for its file, `null` for the default.
+   */
+  dev_drives: { args: { location: string | null }; result: DevDrives };
+  /** Creates one after Windows asked for administrator rights. */
+  create_dev_drive: { args: { request: NewDevDrive }; result: DevDrives };
+  /** Whether the project has to move first; changes nothing. */
+  dev_drive_plan: { args: { target: DevDriveTarget }; result: DevDrivePlan };
+  /** Moves the project; `null` when `cancel_dev_drive_move` stopped it. */
+  move_to_dev_drive: {
+    args: { target: DevDriveTarget; onProgress: Channel<DevDriveProgress> };
+    result: DevDriveMoved | null;
+  };
+  /** Stops a move while it still copies: the project stays where it is. */
+  cancel_dev_drive_move: { args: undefined; result: void };
   /** Hides the tray panel: the shell's dismissal, and Escape on the dashboard. */
   hide_panel: { args: undefined; result: void };
 }
@@ -194,6 +218,11 @@ const REGISTERED: Record<Command, true> = {
   install_update: true,
   auto_install_update: true,
   open_log_folder: true,
+  dev_drives: true,
+  create_dev_drive: true,
+  dev_drive_plan: true,
+  move_to_dev_drive: true,
+  cancel_dev_drive_move: true,
   hide_panel: true,
 };
 export const COMMAND_NAMES: readonly string[] = Object.keys(REGISTERED);

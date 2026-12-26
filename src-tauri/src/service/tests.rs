@@ -74,7 +74,7 @@ fn finished(service: &mut Service, detection: Option<Detection>) -> Snapshot {
     }
 }
 
-fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest {
+pub(super) fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest {
     LaunchRequest {
         agent,
         env,
@@ -87,6 +87,7 @@ fn request(agent: AgentId, env: EnvId, folder: &str) -> LaunchRequest {
         docker_socket: false,
         ports: Vec::new(),
         cloud: None,
+        dev_drive: None,
     }
 }
 

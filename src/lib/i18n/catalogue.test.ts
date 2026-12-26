@@ -46,6 +46,7 @@ describe('message catalogues', () => {
       'dashboard',
       'agentSettings',
       'appSettings',
+      'devDrive',
       'demo',
     ]);
   });

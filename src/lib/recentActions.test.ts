@@ -59,6 +59,18 @@ describe('„Rückgängig“ of a removal', () => {
     );
   });
 
+  it('is gone once the project moved: the row would name its old place', async () => {
+    const { panel } = await demoPanel();
+    const [row, other] = recents(panel);
+    await panel.removeRecent(row!);
+    await panel.removeRecent(other!);
+    await panel.devDrives.refresh();
+    const target = { folder: row!.folder, drive: 'V' };
+    await panel.devDrives.move(target, row!.folder);
+    expect(texts(panel)).not.toContain(removedText(row!));
+    expect(texts(panel)).toContain(removedText(other!));
+  });
+
   it('tells rows of one folder name apart in the tooltip', async () => {
     const { panel } = await demoPanel();
     const [row] = recents(panel);

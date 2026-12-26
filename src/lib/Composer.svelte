@@ -17,10 +17,12 @@
   import { cloudControls, cloudStartProblem } from './cloudStart';
   import { cloudPromptProblem, promptProblem } from './cloudPrompt';
   import type { Composer } from './composerState.svelte';
+  import type { DevDriveActions } from './devDriveActions.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { handOffFocus } from './focusHandoff.svelte';
   import { t } from './i18n';
   import { same } from './jsonValues';
+  import type { DevDriveFlow } from './modals.svelte';
   import { recentFolders } from './recents';
   import { targetProblem } from './target';
   import type { AgentId, EnvId, LaunchRequest, Snapshot } from './types';
@@ -34,7 +36,9 @@
     snapshot,
     composer,
     quotas,
+    devDrives,
     launching,
+    onDevDrive,
     onLaunch,
     onFolded,
     onInstall,
@@ -45,7 +49,10 @@
     snapshot: Snapshot;
     composer: Composer;
     quotas: AgentQuotas;
+    devDrives: DevDriveActions;
     launching: boolean;
+    /** The Dev Drive dialog: the new folder or drive letter, null for none. */
+    onDevDrive: (flow: DevDriveFlow) => Promise<string | null>;
     /** Resolves true when the terminal opened. */
     onLaunch: (request: LaunchRequest) => Promise<boolean>;
     /** A start folded the fields: what stands below them moved up. */
@@ -147,6 +154,7 @@
   });
 
   async function unfold() {
+    if (!open) void devDrives.refresh();
     open = true;
     await tick();
     void folderField?.land();
@@ -163,12 +171,34 @@
     () => toggle,
   );
 
+  /** The project's way onto the chosen Dev Drive is looked up or asked for. */
+  let placing = $state(false);
+  /**
+   * Where the pressed start runs once its project is on the Dev Drive; null
+   * for no start. A row started during the lookup comes first: nothing asks
+   * or starts behind it.
+   */
+  async function placed(wanted: LaunchRequest) {
+    placing = true;
+    const folder = await devDrives.place(wanted, (flow) =>
+      launching ? Promise.resolve(null) : onDevDrive(flow),
+    );
+    placing = false;
+    return folder;
+  }
+  /** What a request asks for besides its place. */
+  const apart = (request: LaunchRequest) => ({
+    ...request,
+    folder: '',
+    repo: undefined,
+  });
+
   /** Enter anywhere in the composer, the button itself, or a menu-less click. */
-  function start() {
+  async function start() {
     // Nothing hidden is ever started: Enter on an agent shows it first.
     if (!open) return void unfold();
     if (target.kind === 'install') return onInstall(composer.agent);
-    if (launching) return;
+    if (launching || placing) return;
     if (blocked) {
       refused = true;
       marked = culprit;
@@ -178,18 +208,26 @@
       return;
     }
     composer.takePorts();
+    const asked = composer.request();
     const pressed = composer.pressed();
-    const request = composer.request();
-    void onLaunch(request).then((ok) => {
-      if (!ok) return;
-      // What was changed meanwhile is for the next start: it stays in view.
-      const done =
-        same(pressed, composer.pressed()) && same(request, composer.request());
-      composer.launched(pressed);
-      if (!done) return;
-      fold();
-      onFolded();
-    });
+    const typed = composer.folder;
+    const folder = asked.devDrive ? await placed(asked) : asked.folder;
+    if (folder === null) return;
+    if (!(await onLaunch({ ...asked, folder }))) return;
+    // What was changed meanwhile is for the next start: it stays in view. A
+    // field that followed the move was not changed by anyone.
+    const place = composer.folder === typed || composer.folder === folder;
+    const done =
+      place &&
+      same(pressed, composer.pressed()) &&
+      same(apart(asked), apart(composer.request()));
+    // The next start finds the project where this one did, not at its clone folder.
+    if (place && asked.devDrive)
+      composer.folder = snapshot.recents[0]?.folder ?? composer.folder;
+    composer.launched(pressed);
+    if (!done) return;
+    fold();
+    onFolded();
   }
   /**
    * One start per press, like a „Workspaces“ row: a held Enter's repeats never
@@ -226,7 +264,7 @@
   use:enterKey
   onsubmit={(event) => {
     event.preventDefault();
-    start();
+    void start();
   }}
 >
   <AgentRow {snapshot} {composer} {quotas} />
@@ -277,13 +315,17 @@
             presets={snapshot.portPresets}
             codexCloud={snapshot.settings.codexCloud}
             {invalidModel}
+            {devDrives}
+            {onDevDrive}
             onEnter={() => form?.requestSubmit()}
           />{/if}
         <!-- Off via aria-disabled: it keeps its tooltip and its focus. -->
         <button
           type="submit"
           class="primary-button composer-start"
-          aria-disabled={(target.kind !== 'install' && !!blocked) || launching
+          aria-disabled={(target.kind !== 'install' && !!blocked) ||
+          launching ||
+          placing
             ? 'true'
             : undefined}
           aria-keyshortcuts="Enter"
@@ -292,7 +334,7 @@
           {#if target.kind === 'install'}{text.install}{:else}<Icon
               name="play"
               size={12}
-            />{launching ? text.running : text.action}{/if}
+            />{launching || placing ? text.running : text.action}{/if}
         </button>
       </div>
       {#if refused && blocked}<p

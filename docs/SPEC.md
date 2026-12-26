@@ -137,7 +137,7 @@ entry starting with them, the same letter again to the one after it (`typing.ts`
      Agenten and „Bearbeiten …“ — opens the one app-styled list (check mark on the chosen
      value), never the WebView's native select popup. Every agent's chips, Docker's „Ports“ included, keep one row beside
      „Starten“ in the default 480 px window.
-   - „Profil“ (last chip before „Starten“, its list opens to the left): only for an agent with
+   - „Profil“ (last chip before „Starten“, or before „Dev Drive“; its list opens to the left): only for an agent with
      `profiles`, environment Lokal or Docker and at least one extra profile. A 28 px mark only — the
      person icon for „Standard“, else the profile's mark on a round tile (its „Kürzel“, else its
      initial — _Profiles → Mark_; the list shows each profile's mark too); the label is its
@@ -452,6 +452,7 @@ icon? }` — `icon` absent when none, #119),
 `AppSettings.profileShare` (`Record<AgentId, ProfileShare>`, `{ dirs: string[], files: string[] }`,
 empty lists by default and for an agent without `profiles`),
 `LaunchRequest.profile` and `RecentSession.profile` (optional, absent for `default`),
+`LaunchRequest.devDrive` (optional, a drive letter, Local only, never in a recent — _Dev Drive_),
 `LaunchRequest.keepAgentModel` and `RecentSession.keepAgentModel` (optional, absent = false,
 #43 — _Dashboard_ → Workspaces), `DockerSettings.socket` and `.chrome` (default false) and
 `LaunchRequest.dockerSocket` / `RecentSession.dockerSocket` (optional, absent = false, Docker
@@ -495,6 +496,11 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 | `cancel_profile_login`             | `{ agent, profile }`                                                                                                   | `boolean` (ends that profile's sign-in; false: none running)                                |
 | `open_log_folder`                  | –                                                                                                                      | `void` (creates the log folder if missing, shows it in Explorer)                            |
 | `auto_install_update`              | `{ dialogOpen, onProgress }`                                                                                           | `'started' \| 'deferred' \| 'declined'` (the automatic install, _App updates_)              |
+| `dev_drives`                       | `{ location: string \| null }`                                                                                         | `DevDrives` (which there are and what a new one could be — _Dev Drive_)                     |
+| `create_dev_drive`                 | `{ request: NewDevDrive }`                                                                                             | `DevDrives` (after the Windows prompt)                                                      |
+| `dev_drive_plan`                   | `{ target: DevDriveTarget }`                                                                                           | `DevDrivePlan` (`from` only when the project has to move; changes nothing)                  |
+| `move_to_dev_drive`                | `{ target, onProgress }`                                                                                               | `DevDriveMoved \| null` (null: cancelled)                                                   |
+| `cancel_dev_drive_move`            | –                                                                                                                      | `void` (while it copies)                                                                    |
 | shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                   |
 
 ## Repositories (GitHub, [ADR-0005](adr/0005-start-from-a-github-repository.md))
@@ -541,7 +547,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   clone into WSL gets `-c core.autocrlf=input`, so its files end their lines with LF.
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
-  otherwise from the repository (clone into the current Klon-Ordner, ADR-0006).
+  otherwise from the repository (clone into the current Klon-Ordner, ADR-0006) — unless its whole
+  drive is gone: then the start says so and clones nothing (ADR-0023).
 - Listing: `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100`,
   at most 10 pages, read at startup, after connecting, on `github_refresh_repos` and when the
   panel focuses the field with a listing older than 15 minutes (at most once per 15 minutes).
@@ -556,6 +563,55 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   when known, minimal child env without token variables, stdout/stderr capped at 64 KiB, 20 s
   timeout, `/user` must match the chosen login). Without the `vault` feature every vault call
   fails closed („Windows-Tresor nicht verfügbar.“).
+
+## Dev Drive ([ADR-0023](adr/0023-start-projects-on-a-windows-dev-drive.md), #252)
+
+Windows 11 only: `DevDrives.supported` is true from build 22621 on or once a Dev Drive is there.
+Without it the panel shows nothing of this section. Reading the drives is all that happens unasked
+(app start, opening „Neue Session“, opening the dialog); everything else follows a press.
+
+- Chip „Dev Drive“ (mark only, corner badge _Beta_, last one of a Lokal start): „Aus“ (default),
+  each Dev Drive with its free room, „Neues Dev Drive …“. A chosen one puts its letter on the
+  corner, holds for one start and is kept across agents. A chosen drive that is gone stays listed;
+  the start then says so.
+- „Starten“ with a drive chosen: a folder on it and a repository that is not cloned yet start at
+  once (`<drive>:\Traygent\<owner>\<name>`, cloned there). A project elsewhere — for a typed
+  repository its clone in the Klon-Ordner — opens the dialog with „Von“, „Nach“ and „Verschieben
+  und starten“; „Abbrechen“ moves and starts nothing, and one that comes too late to stop the move
+  still starts nothing. What starts is what was pressed: a change made during the lookup is for the
+  next start, and the question gives way to a dialog or a row start that came first. Rust refuses a
+  `devDrive` whose folder lies elsewhere, so no start ever moves anything.
+- After every move the folder field follows when it names the project, as folder or `owner/name`,
+  and a „Rückgängig“ of a row in the old folder is withdrawn.
+- „Auf Dev Drive verschieben …“ in the row menu: Lokal rows on a drive letter that is no Dev Drive.
+  Same dialog with the choice of the drive; without one it begins with a new one.
+- New drive: size (50 / 100 / 250 / 500 / 1000 GB, only what fits), a free letter from `D` on
+  („V“ or the next one after it), the folder of the file (`%USERPROFILE%\DevDrives`) on a built-in
+  drive that is no Dev Drive. Then the Windows prompt; `traygent.exe --create-dev-drive` does the
+  work and answers with an exit code (`create.rs → Failure`). The file is
+  `DevDrive-<letter>.vhdx`, `-2` and so on when that name is taken, never an existing one.
+- Moving (`dev_drive/relocate.rs`): project in use → refused before a byte is copied; read, check
+  the room (whole 4 KiB clusters and one more per entry, 256 MiB left over), copy to
+  `<name>.traygent-move-<nonce>` beside the new place, where the content of every file is written
+  out at once and the disk synchronized at the end, rename the old folder aside, compare, give the copy its name, repair Git worktrees, delete the
+  old folder. An error or a cancel before the copy gets its name leaves the project where it was.
+  What cannot be deleted of the old folder is a warning that stays.
+- What follows a move: the dates of files, read-only and hidden files and folders; junctions and
+  symbolic links, those into the project with their new path and a relative one that leaves it with
+  the full path of its target; both sides of every Git worktree, also of a bare repository or one
+  in a subfolder; every row of the folder or of one below it, where a row that already had the new
+  path gives way to the one started last. Folders get new dates.
+- „Von“ in OneDrive: the help line says that OneDrive deletes its copy in the cloud, too.
+- While it runs: no start in that folder or at its new place, no second creation or move, no app
+  update („Installieren“ says so, also while a drive is created); the dialog cannot be closed, „Abbrechen“ stops the copying.
+  „Traygent beenden“ cancels it and waits up to 10 s for the project to be back.
+- Refused: a folder that holds or is Windows, a program folder, `ProgramData`, the user profile,
+  `AppData` or anything in it, a folder of the profile that holds more than one project
+  (`Documents`, `Desktop`, `OneDrive` and such a folder in it, … and every one with a dot in
+  front), Traygent's own folder or the Klon-Ordner; a drive root; a link; a network folder, also
+  one with a drive letter; a folder tied to one outside it by a submodule (it is or holds one of a
+  repository around it, or a worktree outside has one); a new place that already exists; a row
+  whose folder is gone.
 
 ## App updates ([ADR-0020](adr/0020-automatic-app-updates.md))
 

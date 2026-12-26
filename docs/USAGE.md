@@ -9,6 +9,7 @@ Everything the panel does, control by control. The UI is in English by default a
 - [Panel and tray](#panel-and-tray)
 - [Supported agents in detail](#supported-agents-in-detail)
 - [Start from a GitHub repository](#start-from-a-github-repository)
+- [Dev Drive](#dev-drive)
 - [Several accounts — „Profile“](#several-accounts--profile)
 - [Docker sessions](#docker-sessions)
 - [Where Traygent keeps its state](#where-traygent-keeps-its-state)
@@ -30,6 +31,7 @@ The agents are always in view. Click **Neue Session** (new session) below them, 
   - **Session** — **Neu** (new) / **Fortsetzen** (continue) / **Auswahl** (pick from the agent's session list), where the agent supports them.
   - **Profil** — Lokal and Docker, once the agent has a second profile ([below](#several-accounts--profile)): a round mark — a person for **Standard**, else the profile's **Kürzel** or initial — that picks which sign-in the next start uses; in a warning colour while that profile is not signed in.
   - **Ports** — Docker only: checkboxes for common dev-server ports (3000 Next.js · Node, 5173 Vite, 4200 Angular, 8000 Django · FastAPI, 8080 Spring, 5000 Flask · ASP.NET, 4321 Astro, 6006 Storybook) plus custom Docker specs such as `8080:80` or `3000-3002/udp` (several at once, separated by spaces or commas). Ports bind to `127.0.0.1` unless an IP is typed explicitly. A port still in the field counts too: starting, saving or closing the list adds it, an invalid one holds the start with its reason, Escape drops it. A host port that is already in use, by another session or any other program, moves to the next free one (3000 → 3001); the terminal names it at the start, and in the container `TRAYGENT_PORTS` holds the ports in use.
+  - **Dev Drive** — Lokal only, on Windows 11: a disk symbol, off until you pick a drive for the next start ([below](#dev-drive)).
 - **Starten** (start) or **Enter** opens the session. When the agent's CLI is missing locally, the button reads **Installieren …** and opens **Einstellungen → Agenten** for it — never a dead start. While something blocks the start (no folder yet, an invalid option), a press names the reason below the button until it is fixed, and puts the cursor into the field that is missing.
 
 ## Workspaces
@@ -42,7 +44,7 @@ The agents are always in view. Click **Neue Session** (new session) below them, 
 - **Ctrl+1** … **Ctrl+9** start the first nine rows the same way from anywhere in the panel, the folder field included; a held key starts once, and the row's tooltip names its key. Hold **Ctrl** alone to see the digits on the rows.
 - A row whose profile was removed in the settings shows a **?** on the agent tile (**Profil entfernt**) and does not start — it never falls back to another profile; pick one with **Profil wechseln** or under **Bearbeiten …**.
 - With the keyboard on a row's **▶**, **↑** / **↓** move to the row above or below, **Home** / **End** to the first or last row; typing the start of a folder name moves to the next row whose name starts with it (the same letter again steps through them). **Entf** (Delete) removes the row like **Entfernen**, with the same **Rückgängig**, and moves to the next row; a held key removes one row.
-- The **⋯** menu, also opened by a right-click on the row or the context-menu key (typing the start of an entry moves to it), offers **Fortsetzen** (continue the last session in this folder with the row's settings; not for a [cloud row](#cloud-sessions)), **Bearbeiten …** (shows the host **Ordner** with a one-click **Ordner öffnen** button and edits the **Umgebung** (`Lokal` ↔ `Docker`; none for a [cloud row](#cloud-sessions)), **Agent**, model, thinking level, permission, extra arguments, Docker ports, **Docker-Socket durchreichen** and — for an agent with profiles — the **Profil** the row starts with, without starting it; a profile removed meanwhile shows as **Standard**; **Modell & Denken**: **Traygent** sets the stored model and thinking level on every start, **Agent** passes neither so the agent keeps what it last used, e.g. after `/model`), **Ordner öffnen** (open the host folder in Explorer — for both local and Docker workspaces), **Pfad kopieren** (copy the folder path) and **Entfernen** (remove) with **Rückgängig** (undo) for 8 seconds. Switching a row to an agent or environment that another row of the same folder already has replaces that row, with the same **Rückgängig**: it brings both back. In a full list (20) the oldest row of another folder makes room for a row brought back, and a notice names it. **Ctrl+Z** outside a text field runs the newest **Rückgängig** still shown, one row per press; in a text field it stays the field's own undo.
+- The **⋯** menu, also opened by a right-click on the row or the context-menu key (typing the start of an entry moves to it), offers **Fortsetzen** (continue the last session in this folder with the row's settings; not for a [cloud row](#cloud-sessions)), **Bearbeiten …** (shows the host **Ordner** with a one-click **Ordner öffnen** button and edits the **Umgebung** (`Lokal` ↔ `Docker`; none for a [cloud row](#cloud-sessions)), **Agent**, model, thinking level, permission, extra arguments, Docker ports, **Docker-Socket durchreichen** and — for an agent with profiles — the **Profil** the row starts with, without starting it; a profile removed meanwhile shows as **Standard**; **Modell & Denken**: **Traygent** sets the stored model and thinking level on every start, **Agent** passes neither so the agent keeps what it last used, e.g. after `/model`), **Auf Dev Drive verschieben …** ([below](#dev-drive)), **Ordner öffnen** (open the host folder in Explorer — for both local and Docker workspaces), **Pfad kopieren** (copy the folder path) and **Entfernen** (remove) with **Rückgängig** (undo) for 8 seconds. Switching a row to an agent or environment that another row of the same folder already has replaces that row, with the same **Rückgängig**: it brings both back. In a full list (20) the oldest row of another folder makes room for a row brought back, and a notice names it. **Ctrl+Z** outside a text field runs the newest **Rückgängig** still shown, one row per press; in a text field it stays the field's own undo.
 
 ## Status and refresh
 
@@ -87,6 +89,27 @@ The folder field also takes a repository ([ADR-0005](adr/0005-start-from-a-githu
 - **One account** — a personal access token or an imported `gh` sign-in (read only after **Übernehmen**), verified against GitHub's `/user`. The token lives in the Windows Credential Manager, never in `state.json`; Traygent uses it for the repository list and, with **GitHub-Token weitergeben** enabled, for Docker sessions. Host clones use Windows Git authentication. **Trennen** removes Traygent's copy; `gh` stays signed in.
 - **Limits** — repositories outside the account's list are found only when typed as `owner/name` or pasted as a URL; a repository created since the last list read appears after **Aktualisieren**; a token rotated in `gh` must be imported again.
 - **The list** — read at startup, after connecting, on **Aktualisieren** and when the field gets focus with a list older than 15 minutes; at most 1000 repositories, kept in memory only.
+
+## Dev Drive
+
+A [Dev Drive](https://learn.microsoft.com/windows/dev-drive/) is a drive of Windows 11 made for source code. Windows checks its files for malware later instead of on every open, so installs, builds and Git on many small files run faster. Traygent uses one only when you choose it, and it is worth it for **Lokal** sessions only. Without Windows 11 (22H2 or newer) you see nothing of this.
+
+- **Start on one.** Pick the drive on the **Dev Drive** chip and press **Starten**. The choice holds for this start; its letter stands on the chip's corner. A repository Traygent has not cloned yet is cloned to `V:\Traygent\<owner>\<name>`. A project that lies elsewhere has to move first: the panel shows **Von** (from) and **Nach** (to) and asks. **Verschieben und starten** moves it, **Abbrechen** changes nothing.
+- **Move without starting.** **Auf Dev Drive verschieben …** in the **⋯** menu of a Lokal row. All rows of that folder follow.
+- **Create one.** **Neues Dev Drive …** at the end of the list. Choose the size, the letter and the folder for its file (`DevDrive-V.vhdx`), then confirm the Windows prompt for administrator rights. The file starts small and grows with what you put in, up to that size. Keep room on the drive the file lies on: when that one is full, Windows can drop the Dev Drive. A Dev Drive you made in the Windows settings shows up by itself.
+- **It stays.** The drive belongs to Windows, not to the session: it is there after you close the terminal, quit Traygent or restart the PC.
+
+Before a move, end the sessions, editors and dev servers that work in the folder; while one of them holds it, Traygent says so and moves nothing. The project is copied, compared and only then removed from its old place, so an error or **Abbrechen** leaves it where it was. Good to know afterwards:
+
+- **Fortsetzen** and the agent's own session list start empty for the new folder: the agents keep sessions by path.
+- A project moved out of OneDrive is no longer backed up there: OneDrive deletes its copy in the cloud and on your other PCs, as with every folder you take out of it. The dialog says so.
+- Other Windows accounts of the same PC can read the project on the Dev Drive and add files to it, unlike in your user folder. On a PC you share, set the rights of `V:\Traygent` in its properties.
+- Files that hold absolute paths of their own need to be made again, for example a Python `.venv`. `node_modules` and Git worktrees keep working.
+- Programs that open the old path (an editor's recent list, a shortcut) need the new one.
+- A folder named `….traygent-move-…` is what a move left when the PC went down in the middle. Look into it before you delete it.
+- A repository you type as `owner/name` without choosing the drive again is cloned anew into the **Klon-Ordner**. Start it from its row, or by its folder on the drive. To put every new clone on the drive, enter `V:\Traygent` under **Einstellungen → GitHub → Klon-Ordner**.
+
+To remove a Dev Drive Traygent made, move your projects away, open **Datenträgerverwaltung** (Disk Management), detach the virtual disk there and delete its `.vhdx` file.
 
 ## Several accounts — „Profile“
 
@@ -147,6 +170,7 @@ Settings, recent sessions and the connected GitHub account's login and id live i
 - **GitHub sign-in.** Traygent stores the connected account’s token in Windows Credential Manager. With **GitHub-Token weitergeben** enabled, Git and the GitHub CLI in Docker use that account. Host clones use your Windows Git credentials. [Docker sessions](#docker-sessions).
 - **Profiles never touch your sign-in.** Traygent only checks that a profile's `.credentials.json` holds a sign-in and names its plan; it never copies it, keeps a token or starts the CLI for it ([details](#several-accounts--profile)).
 - **No shell strings.** Every launch is an argument list of quoted literals ([ADR-0003](adr/0003-launch-through-a-powershell-argv.md)).
+- **Administrator rights** are asked for only when you create a Dev Drive, for that one step ([ADR-0023](adr/0023-start-projects-on-a-windows-dev-drive.md)).
 - **Docker ports bind to `127.0.0.1`** unless you type an IP.
 - **The host Docker socket stays outside the container** unless you turn on **Docker-Socket durchreichen** (off by default); with it, the agent controls your host's Docker ([details](#docker-sessions)).
 - **Your Chrome stays outside the container** unless you turn on **Chrome auf diesem PC** (off by default); with it, Claude in Docker acts with your sign-ins ([details](#chrome-on-this-pc)).

@@ -9,6 +9,7 @@ import { common } from './common';
 import { composer } from './composer';
 import { dashboard } from './dashboard';
 import { demo } from './demo';
+import { devDrive } from './devDrive';
 
 export const en = {
   common,
@@ -16,6 +17,7 @@ export const en = {
   dashboard,
   agentSettings,
   appSettings,
+  devDrive,
   demo,
 };
 

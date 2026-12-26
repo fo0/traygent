@@ -1,6 +1,7 @@
 //! Test support shared by the unit tests: a fake file system, a Windows host, temp dirs.
 use crate::detect::{Fs, Host};
-use std::collections::HashSet;
+use crate::dev_drive::DriveKind;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -17,6 +18,8 @@ pub(crate) struct FakeFs {
     pub read_only: bool,
     /// Profile directories that hold someone else's data.
     pub foreign: HashSet<String>,
+    /// Drives that are a Dev Drive or not connected; any other is a normal one.
+    pub drives: HashMap<char, DriveKind>,
 }
 
 impl FakeFs {
@@ -33,6 +36,11 @@ impl FakeFs {
 
     pub(crate) fn dir(mut self, dir: &str) -> Self {
         self.dirs.insert(dir.into());
+        self
+    }
+
+    pub(crate) fn drive(mut self, letter: char, kind: DriveKind) -> Self {
+        self.drives.insert(letter, kind);
         self
     }
 }
@@ -69,6 +77,9 @@ impl Fs for FakeFs {
         _: &crate::models::ProfileShare,
     ) -> bool {
         self.foreign.contains(dir)
+    }
+    fn drive(&self, letter: char) -> DriveKind {
+        self.drives.get(&letter).copied().unwrap_or_default()
     }
 }
 

@@ -2,16 +2,18 @@
 //! resolved and the terminal plan built. A repository start reuses the folder it brings (a
 //! recent's restart) while that exists, else derives its folder from the current clone root and
 //! clones first when that folder does not exist (docs/SPEC.md → Repositories).
+use super::dev_drive::{dev_drive_target, missing, not_on};
 use super::texts::{
-    self, CLONE_ROOT_FAILED, FOLDER_MISSING, NO_APP_DIR, NO_CLONE_ROOT, NO_PROFILE_HOME,
-    PROFILE_DIR_FAILED, PROFILE_SIGNED_OUT,
+    self, CLONE_ROOT_FAILED, NO_APP_DIR, NO_CLONE_ROOT, NO_PROFILE_HOME, PROFILE_DIR_FAILED,
+    PROFILE_SIGNED_OUT,
 };
 use super::Service;
 use crate::detect::{host, Detection, Fs, Host};
+use crate::dev_drive::{drive_missing, letter_of, DriveKind};
 use crate::i18n::Text;
 use crate::launch::{self, HiddenLogin, LaunchPlan, Resolved};
 use crate::models::{
-    AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, TerminalId, DEFAULT_PROFILE,
+    AgentId, AgentStatus, EnvId, LaunchRequest, ProbeState, RepoRef, TerminalId, DEFAULT_PROFILE,
 };
 use crate::profiles::Homes;
 use crate::{repo, settings};
@@ -54,12 +56,18 @@ impl Service {
             return Err(texts::updating(request.agent));
         }
         let repo = request.repo.as_ref().map(repo::validate).transpose()?;
-        let target = match &repo {
-            Some(repo) => self.repo_target(repo, &request.folder, host, fs)?,
-            None => {
+        let drive = request.dev_drive.filter(|_| request.env == EnvId::Local);
+        let target = match (&repo, drive) {
+            (Some(repo), Some(drive)) => dev_drive_target(repo, drive, fs)?,
+            (Some(repo), None) => self.repo_target(repo, &request.folder, host, fs)?,
+            (None, _) => {
                 let folder = launch::normalize_folder(&request.folder)?;
                 if !fs.is_dir(&folder) {
-                    return Err(FOLDER_MISSING.into());
+                    return Err(missing(&folder, fs));
+                }
+                // The panel moves a folder first, after its question; never this start.
+                if let Some(drive) = drive.filter(|drive| letter_of(&folder) != Some(*drive)) {
+                    return Err(not_on(drive));
                 }
                 Target {
                     folder,
@@ -67,6 +75,7 @@ impl Service {
                 }
             }
         };
+        self.refuse_moving(&target.folder)?;
         let profile =
             self.launch_profile(request.agent, request.env, request.profile.as_deref())?;
         let request = LaunchRequest {
@@ -77,6 +86,7 @@ impl Service {
             docker_socket: request.docker_socket && request.env == EnvId::Docker,
             cloud: launch::cloud::request_inputs(request),
             profile,
+            dev_drive: drive,
             ..request.clone()
         };
         let clone = target.clone_root.is_some();
@@ -119,10 +129,11 @@ impl Service {
     /// The given folder while it exists, so a recent's clone stays in use after the clone
     /// root changed (#40); else `<clone root>\<owner>\<name>`, reused when it is a folder,
     /// else cloned into. A cloud start checks the folder's `origin` against `repo` whenever
-    /// this folder exists ([`Service::cloud_origin_read`]).
+    /// this folder exists ([`Service::cloud_origin_read`]). A folder whose drive is not
+    /// connected is refused: a second clone elsewhere is not what the row stands for (ADR-0023).
     pub(super) fn repo_target(
         &self,
-        repo: &crate::models::RepoRef,
+        repo: &RepoRef,
         folder: &str,
         host: &Host,
         fs: &dyn Fs,
@@ -134,6 +145,10 @@ impl Service {
                     folder,
                     clone_root: None,
                 });
+            }
+            if let Some(gone) = letter_of(&folder).filter(|of| fs.drive(*of) == DriveKind::Missing)
+            {
+                return Err(drive_missing(gone));
             }
         }
         let configured = &self.state.settings.github.clone_root;
@@ -182,6 +197,7 @@ impl Service {
         if self.agent_updating_in(request.agent, request.env) {
             return Err(texts::updating(request.agent));
         }
+        self.refuse_moving(&request.folder)?;
         self.launch_profile(request.agent, request.env, request.profile.as_deref())
             .map(drop)
     }

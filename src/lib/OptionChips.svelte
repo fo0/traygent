@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DevDriveChip from './DevDriveChip.svelte';
   import Dropdown from './Dropdown.svelte';
   import Icon from './Icon.svelte';
   import ModelCombo from './ModelCombo.svelte';
@@ -21,7 +22,9 @@
     providerHint,
   } from './cloudStart';
   import type { Composer } from './composerState.svelte';
+  import type { DevDriveActions } from './devDriveActions.svelte';
   import { t } from './i18n';
+  import type { DevDriveFlow } from './modals.svelte';
   import { effortLevel } from './optionMarks';
   import type {
     AgentCatalogEntry,
@@ -38,6 +41,8 @@
     presets,
     codexCloud,
     invalidModel = '',
+    devDrives,
+    onDevDrive,
     onEnter,
   }: {
     entry: AgentCatalogEntry;
@@ -48,6 +53,10 @@
     codexCloud: CodexCloudSettings;
     /** Why the typed model is refused; marks the chip. */
     invalidModel?: string;
+    /** The „Dev Drive“ chip of a local start (ADR-0023). */
+    devDrives: DevDriveActions;
+    /** The Dev Drive dialog, for „Neues Dev Drive …“. */
+    onDevDrive: (flow: DevDriveFlow) => Promise<string | null>;
     /** Enter on a closed dropdown starts like everywhere else in the composer. */
     onEnter: () => void;
   } = $props();
@@ -197,6 +206,17 @@
       {profiles}
       value={composer.profile}
       onChange={(id) => (composer.profile = id)}
+      {onEnter}
+    />
+  {/if}
+  {#if composer.env === 'local' && devDrives.supported}
+    <DevDriveChip
+      items={devDrives.items(composer.devDrive)}
+      value={composer.devDrive}
+      onChange={(letter) => (composer.devDrive = letter)}
+      onAdd={async () => {
+        composer.devDrive = (await onDevDrive({})) ?? composer.devDrive;
+      }}
       {onEnter}
     />
   {/if}

@@ -58,19 +58,22 @@
     continueOff,
     onContinue,
     onEdit,
+    onMove,
     onOpenFolder,
     onCopyFolder,
     onRemove,
   }: {
     /** The row's folder name. */
     name: string;
-    /** A start runs; „Bearbeiten …“ and „Entfernen“ wait for it. */
+    /** A start runs; what changes the row waits for it. */
     launching: boolean;
     /** Why „Fortsetzen“ is off, `''` when it is on. */
     continueOff: string;
     /** „Fortsetzen“: the folder's last session; absent where none can be. */
     onContinue?: ((event: MouseEvent) => void) | undefined;
     onEdit: () => void;
+    /** „Auf Dev Drive verschieben …“; absent where it makes no sense. */
+    onMove?: (() => void) | undefined;
     onOpenFolder: () => void;
     onCopyFolder: () => void;
     onRemove: () => Promise<void>;
@@ -189,6 +192,18 @@
     >
       <Icon name="edit" size={14} />{text.edit}
     </button>
+    {#if onMove}
+      <button
+        type="button"
+        role="menuitem"
+        class="menu-item"
+        aria-disabled={launching ? 'true' : undefined}
+        title={launching ? startRunning() : undefined}
+        onclick={() => !launching && choose(onMove)}
+      >
+        <Icon name="drive" size={14} />{t().devDrive.menu}
+      </button>
+    {/if}
     <button
       type="button"
       role="menuitem"

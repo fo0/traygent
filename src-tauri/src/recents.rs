@@ -141,6 +141,28 @@ pub fn restore(list: &mut Vec<RecentSession>, recent: RecentSession) -> Result<(
     Ok(())
 }
 
+/// What follows `folder` in `path` (empty for the folder itself); none when `path` is not in
+/// it. Windows ignores case.
+pub(crate) fn below<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
+    let folder = folder.trim_end_matches('\\');
+    let head = path.get(..folder.len())?;
+    let rest = &path[folder.len()..];
+    (head.to_lowercase() == folder.to_lowercase() && (rest.is_empty() || rest.starts_with('\\')))
+        .then_some(rest)
+}
+
+/// The rows after the folder `from` moved to `to`: each row in it follows, under its new id.
+/// A row that already named the new place gives way to the one started last.
+pub fn moved(mut list: Vec<RecentSession>, from: &str, to: &str) -> Vec<RecentSession> {
+    for recent in &mut list {
+        if let Some(rest) = below(&recent.folder, from) {
+            recent.folder = format!("{to}{rest}");
+            recent.id = recent_id(&recent.folder, recent.agent, recent.env);
+        }
+    }
+    tidy(list)
+}
+
 /// Ports as a recent keeps them: normalized, Docker only; an invalid list is dropped, so a
 /// tampered `state.json` never hands one to a restart.
 pub fn stored_ports(env: EnvId, list: &[String]) -> Vec<String> {

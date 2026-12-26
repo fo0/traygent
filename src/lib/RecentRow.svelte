@@ -43,6 +43,7 @@
     launching,
     onRestart,
     onEdit,
+    onMove,
     onOpenFolder,
     onCopyFolder,
     onRemove,
@@ -73,6 +74,8 @@
     onRestart: (recent: RecentSession, session: SessionMode) => void;
     /** „Bearbeiten …“: the options and ports the start sends. */
     onEdit: (recent: RecentSession) => void;
+    /** „Auf Dev Drive verschieben …“; absent where it makes no sense. */
+    onMove?: ((recent: RecentSession) => void) | undefined;
     onOpenFolder: (path: string) => void;
     /** „Pfad kopieren“: the folder path on the clipboard. */
     onCopyFolder: (path: string) => void;
@@ -270,6 +273,7 @@
       continueOff={startOff(target, label, launching)}
       onContinue={continues ? (event) => launch(event, 'continue') : undefined}
       onEdit={() => onEdit(recent)}
+      onMove={onMove && (() => onMove(recent))}
       onOpenFolder={() => onOpenFolder(recent.folder)}
       onCopyFolder={() => onCopyFolder(recent.folder)}
       onRemove={() => onRemove(recent)}

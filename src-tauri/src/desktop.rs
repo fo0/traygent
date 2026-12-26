@@ -99,6 +99,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(crate::desktop_updates::UpdateState::default())
         .manage(crate::desktop_auto_update::ActivityState::default())
+        .manage(crate::desktop_dev_drive::DevDriveState::default())
         .setup(move |app| {
             // Before the service, which resolves the stored language against it (ADR-0019).
             traygent_core::i18n::set_system(crate::desktop_lang::system());
@@ -172,6 +173,11 @@ pub fn run() {
             crate::desktop_agents::pick_folder,
             crate::desktop_agents::install_agent,
             crate::desktop_agents::open_folder,
+            crate::desktop_dev_drive::dev_drives,
+            crate::desktop_dev_drive::create_dev_drive,
+            crate::desktop_dev_drive::dev_drive_plan,
+            crate::desktop_dev_drive::move_to_dev_drive,
+            crate::desktop_dev_drive::cancel_dev_drive_move,
             crate::desktop_agent_updates::update_agents,
             crate::desktop_quota::get_agent_quota,
             crate::desktop_cloud::codex_cloud_environments,
@@ -194,11 +200,14 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| startup_failed(&error))
-        .run(|_, event| {
+        .run(|app, event| {
             // Every exit („Traygent beenden“, the updater's `app.exit`) passes here: neither a
             // hidden sign-in nor a quota read of the Claude Code CLI may outlive the app (best
-            // effort, bounded; a read ends within a poll, so it goes first).
+            // effort, bounded; a read ends within a poll, so it goes first). A project on its
+            // way to a Dev Drive goes back before anything else.
             if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<crate::desktop_dev_drive::DevDriveState>().end();
                 use traygent_core::profiles::login;
                 traygent_core::quota::end_cli_reads(login::EXIT_WAIT);
                 login::end_all(login::EXIT_WAIT);

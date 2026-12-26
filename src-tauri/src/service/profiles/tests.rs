@@ -55,6 +55,7 @@ fn request(agent: AgentId, env: EnvId, profile: Option<&str>) -> LaunchRequest {
         keep_agent_model: false,
         docker_socket: false,
         cloud: None,
+        dev_drive: None,
     }
 }
 

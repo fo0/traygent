@@ -1,6 +1,7 @@
 import { AgentQuotas } from './agentQuotas.svelte';
 import type { NoticeTone } from './StatusBanners.svelte';
 import type { Bridge, ObserveSnapshots, RecentEdit } from './bridgeTypes';
+import { DevDriveActions } from './devDriveActions.svelte';
 import { errorMessage } from './format';
 import { GithubActions } from './githubActions.svelte';
 import { setLang, t } from './i18n';
@@ -54,6 +55,8 @@ export class Panel {
   readonly github: GithubActions;
   /** Settings → Agenten → „Profile“: sync and sign-in. */
   readonly profiles: ProfileActions;
+  /** Dev Drives: which there are, creating one, moving a project onto one. */
+  readonly devDrives: DevDriveActions;
   /** Detects again when the panel is shown and still waits for something. */
   readonly redetection: Redetection;
   /** Removing and editing a „Workspaces“ row, with „Rückgängig“. */
@@ -92,6 +95,12 @@ export class Panel {
       accept: (value) => this.accept(value),
       saveSettings: (value) => this.saveSettings(value),
       current: () => this.snapshot,
+    });
+    this.devDrives = new DevDriveActions({
+      bridge,
+      notices: this.notices,
+      accept: (value) => this.accept(value),
+      onMoved: ({ from }) => this.#recents.forget(from),
     });
     this.redetection = new Redetection({
       detect: bridge.refreshDetection,

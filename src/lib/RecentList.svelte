@@ -2,6 +2,8 @@
   import RecentRow from './RecentRow.svelte';
   import { minuteClock } from './clock';
   import { ctrlHeld } from './ctrlHeld';
+  import { movable } from './devDrive';
+  import type { DevDrives } from './devDriveTypes';
   import {
     profileLabel,
     profileMark,
@@ -17,8 +19,10 @@
   let {
     snapshot,
     launching,
+    devDrives,
     onRestart,
     onEdit,
+    onMove,
     onOpenFolder,
     onCopyFolder,
     onRemove,
@@ -29,8 +33,12 @@
     snapshot: Snapshot;
     /** A start runs; no row starts meanwhile. */
     launching: boolean;
+    /** The Dev Drives of this PC; null until read. */
+    devDrives: DevDrives | null;
     onRestart: (recent: RecentSession, session: SessionMode) => void;
     onEdit: (recent: RecentSession) => void;
+    /** „Auf Dev Drive verschieben …“. */
+    onMove: (recent: RecentSession) => void;
     onOpenFolder: (path: string) => void;
     onCopyFolder: (path: string) => void;
     onRemove: (recent: RecentSession) => Promise<void>;
@@ -82,6 +90,7 @@
         {launching}
         {onRestart}
         {onEdit}
+        onMove={movable(devDrives, recent) ? onMove : undefined}
         {onOpenFolder}
         {onCopyFolder}
         {onRemove}

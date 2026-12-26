@@ -65,6 +65,7 @@ fn sample() -> Persisted {
         docker_socket: true,
         ports: vec!["3000".into(), "0.0.0.0:8080:80/udp".into()],
         cloud: None,
+        dev_drive: None,
     };
     recents::upsert(&mut recents, &request, chrono::Utc::now());
     let github = Some(GithubAccount {

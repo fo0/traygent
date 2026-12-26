@@ -19,6 +19,7 @@ fn request(folder: &str, agent: AgentId, env: EnvId) -> LaunchRequest {
         docker_socket: false,
         ports: Vec::new(),
         cloud: None,
+        dev_drive: None,
     }
 }
 

@@ -23,3 +23,11 @@ export function parentPath(path: string) {
   const parent = trimmed.slice(0, cut);
   return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
+
+/** Whether `path` is `folder` or lies in it, as Windows compares them. */
+export function isBelow(path: string, folder: string) {
+  const [inner, outer] = [path, folder].map((text) =>
+    text.trim().replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase(),
+  ) as [string, string];
+  return inner === outer || inner.startsWith(`${outer}\\`);
+}
