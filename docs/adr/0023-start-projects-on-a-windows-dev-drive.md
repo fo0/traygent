@@ -44,7 +44,7 @@ We will let the user choose a Dev Drive for the next local start, create one in 
 
 ### Neutral
 
-- Docker sessions get no chip: a container reaches the files through a layer that costs more than the drive saves. A Docker row of a moved folder follows it all the same.
+- Docker sessions get no chip: a container reaches the files through a layer that costs more than the drive saves. A Docker row of a moved folder follows it all the same. Docker projects move into WSL instead ([ADR-0024](0024-move-docker-projects-into-wsl.md)).
 - The free room shown for a virtual disk is what its file can still grow by, not what the volume promises.
 
 ## Alternatives Considered
@@ -57,5 +57,5 @@ We will let the user choose a Dev Drive for the next local start, create one in 
 
 ## References
 
-- #252, `src-tauri/src/dev_drive/`, `src-tauri/src/service/dev_drive.rs`, `src-tauri/src/desktop_dev_drive.rs`
+- #252, `src-tauri/src/dev_drive/`, `src-tauri/src/relocate/`, `src-tauri/src/service/dev_drive.rs`, `src-tauri/src/desktop_dev_drive.rs`
 - Microsoft Learn: _Set up a Dev Drive on Windows 11_, `AttachVirtualDisk`, `FSCTL_QUERY_PERSISTENT_VOLUME_STATE`
