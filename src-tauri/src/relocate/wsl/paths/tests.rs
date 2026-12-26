@@ -19,13 +19,22 @@ fn seen(text: &str) -> String {
     }
 }
 
-fn target(at: &str, target: impl Into<PathBuf>, kind: links::Kind) -> String {
+fn target(at: &str, to: impl Into<PathBuf>, kind: links::Kind) -> String {
+    target_among(&["packages", "packages/ui", "src"], at, to, kind)
+}
+
+fn target_among(
+    entries: &[&str],
+    at: &str,
+    target: impl Into<PathBuf>,
+    kind: links::Kind,
+) -> String {
     let origins = [path("/dev/shop"), path("/real/shop")];
     let folder = |path: &str| Entry {
         path: path.split('/').collect(),
         kind: crate::relocate::Kind::Folder,
     };
-    let entries = ["packages", "packages/ui", "src"].map(folder);
+    let entries: Vec<Entry> = entries.iter().copied().map(folder).collect();
     let names = Names {
         origins: &origins,
         was: WAS,
@@ -80,6 +89,36 @@ fn a_link_gets_the_case_its_target_is_written_in() {
     assert_eq!(target("src/ui", to, symbolic), "../packages/ui");
     let linux = links::Kind::Linux;
     assert_eq!(target("src/ui", "../Packages/ui", linux), "../packages/ui");
+    // A folder of Windows can tell the case apart, too: each link keeps its own target.
+    for entries in [["Make", "make"], ["make", "Make"]] {
+        for to in entries {
+            assert_eq!(target_among(&entries, "link", to, symbolic), to);
+            assert_eq!(
+                target_among(&entries, "link", format!("{to}/a"), linux),
+                format!("{to}/a")
+            );
+        }
+    }
+}
+
+/// Windows would sign in to a server that a project names.
+#[test]
+fn a_worktree_in_the_network_counts_without_a_look() {
+    let dir = crate::testing::TempDir::new("wsl-network");
+    let names = Names {
+        origins: std::slice::from_ref(&dir.0),
+        was: WAS,
+        will_be: WILL_BE,
+        written: Written::new(&[]),
+    };
+    let tied = |path: &str| {
+        std::fs::write(dir.0.join(".git"), format!("gitdir: {path}\n")).unwrap();
+        names.is_tied(&dir.0, Path::new(".git"))
+    };
+    // Elsewhere these are no paths of a server.
+    assert_eq!(tied("//server/share/.git/worktrees/a"), cfg!(windows));
+    assert_eq!(tied(r"\\server\share\.git\worktrees\a"), cfg!(windows));
+    assert!(!tied("/tmp/no-such-tree/.git"));
 }
 
 #[test]

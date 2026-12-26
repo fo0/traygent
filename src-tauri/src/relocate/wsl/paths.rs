@@ -4,7 +4,7 @@
 use crate::relocate::links::{self, resolve, rest, stays_inside, Link};
 use crate::relocate::worktrees::{self, GITDIR};
 use crate::relocate::Entry;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -22,29 +22,32 @@ pub(super) struct Names<'a> {
 /// Linux does not.
 pub(super) struct Written<'a> {
     entries: &'a [Entry],
-    by_name: OnceLock<HashMap<String, &'a Path>>,
+    /// As they are, and by their name in lower case: a folder can hold two that differ in
+    /// nothing else.
+    known: OnceLock<(HashSet<&'a Path>, HashMap<String, &'a Path>)>,
 }
 
 impl<'a> Written<'a> {
     pub(super) fn new(entries: &'a [Entry]) -> Self {
         Self {
             entries,
-            by_name: OnceLock::new(),
+            known: OnceLock::new(),
         }
     }
 
     /// `path`, as far as it leads to an entry.
     fn find(&self, path: &Path) -> PathBuf {
         let lower = |path: &Path| path.to_string_lossy().to_lowercase();
-        let by_name = self.by_name.get_or_init(|| {
-            let paths = self.entries.iter().map(|entry| entry.path.as_path());
-            paths.map(|path| (lower(path), path)).collect()
+        let (exact, by_name) = self.known.get_or_init(|| {
+            let paths = || self.entries.iter().map(|entry| entry.path.as_path());
+            let by_name = paths().map(|path| (lower(path), path)).collect();
+            (paths().collect(), by_name)
         });
-        let known = path.ancestors().find_map(|part| {
-            let entry = by_name.get(&lower(part))?;
+        let found = path.ancestors().find_map(|part| {
+            let entry = exact.get(part).or_else(|| by_name.get(&lower(part)))?;
             Some(entry.join(path.strip_prefix(part).ok()?))
         });
-        known.unwrap_or_else(|| path.into())
+        found.unwrap_or_else(|| path.into())
     }
 }
 
@@ -146,7 +149,7 @@ impl Names<'_> {
             };
             if let Some(rest) = below(self.was) {
                 path = origin.join(rest);
-            } else if cfg!(windows) {
+            } else if cfg!(windows) && !text.starts_with("//") {
                 match on_drive(text) {
                     Some(of_windows) => path = of_windows,
                     None => return Target::Linux,

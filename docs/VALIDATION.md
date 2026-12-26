@@ -236,7 +236,7 @@ CI creates a real Dev Drive on Windows, recognizes it, moves a repository with a
 
 ## Moving into WSL — Windows check (#254)
 
-CI installs a real distribution on Windows and moves a repository with a worktree, a junction, links and names of a container into it (`desktop_move.rs`). WSLRUN These need a PC with Docker Desktop:
+CI installs a real distribution on Windows and moves a repository with a worktree, a junction, links and names of a container into it (`desktop_move.rs`). On 2026-12-26 the same ran with Ubuntu 24.04 and 26.04, and once more on a drive that another program filled up during the copy: the move ended with an error and the project was complete at its old place. These need a PC with Docker Desktop:
 
 113. **Move and start.** Right-click a Docker row on `C:` → „In WSL verschieben …“: the question names both folders, „Verschieben“ shows the progress, the row shows `\\wsl.localhost\…` and keeps its options. ▶ starts the agent in Docker there, `git status` in the container is clean, and a file it writes belongs to the user of the distribution.
 114. **Container in the way.** The same while a Docker session of that row runs: the message names the container and nothing moves. After ending it the move works.

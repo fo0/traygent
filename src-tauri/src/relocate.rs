@@ -101,6 +101,11 @@ pub trait Place {
     fn same(&self, job: &Move, project: &Project, old: &Path) -> Result<(), String>;
     /// Gives the copy its name, unless something took the place meanwhile.
     fn switch(&self, job: &Move) -> Result<(), String>;
+    /// After `error` ended the move, a switch without a clear answer included: makes sure that
+    /// nothing was moved, or adds to the message what is left.
+    fn take_back(&self, error: String) -> String {
+        error
+    }
     /// What is left to do once the project is there; best effort.
     fn settle(&self, project: &Project);
     /// Deletes the unfinished copy.
@@ -255,8 +260,10 @@ pub fn run(job: &Move, place: &dyn Place) -> Result<Moved, String> {
         .and_then(|()| stop_if_cancelled(job))
         .and_then(|()| place.switch(job));
     if let Err(error) = switched {
-        rename_back(&old, job.from)?;
-        return Err(error);
+        // The project first: that needs nobody's answer.
+        let back = rename_back(&old, job.from);
+        let error = place.take_back(error);
+        return back.and(Err(error));
     }
     copy.0 = None;
     place.settle(&project);

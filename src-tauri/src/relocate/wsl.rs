@@ -12,17 +12,19 @@ use crate::launch::docker::workspace;
 use crate::wsl::shell::{self, quote, Shell};
 use crate::wsl::{Distro, Home};
 use archive::{seconds, Archive};
+use listing::Listed;
 use paths::{Names, Written};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::ChildStdin;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 mod archive;
+mod listing;
 mod paths;
 
 const TIED: Text = Text::new(
@@ -65,6 +67,8 @@ pub struct Wsl<'a> {
     workspaces: [String; 2],
     /// What was copied, by the entry's index.
     copied: OnceLock<Vec<OnceLock<Copied>>>,
+    /// The copy may have its name.
+    named: AtomicBool,
 }
 
 /// A file at the moment it was read, and the size of what was written for it.
@@ -73,14 +77,6 @@ struct Copied {
     size: u64,
     modified: SystemTime,
     written: u64,
-}
-
-/// One entry of the copy, as `find` lists it.
-#[derive(Debug, PartialEq, Eq)]
-enum Listed {
-    Folder,
-    File { size: u64, modified: u64 },
-    Link(String),
 }
 
 impl<'a> Wsl<'a> {
@@ -114,6 +110,7 @@ impl<'a> Wsl<'a> {
             host_free,
             workspaces: [from, to].map(workspace),
             copied: OnceLock::new(),
+            named: AtomicBool::new(false),
         })
     }
 
@@ -228,11 +225,12 @@ impl Place for Wsl<'_> {
             Ok((Err(_), _)) => return Err(self.trouble(&shell::Trouble::Silent)),
             Err(trouble) => return Err(self.trouble(&trouble)),
         }
-        // Its answer counts: only now does the disk say what it could not hold.
-        self.run(&format!("sync -f -- {staging}\n"), LONG, job.cancel)?;
+        // Its answer counts: only now does the disk say what it could not hold. It calls a
+        // full drive of Windows a broken disk.
+        let written_out = self.run(&format!("sync -f -- {staging}\n"), LONG, job.cancel);
         match (self.host_free)() < HOST_SPARE {
             true => Err(NO_ROOM.into()),
-            false => Ok(()),
+            false => written_out.map(drop),
         }
     }
 
@@ -289,19 +287,44 @@ impl Place for Wsl<'_> {
         let (staging, to) = (quote(&self.staging), quote(&self.to));
         let rename = format!("{}mv -T -- {staging} {to} || exit 1\n", self.unless_taken());
         stop_if_cancelled(job)?;
-        let named = self.run(&rename, SHORT, &AtomicBool::new(false));
+        let named = self.shell.run(&rename, SHORT, job.cancel);
+        // Whatever took the place is not this copy.
+        let taken = matches!(&named, Err(shell::Trouble::Failed(Some(TAKEN), _)));
+        self.named.store(!taken, Ordering::Relaxed);
+        named.map_err(|trouble| self.trouble(&trouble))?;
         // The old folder goes next: the new name has to be on the disk before.
-        let named = named.and_then(|_| {
-            let write_out = format!("sync -f -- {to}\n");
-            self.run(&write_out, LONG, job.cancel)
-        });
-        named.map(drop).map_err(|error| self.take_back(error))
+        let write_out = format!("sync -f -- {to}\n");
+        self.run(&write_out, LONG, job.cancel).map(drop)
+    }
+
+    /// The copy may have its name although the answer never came. It gets one that a rename
+    /// still under way does not find either.
+    fn take_back(&self, error: String) -> String {
+        if !self.named.load(Ordering::Relaxed) {
+            return error;
+        }
+        let names = [&self.staging, &self.to, &self.undone()];
+        let [staging, to, undone] = names.map(|name| quote(name));
+        let script = format!(
+            "if [ -e {staging} ]; then mv -T -- {staging} {undone}; else mv -T -- {to} {undone}; fi\n"
+        );
+        let Err(trouble) = self.shell.run(&script, SHORT, &AtomicBool::new(false)) else {
+            return error;
+        };
+        crate::app_log::info(&format!("move: switch not taken back: {trouble:?}"));
+        let distro = self.distro;
+        let folder = self.to.rsplit_once('/').map_or("/", |(folder, _)| folder);
+        crate::tr!(
+            en: "{error} A copy may be left in “{distro}” in “{folder}”.",
+            de: "{error} In „{distro}“ liegt vielleicht noch eine Kopie unter „{folder}“."
+        )
     }
 
     fn settle(&self, _: &Project) {}
 
     fn discard(&self) {
-        let script = format!("rm -rf -- {}\n", quote(&self.staging));
+        let copies = [&self.staging, &self.undone()].map(|name| quote(name));
+        let script = format!("rm -rf -- {}\n", copies.join(" "));
         if let Err(trouble) = self.shell.run(&script, LONG, &AtomicBool::new(false)) {
             crate::app_log::info(&format!("move: unfinished copy not deleted: {trouble:?}"));
         }
@@ -309,51 +332,18 @@ impl Place for Wsl<'_> {
 }
 
 impl Wsl<'_> {
-    /// After a switch that failed, or whose answer never came: the copy is an unfinished one
-    /// again, so „nothing was moved“ is true.
-    fn take_back(&self, error: String) -> String {
-        let (staging, to) = (quote(&self.staging), quote(&self.to));
-        let script = format!("[ -e {staging} ] || mv -T -- {to} {staging}\n");
-        let Err(trouble) = self.shell.run(&script, SHORT, &AtomicBool::new(false)) else {
-            return error;
-        };
-        crate::app_log::info(&format!("move: switch not taken back: {trouble:?}"));
-        let (distro, to) = (self.distro, &self.to);
-        crate::tr!(
-            en: "“{distro}” does not answer. Nothing was moved, but a copy may be left there at “{to}”.",
-            de: "„{distro}“ antwortet nicht. Es wurde nichts verschoben, aber dort liegt vielleicht noch eine Kopie unter „{to}“."
-        )
+    /// The name of a copy whose switch was taken back.
+    fn undone(&self) -> String {
+        format!("{}-undone", self.staging)
     }
 
     /// Everything in the copy by its path there.
     fn list(&self, job: &Move) -> Result<HashMap<String, Listed>, String> {
         let staging = quote(&self.staging);
-        let script = format!("find {staging} -mindepth 1 -printf '%y %s %T@ %P\\0%l\\0'\n");
+        let script = format!("find {staging} -mindepth 1 -printf '{}'\n", listing::FORMAT);
         let printed = self.run(&script, LONG, job.cancel)?;
-        listed(&printed).ok_or_else(|| CHANGED.into())
+        listing::read(&printed).ok_or_else(|| CHANGED.into())
     }
-}
-
-fn listed(printed: &[u8]) -> Option<HashMap<String, Listed>> {
-    let text = std::str::from_utf8(printed).ok()?;
-    let mut fields = text.split_terminator('\0');
-    let mut found = HashMap::new();
-    while let Some(entry) = fields.next() {
-        let target = fields.next()?;
-        let mut words = entry.splitn(4, ' ');
-        let (kind, size, modified) = (words.next()?, words.next()?, words.next()?);
-        let listed = match kind {
-            "d" => Listed::Folder,
-            "f" => Listed::File {
-                size: size.parse().ok()?,
-                modified: modified.split('.').next()?.parse().ok()?,
-            },
-            "l" => Listed::Link(target.into()),
-            _ => return None,
-        };
-        found.insert(words.next()?.into(), listed);
-    }
-    Some(found)
 }
 
 /// Writes the project into the stream.

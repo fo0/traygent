@@ -238,6 +238,10 @@ fn a_project_goes_to_the_home_in_wsl_or_to_a_clone_root_there() {
     let there = fs().dir(inside);
     let stays = setup.plan(&into_wsl(inside, None), &there).unwrap();
     assert_eq!((stays.from, stays.to.as_str()), (None, inside));
+    // Windows does not tell the case of its name apart.
+    let other = r"\\wsl$\ubuntu\srv\shop";
+    let stays = setup.plan(&into_wsl(other, None), &fs().dir(other));
+    assert_eq!(stays.unwrap().from, None);
     let taken = fs().dir(&format!(r"{ROOT}\shop"));
     assert!(setup.plan(&into_wsl(SHOP, None), &taken).is_err());
     // The clone root counts only in this distribution.

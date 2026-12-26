@@ -634,8 +634,9 @@ tar`, beside the new place as `<name>.traygent-move-<nonce>`. Scripts and paths 
   drive of Windows that holds the distribution; before it room for the project on both.
 - Comparing: every entry of the old folder against what was read, every entry of the copy by name,
   kind, size, second and link target against what was written.
-- Switching: `mv -T`, then `sync -f`. When either fails or does not answer, the copy gets its
-  temporary name back and the old folder its own.
+- Switching: `mv -T`, then `sync -f`. When either fails or does not answer, the old folder gets
+  its name back first, then the copy is renamed away and deleted; when the distribution does not
+  answer that either, the message names the folder where a copy may be left.
 - What changes on the way: a file that begins with `#!` or as an ELF program is executable (0755,
   others 0644, read-only ones without the write bits; what else the repository marks gets its bit
   at the start of a session); links into the project are relative, in the case their target is

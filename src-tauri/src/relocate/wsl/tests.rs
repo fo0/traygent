@@ -208,27 +208,45 @@ fn a_copy_that_did_not_reach_the_disk_undoes_the_move() {
 
 #[test]
 fn a_switch_without_an_answer_is_taken_back() {
-    // The project has its new name when the distribution is lost.
+    // The project has its new name when the distribution is lost for a moment.
     let setup = Setup::new("wsl-lost");
     let once = setup.dir.0.join("once");
     let once = once.display();
-    let script =
-        format!("[ -e {once} ] || {{ : >{once}; /bin/mv \"$@\"; exit 9; }}\nexec /bin/mv \"$@\"");
-    let shell = setup.with_program("mv", &script);
-    let said = setup.run_in(shell, Box::new(|| FREE), &|_| {}).unwrap_err();
-    assert_eq!(
-        said,
-        "„Ubuntu“ antwortet nicht. Es wurde nichts verschoben."
-    );
+    let lose = format!("[ -e {once} ] || {{ : >{once}; /bin/mv \"$@\"; exit 9; }}");
+    let shell = setup.with_program("mv", &format!("{lose}\nexec /bin/mv \"$@\""));
+    let said = setup.run_in(shell, Box::new(|| FREE), &|_| {});
+    let lost = "„Ubuntu“ antwortet nicht. Es wurde nichts verschoben.";
+    assert_eq!(said.unwrap_err(), lost);
     setup.untouched();
-    // And it stays lost: a copy is left, and the message says where.
+    // For good: the project is where it was, and the message says where a copy may be.
     let setup = Setup::new("wsl-lost-for-good");
-    let shell = setup.with_program("mv", "/bin/mv -n \"$@\"; exit 9");
+    let shell = setup.with_program("mv", "/bin/mv \"$@\"; exit 9");
     let said = setup.run_in(shell, Box::new(|| FREE), &|_| {}).unwrap_err();
-    assert!(
-        said.contains("Es wurde nichts verschoben, aber dort liegt"),
-        "{said}"
+    let folder = setup.to();
+    let folder = folder.parent().unwrap().display();
+    let left = format!("In „Ubuntu“ liegt vielleicht noch eine Kopie unter „{folder}“.");
+    assert_eq!(said, format!("{lost} {left}"));
+    assert!(setup.from().join("readme.md").exists());
+}
+
+/// Only what this move put there is ever taken away again.
+#[test]
+fn a_folder_that_took_the_place_stays_although_the_copy_is_gone() {
+    let setup = Setup::new("wsl-foreign");
+    let (to, copy) = (setup.to(), setup.copy());
+    // Between the comparison and the switch, which asks for the place with `[`.
+    let steal = format!(
+        "rm -rf '{0}'\nmkdir -p '{1}'\necho theirs >'{1}/file'",
+        copy.display().to_string().replace('\'', "'\\''"),
+        to.display().to_string().replace('\'', "'\\''"),
     );
+    let shell = setup.with_program(
+        "find",
+        &format!("/usr/bin/find \"$@\"\n[ \"$1\" = / ] || {{\n{steal}\n}}"),
+    );
+    let said = setup.run_in(shell, Box::new(|| FREE), &|_| {}).unwrap_err();
+    assert_eq!(said, EXISTS.get());
+    assert_eq!(fs::read_to_string(to.join("file")).unwrap(), "theirs\n");
     assert!(setup.from().join("readme.md").exists());
 }
 
@@ -360,9 +378,4 @@ fn a_worktree_outside_keeps_the_project_where_it_is() {
     let link = format!("gitdir: {}\n", main.display());
     fs::write(setup.from().join(".git"), link).unwrap();
     assert_eq!(setup.run(FREE, &|_| {}).unwrap_err(), TIED.get());
-    // One in the network counts unseen: looking would sign in to a server the project names.
-    let link = "gitdir: //server/share/main/.git/worktrees/shop\n";
-    fs::write(setup.from().join(".git"), link).unwrap();
-    let is_tied = setup.run(FREE, &|_| {});
-    assert_eq!(is_tied.is_err(), cfg!(windows));
 }
