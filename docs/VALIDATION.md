@@ -243,3 +243,12 @@ CI installs a real distribution on Windows and moves a repository with a worktre
 115. **Integration off.** With Docker's WSL integration off for the distribution the dialog says so before the move.
 116. **Cold start.** After `wsl --shutdown` the dialog says „WSL startet …“ and fills in the new folder within a few seconds.
 117. **Cancel and quit.** „Abbrechen“ in the middle of a large copy, and once „Traygent beenden“: the project is where it was, and `ls -A ~/Traygent` in the distribution shows nothing that is left.
+
+## Network folders and leftovers of a quota read — Windows check (#23)
+
+The question and its answer ran against the labelled IPC mock, the decision in Linux tests; the job of a quota read ran with real processes in the Windows job of CI. These need a PC with a share:
+
+118. **First start asks.** Type `\\<nas>\<share>\<project>` and start Claude Code under Lokal: the dialog „Netzwerkordner“ names the folder and the machine. „Abbrechen“ opens no terminal, and a packet capture or the share's log shows no sign-in of that press; „Starten“ opens the session.
+119. **Once per folder.** A second start there, one in a subfolder and one from the „Workspaces“ row after a restart of Traygent do not ask; another folder of the share does. A connected drive (`Z:\…`) and `\\wsl.localhost\…` never ask.
+120. **Klon-Ordner on a share.** With the Klon-Ordner on the share the first repository start asks about the Klon-Ordner, a second repository does not.
+121. **Nothing left of a quota read.** With **Kontingent abfragen** on for Claude Code (npm install), let several reads run and quit Traygent during one: Task Manager shows no `claude.exe`, `node.exe` or `powershell.exe` of them.

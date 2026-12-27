@@ -49,6 +49,9 @@ export interface Commands {
   save_settings: { args: { settings: AppSettings }; result: Snapshot };
   /** Validates, opens the terminal and records the recent session. */
   launch_session: { args: { request: LaunchRequest }; result: LaunchOutcome };
+  /** The folder on another machine to ask about before that start, else `null`. */
+  network_folder: { args: { request: LaunchRequest }; result: string | null };
+  confirm_network_folder: { args: { folder: string }; result: void };
   remove_recent: { args: { id: string }; result: Snapshot };
   /** The undo of `remove_recent`: puts the removed entry back. */
   restore_recent: { args: { recent: RecentSession }; result: Snapshot };
@@ -195,6 +198,8 @@ const REGISTERED: Record<Command, true> = {
   refresh_detection: true,
   save_settings: true,
   launch_session: true,
+  network_folder: true,
+  confirm_network_folder: true,
   remove_recent: true,
   restore_recent: true,
   update_recent: true,

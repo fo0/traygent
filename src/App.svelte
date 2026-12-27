@@ -4,6 +4,7 @@
   import AppFooter from './lib/AppFooter.svelte';
   import Dashboard from './lib/Dashboard.svelte';
   import DevDriveDialog from './lib/DevDriveDialog.svelte';
+  import NetworkFolderDialog from './lib/NetworkFolderDialog.svelte';
   import RecentEditDialog from './lib/RecentEditDialog.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import StatusBanners from './lib/StatusBanners.svelte';
@@ -21,8 +22,13 @@
   import type { RecentSession } from './lib/types';
 
   const appVersion = appPackage.version;
-  const panel = new Panel({ bridge, native, observe: observeSnapshots });
   const modals = new Modals();
+  const panel = new Panel({
+    bridge,
+    native,
+    observe: observeSnapshots,
+    askNetworkFolder: modals.askNetworkFolder,
+  });
   // The saved setting and the panel's dialogs; the shell adds the rest of
   // „idle“ (ADR-0020).
   const updater = new Updater(native, () => ({
@@ -259,5 +265,12 @@
       if (result && recent) edited = { ...recent, folder: result };
       modals.closeDevDrive(result);
     }}
+  />
+{/if}
+{#if modals.kind === 'network'}
+  <NetworkFolderDialog
+    folder={modals.networkFolder}
+    returnFocus={modals.returnFocus}
+    onAnswer={modals.answerNetworkFolder}
   />
 {/if}

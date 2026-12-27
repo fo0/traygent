@@ -81,6 +81,8 @@ const ARGS: { [K in Command]?: Exclude<Commands[K]['args'], undefined> } = {
   },
   save_settings: { settings: {} as AppSettings },
   launch_session: { request: {} as LaunchRequest },
+  network_folder: { request: {} as LaunchRequest },
+  confirm_network_folder: { folder: '\\\\nas\\share' },
   remove_recent: { id: 'local:claude:c:\\x' },
   restore_recent: { recent: {} as RecentSession },
   update_recent: {

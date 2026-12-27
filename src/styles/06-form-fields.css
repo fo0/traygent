@@ -4,6 +4,9 @@
   color: var(--text-3);
   margin-top: -6px;
 }
+.field-grid + .field-help {
+  margin-top: 14px;
+}
 .dialog-alert {
   margin: 0 20px 14px;
   padding: 9px;

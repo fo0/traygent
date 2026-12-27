@@ -58,6 +58,13 @@ export const dashboard: typeof Source = {
     failed: 'Nicht kopiert, mit Strg+C kopieren',
   },
   closeDialog: 'Dialog schließen',
+  networkFolder: {
+    title: 'Netzwerkordner',
+    folder: 'Ordner',
+    help: (host: string) =>
+      `Windows meldet sich dafür mit deinem Konto bei „${host}“ an. Nur starten, wenn du den Rechner kennst.`,
+    action: 'Starten',
+  },
   notices: {
     close: 'Meldung schließen',
     closeHint: 'Hinweis schließen',

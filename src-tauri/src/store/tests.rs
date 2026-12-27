@@ -78,6 +78,7 @@ fn sample() -> Persisted {
         recents,
         github,
         app_update_attempt: Some("2026.1101.905".into()),
+        network_folders: vec![r"\\nas\share\app".into()],
     }
 }
 
@@ -111,6 +112,7 @@ fn save_then_load_round_trips_with_a_version() {
     assert_eq!(value["settings"]["agentUpdates"], true);
     assert_eq!(value["settings"]["autoInstallUpdates"], true);
     assert_eq!(value["appUpdateAttempt"], "2026.1101.905");
+    assert_eq!(value["networkFolders"], json!([r"\\nas\share\app"]));
     assert_eq!(
         value["settings"]["quotaBars"]["codex"],
         json!(["sparkWeek", "week"])
@@ -391,6 +393,7 @@ mod github;
 mod language;
 mod lenient;
 mod log_level;
+mod network_folders;
 mod profiles;
 mod quota;
 mod share;

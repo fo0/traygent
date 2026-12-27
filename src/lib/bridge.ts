@@ -15,6 +15,8 @@ const nativeBridge: Bridge = {
   refreshDetection: () => call('refresh_detection'),
   saveSettings: (settings) => call('save_settings', { settings }),
   launchSession: (request) => call('launch_session', { request }),
+  networkFolder: (request) => call('network_folder', { request }),
+  confirmNetworkFolder: (folder) => call('confirm_network_folder', { folder }),
   removeRecent: (id) => call('remove_recent', { id }),
   restoreRecent: (recent) => call('restore_recent', { recent }),
   updateRecent: (

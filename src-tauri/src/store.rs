@@ -1,6 +1,6 @@
 //! `state.json` in the app data dir: settings, recent sessions, the connected GitHub
-//! account's metadata (never its token) and the automatic update's attempt record in one
-//! versioned file.
+//! account's metadata (never its token), the automatic update's attempt record and the network
+//! folders the user agreed to, in one versioned file.
 //!
 //! Writes are atomic (temp file + rename). A file from a newer Traygent is read but never
 //! overwritten; a corrupt file is renamed to `state.json.corrupt-<timestamp>` and replaced
@@ -11,7 +11,7 @@ use crate::models::{
     AgentId, AgentProfile, AppSettings, GithubAccount, LaunchOptions, RecentSession,
     DEFAULT_PROFILE,
 };
-use crate::{app_log::Level, github, recents, settings};
+use crate::{app_log::Level, github, launch, recents, settings};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -46,6 +46,9 @@ pub struct Persisted {
     /// The Traygent version an automatic update last started the installer for (ADR-0020);
     /// store-internal, never part of the IPC contract. The loop guard reads it.
     pub app_update_attempt: Option<String>,
+    /// The folders on another machine the user agreed to start in (`service/network.rs`);
+    /// store-internal, too.
+    pub network_folders: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -150,6 +153,11 @@ fn parse(object: &Map<String, Value>) -> Persisted {
             .and_then(Value::as_str)
             .filter(|version| version_like(version))
             .map(str::to_string),
+        network_folders: names(object.get("networkFolders"))
+            .iter()
+            .filter_map(|folder| launch::normalize_folder(folder).ok())
+            .filter(|folder| launch::is_remote_folder(folder))
+            .collect(),
     }
 }
 
@@ -334,6 +342,8 @@ struct File<'a> {
     github: Option<&'a GithubAccount>,
     #[serde(skip_serializing_if = "Option::is_none")]
     app_update_attempt: Option<&'a str>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    network_folders: &'a [String],
 }
 
 /// Writes the whole state atomically: a sibling temp file, flushed, then renamed over.
@@ -345,6 +355,7 @@ pub fn save(dir: &Path, state: &Persisted) -> Result<(), String> {
         recents: &state.recents,
         github: state.github.as_ref(),
         app_update_attempt: state.app_update_attempt.as_deref(),
+        network_folders: &state.network_folders,
     };
     let mut text = serde_json::to_vec_pretty(&file).map_err(|_| SAVE_FAILED)?;
     text.push(b'\n');

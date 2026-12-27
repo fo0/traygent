@@ -134,6 +134,26 @@ pub async fn save_settings(
     logged("save_settings", saved).await
 }
 
+/// The folder on another machine this start would look at first, which the panel asks about
+/// (#23); looks at none itself.
+#[tauri::command]
+pub async fn network_folder(
+    app: AppHandle,
+    request: LaunchRequest,
+) -> Result<Option<String>, String> {
+    let asked = work(app, move |service| {
+        Ok(service.network_folder(&request, &RealFs))
+    });
+    logged("network_folder", asked).await
+}
+
+/// The user agreed to start in that folder.
+#[tauri::command]
+pub async fn confirm_network_folder(app: AppHandle, folder: String) -> Result<(), String> {
+    let confirmed = work(app, move |service| service.confirm_network_folder(&folder));
+    logged("confirm_network_folder", confirmed).await
+}
+
 /// Starts a session; its outcome is one log line (#109, #193): its shape as ids, booleans and
 /// counts (`app_log::lines::session_start`), then `ok` or the error in the app language —
 /// never the folder, the prompt, the repository or an argument's value.

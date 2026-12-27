@@ -12,6 +12,10 @@ pub const SAVE_FAILED: Text = Text::new(
     "Einstellungen und Sessions werden nicht gespeichert: state.json konnte nicht geschrieben werden.",
 );
 pub const FOLDER_MISSING: Text = Text::new("Folder not found.", "Ordner nicht gefunden.");
+pub const NETWORK_FOLDER: Text = Text::new(
+    "This network folder has not been confirmed yet.",
+    "Dieser Netzwerkordner ist noch nicht bestätigt.",
+);
 pub const NO_CLONE_ROOT: Text = Text::new(
     "No clone folder available. Choose one in the settings under GitHub.",
     "Kein Klon-Ordner verfügbar. Bitte in den Einstellungen unter GitHub einen Klon-Ordner wählen.",

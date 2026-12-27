@@ -37,6 +37,8 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
       recent: snapshot().recents[0]!,
       snapshot: snapshot(),
     }),
+    networkFolder: async () => null,
+    confirmNetworkFolder: async () => {},
     removeRecent: async (id) =>
       snapshot({ recents: snapshot().recents.filter((r) => r.id !== id) }),
     restoreRecent: async () => snapshot(),
@@ -64,8 +66,11 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
   };
 }
 
+const askNetworkFolder = async () => false;
+
 function panelWith(overrides: Partial<Bridge> = {}, native = true) {
-  return new Panel({ bridge: bridgeWith(overrides), native, observe: idle });
+  const bridge = bridgeWith(overrides);
+  return new Panel({ bridge, native, observe: idle, askNetworkFolder });
 }
 
 /** A panel whose pushed snapshots the test sends itself. */
@@ -74,6 +79,7 @@ async function pushingPanel(overrides: Partial<Bridge> = {}) {
   const panel = new Panel({
     bridge: bridgeWith(overrides),
     native: true,
+    askNetworkFolder,
     observe: async (callback) => {
       push = callback;
       return () => {};
@@ -192,10 +198,12 @@ describe('Panel', () => {
 
   it('response after push: an older command answer never replaces a push', async () => {
     let answer: (value: LaunchOutcome) => void = () => {};
-    const { panel, push } = await pushingPanel({
-      launchSession: () => new Promise((done) => (answer = done)),
-    });
+    const launchSession = vi.fn(
+      () => new Promise<LaunchOutcome>((done) => (answer = done)),
+    );
+    const { panel, push } = await pushingPanel({ launchSession });
     const launching = panel.launch(request);
+    await vi.waitFor(() => expect(launchSession).toHaveBeenCalled());
     push(snapshot({ revision: 7, checkedAt: 'pushed' }));
     answer({
       recent: snapshot().recents[0]!,
@@ -213,6 +221,7 @@ describe('Panel', () => {
         snapshot: () => new Promise((done) => (answer = done)),
       }),
       native: true,
+      askNetworkFolder,
       observe: async (callback) => {
         push = callback;
         return () => {};
@@ -239,6 +248,52 @@ describe('Panel', () => {
       tone: 'subtle',
       timeout: 3000,
     });
+  });
+
+  it('asks about each network folder of a start before it runs', async () => {
+    const open = ['\\\\nas\\app', '\\\\nas\\clones'];
+    const calls: string[] = [];
+    const answers = [true, false, true];
+    const panel = new Panel({
+      bridge: bridgeWith({
+        networkFolder: async () => open[0] ?? null,
+        confirmNetworkFolder: async (folder) => {
+          calls.push(`yes ${folder}`);
+          open.shift();
+        },
+        launchSession: async (sent) => {
+          calls.push('start');
+          return bridgeWith().launchSession(sent);
+        },
+      }),
+      native: true,
+      observe: idle,
+      askNetworkFolder: async (folder) => {
+        calls.push(`ask ${folder}`);
+        return answers.shift()!;
+      },
+    });
+    const local: LaunchRequest = { ...request, env: 'local', ports: [] };
+    // A no ends the start without a word; the earlier yes still holds.
+    expect(await panel.launch(local)).toBe(false);
+    expect(panel.launching).toBe(false);
+    expect(panel.notices.items).toEqual([]);
+    expect(await panel.launch(local)).toBe(true);
+    expect(calls).toEqual([
+      'ask \\\\nas\\app',
+      'yes \\\\nas\\app',
+      'ask \\\\nas\\clones',
+      'ask \\\\nas\\clones',
+      'yes \\\\nas\\clones',
+      'start',
+    ]);
+  });
+
+  it('asks nothing for a start outside Lokal', async () => {
+    const networkFolder = vi.fn(async () => '\\\\nas\\app');
+    const panel = panelWith({ networkFolder });
+    expect(await panel.launch({ ...request, env: 'docker' })).toBe(true);
+    expect(networkFolder).not.toHaveBeenCalled();
   });
 
   it('shows a start with a warning as a warning that stays: it did start', async () => {

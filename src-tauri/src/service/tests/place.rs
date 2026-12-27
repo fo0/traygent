@@ -1,6 +1,7 @@
 //! Folders on another machine through the service (docs/SPEC.md → Launch rules): only a local
 //! start in one asks the file system about it; every other step decides by the path alone.
 use super::*;
+use crate::dev_drive::DriveKind;
 use crate::models::{CloudStart, RepoRef};
 use crate::service::{Goal, Movable};
 
@@ -114,19 +115,127 @@ fn a_move_of_a_repository_leaves_a_clone_root_on_another_machine_alone() {
 }
 
 #[test]
-fn network_folders_wsl_folders_and_mapped_drives_still_start() {
+fn wsl_folders_and_mapped_drives_start_without_a_question() {
     let dir = TempDir::new("service-place-start");
     let service = Service::open(&dir.0);
     let wsl = [
         r"\\wsl.localhost\Ubuntu\home\max\shop",
         r"\\wsl$\Ubuntu\srv\shop",
     ];
-    let mapped = r"Z:\team\shop";
-    let local = [REMOTE, wsl[0], wsl[1], mapped].map(|folder| (EnvId::Local, folder));
-    let docker = [wsl[0], wsl[1], mapped].map(|folder| (EnvId::Docker, folder));
-    for (env, folder) in local.into_iter().chain(docker) {
-        let request = started(env, folder, None);
-        let prepared = service.prepare_launch(&request, &windows_host(), &fs(folder), "n");
-        assert_eq!(prepared.unwrap().request.folder, folder, "{env:?}");
+    for folder in wsl.into_iter().chain([r"Z:\team\shop"]) {
+        for env in [EnvId::Local, EnvId::Docker] {
+            let request = started(env, folder, None);
+            assert_eq!(service.network_folder(&request, &fs(folder)), None);
+            let prepared = service.prepare_launch(&request, &windows_host(), &fs(folder), "n");
+            assert_eq!(prepared.unwrap().request.folder, folder, "{env:?}");
+        }
     }
+}
+
+const UNCONFIRMED: &str = "Dieser Netzwerkordner ist noch nicht bestätigt.";
+
+#[test]
+fn a_local_start_looks_at_a_network_folder_only_after_the_users_yes() {
+    let dir = TempDir::new("service-place-confirm");
+    let mut service = Service::open(&dir.0);
+    let host = windows_host();
+    let fs = fs(REMOTE);
+    for repo in [None, Some(repo())] {
+        let request = started(EnvId::Local, "//server/share//traygent/", repo);
+        assert_eq!(
+            service.network_folder(&request, &fs).as_deref(),
+            Some(REMOTE)
+        );
+        let refused = service.prepare_launch(&request, &host, &fs, "n");
+        assert_eq!(refused.unwrap_err(), UNCONFIRMED);
+    }
+    assert!(!fs.looked_at(r"\\server"));
+
+    service.confirm_network_folder(REMOTE).unwrap();
+    // It holds for the folder in any spelling and what lies in it, also after a restart.
+    let service = Service::open(&dir.0);
+    for folder in [
+        REMOTE,
+        r"\\SERVER\Share\Traygent",
+        r"\\server\share\traygent\docs",
+    ] {
+        let request = started(EnvId::Local, folder, None);
+        assert_eq!(service.network_folder(&request, &fs), None, "{folder}");
+    }
+    let request = started(EnvId::Local, REMOTE, None);
+    let prepared = service.prepare_launch(&request, &host, &fs, "n");
+    assert_eq!(prepared.unwrap().request.folder, REMOTE);
+    // Its neighbours are other folders.
+    for folder in [
+        r"\\server\share\traygent2",
+        r"\\server\share",
+        r"\\other\share\traygent",
+    ] {
+        let request = started(EnvId::Local, folder, None);
+        let asked = service.network_folder(&request, &fs);
+        assert_eq!(asked.as_deref(), Some(folder));
+        let refused = service.prepare_launch(&request, &host, &fs, "n");
+        assert_eq!(refused.unwrap_err(), UNCONFIRMED, "{folder}");
+    }
+}
+
+#[test]
+fn a_clone_root_on_another_machine_is_asked_about_once_for_every_repository() {
+    let dir = TempDir::new("service-place-confirm-root");
+    let mut service = Service::open(&dir.0);
+    let root = r"\\server\share";
+    service.state.settings.github.clone_root = root.into();
+    let host = windows_host();
+    let local = r"C:\Code\traygent";
+    let fs = fs(local);
+    // A row whose clone is on this machine never gets that far.
+    let row = started(EnvId::Local, local, Some(repo()));
+    assert_eq!(service.network_folder(&row, &fs), None);
+    assert!(service.prepare_launch(&row, &host, &fs, "n").is_ok());
+    // Nor does one whose drive is not connected: that start is refused.
+    let gone = started(EnvId::Local, r"V:\traygent", Some(repo()));
+    let unplugged = FakeFs::with(&[CLAUDE_EXE, GIT]).drive('V', DriveKind::Missing);
+    assert_eq!(service.network_folder(&gone, &unplugged), None);
+    assert!(service
+        .prepare_launch(&gone, &host, &unplugged, "n")
+        .is_err());
+
+    let request = started(EnvId::Local, "", Some(repo()));
+    assert_eq!(service.network_folder(&request, &fs).as_deref(), Some(root));
+    let refused = service.prepare_launch(&request, &host, &fs, "n");
+    assert_eq!(refused.unwrap_err(), UNCONFIRMED);
+    assert!(!fs.looked_at(root));
+
+    service.confirm_network_folder(root).unwrap();
+    assert_eq!(service.network_folder(&request, &fs), None);
+    let prepared = service.prepare_launch(&request, &host, &fs, "n").unwrap();
+    assert_eq!(prepared.request.folder, r"\\server\share\fo0\traygent");
+}
+
+#[test]
+fn nothing_is_asked_for_a_start_that_looks_at_no_other_machine() {
+    let dir = TempDir::new("service-place-no-question");
+    let mut service = Service::open(&dir.0);
+    let fs = fs(REMOTE);
+    for env in [EnvId::Docker, EnvId::Cloud] {
+        let request = started(env, REMOTE, None);
+        assert_eq!(service.network_folder(&request, &fs), None, "{env:?}");
+    }
+    let on_drive = LaunchRequest {
+        dev_drive: Some('V'),
+        ..started(EnvId::Local, REMOTE, Some(repo()))
+    };
+    assert_eq!(service.network_folder(&on_drive, &fs), None);
+    assert!(!fs.looked_at(r"\\server"));
+    // A folder on this machine is no network folder to remember.
+    service.confirm_network_folder(r"C:\Code").unwrap();
+    assert!(service.state.network_folders.is_empty());
+}
+
+#[test]
+fn a_yes_that_cannot_be_saved_still_counts() {
+    let mut service = Service::read_only(crate::store::NO_APP_DATA);
+    service.confirm_network_folder(REMOTE).unwrap();
+    let request = started(EnvId::Local, REMOTE, None);
+    assert_eq!(service.network_folder(&request, &fs(REMOTE)), None);
 }
