@@ -6,7 +6,7 @@
 
 ## Workflow Triggers
 
-Skills: `done` · `pr` · `basic-review` · `basic-sec-review` · `rollback` · `ci` · `stuck` · `scheduler` (bare `/loop`: `.claude/loop.md`) · `orca` · `lhf` · `issue-roundtrip` · `security-roundtrip` · `ui-mockup` (views, mockups, UI rules) · `bug-roundtrip` (core flows run, bugs found and fixed). Diagram → `agent_docs/diagram_prompt.md`. Findings → `BACKLOG.md`, knowledge → `MEMORY.md` / `SCRATCHPAD.md`, a recurring procedure → a project skill past its threshold (`agent_docs/backlog_process.md`, `memory_process.md`).
+Skills: `done` · `pr` · `basic-review` · `basic-sec-review` · `rollback` · `ci` · `stuck` · `scheduler` (bare `/loop`: `.claude/loop.md`) · `orca` · `lhf` · `issue-roundtrip` · `security-roundtrip` · `ui-mockup` (views, mockups, UI rules) · `bug-roundtrip` (core flows run, bugs found and fixed) · `ui-polish` · `backend-polish`. Diagram → `agent_docs/diagram_prompt.md`. Findings → `BACKLOG.md`, knowledge → `MEMORY.md` / `SCRATCHPAD.md`, a recurring procedure → a project skill past its threshold (`agent_docs/backlog_process.md`, `memory_process.md`).
 
 ## Output Languages
 
@@ -88,7 +88,7 @@ Windows tray app that starts coding-agent sessions (Claude Code, OpenCode, Codex
 
 ## Commands
 
-From this project's configuration, in the one order `install → format-check → lint → typecheck → build → test`; missing stages drop out. `pnpm verify` = lint · icons:check · check · test · release:test · build.
+In the one order `install → format-check → lint → typecheck → build → test`. `pnpm verify` = lint · icons:check · check · test · release:test · build.
 
 ```bash
 pnpm install --frozen-lockfile # install
@@ -117,7 +117,7 @@ Cargo features and cloud-container setup: `agent_docs/testing.md`.
 ## Coding Conventions
 
 - **UI texts:** English and German, never a literal in a component or an `Err` — panel catalogues `src/lib/i18n/` (English is the source), Rust `i18n::Text` / `tr!` ([ADR-0019](docs/adr/0019-app-language-english-by-default.md), recipe: `agent_docs/coding_conventions.md`); owner UX rules in `agent_docs/ux_rules.md` are binding — read before any UI change; they override older UI docs, never an Accepted ADR (_Architecture Decisions_).
-- Max file length: ~300 lines TS/Svelte, ~500 Rust (house threshold)
+- Max file length: ~300 lines TS/Svelte, ~500 Rust; past it, new code goes into a new file
 
 Launch argv, panel boundary, Docker mounts, test data: `agent_docs/coding_conventions.md`.
 
@@ -127,7 +127,7 @@ Launch argv, panel boundary, Docker mounts, test data: `agent_docs/coding_conven
 - **Cloud / routine runs** start on `claude/<topic>` unless the task names a branch (`agent_docs/autonomy.md → Branch rule`).
 - **Issues:** work off the default branch starts from an issue — an open one with the same goal, else a new one; routine runs and a task naming its issue keep their own. Commits, PR (`Closes #n`) and chat reference it (`agent_docs/autonomy.md → Issue-based work`).
 - **Pushes:** CI (open PR, default branch) gets only finished work past the _Commands_ chain; orca steps check their blast radius (item 13).
-- **Dependencies:** new runtime dependencies only after user approval with reasoning, dev / tooling ones without; always commit `pnpm-lock.yaml` and `src-tauri/Cargo.lock`.
+- **Dependencies:** new runtime dependencies only after user approval with reasoning, dev / tooling ones without, unless _Tech Stack_ requires it; always commit `pnpm-lock.yaml` and `src-tauri/Cargo.lock`.
 - **Formatting guard:** staged files auto-format on commit (`agent_docs/ci_formatting_guard.md`); never `--no-verify`.
 
 ## Environment Variables
@@ -144,7 +144,7 @@ Never committed (where they live: `agent_docs/env-vars.md → Secrets Locations`
 
 ## Testing
 
-**Vitest 5 · Playwright · node:test · cargo test** · see _Commands_ · layout, boundaries, constraints: `agent_docs/testing.md`.
+**Vitest 5 · Playwright · node:test · cargo test** · see _Commands_ · layout, boundaries: `agent_docs/testing.md`. Extend a test before adding one; constraints: `agent_docs/review_process.md → Test execution constraints`.
 
 ## External Integrations / MCPs
 
@@ -156,11 +156,11 @@ ADRs in `docs/adr/`: grep them before contradicting one; reverse one only by sup
 
 ## Documentation Rules
 
-After a code change, update only what it changed: `README.md`, `BACKLOG.md`, the memory files, `docs/ARCHITECTURE.md` / `.mmd`, `docs/adr/`, config examples. **`CLAUDE.md` gets a line only when how-to-work changes** — a command, a top-level directory, a repo-wide convention; everything else has a home under `agent_docs/`.
+After a code change, update only what it changed: `README.md`, `BACKLOG.md`, the memory files, `docs/ARCHITECTURE.md` / `.mmd`, `docs/adr/`, config examples. **`CLAUDE.md` gets a line only when how-to-work changes** — a command, a top-level directory, a repo-wide convention.
 
 ### Context budget
 
 `CLAUDE.md` loads every turn: **12k** target, offload at **14k**, hard 16k. Over → **move** content out and leave a one-line pointer, never delete to fit — ladder: `agent_docs/context_budget.md`.
 
-<!-- Prompt audit: v1.107.1 2026-12-23 -->
-<!-- Generated by claude-code-optimizer v1.107.1 -->
+<!-- Prompt audit: v1.111.0 2026-12-27 -->
+<!-- Generated by claude-code-optimizer v1.111.0 -->

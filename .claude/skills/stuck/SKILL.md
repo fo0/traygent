@@ -53,13 +53,13 @@ If you can't articulate the attempts as distinct approaches → that itself is t
 
 ### 3. Diagnose Loop Type
 
-| Pattern                                         | Likely cause                                 | Action                                 |
-| ----------------------------------------------- | -------------------------------------------- | -------------------------------------- |
-| Same fix re-applied because tests still fail    | Test is wrong, not the code                  | Question the test                      |
-| Type error surviving every cast                 | Wrong type model, not wrong cast             | Step back, redesign types              |
-| Test flake (passes/fails non-deterministically) | Async race / shared state / clock dependency | Treat as flake → BACKLOG.md            |
-| Network / external-API error                    | Unmocked external dep                        | Apply autonomy + zero-cost rule — mock |
-| Build infra (timeout / OOM / runner)            | NOT a code defect                            | Surface to CI skill, do not "fix" code |
+| Pattern                                                           | Likely cause                                 | Action                                 |
+| ----------------------------------------------------------------- | -------------------------------------------- | -------------------------------------- |
+| Same fix re-applied because tests still fail                      | Test is wrong, not the code                  | Question the test                      |
+| Type error surviving every cast                                   | Wrong type model, not wrong cast             | Step back, redesign types              |
+| Test flake (passes/fails non-deterministically)                   | Async race / shared state / clock dependency | Treat as flake → BACKLOG.md            |
+| Network / external-API error                                      | Unmocked external dep                        | Apply autonomy + zero-cost rule — mock |
+| Build infra (job, step or runner timeout / OOM / runner shutdown) | NOT a code defect                            | Surface to CI skill, do not "fix" code |
 
 ### 4. Surface to User
 
