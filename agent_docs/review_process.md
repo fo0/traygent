@@ -201,7 +201,7 @@ Per-screen checklist for the owner UX rules (`agent_docs/ux_rules.md`):
 - [ ] Toggles keep their spot; the brand leads to the dashboard
 - [ ] Updates install in the app; no web page as the update path
 - [ ] Screenshots or previews come from the exact build being delivered, never a mock-up
-- [ ] A doc or ADR that contradicts the change is superseded in the same change
+- [ ] A doc that contradicts the change is corrected in the same change; an ADR is superseded only when an owner request in chat contradicts it (rule 11)
 
 ## Subagent Delegation
 
