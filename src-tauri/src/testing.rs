@@ -20,6 +20,8 @@ pub(crate) struct FakeFs {
     pub foreign: HashSet<String>,
     /// Drives that are a Dev Drive or not connected; any other is a normal one.
     pub drives: HashMap<char, DriveKind>,
+    /// Every path it was asked about.
+    pub asked: Mutex<Vec<String>>,
 }
 
 impl FakeFs {
@@ -32,6 +34,16 @@ impl FakeFs {
 
     pub(crate) fn created(&self) -> Vec<String> {
         self.created.lock().unwrap().clone()
+    }
+
+    /// Whether anything asked about `folder` or a path in it.
+    pub(crate) fn looked_at(&self, folder: &str) -> bool {
+        let asked = self.asked.lock().unwrap();
+        asked.iter().any(|path| path.starts_with(folder))
+    }
+
+    fn ask(&self, path: &str) {
+        self.asked.lock().unwrap().push(path.into());
     }
 
     pub(crate) fn dir(mut self, dir: &str) -> Self {
@@ -47,12 +59,15 @@ impl FakeFs {
 
 impl Fs for FakeFs {
     fn is_file(&self, path: &str) -> bool {
+        self.ask(path);
         self.files.contains(path)
     }
     fn is_dir(&self, path: &str) -> bool {
+        self.ask(path);
         self.dirs.contains(path)
     }
     fn is_link(&self, path: &str) -> bool {
+        self.ask(path);
         self.links.contains(path)
     }
 

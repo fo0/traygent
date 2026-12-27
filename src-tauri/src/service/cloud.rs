@@ -73,27 +73,16 @@ impl Service {
         let expected = request.repo.as_ref().map(repo::validate).transpose()?;
         let folder = match &expected {
             Some(expected) => {
-                if !request.folder.trim().is_empty() {
-                    let given = launch::normalize_folder(&request.folder)?;
-                    if launch::is_network_path(&given) {
-                        return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
-                    }
-                }
                 // The folder the start would use; one still to be cloned is not read.
-                let target = self.repo_target(expected, &request.folder, host, fs)?;
+                let target = self.repo_target(expected, &request.folder, request.env, host, fs)?;
                 if target.clone_root.is_some() {
                     return Ok(None);
-                }
-                if launch::is_network_path(&target.folder) {
-                    return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
                 }
                 target.folder
             }
             None => {
                 let folder = launch::normalize_folder(&request.folder)?;
-                if launch::is_network_path(&folder) {
-                    return Err(launch::cloud::NEEDS_LOCAL_FOLDER.into());
-                }
+                launch::check_place(request.env, &folder)?;
                 if !fs.is_dir(&folder) {
                     return Err(super::texts::FOLDER_MISSING.into());
                 }

@@ -186,6 +186,7 @@ Settings, recent sessions and the connected GitHub account's login and id live i
 
 - **GitHub sign-in.** Traygent stores the connected account’s token in Windows Credential Manager. With **GitHub-Token weitergeben** enabled, Git and the GitHub CLI in Docker use that account. Host clones use your Windows Git credentials. [Docker sessions](#docker-sessions).
 - **Profiles never touch your sign-in.** Traygent only checks that a profile's `.credentials.json` holds a sign-in and names its plan; it never copies it, keeps a token or starts the CLI for it ([details](#several-accounts--profile)).
+- **Folders on another machine** (`\\server\share`) are contacted only when you start a local session there or choose **Ordner öffnen**; while one stands in the field, the folder dialog is not pointed there: Windows picks where it opens, usually the folder used last. Connected drives and folders in WSL behave like local ones.
 - **No shell strings.** Every launch is an argument list of quoted literals ([ADR-0003](adr/0003-launch-through-a-powershell-argv.md)).
 - **Administrator rights** are asked for only when you create a Dev Drive, for that one step ([ADR-0023](adr/0023-start-projects-on-a-windows-dev-drive.md)).
 - **Docker ports bind to `127.0.0.1`** unless you type an IP.
