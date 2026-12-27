@@ -320,9 +320,7 @@ pub async fn pick_folder(
     let picked = tauri::async_runtime::spawn_blocking(move || {
         let app = handle;
         let mut dialog = app.dialog().file().set_title(PICK_TITLE.get());
-        // Only a folder `normalize_folder` accepts (no device, stream or reserved names).
-        let initial = initial.and_then(|dir| launch::normalize_folder(&dir).ok());
-        if let Some(dir) = initial.filter(|dir| std::path::Path::new(dir).is_dir()) {
+        if let Some(dir) = initial.and_then(|dir| launch::dialog_folder(&dir, &RealFs)) {
             dialog = dialog.set_directory(dir);
         }
         if let Some(window) = app.get_webview_window("main") {

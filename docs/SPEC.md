@@ -528,7 +528,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   name, owner and path not counted (`rwatch` finds `repo-watch`). A repository typed or pasted needs no account.
 - Start: `repo` set, `folder` `''` (composer) or the recent's folder (▶ on a „Workspaces“ row). A
   given folder (validated like any folder) that exists is started as is, without a clone, so a
-  recent keeps its clone after the clone root changed (#40). Otherwise Rust derives
+  recent keeps its clone after the clone root changed (#40); one the environment cannot use is
+  refused, there or not (_Launch rules_). Otherwise Rust derives
   `<cloneRoot>\<owner>\<name>` (validated like any folder; `cloneRoot` `''` →
   `github.defaultCloneRoot` = `%USERPROFILE%\Traygent`, none → „Kein Klon-Ordner verfügbar.
   …“). Existing folder → started as is. Otherwise Rust builds the plan, then creates the clone
@@ -548,7 +549,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 - Recents: an entry started from a repository keeps `repo` (validated on load, an invalid one
   dropped) and shows a repository icon; ▶ starts in the entry's folder while it exists,
   otherwise from the repository (clone into the current Klon-Ordner, ADR-0006) — unless its whole
-  drive is gone: then the start says so and clones nothing (ADR-0023).
+  drive is gone (ADR-0023) or the environment cannot use the folder (_Launch rules_: Docker and
+  Cloud with a network folder): then the start says so and clones nothing.
 - Listing: `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100`,
   at most 10 pages, read at startup, after connecting, on `github_refresh_repos` and when the
   panel focuses the field with a listing older than 15 minutes (at most once per 15 minutes).
@@ -576,7 +578,7 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   the start then says so.
 - „Starten“ with a drive chosen: a folder on it and a repository that is not cloned yet start at
   once (`<drive>:\Traygent\<owner>\<name>`, cloned there). A project elsewhere — for a typed
-  repository its clone in the Klon-Ordner — opens the dialog with „Von“, „Nach“ and „Verschieben
+  repository its clone in the Klon-Ordner (one on another machine is not looked for) — opens the dialog with „Von“, „Nach“ and „Verschieben
   und starten“; „Abbrechen“ moves and starts nothing, and one that comes too late to stop the move
   still starts nothing. What starts is what was pressed: a change made during the lookup is for the
   next start, and the question gives way to a dialog or a row start that came first. Rust refuses a
@@ -1262,6 +1264,10 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   quote or space, so wt.exe never splits or expands it (ADR-0003).
 - Folder must exist, be absolute, be a directory; reject control chars, device paths (`\\?\`, `\\.\`), alternate streams and reserved names. Extra args: split on
   whitespace, reject control chars and quotes; each becomes its own literal.
+- A folder on another machine (a UNC or WebDAV path, but no folder in WSL and no connected drive) is only
+  looked at by a local start in it and by „Ordner öffnen“. A Docker or cloud start and a move refuse it by its path
+  alone; a move of a repository does not look for its clone there. The folder dialog is not pointed there: Windows
+  picks where it opens, usually the folder used last.
 - Docker refuses a network folder („Docker kann keine Netzwerkpfade einbinden. …“) except one in a WSL
   distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`, #249), which it mounts from the Linux file
   system. There the init first warns when the session user cannot write to the folder and, where Git notes

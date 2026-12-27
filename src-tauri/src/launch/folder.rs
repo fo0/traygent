@@ -1,6 +1,10 @@
 //! Folder paths a session may start in: absolute Windows paths, normalized, without the
 //! device, stream and reserved-name forms Windows resolves to something else.
+use super::cloud::NEEDS_LOCAL_FOLDER;
+use super::texts::DOCKER_NETWORK_PATH;
+use crate::detect::Fs;
 use crate::i18n::Text;
+use crate::models::EnvId;
 
 const MAX_FOLDER_CHARS: usize = 1024;
 const CONTROL_CHARS: Text = Text::new(
@@ -126,6 +130,30 @@ pub fn wsl_distro(folder: &str) -> Option<&str> {
     let wsl = ["wsl.localhost", "wsl$"];
     wsl.iter().find(|name| host.eq_ignore_ascii_case(name))?;
     segments.next().filter(|distro| !distro.is_empty())
+}
+
+/// A folder on another machine: any network path but one in WSL. Even looking at one contacts
+/// that machine, so nothing does before the user starts a session there or opens the folder.
+pub fn is_remote_folder(folder: &str) -> bool {
+    is_network_path(folder) && wsl_distro(folder).is_none()
+}
+
+/// Refuses a normalized folder no session in `env` can use, by its path alone: asked before
+/// the file system is.
+pub fn check_place(env: EnvId, folder: &str) -> Result<(), String> {
+    match env {
+        EnvId::Docker | EnvId::Wsl if is_remote_folder(folder) => Err(DOCKER_NETWORK_PATH.into()),
+        EnvId::Cloud if is_network_path(folder) => Err(NEEDS_LOCAL_FOLDER.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Where the folder dialog opens: the folder already entered while it exists, else Windows
+/// decides. One on another machine is left alone.
+pub fn dialog_folder(entered: &str, fs: &dyn Fs) -> Option<String> {
+    normalize_folder(entered)
+        .ok()
+        .filter(|folder| !is_remote_folder(folder) && fs.is_dir(folder))
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use crate::detect::{Fs, Host};
 use crate::dev_drive::{self, DriveKind};
 use crate::i18n::Text;
 use crate::launch::{self, normalize_folder};
-use crate::models::{RepoRef, Snapshot};
+use crate::models::{EnvId, RepoRef, Snapshot};
 use crate::{recents, repo, wsl};
 use serde::{Deserialize, Serialize};
 
@@ -135,6 +135,10 @@ impl Service {
         let current = match (project.folder.trim().is_empty(), &repo) {
             (false, _) => {
                 let folder = normalize_folder(&project.folder)?;
+                // Never moved, so not looked at either; one in WSL may be there already.
+                if launch::is_remote_folder(&folder) {
+                    return Err(NETWORK.into());
+                }
                 if !fs.is_dir(&folder) {
                     return Err(missing(&folder, fs));
                 }
@@ -160,7 +164,11 @@ impl Service {
             // A repository by its name: the one that is there, else the clone of an earlier
             // start, else none.
             (None, Some(_)) if fs.is_dir(&to) => return plan(None, to),
-            (None, Some(repo)) => match self.repo_target(repo, "", host, fs)? {
+            // A clone root on another machine is not looked at: a clone there never moves.
+            (None, Some(_)) if launch::is_remote_folder(&self.state.settings.github.clone_root) => {
+                return plan(None, to)
+            }
+            (None, Some(repo)) => match self.repo_target(repo, "", EnvId::Local, host, fs)? {
                 clone if clone.clone_root.is_none() => clone.folder,
                 _ => return plan(None, to),
             },

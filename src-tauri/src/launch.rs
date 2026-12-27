@@ -22,7 +22,9 @@ pub mod quote;
 pub(crate) mod texts;
 
 pub(crate) use folder::is_windows_absolute;
-pub use folder::{is_network_path, normalize_folder, wsl_distro};
+pub use folder::{
+    check_place, dialog_folder, is_network_path, is_remote_folder, normalize_folder, wsl_distro,
+};
 pub use login::{
     hidden_antigravity_usage_plan, hidden_login_plan, hidden_usage_plan, login_plan, HiddenLogin,
     ANTIGRAVITY_USAGE_ARGS, CLAUDE_LOGIN_OVERRIDES, USAGE_ARGS,
@@ -30,9 +32,7 @@ pub use login::{
 
 use quote::{encode_command, invoke, ps_literal, set_env_base64};
 pub use texts::{CLONE_FAILED, GIT_MISSING, INSTALL_DONE, INSTALL_FAILED, WSL_SOON};
-use texts::{
-    COMMAND_TOO_LONG, DOCKER_MISSING, DOCKER_NETWORK_PATH, PROFILE_NOT_ABSOLUTE, PROFILE_UNRESOLVED,
-};
+use texts::{COMMAND_TOO_LONG, DOCKER_MISSING, PROFILE_NOT_ABSOLUTE, PROFILE_UNRESOLVED};
 
 /// Windows caps a command line at 32767 characters; the program and wt options need room too.
 const MAX_ENCODED_CHARS: usize = 31_000;
@@ -220,9 +220,7 @@ fn build(
         }
         EnvId::Docker | EnvId::Wsl => {
             let wsl = wsl_distro(&folder);
-            if is_network_path(&folder) && wsl.is_none() {
-                return Err(DOCKER_NETWORK_PATH.into());
-            }
+            check_place(request.env, &folder)?;
             let docker = resolved.docker.as_deref().ok_or(DOCKER_MISSING)?;
             if !is_windows_absolute(docker) {
                 return Err(texts::not_absolute("Docker"));

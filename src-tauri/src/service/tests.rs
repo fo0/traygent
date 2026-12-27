@@ -499,6 +499,8 @@ mod docker_socket;
 mod english;
 mod language;
 
+mod place;
+
 mod ports;
 
 mod recent_edit;

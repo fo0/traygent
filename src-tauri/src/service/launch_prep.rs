@@ -59,9 +59,10 @@ impl Service {
         let drive = request.dev_drive.filter(|_| request.env == EnvId::Local);
         let target = match (&repo, drive) {
             (Some(repo), Some(drive)) => dev_drive_target(repo, drive, fs)?,
-            (Some(repo), None) => self.repo_target(repo, &request.folder, host, fs)?,
+            (Some(repo), None) => self.repo_target(repo, &request.folder, request.env, host, fs)?,
             (None, _) => {
                 let folder = launch::normalize_folder(&request.folder)?;
+                launch::check_place(request.env, &folder)?;
                 if !fs.is_dir(&folder) {
                     return Err(missing(&folder, fs));
                 }
@@ -131,15 +132,18 @@ impl Service {
     /// else cloned into. A cloud start checks the folder's `origin` against `repo` whenever
     /// this folder exists ([`Service::cloud_origin_read`]). A folder whose drive is not
     /// connected is refused: a second clone elsewhere is not what the row stands for (ADR-0023).
+    /// So is one `env` cannot use ([`launch::check_place`]), before it is looked at.
     pub(super) fn repo_target(
         &self,
         repo: &RepoRef,
         folder: &str,
+        env: EnvId,
         host: &Host,
         fs: &dyn Fs,
     ) -> Result<Target, String> {
         if !folder.trim().is_empty() {
             let folder = launch::normalize_folder(folder)?;
+            launch::check_place(env, &folder)?;
             if fs.is_dir(&folder) {
                 return Ok(Target {
                     folder,
@@ -161,6 +165,7 @@ impl Service {
             return Err(NO_CLONE_ROOT.into());
         }
         let folder = repo::clone_folder(&root, repo)?;
+        launch::check_place(env, &folder)?;
         let clone_root = (!fs.is_dir(&folder)).then_some(root);
         Ok(Target { folder, clone_root })
     }

@@ -165,3 +165,50 @@ fn only_a_folder_below_a_wsl_host_names_a_distribution() {
         assert_eq!(wsl_distro(folder), distro, "{folder}");
     }
 }
+
+#[test]
+fn a_folder_in_wsl_or_on_a_drive_is_not_on_another_machine() {
+    for remote in [r"\\server\share\x", r"\\server@SSL@443\DavWWWRoot\x"] {
+        assert!(is_remote_folder(remote), "{remote}");
+        assert!(check_place(EnvId::Local, remote).is_ok(), "{remote}");
+        assert!(check_place(EnvId::Docker, remote).is_err(), "{remote}");
+        assert!(check_place(EnvId::Wsl, remote).is_err(), "{remote}");
+        assert!(check_place(EnvId::Cloud, remote).is_err(), "{remote}");
+    }
+    let wsl = [
+        r"\\wsl.localhost\Ubuntu\home\max\shop",
+        r"\\WSL$\Ubuntu\srv",
+    ];
+    for near in wsl.into_iter().chain([r"C:\Code\demo", r"Z:\team\demo"]) {
+        assert!(!is_remote_folder(near), "{near}");
+        assert!(check_place(EnvId::Local, near).is_ok(), "{near}");
+        assert!(check_place(EnvId::Docker, near).is_ok(), "{near}");
+    }
+    assert!(check_place(EnvId::Cloud, wsl[0]).is_err());
+    assert!(check_place(EnvId::Cloud, r"Z:\team\demo").is_ok());
+}
+
+#[test]
+fn the_folder_dialog_opens_at_an_existing_folder_and_never_asks_another_machine() {
+    let known = [
+        r"C:\Code\demo",
+        r"Z:\team\demo",
+        r"\\wsl.localhost\Ubuntu\home\max\shop",
+        r"\\wsl$\Ubuntu\srv",
+    ];
+    let remote = r"\\server\share\x";
+    let fs = known
+        .into_iter()
+        .fold(crate::testing::FakeFs::default().dir(remote), |fs, dir| {
+            fs.dir(dir)
+        });
+    for folder in known {
+        assert_eq!(dialog_folder(folder, &fs).as_deref(), Some(folder));
+    }
+    assert_eq!(dialog_folder("c:/code/gone", &fs), None);
+    assert_eq!(dialog_folder(r"\\?\C:\Code", &fs), None);
+    for typed in [remote, "//server/share/x"] {
+        assert_eq!(dialog_folder(typed, &fs), None, "{typed}");
+    }
+    assert!(!fs.looked_at(r"\\server"));
+}
