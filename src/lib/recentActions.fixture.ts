@@ -20,6 +20,7 @@ export async function demoPanel(
     bridge: { ...demo, ...over(demo) },
     native: true,
     observe: async () => () => {},
+    askNetworkFolder: async () => false,
   });
   panel.accept(await demo.snapshot());
   return { demo, panel };

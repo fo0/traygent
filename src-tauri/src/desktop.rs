@@ -167,6 +167,8 @@ pub fn run() {
             refresh_detection,
             crate::desktop_agents::save_settings,
             crate::desktop_agents::launch_session,
+            crate::desktop_agents::network_folder,
+            crate::desktop_agents::confirm_network_folder,
             crate::desktop_agents::remove_recent,
             crate::desktop_agents::restore_recent,
             crate::desktop_agents::update_recent,

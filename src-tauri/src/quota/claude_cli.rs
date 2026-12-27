@@ -2,8 +2,8 @@
 //! `claude -p /usage --output-format json --no-session-persistence` of
 //! [`crate::launch::hidden_usage_plan`], started like the hidden sign-in
 //! ([`crate::profiles::login::hidden_command`]): no window, stdin closed, stderr to the null
-//! device, stdout capped at [`MAX_OUTPUT`], ended with its whole process tree after
-//! [`READ_LIMIT`] or at the app's exit ([`end_cli_reads`]).
+//! device, stdout capped at [`MAX_OUTPUT`], ended with everything it started (on Windows a
+//! job, `claude_cli/job.rs`) after [`READ_LIMIT`] or at the app's exit ([`end_cli_reads`]).
 //!
 //! `/usage` prints no sign-in material, so its stdout is read — but never logged: it lists
 //! the user's skills, subagents and MCP servers. The log gets the exit, the duration, the
@@ -21,6 +21,9 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+mod job;
 
 /// stdout beyond this is no `/usage` answer: the read fails.
 pub const MAX_OUTPUT: usize = 64 * 1024;
@@ -83,6 +86,9 @@ fn run_process(plan: &HiddenLogin, cancel: &AtomicBool, limit: Duration) -> CliE
     let Ok(mut child) = command.stdout(Stdio::piped()).spawn() else {
         return CliEnd::NotStarted;
     };
+    // Ends what is left of the read when this function returns.
+    #[cfg(windows)]
+    let job = job::Job::holding(&child);
     let stdout = child.stdout.take();
     let kept = Arc::new(Mutex::new(Vec::new()));
     let (sender, closed) = mpsc::channel();
@@ -98,7 +104,9 @@ fn run_process(plan: &HiddenLogin, cancel: &AtomicBool, limit: Duration) -> CliE
             // tree is ended so such processes cannot pile up.
             if closed.recv_timeout(PIPE_WAIT).is_err() {
                 #[cfg(windows)]
-                crate::detect::runner::kill_tree(child.id());
+                if job.is_none() {
+                    crate::detect::runner::kill_tree(child.id());
+                }
             }
             let stdout = std::mem::take(&mut *lock(&kept));
             CliEnd::Exited { code, stdout }

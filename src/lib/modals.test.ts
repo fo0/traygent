@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Modals } from './modals.svelte';
 
-describe('the settings tab', () => {
-  beforeEach(() => {
-    vi.stubGlobal('HTMLElement', class {});
-    vi.stubGlobal('document', { activeElement: null });
-    return () => vi.unstubAllGlobals();
-  });
+beforeEach(() => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('document', { activeElement: null });
+  return () => vi.unstubAllGlobals();
+});
 
+describe('the settings tab', () => {
   it('is „Agenten“ at first, then the one shown last', () => {
     const modals = new Modals();
     modals.openSettings();
@@ -35,5 +35,20 @@ describe('the settings tab', () => {
     expect(modals.settingsTab).toBe('github');
     expect(modals.settingsAgent).toBeNull();
     expect(modals.installFlow).toBe(false);
+  });
+});
+
+describe('the question about a network folder', () => {
+  it('answers once and gives way to a dialog that is open', async () => {
+    const modals = new Modals();
+    const asked = modals.askNetworkFolder('\\\\nas\\app');
+    expect(modals.kind).toBe('network');
+    expect(modals.networkFolder).toBe('\\\\nas\\app');
+    modals.answerNetworkFolder(true);
+    expect(await asked).toBe(true);
+    expect(modals.kind).toBeNull();
+    modals.openSettings();
+    expect(await modals.askNetworkFolder('\\\\nas\\app')).toBe(false);
+    expect(modals.kind).toBe('settings');
   });
 });

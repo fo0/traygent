@@ -1,7 +1,7 @@
 import type { SettingsTab } from './settingsTabs';
 import type { AgentId, RecentSession, RepoRef } from './types';
 
-export type ModalKind = 'settings' | 'recent' | 'devDrive';
+export type ModalKind = 'settings' | 'recent' | 'devDrive' | 'network';
 
 /** What the dialog that moves projects is asked for (ADR-0023, ADR-0024). */
 export interface DevDriveFlow {
@@ -33,6 +33,9 @@ export class Modals {
   recentId = $state<string | null>(null);
   /** What the dialog of Dev Drives and moves does. */
   devDrive = $state.raw<DevDriveFlow>({});
+  /** The folder on another machine a start asks about. */
+  networkFolder = $state('');
+  #answer: ((yes: boolean) => void) | undefined;
   #settle: ((result: string | null) => void) | undefined;
   /** Element that opened the first of possibly chained dialogs. */
   opener: HTMLElement | null = null;
@@ -82,6 +85,20 @@ export class Modals {
     this.#settle = undefined;
     this.close();
     settle?.(result);
+  };
+  /** Asks before a start signs in on another machine (#23); true for a yes. */
+  askNetworkFolder = (folder: string) => {
+    // As above: the start gives way to a dialog opened since.
+    if (this.kind) return Promise.resolve(false);
+    this.networkFolder = folder;
+    this.show('network');
+    return new Promise<boolean>((resolve) => (this.#answer = resolve));
+  };
+  answerNetworkFolder = (yes: boolean) => {
+    const answer = this.#answer;
+    this.#answer = undefined;
+    this.close();
+    answer?.(yes);
   };
   /** „Installieren …“ of the composer or a row: Agenten at that agent. */
   openInstall = (agent: AgentId) => {

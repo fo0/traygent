@@ -24,6 +24,13 @@ export function parentPath(path: string) {
   return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent;
 }
 
+/** The machine of a network path, without WebDAV's port: `\\nas@SSL@443\share` → `nas`. */
+export function hostName(path: string) {
+  return (
+    /^[\\/]{2}([^\\/]*?)(?:@ssl)?(?:@\d+)?(?:[\\/]|$)/i.exec(path)?.[1] ?? ''
+  );
+}
+
 /** Whether `path` is `folder` or lies in it, as Windows compares them. */
 export function isBelow(path: string, folder: string) {
   const [inner, outer] = [path, folder].map((text) =>

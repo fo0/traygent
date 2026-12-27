@@ -55,6 +55,13 @@ export interface Bridge {
   /** Stores the whole settings object; rejects with a message in the app language. */
   saveSettings(settings: AppSettings): Promise<Snapshot>;
   launchSession(request: LaunchRequest): Promise<LaunchOutcome>;
+  /**
+   * The folder on another machine this start needs the user's yes for, else
+   * `null`; without it `launchSession` refuses.
+   */
+  networkFolder(request: LaunchRequest): Promise<string | null>;
+  /** The user's yes to that folder; it holds for every later start. */
+  confirmNetworkFolder(folder: string): Promise<void>;
   removeRecent(id: string): Promise<Snapshot>;
   restoreRecent(recent: RecentSession): Promise<Snapshot>;
   /**

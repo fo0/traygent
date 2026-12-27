@@ -28,6 +28,8 @@ export interface PanelDeps {
   bridge: Bridge;
   native: boolean;
   observe: ObserveSnapshots;
+  /** Asks before a start signs in on another machine; true for a yes. */
+  askNetworkFolder: (folder: string) => Promise<boolean>;
 }
 
 export {
@@ -64,6 +66,7 @@ export class Panel {
   #starting: RunningStart | null = null;
   #bridge: Bridge;
   #observe: ObserveSnapshots;
+  #askNetworkFolder: PanelDeps['askNetworkFolder'];
   /** Bumped by every load, refresh and cleanup; their stale answers are dropped. */
   #epoch = 0;
   /**
@@ -72,11 +75,12 @@ export class Panel {
    */
   #announceAfter: number | null = null;
 
-  constructor({ bridge, native, observe }: PanelDeps) {
+  constructor({ bridge, native, observe, askNetworkFolder }: PanelDeps) {
     this.#bridge = bridge;
     this.quotas = new AgentQuotas(bridge.getAgentQuota);
     this.native = native;
     this.#observe = observe;
+    this.#askNetworkFolder = askNetworkFolder;
     this.github = new GithubActions({
       bridge,
       notices: this.notices,
@@ -229,6 +233,7 @@ export class Panel {
     this.#starting = { request, settled };
     this.notices.clear(LAUNCH_NOTICE);
     try {
+      if (!(await this.#agreed(request))) return false;
       const outcome = await this.#bridge.launchSession(request);
       this.accept(outcome.snapshot);
       this.notices.show(startedNotice(outcome, request.agent));
@@ -244,6 +249,20 @@ export class Panel {
       this.launching = false;
       this.#starting = null;
       settle();
+    }
+  }
+
+  /**
+   * Looking at a folder on another machine signs in there, so a start asks once
+   * per folder (#23): a row's folder first, the Klon-Ordner when that is gone.
+   */
+  async #agreed(request: LaunchRequest): Promise<boolean> {
+    if (request.env !== 'local') return true;
+    for (;;) {
+      const folder = await this.#bridge.networkFolder(request);
+      if (!folder) return true;
+      if (!(await this.#askNetworkFolder(folder))) return false;
+      await this.#bridge.confirmNetworkFolder(folder);
     }
   }
 

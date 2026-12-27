@@ -91,7 +91,11 @@ pub fn normalize_folder(folder: &str) -> Result<String, String> {
     {
         return Err(DOT_SEGMENT.into());
     }
-    if segments.iter().any(|segment| segment.ends_with(['.', ' '])) {
+    // Any white space, as `trim` above takes: a normalized folder normalizes to itself.
+    if segments
+        .iter()
+        .any(|segment| segment.ends_with(|end: char| end == '.' || end.is_whitespace()))
+    {
         return Err(TRAILING_DOT_OR_SPACE.into());
     }
     Ok(format!("{prefix}{}", segments.join("\\")))

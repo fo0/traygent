@@ -105,6 +105,8 @@ fn dot_segments_and_trailing_dots_or_spaces_are_refused() {
         r"C:\proj. . .",
         r"C:\Code\repo \x",
         r"\\server.\share",
+        // A no-break space, which trimming the whole folder takes away as well.
+        "C:\\Code\\repo\u{a0}\\",
     ] {
         assert_eq!(
             normalize_folder(folder),

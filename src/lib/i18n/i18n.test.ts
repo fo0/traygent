@@ -118,7 +118,12 @@ describe('the language in the demo and the panel', () => {
 
   it('follows the snapshot: a saved language switches the panel', async () => {
     const bridge = createDemoBridge(0, 0);
-    const panel = new Panel({ bridge, native: false, observe: bridge.observe });
+    const panel = new Panel({
+      bridge,
+      native: false,
+      observe: bridge.observe,
+      askNetworkFolder: async () => false,
+    });
     setLang('en');
     expect(panel.accept(demoSnapshot())).toBe(true);
     expect(lang()).toBe('de');

@@ -325,3 +325,72 @@ fn a_lasting_state_stays_quiet_when_the_language_changed_since_the_read() {
         .ends_with("reason=The Claude Code CLI reports no subscription quota for this sign-in."));
     assert_eq!(info, None);
 }
+
+/// A read whose shell leaves an orphan behind: its parent exits at once, and the process keeps
+/// `held.txt` open for a minute, and stdout unless `orphan.cmd` sends that elsewhere.
+#[cfg(windows)]
+mod orphans {
+    use super::*;
+    use crate::testing::TempDir;
+
+    /// `cmd.exe` running `shell`; `orphan.cmd` in the same folder starts the orphan, whose own
+    /// output goes to `output`.
+    fn read_of(dir: &TempDir, shell: &str, output: &str) -> HiddenLogin {
+        let file = |name: &str, line: &str| {
+            std::fs::write(dir.0.join(name), format!("@{line}\r\n")).unwrap();
+        };
+        file("shell.cmd", shell);
+        file(
+            "orphan.cmd",
+            &format!("start /b cmd /d /c hold.cmd{output}"),
+        );
+        file("hold.cmd", "ping -n 60 127.0.0.1 >held.txt");
+        let root = std::env::var("SystemRoot").unwrap();
+        HiddenLogin {
+            program: format!(r"{root}\System32\cmd.exe"),
+            args: ["/d", "/c", "shell.cmd"].map(String::from).to_vec(),
+            cwd: dir.0.to_str().unwrap().into(),
+        }
+    }
+
+    /// Windows refuses to delete a file the orphan still writes to.
+    fn assert_no_orphan(dir: &TempDir) {
+        let held = dir.0.join("held.txt");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while let Err(error) = std::fs::remove_file(&held) {
+            assert_ne!(error.kind(), std::io::ErrorKind::NotFound, "never started");
+            assert!(Instant::now() < deadline, "the orphan still runs: {error}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// The shell gives the orphan a second to open its file and exits with 9 when it can delete
+    /// that file: then nothing holds it, and its later removal would prove nothing.
+    const EXITS_BEFORE_IT: &str = "call orphan.cmd\r\n@ping -n 2 127.0.0.1 >nul\r\n\
+        @del held.txt 2>nul\r\n@if not exist held.txt exit 9\r\n@exit 0";
+
+    #[test]
+    fn one_that_outlives_the_shell_ends_with_the_read() {
+        for (name, output) in [("holds-stdout", ""), ("silent", " >nul 2>nul")] {
+            let dir = TempDir::new(&format!("quota-orphan-{name}"));
+            let plan = read_of(&dir, EXITS_BEFORE_IT, output);
+            let end = run_process(&plan, &AtomicBool::new(false), READ_LIMIT);
+            let exited = matches!(end, CliEnd::Exited { code: Some(0), .. });
+            assert!(exited, "{name}: {end:?}");
+            assert_no_orphan(&dir);
+        }
+    }
+
+    #[test]
+    fn one_whose_parent_is_gone_ends_with_a_late_read() {
+        let dir = TempDir::new("quota-orphan-late");
+        let plan = read_of(
+            &dir,
+            "cmd /d /c orphan.cmd\r\n@ping -n 60 127.0.0.1 >nul",
+            "",
+        );
+        let end = run_process(&plan, &AtomicBool::new(false), Duration::from_secs(5));
+        assert_eq!(end, CliEnd::TimedOut);
+        assert_no_orphan(&dir);
+    }
+}

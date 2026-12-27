@@ -478,6 +478,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 | `refresh_detection`                | –                                                                                                                      | `Snapshot` (re-probes CLIs + Docker)                                                               |
 | `save_settings`                    | `{ settings }`                                                                                                         | `Snapshot` (validated; invalid → Err)                                                              |
 | `launch_session`                   | `{ request }`                                                                                                          | `LaunchOutcome` (validates, opens terminal, records recent)                                        |
+| `network_folder`                   | `{ request }`                                                                                                          | `string \| null` (the folder on another machine that start asks about first — _Launch rules_)      |
+| `confirm_network_folder`           | `{ folder }`                                                                                                           | `void` (the user's yes, kept in the state file)                                                    |
 | `remove_recent`                    | `{ id }`                                                                                                               | `Snapshot`                                                                                         |
 | `restore_recent`                   | `{ recent }`                                                                                                           | `Snapshot` (undo of remove; the row is back, or an error says why not)                             |
 | `update_recent`                    | `{ id, agent, env, options, ports, profile: string \| null, keepAgentModel, dockerSocket, cloud: CloudStart \| null }` | `Snapshot` (edit, no start; a row never moves into or out of Cloud)                                |
@@ -1268,6 +1270,12 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   looked at by a local start in it and by „Ordner öffnen“. A Docker or cloud start and a move refuse it by its path
   alone; a move of a repository does not look for its clone there. The folder dialog is not pointed there: Windows
   picks where it opens, usually the folder used last.
+- Looking at such a folder makes Windows sign in there with the user's account, so a local start asks before it does
+  (#23): a dialog names the folder and the machine, „Starten“ goes on, „Abbrechen“ starts nothing. The yes is kept
+  (`networkFolders` in the state file) and holds for everything below that folder; a Klon-Ordner on another machine is
+  asked about once for all its repositories (the default one, below the user's own profile, never), a recorded folder that is gone before the Klon-Ordner that replaces it.
+  Rust decides and refuses a start without the yes („Dieser Netzwerkordner ist noch nicht bestätigt.“); a yes that
+  cannot be saved holds until Traygent ends.
 - Docker refuses a network folder („Docker kann keine Netzwerkpfade einbinden. …“) except one in a WSL
   distribution (`\\wsl.localhost\<distro>\…`, `\\wsl$\<distro>\…`, #249), which it mounts from the Linux file
   system. There the init first warns when the session user cannot write to the folder and, where Git notes
@@ -1296,7 +1304,7 @@ script>`; inside the script every argument is a PowerShell single-quoted literal
   a timeout, capped output, closed stdin, no console window (`CREATE_NO_WINDOW`); docker —
   `docker version --format {{.Server.Version}}` with timeout (CLI missing → `missing`, daemon
   down → `stopped`). Detection runs at startup and on `refresh_detection`, off the UI thread.
-- Persistence: settings + recents (+ the GitHub account's login, id and source, never its token)
-  in one versioned JSON file in the app data dir
+- Persistence: settings + recents (+ the GitHub account's login, id and source, never its token, and the
+  network folders the user agreed to) in one versioned JSON file in the app data dir
   (`state.json`, `{"version":1,...}`, atomic write via temp file + rename, a newer version is
   refused, a corrupt file is backed up and replaced by defaults). Theme stays in localStorage.

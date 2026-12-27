@@ -20,6 +20,7 @@ mod cloud;
 mod dev_drive;
 mod github;
 mod launch_prep;
+mod network;
 mod profiles;
 mod relocate;
 mod texts;

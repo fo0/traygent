@@ -10,6 +10,7 @@ import {
   demoCloudEnvironments,
 } from './demoCloud';
 import { DemoDevDrives, movedRecents } from './demoDevDrive';
+import { DemoNetworkFolders } from './demoNetwork';
 import { demoQuota } from './demoQuota';
 import { visibleSignIn } from './logLevel';
 import { demoLanguage, demoRelabel, demoSnapshot } from './demoData';
@@ -60,6 +61,7 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
   let listingTimer: ReturnType<typeof setTimeout> | undefined;
   const cloudGate = new DemoCloudGate();
   const devDrives = new DemoDevDrives();
+  const networkFolders = new DemoNetworkFolders();
   const delay = () =>
     new Promise<void>((resolve) => setTimeout(resolve, latency));
   const copy = () => structuredClone(data);
@@ -156,6 +158,12 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
       const recent = demoLaunch(data, request);
       change({ recents: upsertRecent(data.recents, recent) });
       return { recent: structuredClone(recent), snapshot: copy() };
+    },
+    async networkFolder(request) {
+      return networkFolders.ask(data, request);
+    },
+    async confirmNetworkFolder(folder) {
+      networkFolders.agree(folder);
     },
     async removeRecent(id) {
       await delay();

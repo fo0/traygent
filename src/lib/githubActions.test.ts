@@ -10,7 +10,12 @@ const idle = async () => () => {};
 
 async function loadedPanel() {
   const bridge = createDemoBridge(0, 0);
-  const panel = new Panel({ bridge, native: false, observe: bridge.observe });
+  const panel = new Panel({
+    bridge,
+    native: false,
+    observe: bridge.observe,
+    askNetworkFolder: async () => false,
+  });
   panel.load();
   await vi.waitFor(() => expect(panel.snapshot).not.toBeNull());
   return { panel, bridge };
@@ -52,6 +57,7 @@ describe('GitHub actions', () => {
         githubRefreshRepos: refresh,
       },
       native: true,
+      askNetworkFolder: async () => false,
       observe: idle,
     });
     panel.load();

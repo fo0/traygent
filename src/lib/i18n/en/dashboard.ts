@@ -70,6 +70,13 @@ export const dashboard = {
     failed: 'Not copied, copy with Ctrl+C',
   },
   closeDialog: 'Close dialog',
+  networkFolder: {
+    title: 'Network folder',
+    folder: 'Folder',
+    help: (host: string) =>
+      `Windows signs in to “${host}” with your account for this. Only start if you know that machine.`,
+    action: 'Start',
+  },
   notices: {
     close: 'Close notice',
     closeHint: 'Close notice',
