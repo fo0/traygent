@@ -1,6 +1,6 @@
 # Owner UX rules (binding)
 
-Carried over from RepoWatch, where the owner set them (#18 there), and adapted to Traygent's domain. They override every older UI statement in `README.md`, `docs/`, `docs/adr/` and `agent_docs/`. Read them before any UI change; the UI review checks each one (`agent_docs/review_process.md → UI Review`).
+Carried over from RepoWatch, where the owner set them (#18 there), and adapted to Traygent's domain. They override every older UI statement in `README.md`, `docs/` and `agent_docs/`; an Accepted ADR that contradicts one stays binding until the owner says otherwise in chat (`agent_docs/adr_template.md → Lifecycle`). Read them before any UI change; the UI review checks each one (`agent_docs/review_process.md → UI Review`).
 
 The rules quote labels in German — the wording of the `de` catalogue. Each has its English counterpart in the `en` catalogue ([ADR-0019](../docs/adr/0019-app-language-english-by-default.md)); a rule that names a label binds both, and both stay as terse as rules 1–2 ask.
 
