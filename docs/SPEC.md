@@ -810,8 +810,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
 - **Profile directory:** created when missing; a new or empty one gets the initial marker
   `{"version":1,"done":[]}` before anything is linked into it. An existing, non-empty one is
   adopted only when it holds `.claude.json`, `.credentials.json` or the marker, or nothing but
-  `.traygent-base` and links into „Standard“'s shared directories, the extra ones included (a sync
-  stopped before its marker); otherwise it belongs to something else (`.claude-mem`,
+  `.traygent-base` and links to „Standard“'s directories of the same name, also of an extra one no
+  longer shared (a sync stopped before its marker); otherwise it belongs to something else (`.claude-mem`,
   `.claude-backup`) and nothing in it is touched: „Profilordner gehört nicht zu Claude Code“. One
   that resolves to „Standard“'s: „Profilordner ist der Ordner des Standard-Profils“; a comparison
   without an answer: „Profilordner konnte nicht geprüft werden“; a file in its place or a failed
