@@ -101,6 +101,70 @@ export function configuredQuotaBars(
 }
 
 /**
+ * The bars of `agent` a profile leaves out while they are empty for it, in
+ * catalog order; none in an older snapshot. A bar that is off may be listed.
+ */
+export function hiddenWhileEmpty(
+  settings: Pick<AppSettings, 'quotaHideEmpty'>,
+  agent: AgentId,
+): QuotaMetric[] {
+  const list = settings.quotaHideEmpty?.[agent];
+  if (!Array.isArray(list)) return [];
+  return QUOTA_METRICS[agent].filter((metric) => list.includes(metric));
+}
+
+type MetricLists = AppSettings['quotaBars'];
+
+/**
+ * The staged `lists` with `agent`'s `next`. What an older snapshot leaves out
+ * stays out when `next` is its implicit value again (`implicit`), so that
+ * nothing is staged; undefined = no record at all.
+ */
+function stagedLists(
+  lists: MetricLists,
+  saved: MetricLists,
+  agent: AgentId,
+  next: QuotaMetric[],
+  implicit: boolean,
+): MetricLists {
+  const staged = { ...lists, [agent]: next };
+  if (implicit && !saved?.[agent]) delete staged[agent];
+  return saved || Object.keys(staged).length ? staged : undefined;
+}
+
+/** `value.quotaBars` with the enabled `bars` of `agent` in their display order. */
+export function stagedQuotaBars(
+  value: Pick<AppSettings, 'quotaBars'>,
+  saved: Pick<AppSettings, 'quotaBars'>,
+  agent: AgentId,
+  bars: QuotaMetric[],
+) {
+  const implicit = bars.length === 1 && bars[0] === 'week';
+  return stagedLists(value.quotaBars, saved.quotaBars, agent, bars, implicit);
+}
+
+/** `value.quotaHideEmpty` with `metric` of `agent` listed or not (`hide`). */
+export function stagedHideEmpty(
+  value: Pick<AppSettings, 'quotaHideEmpty'>,
+  saved: Pick<AppSettings, 'quotaHideEmpty'>,
+  agent: AgentId,
+  metric: QuotaMetric,
+  hide: boolean,
+) {
+  const listed = hiddenWhileEmpty(value, agent);
+  const next = QUOTA_METRICS[agent].filter((id) =>
+    id === metric ? hide : listed.includes(id),
+  );
+  return stagedLists(
+    value.quotaHideEmpty,
+    saved.quotaHideEmpty,
+    agent,
+    next,
+    !next.length,
+  );
+}
+
+/**
  * Claude, Codex and Antigravity are opt-in (Claude and Antigravity run their
  * own CLI; Codex reads with the CLI's subscription sign-in from an
  * undocumented endpoint); OpenCode Go uses the user's own API key

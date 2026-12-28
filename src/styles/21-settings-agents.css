@@ -233,6 +233,7 @@
   background: var(--surface);
   color: var(--text-3);
 }
+.quota-settings-row .icon-button[aria-pressed='true'],
 .profile-list .profile-tile[aria-pressed='true'] {
   border-color: var(--accent-line);
   background: var(--accent-soft);

@@ -161,7 +161,9 @@ export const agentSettings = {
   quota: {
     heading: 'Quota',
     read: 'Read quota',
-    weekAlways: 'Always visible for every CLI',
+    weekAlways: 'Always on for every CLI',
+    hideEmpty: (label: string) => `Hide ${label} while empty`,
+    hideEmptyTip: 'Hide while empty · 0% or no figure, per profile',
     up: (label: string) => `${label} up`,
     down: (label: string) => `${label} down`,
     preview: 'Preview',

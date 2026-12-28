@@ -1,11 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import Icon from './Icon.svelte';
   import QuotaTile from './QuotaTile.svelte';
   import type { AgentQuotas } from './agentQuotas.svelte';
   import { t } from './i18n';
   import { quotaView } from './quotaDisplay';
   import {
     configuredQuotaBars,
+    hiddenWhileEmpty,
     QUOTA_METRICS,
     quotaLabels,
     quotaReadOn,
@@ -29,6 +31,7 @@
   const text = $derived(t().agentSettings.quota);
   const agent = $derived(entry.id);
   const enabled = $derived(configuredQuotaBars(draft.value, agent));
+  const hidden = $derived(hiddenWhileEmpty(draft.value, agent));
   // Disabled rows keep their catalog positions while the enabled rows follow the saved order.
   const rows = $derived.by(() => {
     const ordered = [...enabled];
@@ -53,6 +56,7 @@
       quotas.now,
       reading,
       quotaRefreshMinutes(draft.value),
+      hidden,
     ),
   );
 
@@ -82,7 +86,9 @@
     await tick();
     const row = button.parentElement;
     const keep = button.disabled
-      ? row?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ? row?.querySelector<HTMLButtonElement>(
+          'button:not(:disabled, [aria-pressed])',
+        )
       : button;
     if (keep && document.activeElement !== keep) keep.focus();
   }
@@ -122,6 +128,19 @@
         />{label}
       </label>
       {#if index >= 0}
+        {@const hide = hidden.includes(metric)}
+        <!-- The week alone always stays, so there it has nothing to hide. -->
+        <button
+          type="button"
+          class="icon-button small"
+          disabled={!reading || enabled.length === 1}
+          aria-pressed={hide}
+          title={text.hideEmptyTip}
+          aria-label={text.hideEmpty(label)}
+          onclick={() => draft.setQuotaHideEmpty(agent, metric, !hide)}
+        >
+          <Icon name="eyeOff" size={14} />
+        </button>
         <button
           type="button"
           class="icon-button small"

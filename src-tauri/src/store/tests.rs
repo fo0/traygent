@@ -27,6 +27,7 @@ fn sample() -> Persisted {
     };
     settings.docker.gh_token = true;
     settings.quota_bars.codex = vec![QuotaMetric::SparkWeek, QuotaMetric::Week];
+    settings.quota_hide_empty.claude = vec![QuotaMetric::Week, QuotaMetric::Fable];
     settings.quota_reads.claude = true;
     settings.quota_reads.opencode = false;
     settings.docker.ports = vec!["127.0.0.1:5173:5173".into()];
@@ -116,6 +117,10 @@ fn save_then_load_round_trips_with_a_version() {
     assert_eq!(
         value["settings"]["quotaBars"]["codex"],
         json!(["sparkWeek", "week"])
+    );
+    assert_eq!(
+        value["settings"]["quotaHideEmpty"],
+        json!({ "claude": ["week", "fable"], "opencode": [], "codex": [], "antigravity": [] })
     );
     assert_eq!(
         value["settings"]["quotaReads"],

@@ -25,7 +25,7 @@ We will read Claude Code's quota per profile by running the host's CLI, `<claude
 ### Negative / Trade-offs
 
 - The `/usage` text is no contract. The parser is tolerant (unknown lines and labels are skipped, an unreadable reset time drops only the time) and pinned by `fixtures/claude-usage/`; a reworded line ends in „Die Ausgabe der Claude-Code-CLI ist nicht lesbar.“
-- No year is printed; a date is the first at or after now − 1 day, in the machine's zone. A time the zone skips (a clock change) gives no reset. The zone the CLI names in parentheses is not compared with the machine's: Windows has no IANA zone name without a new dependency.
+- A date without a year is the first at or after now − 1 day, in the machine's zone; one in another calendar year is read with its year (`Jan 3, 2027, 9am`, #264; derived from how `toLocaleString('en-US')` prints it, the real line is still to be recorded). A time the zone skips (a clock change) gives no reset. The zone the CLI names in parentheses is not compared with the machine's: Windows has no IANA zone name without a new dependency.
 - A read is a `claude` process for about 1.5 s. An agent update waits for running reads after marking Claude Code as updating, which refuses new ones.
 - `/usage` prints the same cost summary for an API-key sign-in and for a profile without any sign-in, so both read as „kein Abo-Kontingent“; the profile row's sign-in dot tells them apart.
 - The CLI writes its own state into the profile (`.claude.json`, a `projects` entry for the app data dir), as any session does — so a directory that is someone else's is refused („Der Profilordner gehört nicht zu Claude Code.“), and one that does not exist yet reads as not signed in without a process.

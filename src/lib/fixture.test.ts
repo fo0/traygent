@@ -104,6 +104,7 @@ describe('golden snapshot fixture', () => {
           'agents',
           'docker',
           'quotaBars',
+          'quotaHideEmpty',
           'quotaReads',
           'quotaRefreshMinutes',
           'quotaProfiles',
@@ -127,6 +128,9 @@ describe('golden snapshot fixture', () => {
     for (const agent of AGENTS) {
       const id = agent as keyof typeof settings.profiles;
       expect(settings.quotaBars?.[id]).toEqual(['week']);
+      expect(settings.quotaHideEmpty?.[id], `quotaHideEmpty.${agent}`).toEqual(
+        [],
+      );
       expect(settings.quotaReads?.[id], `quotaReads.${agent}`).toBe(
         agent === 'opencode',
       );

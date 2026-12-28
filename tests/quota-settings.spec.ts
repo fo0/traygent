@@ -1,3 +1,6 @@
+import type { AppSettings } from '../src/lib/types';
+import { nativeSnapshot } from './support/snapshot';
+import { installTauriMock } from './support/tauriMock';
 import { expect, test } from './support/test';
 
 test('weekly quota stays enabled and per-agent bar choices are staged until saved', async ({
@@ -17,11 +20,17 @@ test('weekly quota stays enabled and per-agent bar choices are staged until save
   const week = group.getByRole('checkbox', { name: 'Woche', exact: true });
   const fable = group.getByRole('checkbox', { name: 'Fable', exact: true });
   const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  const hideWeek = group.getByRole('button', {
+    name: 'Woche ausblenden, wenn leer',
+  });
   await expect(week).toBeChecked();
   await expect(week).toBeDisabled();
   await expect(bars).toHaveCount(1);
   await expect(bars.first()).toHaveAttribute('data-metric', 'week');
+  // The only bar always stays: nothing to hide.
+  await expect(hideWeek).toBeDisabled();
   await fable.check();
+  await expect(hideWeek).toBeEnabled();
   await group.getByRole('button', { name: 'Woche nach unten' }).click();
   await expect(bars.first()).toHaveAttribute('data-metric', 'fable');
   // At the end of the list the pressed arrow turns off; the focus stays in the row.
@@ -64,6 +73,86 @@ test('weekly quota stays enabled and per-agent bar choices are staged until save
     group.getByRole('checkbox', { name: 'Kontingent abfragen' }),
   ).toBeChecked();
   await expect(bars.nth(1)).toHaveAttribute('data-metric', 'sparkWeek');
+});
+
+test('a bar hidden while empty is staged, drives the preview and is kept once saved', async ({
+  page,
+}) => {
+  const snapshot = nativeSnapshot();
+  snapshot.settings.quotaReads = { claude: true };
+  snapshot.settings.quotaBars = { claude: ['week', 'fable'] };
+  await installTauriMock(
+    page,
+    ({ snapshot }) => {
+      let current = snapshot;
+      return (cmd, args) => {
+        if (cmd === 'snapshot') return current;
+        if (cmd === 'save_settings') {
+          current = { ...current, settings: args?.settings as AppSettings };
+          return current;
+        }
+        // A plan without a Fable window.
+        if (cmd === 'get_agent_quota')
+          return {
+            windows: { week: { used: 40, resetAt: null } },
+            detail: null,
+          };
+        return null;
+      };
+    },
+    { arg: { snapshot }, state: {} },
+  );
+  await page.goto('/');
+  const settings = page.getByRole('button', {
+    name: 'Einstellungen',
+    exact: true,
+  });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  const group = dialog.getByRole('region', { name: 'Kontingent', exact: true });
+  const bars = group
+    .getByRole('group', { name: 'Vorschau' })
+    .locator('.quota-track');
+  const hide = group.getByRole('button', {
+    name: 'Fable ausblenden, wenn leer',
+  });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  await expect(hide).toHaveAttribute('aria-pressed', 'false');
+  await expect(hide).toHaveAttribute(
+    'title',
+    'Ausblenden, wenn leer · 0 % oder kein Wert, je Profil',
+  );
+  await expect(bars).toHaveCount(2);
+  // The toggle keeps its place and the focus; back again, nothing is staged.
+  const place = await hide.boundingBox();
+  await hide.click();
+  await expect(hide).toHaveAttribute('aria-pressed', 'true');
+  await expect(hide).toBeFocused();
+  expect(await hide.boundingBox()).toEqual(place);
+  await expect(bars).toHaveCount(1);
+  await expect(bars).toHaveAttribute('data-metric', 'week');
+  await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+  await hide.click();
+  await expect(bars).toHaveCount(2);
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  // Moving the row keeps the focus on an arrow, not on the toggle before it.
+  await group.getByRole('button', { name: 'Fable nach oben' }).click();
+  await expect(
+    group.getByRole('button', { name: 'Fable nach unten' }),
+  ).toBeFocused();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+  await settings.click();
+  await expect(hide).toHaveAttribute('aria-pressed', 'false');
+  await hide.click();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await settings.click();
+  await expect(hide).toHaveAttribute('aria-pressed', 'true');
+  await expect(bars).toHaveCount(1);
+  // While the read is off the toggle waits like the arrows.
+  await group.getByText('Kontingent abfragen', { exact: true }).click();
+  await expect(hide).toBeDisabled();
 });
 
 test('the quota read switch is staged until saved and locks the bar choices while off', async ({

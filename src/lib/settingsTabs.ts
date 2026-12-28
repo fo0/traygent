@@ -50,6 +50,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
 const SETTING_TABS = {
   agents: 'agents',
   quotaBars: 'agents',
+  quotaHideEmpty: 'agents',
   quotaReads: 'agents',
   quotaProfiles: 'agents',
   profiles: 'agents',

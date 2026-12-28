@@ -82,6 +82,11 @@ entry starting with them, the same letter again to the one after it (`typing.ts`
      profiles shows the line without a name. From 70 % used the figure turns `--wait`, from
      90 % `--fail` and bold, and the bar ends in a short cap of that colour. No data, a
      signed-out profile or a failed read: `–` and a dashed track, the detail in the tooltip.
+     A window set to „Ausblenden, wenn leer“ (`settings.quotaHideEmpty`, Settings → Agenten) is
+     left out of the line and the bars of each profile whose own figure is `–` or prints as 0 %;
+     the week takes the countdown with it. The week stays when nothing else would be left, the
+     tooltip still names every enabled window, and the tile keeps the room of all of them, so
+     nothing below it moves.
      Claude Code's figures come from its own CLI, `claude -p /usage --output-format json
 --no-session-persistence --setting-sources user --strict-mcp-config` (no MCP server starts) run
      hidden on the host with the profile's
@@ -296,8 +301,12 @@ The dot sits in the tab's upper right corner and moves no label.
   Schnittstelle des Anbieters“, for OpenCode „Nutzt den eigenen OpenCode-Go-Schlüssel aus der
   OpenCode-Anmeldung“; [ADR-0014](adr/0014-opt-in-subscription-quota-reads.md),
   [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)), then the bar choices
-  (`settings.quotaBars`, the week always on, tooltip „Bei allen CLIs immer sichtbar“; disabled
-  while the read is off) and a „Vorschau“ tile. With the read off the panel never calls
+  (`settings.quotaBars`, the week always on, tooltip „Bei allen CLIs immer aktiv“; disabled
+  while the read is off), each enabled bar with an icon toggle button „<Balken> ausblenden,
+  wenn leer“ before its arrows (`settings.quotaHideEmpty`, off by default, the week included, unavailable while
+  it is the only bar;
+  tooltip „Ausblenden, wenn leer · 0 % oder kein Wert, je Profil“; judged per profile, so one
+  choice fits profiles with different plans), and a „Vorschau“ tile that follows both. With the read off the panel never calls
   `get_agent_quota` for that agent, drops its cached reading, and its composer button shows no
   figure and no bar, only the description „Kontingentabfrage ausgeschaltet“. Then local status (version or „Nicht installiert“), Docker
   readiness (only while Docker is shown), best-practice Windows install command (copy button + „Installieren“ = opens a

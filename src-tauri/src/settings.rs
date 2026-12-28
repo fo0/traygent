@@ -86,6 +86,7 @@ impl Default for AppSettings {
             shared_window: false,
             agents: PerAgent::from_fn(|_| LaunchOptions::default()),
             quota_bars: PerAgent::from_fn(|agent| normalize_quota_bars(agent, &[])),
+            quota_hide_empty: PerAgent::default(),
             quota_reads: PerAgent::from_fn(default_quota_read),
             quota_refresh_minutes: 15,
             quota_profiles: PerAgent::default(),
@@ -108,6 +109,8 @@ pub fn normalize(mut settings: AppSettings) -> AppSettings {
     for agent in AgentId::ALL {
         let bars = settings.quota_bars.get_mut(agent);
         *bars = normalize_quota_bars(agent, bars);
+        let hidden = settings.quota_hide_empty.get_mut(agent);
+        *hidden = normalize_quota_hide_empty(agent, hidden);
         let options = settings.agents.get_mut(agent);
         *options = normalize_options(options.clone());
         let image = settings.docker.images.get_mut(agent);
@@ -138,22 +141,36 @@ pub fn default_quota_read(agent: AgentId) -> bool {
     agent == AgentId::Opencode
 }
 
-fn normalize_quota_bars(agent: AgentId, bars: &[QuotaMetric]) -> Vec<QuotaMetric> {
+/// The quota windows `agent`'s provider reports, in their catalog order.
+fn supported_metrics(agent: AgentId) -> &'static [QuotaMetric] {
     use QuotaMetric::*;
-    let supported: &[QuotaMetric] = match agent {
+    match agent {
         AgentId::Claude => &[Week, Session, Fable, Sonnet],
         AgentId::Opencode => &[Week, Session, Month],
         AgentId::Codex => &[Week, Session, Spark, SparkWeek],
         AgentId::Antigravity => &[Week, Session, Partner, PartnerWeek],
-    };
+    }
+}
+
+/// Each supported metric once, in catalog order: the order of clicking never counts.
+fn normalize_quota_hide_empty(agent: AgentId, list: &[QuotaMetric]) -> Vec<QuotaMetric> {
+    supported_metrics(agent)
+        .iter()
+        .copied()
+        .filter(|metric| list.contains(metric))
+        .collect()
+}
+
+fn normalize_quota_bars(agent: AgentId, bars: &[QuotaMetric]) -> Vec<QuotaMetric> {
+    let supported = supported_metrics(agent);
     let mut ordered = Vec::new();
     for &metric in bars {
         if supported.contains(&metric) && !ordered.contains(&metric) {
             ordered.push(metric);
         }
     }
-    if !ordered.contains(&Week) {
-        ordered.insert(0, Week);
+    if !ordered.contains(&QuotaMetric::Week) {
+        ordered.insert(0, QuotaMetric::Week);
     }
     ordered
 }

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { demoSettings } from './demoData';
 import type { AppSettings } from './types';
 import { envsProblem, lastEnv, shownEnv, toggleEnv } from './environments';
-import { configuredQuotaBars, quotaReadOn } from './quotaTypes';
+import {
+  configuredQuotaBars,
+  hiddenWhileEmpty,
+  quotaReadOn,
+} from './quotaTypes';
 import { SettingsDraft } from './settingsDraft.svelte';
 import {
   argsProblem,
@@ -82,6 +86,37 @@ describe('SettingsDraft', () => {
     expect(draft.saved.quotaBars).toEqual({
       codex: ['sparkWeek', 'week', 'session'],
     });
+  });
+
+  it('stages bars hidden while empty; the saved state again stages nothing', () => {
+    const old = demoSettings();
+    delete old.quotaHideEmpty;
+    const draft = new SettingsDraft(old);
+    draft.setQuotaHideEmpty('claude', 'fable', true);
+    expect(draft.dirty).toBe(true);
+    expect(old.quotaHideEmpty).toBeUndefined();
+    expect(hiddenWhileEmpty(draft.value, 'codex')).toEqual([]);
+    draft.setQuotaHideEmpty('claude', 'fable', false);
+    expect(draft.dirty).toBe(false);
+    expect(draft.value.quotaHideEmpty).toBeUndefined();
+
+    // The order of clicking never counts.
+    draft.setQuotaHideEmpty('claude', 'fable', true);
+    draft.setQuotaHideEmpty('claude', 'week', true);
+    draft.commit(draft.current());
+    expect(draft.saved.quotaHideEmpty).toEqual({ claude: ['week', 'fable'] });
+    draft.setQuotaHideEmpty('claude', 'week', false);
+    draft.setQuotaHideEmpty('codex', 'spark', true);
+    expect(draft.dirty).toBe(true);
+    draft.setQuotaHideEmpty('codex', 'spark', false);
+    draft.setQuotaHideEmpty('claude', 'week', true);
+    expect(draft.dirty).toBe(false);
+
+    const full = new SettingsDraft(demoSettings());
+    full.setQuotaHideEmpty('codex', 'week', true);
+    expect(full.dirty).toBe(true);
+    full.setQuotaHideEmpty('codex', 'week', false);
+    expect(full.dirty).toBe(false);
   });
 
   it('stages the quota read switch per agent and restores the implicit defaults', () => {

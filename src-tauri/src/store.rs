@@ -185,6 +185,7 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
     let defaults = AppSettings::default();
     let agents = object.get("agents").and_then(Value::as_object);
     let quota_bars = object.get("quotaBars").and_then(Value::as_object);
+    let quota_hide_empty = object.get("quotaHideEmpty").and_then(Value::as_object);
     let quota_reads = object.get("quotaReads").and_then(Value::as_object);
     let quota_profiles = object.get("quotaProfiles").and_then(Value::as_object);
     let docker = object.get("docker").and_then(Value::as_object);
@@ -220,6 +221,10 @@ fn parse_settings(object: &Map<String, Value>) -> AppSettings {
         }
         if let Some(list) = known_items(quota_bars.and_then(|bars| bars.get(agent.id()))) {
             *settings.quota_bars.get_mut(agent) = list;
+        }
+        // Absent (a file from before the setting) or unreadable: no bar is hidden.
+        if let Some(list) = known_items(quota_hide_empty.and_then(|hide| hide.get(agent.id()))) {
+            *settings.quota_hide_empty.get_mut(agent) = list;
         }
         // Absent (a file from before the setting) or unreadable: the agent's default.
         if let Some(reads) = quota_reads {
