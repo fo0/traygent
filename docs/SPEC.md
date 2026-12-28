@@ -966,10 +966,11 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   `{"version":1,"syncedAt":"<RFC 3339>","done":["settings.json","CLAUDE.md","keybindings.json",…,".claude.json"]}`.
   `done` lists the rules (`settings.json`, each whole-file rule by name — extra files included —
   and `.claude.json`, also with a skipped key) whose first sync succeeded; a rule that failed stays a first sync in the
-  next run. `syncedAt` moves only after a sync without errors. A name-only `base`
+  next run. A merged file with a base has had its first sync, also when a run ended before it wrote
+  the marker. `syncedAt` moves only after a sync without errors. A name-only `base`
   (`{"mcpServers":[…],"projects":[…]}`) from an earlier version is kept as read until
   `.claude.json` syncs without an error, then dropped; it is never recorded anew. Written whenever
-  it changed; an unreadable marker counts as present (all rules first).
+  it changed; an unreadable marker counts as present (every rule without a base first).
 - **Backup** `<home>\.traygent-backup\<UTC yyyymmddThhmmssZ>[-<n>]\<name>[.<n>]`, one folder per
   run and home, created on first use: a profile's losers in the profile's directory, „Standard“'s
   in `%USERPROFILE%\.claude` (also for `.claude.json`, which lives beside it), so no identity

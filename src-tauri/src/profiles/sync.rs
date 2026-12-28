@@ -249,7 +249,8 @@ impl Pair {
                 marker = Some(initial);
             }
         }
-        let known = marker.clone().unwrap_or_default();
+        let merged = sharing.recipe.merged_files().filter(|_| usable);
+        let known = marker.clone().unwrap_or_default().with_bases(&dir, merged);
         Self {
             report,
             done: known.done,
@@ -492,8 +493,7 @@ pub fn sync_agent(
         }
     }
 
-    let merged_files = recipe.settings.iter().map(|rule| rule.file);
-    for name in merged_files.chain([recipe.state_file]) {
+    for name in recipe.merged_files() {
         let base = |pair: &Pair| read_base(&pair.dir, name).filter(|_| pair.usable);
         let bases: Vec<Option<Entries>> = pairs.iter().map(base).collect();
         for (index, pair) in pairs.iter_mut().enumerate() {

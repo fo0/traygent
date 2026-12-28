@@ -2,6 +2,7 @@
 //! has done.
 use super::files::write_atomic;
 use super::json::Base;
+use super::pair::read_base;
 use std::path::Path;
 
 pub const MARKER: &str = ".traygent-sync.json";
@@ -24,6 +25,24 @@ pub struct Marker {
     pub done: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<Base>,
+}
+
+impl Marker {
+    /// The marker with the rules of `merged` files that have a base in `dir`: the base is the
+    /// last step of such a rule's sync, so one the marker does not name was left by a run
+    /// that ended before it wrote the marker.
+    pub(super) fn with_bases(
+        mut self,
+        dir: &Path,
+        merged: impl Iterator<Item = &'static str>,
+    ) -> Self {
+        for name in merged {
+            if !self.done.iter().any(|done| done == name) && read_base(dir, name).is_some() {
+                self.done.push(name.to_string());
+            }
+        }
+        self
+    }
 }
 
 /// `None` without a marker file; an unreadable one still counts as a marker.
