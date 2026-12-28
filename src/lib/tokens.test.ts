@@ -137,8 +137,6 @@ const SURFACES = ['--surface', '--raised', '--hover', '--track'];
  * the panel actually shows.
  */
 const TINTED: [string, string][] = [
-  ['--ok', '--ok-soft'],
-  ['--run', '--run-soft'],
   ['--wait', '--wait-soft'],
   ['--fail', '--fail-soft'],
   ['--text-2', '--accent-soft'],

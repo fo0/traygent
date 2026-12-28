@@ -75,10 +75,6 @@
    * accented cards. Text on a tint uses the matching status colour.
    */
   --accent-line: color-mix(in srgb, var(--accent) 45%, var(--border));
-  --ok-soft: color-mix(in srgb, var(--ok) 10%, transparent);
-  --ok-line: color-mix(in srgb, var(--ok) 40%, var(--border));
-  --run-soft: color-mix(in srgb, var(--run) 10%, transparent);
-  --run-line: color-mix(in srgb, var(--run) 40%, var(--border));
   --wait-soft: color-mix(in srgb, var(--wait) 10%, transparent);
   --wait-line: color-mix(in srgb, var(--wait) 45%, var(--border));
   --fail-soft: color-mix(in srgb, var(--fail) 10%, transparent);
