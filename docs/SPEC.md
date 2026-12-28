@@ -303,7 +303,8 @@ The dot sits in the tab's upper right corner and moves no label.
   [ADR-0015](adr/0015-read-the-claude-code-quota-through-the-cli.md)), then the bar choices
   (`settings.quotaBars`, the week always on, tooltip „Bei allen CLIs immer aktiv“; disabled
   while the read is off), each enabled bar with an icon toggle button „<Balken> ausblenden,
-  wenn leer“ before its arrows (`settings.quotaHideEmpty`, off by default, the week included;
+  wenn leer“ before its arrows (`settings.quotaHideEmpty`, off by default, the week included, unavailable while
+  it is the only bar;
   tooltip „Ausblenden, wenn leer · 0 % oder kein Wert, je Profil“; judged per profile, so one
   choice fits profiles with different plans), and a „Vorschau“ tile that follows both. With the read off the panel never calls
   `get_agent_quota` for that agent, drops its cached reading, and its composer button shows no

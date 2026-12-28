@@ -20,11 +20,17 @@ test('weekly quota stays enabled and per-agent bar choices are staged until save
   const week = group.getByRole('checkbox', { name: 'Woche', exact: true });
   const fable = group.getByRole('checkbox', { name: 'Fable', exact: true });
   const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  const hideWeek = group.getByRole('button', {
+    name: 'Woche ausblenden, wenn leer',
+  });
   await expect(week).toBeChecked();
   await expect(week).toBeDisabled();
   await expect(bars).toHaveCount(1);
   await expect(bars.first()).toHaveAttribute('data-metric', 'week');
+  // The only bar always stays: nothing to hide.
+  await expect(hideWeek).toBeDisabled();
   await fable.check();
+  await expect(hideWeek).toBeEnabled();
   await group.getByRole('button', { name: 'Woche nach unten' }).click();
   await expect(bars.first()).toHaveAttribute('data-metric', 'fable');
   // At the end of the list the pressed arrow turns off; the focus stays in the row.

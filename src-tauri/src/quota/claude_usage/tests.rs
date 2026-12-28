@@ -92,7 +92,7 @@ fn a_date_without_a_year_rolls_over_into_the_next_one() {
     );
 }
 
-/// The CLI prints the year once the reset falls into another one (#264).
+/// A reset in another calendar year is printed with it (#264; the format is derived).
 #[test]
 fn a_date_with_a_year_is_taken_as_printed() {
     let now = berlin("2026-12-28 21:24");
@@ -108,6 +108,7 @@ fn a_date_with_a_year_is_taken_as_printed() {
         ("Jan 3, 2027, 15:30", Some("2027-01-03T14:30:00Z")),
         // Another separator or a narrow space before the half of the day.
         ("Jan 3 2027, 9\u{202F}AM", Some("2027-01-03T08:00:00Z")),
+        ("Jan 3, 2027 at 9am", Some("2027-01-03T08:00:00Z")),
         // The printed year counts, never the nearest one.
         ("Dec 27, 2026, 9am", Some("2026-12-27T08:00:00Z")),
         ("Jan 3, 2028, 9am", Some("2028-01-03T08:00:00Z")),

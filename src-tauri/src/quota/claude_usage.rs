@@ -159,7 +159,8 @@ fn metric(label: &str) -> Option<QuotaMetric> {
 
 /// `Nov 29, 7:59am (Europe/Berlin)`, `Nov 29, 8am (…)` or a time alone, `3pm (…)`, in the
 /// local zone that `resolve` applies (`now`, and `local`: now in that zone). A date in
-/// another year than today's carries it, `Jan 3, 2027, 9am` (#264), and is taken as printed;
+/// another year than today's carries it, `Jan 3, 2027, 9am` (#264; derived from
+/// `toLocaleString('en-US')`, the CLI's real line was not seen), and is taken as printed;
 /// one without a year is the first at or after now − 1 day; a time alone is today's while
 /// it is at most an hour past, else tomorrow's. A chosen time the zone skips (a clock
 /// change) gives no reset: the next candidate would be a year or a day off.
@@ -210,12 +211,12 @@ fn reset_at(
 /// Month, day and the year where one is printed.
 type PrintedDate = (u32, u32, Option<i32>);
 
-/// `Nov 29, 8am`, `Jan 3, 2027, 9am` or `3pm` as the date, if any, and the time. Commas and
-/// spaces only separate; the month counts by its first three letters.
+/// `Nov 29, 8am`, `Jan 3, 2027, 9am` or `3pm` as the date, if any, and the time. Commas,
+/// spaces and `at` only separate; the month counts by its first three letters.
 fn date_and_time(text: &str) -> Option<(Option<PrintedDate>, NaiveTime)> {
     let words: Vec<&str> = text
         .split(|c: char| c == ',' || c.is_whitespace())
-        .filter(|word| !word.is_empty())
+        .filter(|word| !word.is_empty() && !word.eq_ignore_ascii_case("at"))
         .collect();
     let first = words.first()?.to_lowercase();
     let Some(month) = MONTHS.iter().position(|name| first.starts_with(name)) else {

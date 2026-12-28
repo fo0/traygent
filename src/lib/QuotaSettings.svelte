@@ -129,10 +129,11 @@
       </label>
       {#if index >= 0}
         {@const hide = hidden.includes(metric)}
+        <!-- The week alone always stays, so there it has nothing to hide. -->
         <button
           type="button"
           class="icon-button small"
-          disabled={!reading}
+          disabled={!reading || enabled.length === 1}
           aria-pressed={hide}
           title={text.hideEmptyTip}
           aria-label={text.hideEmpty(label)}
