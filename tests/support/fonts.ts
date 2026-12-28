@@ -7,7 +7,6 @@ import { test, type Page } from './test';
  * Ubuntu.
  */
 export const LAYOUT_FONTS = ['Liberation Sans', 'DejaVu Sans'] as const;
-export type LayoutFont = (typeof LAYOUT_FONTS)[number];
 
 /**
  * Renders the page in `font`. The fallback is monospace, so a missing font
