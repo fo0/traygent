@@ -603,7 +603,7 @@ Without it the panel shows nothing of this section. Reading the drives is all th
 - What follows a move: the dates of files, read-only and hidden files and folders; junctions and
   symbolic links, those into the project with their new path and a relative one that leaves it with
   the full path of its target; both sides of every Git worktree, also of a bare repository or one
-  in a subfolder; every row of the folder or of one below it, where a row that already had the new
+  in a subfolder, but not of one tied to a server, which is never contacted; every row of the folder or of one below it, where a row that already had the new
   path gives way to the one started last. Folders get new dates.
 - „Von“ in OneDrive: the help line says that OneDrive deletes its copy in the cloud, too.
 - While it runs: no start in that folder or at its new place, no second creation or move, no app
@@ -810,8 +810,8 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
 - **Profile directory:** created when missing; a new or empty one gets the initial marker
   `{"version":1,"done":[]}` before anything is linked into it. An existing, non-empty one is
   adopted only when it holds `.claude.json`, `.credentials.json` or the marker, or nothing but
-  `.traygent-base` and links into „Standard“'s shared directories, the extra ones included (a sync
-  stopped before its marker); otherwise it belongs to something else (`.claude-mem`,
+  `.traygent-base` and links to „Standard“'s directories of the same name, also of an extra one no
+  longer shared (a sync stopped before its marker); otherwise it belongs to something else (`.claude-mem`,
   `.claude-backup`) and nothing in it is touched: „Profilordner gehört nicht zu Claude Code“. One
   that resolves to „Standard“'s: „Profilordner ist der Ordner des Standard-Profils“; a comparison
   without an answer: „Profilordner konnte nicht geprüft werden“; a file in its place or a failed
@@ -966,10 +966,11 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   `{"version":1,"syncedAt":"<RFC 3339>","done":["settings.json","CLAUDE.md","keybindings.json",…,".claude.json"]}`.
   `done` lists the rules (`settings.json`, each whole-file rule by name — extra files included —
   and `.claude.json`, also with a skipped key) whose first sync succeeded; a rule that failed stays a first sync in the
-  next run. `syncedAt` moves only after a sync without errors. A name-only `base`
+  next run. A merged file with a base has had its first sync, also when a run ended before it wrote
+  the marker. `syncedAt` moves only after a sync without errors. A name-only `base`
   (`{"mcpServers":[…],"projects":[…]}`) from an earlier version is kept as read until
   `.claude.json` syncs without an error, then dropped; it is never recorded anew. Written whenever
-  it changed; an unreadable marker counts as present (all rules first).
+  it changed; an unreadable marker counts as present (every rule without a base first).
 - **Backup** `<home>\.traygent-backup\<UTC yyyymmddThhmmssZ>[-<n>]\<name>[.<n>]`, one folder per
   run and home, created on first use: a profile's losers in the profile's directory, „Standard“'s
   in `%USERPROFILE%\.claude` (also for `.claude.json`, which lives beside it), so no identity
@@ -1131,7 +1132,8 @@ The same rule covers user-scope stdio MCP servers in the selected profile's `.cl
 - Limits: the first line (the ticket) within 5 s and at most 128 bytes, a line of at most 1 MiB
   from the container and 32 MiB from the server, four connections per start, 32 connections
   without a ticket. A ticket without a connection for 24 h is void. A side that takes no data
-  for 30 s ends the connection.
+  for 30 s ends the connection. The log names the first five refused connections of a minute; how
+  many more there were follows with the next one after that minute.
 - The end: when either side closes, the server gets 10 s to end, then its process tree is ended;
   its private temp folder is deleted. Until then the connection holds an automatic app update back.
   A folder left behind because Traygent was closed first goes at the next start that needs Chrome.

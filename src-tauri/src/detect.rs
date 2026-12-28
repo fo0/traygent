@@ -85,10 +85,10 @@ impl Detection {
             status.agent == agent
                 && status.env == EnvId::Docker
                 && status.state == ProbeState::Ready
-                && !status
-                    .detail
-                    .as_deref()
-                    .is_some_and(|note| is_note(note, FIRST_INSTALL) || is_note(note, FIRST_BOTH))
+                && !status.detail.as_deref().is_some_and(|note| {
+                    let unless = [FIRST_INSTALL, FIRST_BOTH, DOCKER_SILENT];
+                    unless.into_iter().any(|text| is_note(note, text))
+                })
         })
     }
 }
@@ -253,10 +253,12 @@ pub fn probe_engine(host: &Host, fs: &dyn Fs, runner: &dyn Runner) -> (EnvStatus
     (engine, Some(docker))
 }
 
-fn exists(runner: &dyn Runner, docker: &str, kind: &str, name: &str) -> bool {
-    runner
-        .run(docker, &[kind, "inspect", name])
-        .is_ok_and(|output| output.success)
+/// `None` when the engine is too slow to say.
+fn exists(runner: &dyn Runner, docker: &str, kind: &str, name: &str) -> Option<bool> {
+    match runner.run(docker, &[kind, "inspect", name]) {
+        Err(RunError::Timeout) => None,
+        answer => Some(answer.is_ok_and(|output| output.success)),
+    }
 }
 
 /// Per-agent Docker readiness: the engine's state; when ready, a first-start note when the
@@ -294,17 +296,18 @@ pub fn probe_docker_agents(
         probes
             .into_iter()
             .map(|(agent, volume, pulled)| {
-                let volume = volume.join().unwrap_or(true);
+                let volume = volume.join().unwrap_or(None);
                 let Some(pulled) = pulled else {
                     let invalid = status(agent, EnvId::Docker, ProbeState::Unavailable);
                     return with_detail(invalid, Some(IMAGE_INVALID));
                 };
-                let pulled = pulled.join().unwrap_or(true);
+                let pulled = pulled.join().unwrap_or(None);
                 let detail = match (pulled, volume) {
-                    (true, true) => None,
-                    (true, false) => Some(FIRST_INSTALL),
-                    (false, true) => Some(FIRST_PULL),
-                    (false, false) => Some(FIRST_BOTH),
+                    (Some(true), Some(true)) => None,
+                    (Some(true), Some(false)) => Some(FIRST_INSTALL),
+                    (Some(false), Some(true)) => Some(FIRST_PULL),
+                    (Some(false), Some(false)) => Some(FIRST_BOTH),
+                    _ => Some(DOCKER_SILENT),
                 };
                 with_detail(status(agent, EnvId::Docker, ProbeState::Ready), detail)
             })

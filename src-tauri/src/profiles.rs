@@ -69,6 +69,14 @@ pub struct Recipe {
     pub login_args: &'static [&'static str],
 }
 
+impl Recipe {
+    /// The files merged against a base.
+    pub(crate) fn merged_files(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let settings = self.settings.iter().map(|rule| rule.file);
+        settings.chain([self.state_file])
+    }
+}
+
 /// Runtime values inside the entries of a shared key of the state file (a project's last
 /// session, cost, …): they never travel and never make two entries differ.
 #[derive(Debug, PartialEq, Eq)]

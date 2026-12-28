@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDemoBridge, demoSnapshot } from '../demo';
 import { knownSystem, languageOptions } from '../languageOptions';
 import { Panel } from '../panel.svelte';
@@ -15,6 +15,10 @@ import {
 } from './index';
 
 describe('the app language', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('is German only for a German locale name', () => {
     for (const name of ['de', 'DE', 'de-DE', 'de-AT', 'de_CH', ' de-LI '])
       expect(langOfLocale(name), name).toBe('de');
@@ -31,7 +35,11 @@ describe('the app language', () => {
     expect(hostLanguage(host(['en-US', 'de-DE']))).toBe('en');
     expect(hostLanguage(host([], 'de-AT'))).toBe('de');
     expect(hostLanguage(host([]))).toBe('en');
-    expect(hostLanguage(undefined)).toBe('en');
+    // Left out it is the global one, which Node 24 has, too.
+    vi.stubGlobal('navigator', host(['de-DE']));
+    expect(hostLanguage()).toBe('de');
+    vi.stubGlobal('navigator', undefined);
+    expect(hostLanguage()).toBe('en');
   });
 
   it('resolves the setting like Rust: System follows the host, a choice wins', () => {

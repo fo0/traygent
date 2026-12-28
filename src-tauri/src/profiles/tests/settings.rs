@@ -243,6 +243,32 @@ fn a_profile_synced_by_the_previous_version_starts_without_a_base() {
     );
 }
 
+/// Traygent was ended between the base and the marker of a profile's first sync.
+#[test]
+fn a_first_sync_without_its_marker_is_not_repeated() {
+    let world = World::new("settings-no-marker");
+    put(&world, "default", json!({"theme": "dark", "a": 1}), 10);
+    let state = |servers: &str| format!(r#"{{"mcpServers":{{{servers}}}}}"#);
+    let docs = |command: &str| state(&format!(r#""docs":{{"command":"{command}"}}"#));
+    write(&world.state("default"), &docs("one"));
+    world.synced(&["team"], 1);
+    let marker = world.dir("team").join(MARKER);
+    write(&marker, r#"{"version":1,"done":[]}"#);
+    // What the profile changed since is newer: it wins, and its removal travels.
+    let edited = json!({"theme": "light"});
+    put(&world, "team", edited.clone(), 4_000_000_000);
+    write(&world.state("team"), &docs("two"));
+    touch(&world.state("team"), 4_000_000_000);
+    world.synced(&["team"], 2);
+    for id in ["default", "team"] {
+        assert_eq!(parsed(&settings(&world, id)), edited, "{id}");
+        let servers = &parsed(&world.state(id))["mcpServers"];
+        assert_eq!(servers["docs"]["command"], "two", "{id}");
+    }
+    let done = read_marker(&world.dir("team")).unwrap().done;
+    assert!(done.contains(&FILE.into()) && done.contains(&".claude.json".into()));
+}
+
 #[test]
 fn permission_lists_merge_as_sets_with_additions_and_removals() {
     let world = World::new("settings-sets");

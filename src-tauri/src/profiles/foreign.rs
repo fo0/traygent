@@ -19,8 +19,8 @@ pub fn foreign_dir(agent: AgentId) -> String {
 }
 
 /// An existing directory that holds something but nothing of the agent's: none of its own
-/// files, and not only links to the default home's shared directories (what a sync leaves
-/// that was stopped before its marker) — the user's extra ones included.
+/// files, and not only links to the default home's directories of the same name (what a sync
+/// leaves that was stopped before its marker) — also of one the user no longer shares.
 pub(super) fn is_foreign(
     dir: &Path,
     sharing: &Sharing,
@@ -44,16 +44,10 @@ pub(super) fn is_foreign(
         if name.to_str() == Some(BASE_DIR) {
             continue;
         }
-        let shared = sharing
-            .dirs
-            .iter()
-            .find(|shared| name.to_str() == Some(**shared));
-        let ours = match shared {
-            Some(shared) if entry.file_type()?.is_symlink() => {
-                links::same_place(&entry.path(), &default_dir.join(shared)).unwrap_or(false)
-            }
-            _ => false,
-        };
+        let target = default_dir.join(&name);
+        let ours = entry.file_type()?.is_symlink()
+            && target.is_dir()
+            && links::same_place(&entry.path(), &target).unwrap_or(false);
         if !ours {
             return Ok(true);
         }

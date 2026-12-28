@@ -203,13 +203,26 @@ fn a_directory_of_links_to_extra_directories_is_not_foreign() {
         &default,
         &extras
     ));
-    // Without the setting `notes` is something unknown.
+    // Nor does it become foreign when `notes` is taken out of the setting.
     let none = ProfileShare::default();
-    assert!(refuses_sign_in(CLAUDE, &world.dir("team"), &default, &none));
-    assert!(world.sync(&["team"], 1)[0].foreign);
-    let reports = world.sync_sharing(&["team"], &extras, 2);
-    assert_eq!(reports[0].errors, Vec::<String>::new());
+    assert!(!refuses_sign_in(
+        CLAUDE,
+        &world.dir("team"),
+        &default,
+        &none
+    ));
+    world.synced(&["team"], 1);
     assert!(world.dir("team").join(MARKER).exists());
+    // A link under another name is none of a sync's.
+    let odd = World::new("share-odd");
+    let pair = Link {
+        link: odd.dir("team").join("other"),
+        target: odd.dir("default").join("notes"),
+    };
+    std::fs::create_dir_all(&pair.target).unwrap();
+    std::fs::create_dir_all(odd.dir("team")).unwrap();
+    linker().link(std::slice::from_ref(&pair));
+    assert!(odd.sync(&["team"], 1)[0].foreign);
 }
 
 #[test]

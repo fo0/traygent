@@ -105,7 +105,7 @@ Before a move, end the sessions, containers, editors and dev servers that work i
 - **Fortsetzen** and the agent's own session list start empty for the new folder: the agents keep sessions by path.
 - A project moved out of OneDrive is no longer backed up there: OneDrive deletes its copy in the cloud and on your other PCs, as with every folder you take out of it. The dialog says so.
 - Other Windows accounts of the same PC can read the project on the Dev Drive and add files to it, unlike in your user folder. On a PC you share, set the rights of `V:\Traygent` in its properties.
-- Files that hold absolute paths of their own need to be made again, for example a Python `.venv`. `node_modules` and Git worktrees keep working.
+- Files that hold absolute paths of their own need to be made again, for example a Python `.venv`. `node_modules` and Git worktrees keep working; only a worktree whose other side lies on a server needs `git worktree repair` in the new folder.
 - Programs that open the old path (an editor's recent list, a shortcut) need the new one.
 - A folder named `….traygent-move-…` is what a move left when the PC went down in the middle. Look into it before you delete it.
 - A repository you type as `owner/name` without choosing the drive again is cloned anew into the **Klon-Ordner**. Start it from its row, or by its folder on the drive. To put every new clone on the drive, enter `V:\Traygent` under **Einstellungen → GitHub → Klon-Ordner**.
