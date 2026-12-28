@@ -421,3 +421,19 @@ fn a_moved_worktree_is_named_by_its_repository_again() {
     let wanted = to.join(".git").to_str().unwrap().replace('\\', "/");
     assert_eq!(named, format!("{wanted}\n"));
 }
+
+/// Looking at a server signs the user in to it. On Linux `//tmp/…` is the folder itself, so
+/// a look would show here.
+#[test]
+fn a_repository_on_a_server_is_not_looked_at() {
+    let setup = Setup::new("move-server");
+    let entry = setup.dir.0.join("main/.git/worktrees/shop");
+    fs::create_dir_all(&entry).unwrap();
+    let old = format!("{}\n", setup.from().join(".git").display());
+    fs::write(entry.join("gitdir"), &old).unwrap();
+    let link = format!("gitdir: /{}\n", entry.display());
+    fs::write(setup.from().join(".git"), &link).unwrap();
+    setup.run(FREE, &|_| {}).unwrap().clean_up().unwrap();
+    assert_eq!(fs::read_to_string(entry.join("gitdir")).unwrap(), old);
+    assert_eq!(fs::read_to_string(setup.to().join(".git")).unwrap(), link);
+}

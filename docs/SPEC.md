@@ -603,7 +603,7 @@ Without it the panel shows nothing of this section. Reading the drives is all th
 - What follows a move: the dates of files, read-only and hidden files and folders; junctions and
   symbolic links, those into the project with their new path and a relative one that leaves it with
   the full path of its target; both sides of every Git worktree, also of a bare repository or one
-  in a subfolder; every row of the folder or of one below it, where a row that already had the new
+  in a subfolder, but not of one tied to a server, which is never contacted; every row of the folder or of one below it, where a row that already had the new
   path gives way to the one started last. Folders get new dates.
 - „Von“ in OneDrive: the help line says that OneDrive deletes its copy in the cloud, too.
 - While it runs: no start in that folder or at its new place, no second creation or move, no app

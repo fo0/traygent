@@ -2,8 +2,10 @@
 //! `worktrees/<name>/gitdir` in the repository — name each other by path, so a move of either
 //! one breaks the pair; this writes the new paths, as `git worktree repair` does. It looks at
 //! every such file of the project: a repository may be bare, or lie in a subfolder beside its
-//! worktrees. Best effort: a worktree left out can still be repaired by hand.
-use super::links::{resolve, rest, stays_inside};
+//! worktrees. Best effort: a worktree left out can still be repaired by hand, as one tied to
+//! a server is: any project may name one, and only looking there signs the user in to it.
+use super::links::{plain, resolve, rest, stays_inside};
+use crate::launch::is_remote_folder;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -101,6 +103,11 @@ impl Moved<'_> {
         let named = read(file, prefix)?;
         // `/mnt/c/…` on Windows is a path of WSL.
         if named.has_root() && !named.is_absolute() {
+            return None;
+        }
+        let place = plain(Path::new(&named.to_str()?.replace('/', "\\")));
+        if is_remote_folder(place.to_str()?) {
+            crate::app_log::info("move: worktree not repaired: it is tied to a server");
             return None;
         }
         let was = resolve(old, &named);
