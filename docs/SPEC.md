@@ -1132,7 +1132,8 @@ The same rule covers user-scope stdio MCP servers in the selected profile's `.cl
 - Limits: the first line (the ticket) within 5 s and at most 128 bytes, a line of at most 1 MiB
   from the container and 32 MiB from the server, four connections per start, 32 connections
   without a ticket. A ticket without a connection for 24 h is void. A side that takes no data
-  for 30 s ends the connection.
+  for 30 s ends the connection. The log names the first five refused connections of a minute; how
+  many more there were follows with the next one after that minute.
 - The end: when either side closes, the server gets 10 s to end, then its process tree is ended;
   its private temp folder is deleted. Until then the connection holds an automatic app update back.
   A folder left behind because Traygent was closed first goes at the next start that needs Chrome.

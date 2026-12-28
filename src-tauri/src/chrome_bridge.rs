@@ -7,6 +7,7 @@
 use crate::app_log;
 use crate::detect::{host, Host, RealFs};
 use connection::lock;
+use refusals::Refusals;
 use server::Server;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -20,6 +21,7 @@ mod connection;
 mod entry;
 mod filter;
 mod random;
+mod refusals;
 mod server;
 mod tools;
 pub(crate) use entry::name;
@@ -79,6 +81,7 @@ struct State {
     /// ticket goes once it had no connection for long.
     tickets: HashMap<Key, Ticket>,
     waiting: usize,
+    refusals: Refusals,
 }
 
 impl State {
@@ -173,14 +176,19 @@ fn listen(shared: &Arc<Shared>) -> Option<u16> {
     Some(port)
 }
 
-fn refused(reason: &str) {
-    app_log::info(&format!("chrome bridge: refused: {reason}"));
+fn refused(shared: &Shared, reason: &str) {
+    let lines = lock(&shared.state).refusals.lines(reason, Instant::now());
+    lines.iter().for_each(|line| app_log::info(line));
+}
+
+fn failed(reason: &str) {
+    app_log::info(&format!("chrome bridge: failed: {reason}"));
 }
 
 /// Gives a new connection its thread, unless too many wait for their first line.
 fn greet(shared: &Arc<Shared>, stream: TcpStream) {
     let Some(waiting) = Waiting::new(shared) else {
-        return refused("too many without a ticket");
+        return refused(shared, "too many without a ticket");
     };
     let shared = Arc::clone(shared);
     let thread = std::thread::Builder::new().name("chrome".into());
@@ -188,7 +196,7 @@ fn greet(shared: &Arc<Shared>, stream: TcpStream) {
         .spawn(move || serve(&shared, stream, waiting))
         .is_err()
     {
-        refused("no thread");
+        failed("no thread");
     }
 }
 
@@ -202,12 +210,12 @@ fn serve(shared: &Arc<Shared>, stream: TcpStream, waiting: Waiting) {
     // Held until the server's processes and its folder are gone.
     let place = match place {
         Ok(place) => place,
-        Err(reason) => return refused(reason),
+        Err(reason) => return refused(shared, reason),
     };
     let npx = (setup.npx)().ok_or("npx was not found");
     match npx.and_then(|npx| Server::start(&npx, &setup.temp, &place.session)) {
         Ok(server) => connection::relay(reader, server, &setup.limits),
-        Err(reason) => refused(reason),
+        Err(reason) => failed(reason),
     }
 }
 
