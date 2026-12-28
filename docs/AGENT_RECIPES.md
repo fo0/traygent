@@ -436,7 +436,7 @@ overlays. UNVERIFIED end to end: the installer target under `runuser`, the token
 
 Docker readiness per agent without starting a container: engine `ready` + `docker image inspect node:22-trixie`
 (else „Image wird beim ersten Start geladen“) + `docker volume inspect <tools volume>` (else „CLI wird beim ersten
-Start installiert“). First start pulls ~0.4 GB image + CLI download: never suppress that output (starter rule
+Start installiert“); an inspect that times out says neither: „Docker antwortet nicht“. First start pulls ~0.4 GB image + CLI download: never suppress that output (starter rule
 "suppress noise, not duration").
 
 ## 6. Pitfalls checklist

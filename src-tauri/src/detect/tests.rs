@@ -43,6 +43,7 @@ impl Runner for FakeRunner {
 }
 
 mod antigravity;
+mod docker;
 mod english;
 
 const CLAUDE_EXE: &str = r"C:\Users\max\.local\bin\claude.exe";
