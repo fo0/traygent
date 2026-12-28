@@ -36,7 +36,7 @@ Every start lands in **Workspaces**, so the next one is a single click.
 
 | Feature                               | What you get                                                                                                                                                                    |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ⚡ **One-click starts**               | Agent, folder, environment, Enter. Model, effort and permission default to your settings; the session mode starts at **Neu**.                                                   |
+| ⚡ **One-click starts**               | Agent, folder, environment, Enter. Model, effort and permission default to your settings; the session mode starts at **New**.                                                   |
 | **Subscription quotas**               | See the used quota and weekly reset beside the selected CLI, for up to three of its profiles. Opt-in per agent: off for Claude Code, Codex and Antigravity, on for OpenCode Go. |
 | 🕘 **Workspaces**                     | Up to 20 folder · agent · environment rows; a click restarts one as it was, or lets the agent keep its own model and effort. Shift+click continues its last session.            |
 | 🐳 **Local, Docker or Cloud**         | Run the agent on the host, in a container (shared host sign-in for Claude Code and Codex, optional ports) or, opt-in, in the provider's cloud (not yet confirmed on Windows).   |
@@ -52,12 +52,12 @@ Every control is described in the [user guide](docs/USAGE.md).
 
 ## Supported agents
 
-| Agent       | Install (opens in a terminal from **Einstellungen → Agenten**) | Permission modes    | Sessions              |
-| ----------- | -------------------------------------------------------------- | ------------------- | --------------------- |
-| Claude Code | `irm https://claude.ai/install.ps1 \| iex`                     | Ask · Auto · Bypass | New · Continue · Pick |
-| OpenCode V2 | `npm install -g @opencode/cli@latest`                          | Ask · Auto · YOLO   | New · Continue        |
-| Codex       | `irm https://chatgpt.com/codex/install.ps1 \| iex`             | Ask · Auto · YOLO   | New · Continue · Pick |
-| Antigravity | `irm https://antigravity.google/cli/install.ps1 \| iex`        | Ask · Auto · Bypass | New · Continue        |
+| Agent       | Install (opens in a terminal from **Settings → Agents**) | Permission modes    | Sessions              |
+| ----------- | -------------------------------------------------------- | ------------------- | --------------------- |
+| Claude Code | `irm https://claude.ai/install.ps1 \| iex`               | Ask · Auto · Bypass | New · Continue · Pick |
+| OpenCode V2 | `npm install -g @opencode/cli@latest`                    | Ask · Auto · YOLO   | New · Continue        |
+| Codex       | `irm https://chatgpt.com/codex/install.ps1 \| iex`       | Ask · Auto · YOLO   | New · Continue · Pick |
+| Antigravity | `irm https://antigravity.google/cli/install.ps1 \| iex`  | Ask · Auto · Bypass | New · Continue        |
 
 How each mode maps to the CLI's own flags: [user guide → Supported agents in detail](docs/USAGE.md#supported-agents-in-detail) and [agent recipes](docs/AGENT_RECIPES.md).
 
