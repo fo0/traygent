@@ -3,6 +3,7 @@ import { setLang } from './i18n';
 import {
   configuredQuotaBars,
   hasQuota,
+  hiddenWhileEmpty,
   MAX_QUOTA_PROFILES,
   quotaLabels,
   quotaReadOn,
@@ -107,6 +108,17 @@ describe('quota labels', () => {
     setLang('en');
     expect(quotaLabels.sparkWeek).toBe('Spark week');
     expect(quotaLabels.week).toBe('Week');
+  });
+});
+
+describe('hiddenWhileEmpty', () => {
+  it('lists supported metrics once in catalog order, none by default', () => {
+    expect(hiddenWhileEmpty({}, 'claude')).toEqual([]);
+    const settings: Pick<AppSettings, 'quotaHideEmpty'> = {
+      quotaHideEmpty: { claude: ['fable', 'spark', 'week', 'fable'] },
+    };
+    expect(hiddenWhileEmpty(settings, 'claude')).toEqual(['week', 'fable']);
+    expect(hiddenWhileEmpty(settings, 'codex')).toEqual([]);
   });
 });
 

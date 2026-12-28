@@ -40,6 +40,12 @@
       "codex": ["week"],
       "antigravity": ["week"]
     },
+    "quotaHideEmpty": {
+      "claude": [],
+      "opencode": [],
+      "codex": [],
+      "antigravity": []
+    },
     "quotaReads": {
       "claude": false,
       "opencode": true,

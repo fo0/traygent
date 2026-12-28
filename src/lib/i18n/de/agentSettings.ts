@@ -147,7 +147,9 @@ export const agentSettings: typeof Source = {
   quota: {
     heading: 'Kontingent',
     read: 'Kontingent abfragen',
-    weekAlways: 'Bei allen CLIs immer sichtbar',
+    weekAlways: 'Bei allen CLIs immer aktiv',
+    hideEmpty: (label: string) => `${label} ausblenden, wenn leer`,
+    hideEmptyTip: 'Ausblenden, wenn leer · 0 % oder kein Wert, je Profil',
     up: (label: string) => `${label} nach oben`,
     down: (label: string) => `${label} nach unten`,
     preview: 'Vorschau',

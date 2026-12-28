@@ -9,6 +9,7 @@
   import {
     configuredQuotaBars,
     hasQuota,
+    hiddenWhileEmpty,
     quotaReadOn,
     quotaRefreshMinutes,
   } from './quotaTypes';
@@ -55,6 +56,7 @@
           quotas.now,
           quotaReadOn(snapshot.settings, item.id),
           quotaRefreshMinutes(snapshot.settings),
+          hiddenWhileEmpty(snapshot.settings, item.id),
         );
         return {
           id: item.id,

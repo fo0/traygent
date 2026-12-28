@@ -59,6 +59,8 @@ export function tileProfiles(
  * The tallest quota meter among the `shown` agents, as its label lines and
  * its bars over all of them; undefined while no shown agent has one. Each
  * agent counts as it is selected: with its saved default as start profile.
+ * Bars hidden while empty (`quotaHideEmpty`) count too, so nothing below the
+ * row moves when a figure turns 0.
  */
 export function tallestMeter(snapshot: Snapshot, shown: readonly AgentId[]) {
   const { settings } = snapshot;

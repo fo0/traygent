@@ -76,6 +76,11 @@ export interface AppSettings {
   /** Enabled quota bars of the selected agent, in display order. Defaults to the week. */
   quotaBars?: Partial<Record<AgentId, QuotaMetric[]>>;
   /**
+   * Quota bars per agent a profile leaves out while its own figure is 0 % or
+   * missing. Read through `hiddenWhileEmpty`; absent or empty = none.
+   */
+  quotaHideEmpty?: Partial<Record<AgentId, QuotaMetric[]>>;
+  /**
    * Whether the agent's subscription quota is read at all (ADR-0014). Defaults
    * to `QUOTA_READ_DEFAULTS`: off for Claude, Codex and Antigravity (no
    * quota source), on for OpenCode Go.

@@ -97,6 +97,10 @@ function quotaRow(
 
 export type QuotaRow = ReturnType<typeof quotaRow>;
 
+/** Without a figure, or with one that prints as 0. */
+const emptyRow = (row: QuotaRow) =>
+  row.used === null || percent(row.used) === percent(0);
+
 /** One profile's reading, as the tile receives it. */
 export interface ProfileReading {
   id: string;
@@ -111,15 +115,24 @@ export interface ProfileReading {
 
 /**
  * One label line and its stacked bars: the configured rows, the countdown to
- * the weekly reset, and the profile's part of the description.
+ * the weekly reset, and the profile's part of the description. A `hideEmpty`
+ * row is left out while it is empty for this profile, the countdown with the
+ * week; the last one left is the week, and the description keeps them all.
  */
 function profileView(
   reading: ProfileReading,
   metrics: readonly QuotaMetric[],
   now: number,
+  hideEmpty: readonly QuotaMetric[],
 ) {
   const rows = metrics.map((metric) => quotaRow(reading.quota, metric, now));
-  const week = rows.find((row) => row.metric === 'week');
+  const filled = rows.filter(
+    (row) => !hideEmpty.includes(row.metric) || !emptyRow(row),
+  );
+  const shown = filled.length
+    ? filled
+    : rows.filter((row) => row.metric === 'week');
+  const week = shown.find((row) => row.metric === 'week');
   const lines = [...rows.map((row) => row.hint), reading.quota?.detail]
     .filter(Boolean)
     .map((line) => (reading.name ? `${reading.name} · ${line}` : line));
@@ -127,7 +140,7 @@ function profileView(
     id: reading.id,
     name: reading.name,
     start: reading.start,
-    rows,
+    rows: shown,
     countdown: week?.countdown ?? '',
     hint: lines.join('\n'),
   };
@@ -141,7 +154,8 @@ export type ProfileView = ReturnType<typeof profileView>;
  * speech. „Stand“ is the oldest good reading among the profiles, so it never
  * claims fresher figures than one of them has. With the read off
  * (`read: false`) the tile shows no figure and no bar: a chosen state, not
- * missing data.
+ * missing data. `hideEmpty` names the metrics each profile leaves out while
+ * they are empty for it; the weekly summary never is.
  */
 export function quotaView(
   readings: readonly ProfileReading[],
@@ -149,13 +163,14 @@ export function quotaView(
   now: number,
   read = true,
   refreshMinutes?: number,
+  hideEmpty: readonly QuotaMetric[] = [],
 ) {
   const week = quotaRow(readings[0]?.quota, 'week', now);
   if (!read)
     return { week, profiles: [], hint: quotaOffHint(), off: true as const };
   const text = t().dashboard;
   const profiles = readings.map((reading) =>
-    profileView(reading, metrics, now),
+    profileView(reading, metrics, now, hideEmpty),
   );
   const good = readings
     .map((reading) => reading.updatedAt)

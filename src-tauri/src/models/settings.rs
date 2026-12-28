@@ -91,6 +91,9 @@ pub struct AppSettings {
     pub agents: PerAgent<LaunchOptions>,
     /// Enabled quota bars per agent in display order. Every list includes the week.
     pub quota_bars: PerAgent<Vec<QuotaMetric>>,
+    /// Bars per agent the dashboard leaves out of a profile while that profile's figure is
+    /// 0 % or missing, in the agent's own metric order; empty by default.
+    pub quota_hide_empty: PerAgent<Vec<QuotaMetric>>,
     /// Whether the panel reads the agent's subscription quota at all (ADR-0014): off for
     /// Claude and Codex (undocumented endpoints, CLI sign-in), on for OpenCode Go.
     #[serde(deserialize_with = "quota_reads")]

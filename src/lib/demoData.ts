@@ -94,6 +94,7 @@ export function demoSettings(): AppSettings {
       codex: ['week'],
       antigravity: [],
     },
+    quotaHideEmpty: { claude: [], opencode: [], codex: [], antigravity: [] },
     // Both states on show: Codex keeps the shipped default (off); Antigravity
     // has no quota to read.
     quotaRefreshMinutes: DEFAULT_QUOTA_REFRESH_MINUTES,

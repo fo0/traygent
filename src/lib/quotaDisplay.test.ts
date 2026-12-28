@@ -6,7 +6,7 @@ import {
   type ProfileReading,
 } from './quotaDisplay';
 import { setLang } from './i18n';
-import { quotaOffHint, type AgentQuota } from './quotaTypes';
+import { quotaOffHint, type AgentQuota, type QuotaMetric } from './quotaTypes';
 
 const now = Date.parse('2026-11-22T12:00:00Z');
 const inDays = (days: number) =>
@@ -147,6 +147,99 @@ describe('quota view', () => {
   it('names each metric colour token after the metric', () => {
     expect(quotaColorToken('week')).toBe('--quota-week');
     expect(quotaColorToken('sparkWeek')).toBe('--quota-spark-week');
+  });
+});
+
+describe('bars hidden while empty', () => {
+  const week = { used: 40, resetAt: inDays(3) };
+  /** Each shown profile's metrics; every bar on unless named otherwise. */
+  const view = (
+    hideEmpty: QuotaMetric[],
+    windows: AgentQuota['windows'][],
+    metrics: QuotaMetric[] = ['week', 'session', 'fable'],
+  ) =>
+    quotaView(
+      windows.map((value, index) => reading(`p${index}`, quota(value))),
+      metrics,
+      now,
+      true,
+      15,
+      hideEmpty,
+    );
+  const metricsOf = (shown: ReturnType<typeof view>) =>
+    shown.profiles.map((profile) => profile.rows.map((row) => row.metric));
+
+  it('follows each profile’s own figures and keeps the metrics not listed', () => {
+    const shown = view(
+      ['fable'],
+      [
+        { week, fable: { used: 81, resetAt: null } },
+        { week },
+        { week, fable: { used: 0, resetAt: inDays(2) } },
+      ],
+    );
+    expect(metricsOf(shown)).toEqual([
+      ['week', 'session', 'fable'],
+      ['week', 'session'],
+      ['week', 'session'],
+    ]);
+    // The session is empty too, but not listed: it stays as `–`.
+    expect(shown.profiles[1]!.rows[1]!.value).toBe('–');
+    expect(shown.profiles.map((profile) => profile.countdown)).toEqual([
+      '3 Tage',
+      '3 Tage',
+      '3 Tage',
+    ]);
+  });
+
+  it('hides what prints as 0 %, not what prints as 0,1 %', () => {
+    const shown = view(
+      ['fable'],
+      [
+        { week, fable: { used: 0.04, resetAt: null } },
+        { week, fable: { used: 0.05, resetAt: null } },
+      ],
+      ['week', 'fable'],
+    );
+    expect(metricsOf(shown)).toEqual([['week'], ['week', 'fable']]);
+    expect(shown.profiles[1]!.rows[1]!.value).toBe('0,1 %');
+  });
+
+  it('keeps the week when nothing else is left', () => {
+    const shown = view(
+      ['week', 'session', 'fable'],
+      [{}, { week: { used: 0, resetAt: inDays(3) } }],
+      ['session', 'fable', 'week'],
+    );
+    expect(metricsOf(shown)).toEqual([['week'], ['week']]);
+    expect(shown.profiles.map((profile) => profile.countdown)).toEqual([
+      '',
+      '3 Tage',
+    ]);
+  });
+
+  it('drops the countdown with the week, never the weekly summary', () => {
+    const shown = view(
+      ['week'],
+      [
+        {
+          week: { used: 0, resetAt: inDays(3) },
+          session: { used: 12, resetAt: inDays(0.1) },
+        },
+      ],
+      ['week', 'session'],
+    );
+    expect(metricsOf(shown)).toEqual([['session']]);
+    expect(shown.profiles[0]!.countdown).toBe('');
+    expect(shown.week).toMatchObject({ value: '0 %', countdown: '3 Tage' });
+  });
+
+  it('describes the hidden bars too', () => {
+    const windows = [{ week, fable: { used: 0, resetAt: null } }];
+    const shown = view(['session', 'fable'], windows);
+    expect(metricsOf(shown)).toEqual([['week']]);
+    expect(shown.hint).toBe(view([], windows).hint);
+    expect(shown.hint).toContain('Session · Keine Daten\nFable · 0 % verbr');
   });
 });
 

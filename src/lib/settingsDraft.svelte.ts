@@ -15,6 +15,8 @@ import {
   MAX_QUOTA_PROFILES,
   quotaReads,
   shownQuotaProfiles,
+  stagedHideEmpty,
+  stagedQuotaBars,
   type QuotaMetric,
 } from './quotaTypes';
 import type { AgentId, AppSettings, EnvId } from './types';
@@ -208,21 +210,17 @@ export class SettingsDraft {
 
   /** Stages the enabled quota bars in their display order. */
   setQuotaBars(agent: AgentId, bars: QuotaMetric[]) {
-    // Restoring the implicit weekly default of an older snapshot also clears its dirty flag.
-    if (
-      !this.saved.quotaBars?.[agent] &&
-      bars.length === 1 &&
-      bars[0] === 'week'
-    ) {
-      if (this.value.quotaBars) delete this.value.quotaBars[agent];
-      if (
-        !this.saved.quotaBars &&
-        !Object.keys(this.value.quotaBars ?? {}).length
-      )
-        delete this.value.quotaBars;
-      return;
-    }
-    (this.value.quotaBars ??= {})[agent] = bars;
+    const lists = stagedQuotaBars(this.value, this.saved, agent, bars);
+    if (lists) this.value.quotaBars = lists;
+    else delete this.value.quotaBars;
+  }
+
+  /** Stages whether a profile leaves `metric`'s bar out while it is empty. */
+  setQuotaHideEmpty(agent: AgentId, metric: QuotaMetric, hide: boolean) {
+    const { value, saved } = this;
+    const lists = stagedHideEmpty(value, saved, agent, metric, hide);
+    if (lists) value.quotaHideEmpty = lists;
+    else delete value.quotaHideEmpty;
   }
 
   /**
