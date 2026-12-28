@@ -158,10 +158,11 @@ fn metric(label: &str) -> Option<QuotaMetric> {
 }
 
 /// `Nov 29, 7:59am (Europe/Berlin)`, `Nov 29, 8am (…)` or a time alone, `3pm (…)`, in the
-/// local zone that `resolve` applies (`now`, and `local`: now in that zone). No year is printed: a date is the
-/// first one at or after now − 1 day; a time alone is today's while it is at most an hour
-/// past, else tomorrow's. A chosen time the zone skips (a clock change) gives no reset: the
-/// next candidate would be a year or a day off.
+/// local zone that `resolve` applies (`now`, and `local`: now in that zone). A date in
+/// another year than today's carries it, `Jan 3, 2027, 9am` (#264), and is taken as printed;
+/// one without a year is the first at or after now − 1 day; a time alone is today's while
+/// it is at most an hour past, else tomorrow's. A chosen time the zone skips (a clock
+/// change) gives no reset: the next candidate would be a year or a day off.
 ///
 /// The zone printed in parentheses is not compared with the machine's: Windows names its
 /// zones differently (`W. Europe Standard Time`) and the mapping would need a new dependency,
@@ -173,17 +174,19 @@ fn reset_at(
     resolve: impl Fn(NaiveDateTime) -> LocalResult<DateTime<Utc>> + Copy,
 ) -> Option<DateTime<Utc>> {
     let when = when.rfind('(').map_or(when, |at| &when[..at]).trim();
-    let (candidates, back): (Vec<NaiveDateTime>, TimeDelta) = match when.split_once(',') {
-        Some((date, time)) => {
-            let (month, day) = month_day(date)?;
-            let time = clock(time)?;
+    let (date, time) = date_and_time(when)?;
+    let (candidates, back): (Vec<NaiveDateTime>, TimeDelta) = match date {
+        Some((month, day, Some(year))) => {
+            let date = NaiveDate::from_ymd_opt(year, month, day)?;
+            return resolve(date.and_time(time)).earliest();
+        }
+        Some((month, day, None)) => {
             let dates = (local.year() - 1..=local.year() + 1)
                 .filter_map(|year| NaiveDate::from_ymd_opt(year, month, day))
                 .map(|date| date.and_time(time));
             (dates.collect(), TimeDelta::days(1))
         }
         None => {
-            let time = clock(when)?;
             let dates = [Days::new(0), Days::new(1)]
                 .into_iter()
                 .filter_map(|days| local.date().checked_add_days(days))
@@ -204,18 +207,32 @@ fn reset_at(
     None
 }
 
-/// `Nov 29` as month and day; the month by its first three letters.
-fn month_day(text: &str) -> Option<(u32, u32)> {
-    let mut words = text.split_whitespace();
-    let month = words.next()?.to_lowercase();
-    let month = MONTHS.iter().position(|name| month.starts_with(name))? as u32 + 1;
-    let day = words.next()?.parse::<u32>().ok()?;
-    words.next().is_none().then_some((month, day))
+/// Month, day and the year where one is printed.
+type PrintedDate = (u32, u32, Option<i32>);
+
+/// `Nov 29, 8am`, `Jan 3, 2027, 9am` or `3pm` as the date, if any, and the time. Commas and
+/// spaces only separate; the month counts by its first three letters.
+fn date_and_time(text: &str) -> Option<(Option<PrintedDate>, NaiveTime)> {
+    let words: Vec<&str> = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let first = words.first()?.to_lowercase();
+    let Some(month) = MONTHS.iter().position(|name| first.starts_with(name)) else {
+        return Some((None, clock(&words.concat())?));
+    };
+    let day = words.get(1)?.parse::<u32>().ok()?;
+    let year = words
+        .get(2)
+        .filter(|word| word.len() == 4)
+        .and_then(|word| word.parse::<i32>().ok());
+    let time = clock(&words[if year.is_some() { 3 } else { 2 }..].concat())?;
+    Some((Some((month as u32 + 1, day, year)), time))
 }
 
-/// `7:59am`, `8am`, `12pm` or a 24-hour `15:30`.
+/// `7:59am`, `8am`, `12pm` or a 24-hour `15:30`, without spaces.
 fn clock(text: &str) -> Option<NaiveTime> {
-    let text = text.trim().to_ascii_lowercase().replace(' ', "");
+    let text = text.to_ascii_lowercase();
     let (digits, half) = match (text.strip_suffix("am"), text.strip_suffix("pm")) {
         (Some(digits), _) => (digits, Some(0)),
         (_, Some(digits)) => (digits, Some(12)),

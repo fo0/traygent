@@ -92,6 +92,37 @@ fn a_date_without_a_year_rolls_over_into_the_next_one() {
     );
 }
 
+/// The CLI prints the year once the reset falls into another one (#264).
+#[test]
+fn a_date_with_a_year_is_taken_as_printed() {
+    let now = berlin("2026-12-28 21:24");
+    for (when, expected) in [
+        (
+            "Jan 3, 2027, 9am (Europe/Berlin)",
+            Some("2027-01-03T08:00:00Z"),
+        ),
+        (
+            "Jan 3, 2027, 8:59am (Europe/Berlin)",
+            Some("2027-01-03T07:59:00Z"),
+        ),
+        ("Jan 3, 2027, 15:30", Some("2027-01-03T14:30:00Z")),
+        // Another separator or a narrow space before the half of the day.
+        ("Jan 3 2027, 9\u{202F}AM", Some("2027-01-03T08:00:00Z")),
+        // The printed year counts, never the nearest one.
+        ("Dec 27, 2026, 9am", Some("2026-12-27T08:00:00Z")),
+        ("Jan 3, 2028, 9am", Some("2028-01-03T08:00:00Z")),
+        ("Feb 29, 2027, 9am", None),
+        ("Jan 3, 2027", None),
+        ("Jan 3, soon, 9am", None),
+        ("Jan 3, 2027, 9am, 5", None),
+    ] {
+        let text = format!("Current week (all models): 32% used · resets {when}");
+        let week = parse(&text, &now).windows[&QuotaMetric::Week].clone();
+        assert_eq!(week.used, 32.0, "{when}");
+        assert_eq!(week.reset_at.as_deref(), expected, "{when}");
+    }
+}
+
 /// Berlin's spring clock change: 2:00–2:59 on Mar 29, 2026 does not exist; UTC+1 before,
 /// UTC+2 after.
 fn spring_berlin(at: NaiveDateTime) -> LocalResult<DateTime<Utc>> {
