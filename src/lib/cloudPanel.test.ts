@@ -125,6 +125,24 @@ describe('the composer under Cloud', () => {
     expect(composer.cloudEnvironment).toBe('');
   });
 
+  it('gives an explicit pick up for a changed default', () => {
+    const snapshot = withCloud();
+    const composer = loaded(snapshot);
+    composer.selectAgent('codex');
+    // The second pick is an explicit „Standard“.
+    for (const [picked, changed] of [
+      ['env_api', ''],
+      ['', 'env_api'],
+    ] as const) {
+      composer.cloudEnvironment = picked;
+      const next = structuredClone(snapshot);
+      next.settings.codexCloud.defaultEnvironment = changed;
+      composer.sync(next);
+      expect(composer.cloudEnvironment).toBe(changed);
+      composer.sync(snapshot);
+    }
+  });
+
   it('keeps an explicit „Standard“ across an unrelated snapshot', () => {
     const snapshot = withCloud();
     const composer = loaded(snapshot);

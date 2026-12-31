@@ -13,7 +13,7 @@ Outside focus loss hides the existing webview after 120 ms. A generation cancels
 stale dismissals after a tray gesture, focus return, explicit hide or reopen.
 Holding the mouse on the icon does not race the delayed blur. A double-click
 toggles once. Native owned dialogs and WebView children defer dismissal; the check
-continues until focus returns or moves outside. HTML dialogs, unsaved fields and
+continues, at most 480 ms apart, until focus returns or moves outside. HTML dialogs, unsaved fields and
 running operations survive hiding because the webview is not destroyed. Opening
 a terminal or Explorer window dismisses the panel without cancelling other work;
 work that intentionally returns to the panel uses `tray_popup::show`.

@@ -1,5 +1,7 @@
 import { openComposer } from './support/composer';
 import { choose } from './support/dropdown';
+import { nativeSnapshot } from './support/snapshot';
+import { installTauriMock } from './support/tauriMock';
 import { expect, test, type Page } from './support/test';
 
 // Cloud as the fourth environment (ADR-0018), against the browser demo: off
@@ -218,4 +220,43 @@ test('Cloud-Environments: adding and removing entries keep the focus in place', 
   await page.keyboard.press('Enter');
   await expect(list).toHaveCount(0);
   await expect(id).toBeFocused();
+});
+
+// Against the labelled native-IPC mock (synthetic data only): the demo's read
+// neither fails nor finds more than the list takes.
+test('natively: „Environments abrufen“ says why it failed and what the cap left out', async ({
+  page,
+}) => {
+  const snapshot = nativeSnapshot();
+  snapshot.settings.environments = ['local', 'cloud'];
+  const mock = await installTauriMock(
+    page,
+    (snapshot, state: { found: number }) => (cmd) => {
+      if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
+      if (cmd !== 'codex_cloud_environments') return null;
+      if (!state.found) throw 'Synthetischer Fehler.';
+      return Array.from({ length: state.found }, (_, at) => ({
+        id: `env_${at}`,
+        name: `Nr. ${at}`,
+      }));
+    },
+    { arg: snapshot, state: { found: 0 } },
+  );
+  await page.goto('/');
+  const dialog = await openSettings(page);
+  await dialog.getByRole('tab', { name: 'Agenten' }).click();
+  await dialog.getByRole('radio', { name: 'Codex' }).check();
+  const fetch = dialog.getByRole('button', { name: 'Environments abrufen' });
+  const list = dialog.getByRole('list', { name: 'Cloud-Environments' });
+  await fetch.click();
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText('Synthetischer Fehler.');
+  await expect(list).toHaveCount(0);
+  await mock.configure({ found: 52 });
+  await fetch.click();
+  await expect(
+    dialog.getByText('2 Environments ausgelassen (höchstens 50).'),
+  ).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(list.getByRole('listitem')).toHaveCount(50);
 });

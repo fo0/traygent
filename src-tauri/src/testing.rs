@@ -20,6 +20,10 @@ pub(crate) struct FakeFs {
     pub foreign: HashSet<String>,
     /// Drives that are a Dev Drive or not connected; any other is a normal one.
     pub drives: HashMap<char, DriveKind>,
+    /// Personal folders outside the user profile.
+    pub personal: Vec<String>,
+    /// Short names and what they stand for.
+    pub short: HashMap<String, String>,
     /// Every path it was asked about.
     pub asked: Mutex<Vec<String>>,
 }
@@ -96,6 +100,16 @@ impl Fs for FakeFs {
     fn drive(&self, letter: char) -> DriveKind {
         self.drives.get(&letter).copied().unwrap_or_default()
     }
+    fn personal_folders(&self) -> Vec<String> {
+        self.personal.clone()
+    }
+    fn long_path(&self, path: &str) -> String {
+        let long = |(short, long): (&String, &String)| {
+            let rest = path.strip_prefix(short.as_str())?;
+            Some(format!("{long}{rest}"))
+        };
+        self.short.iter().find_map(long).unwrap_or(path.into())
+    }
 }
 
 /// A Windows user `max` with System32 and the npm dir on PATH.
@@ -150,8 +164,9 @@ impl Drop for TempDir {
     }
 }
 
-/// Directory links for the engine tests on every platform: symbolic links, so no test
-/// spawns PowerShell. The real junction linker has one dedicated Windows test.
+/// Directory links for the engine tests on every platform: symbolic links, on Windows
+/// junctions, which need neither Developer Mode nor admin rights. No test spawns PowerShell;
+/// the real junction linker has one dedicated Windows test.
 pub(crate) struct TestLinker;
 
 impl crate::profiles::Linker for TestLinker {
@@ -160,7 +175,16 @@ impl crate::profiles::Linker for TestLinker {
             #[cfg(unix)]
             let _ = std::os::unix::fs::symlink(&pair.target, &pair.link);
             #[cfg(windows)]
-            let _ = std::os::windows::fs::symlink_dir(&pair.target, &pair.link);
+            {
+                use std::os::windows::process::CommandExt;
+                // Quoted by hand: `cmd` splits a bare name at more than spaces.
+                let paths = format!(r#""{}" "{}""#, pair.link.display(), pair.target.display());
+                let mut cmd = std::process::Command::new("cmd");
+                let _ = cmd
+                    .args(["/d", "/c", "mklink", "/J"])
+                    .raw_arg(paths)
+                    .output();
+            }
         }
     }
 }

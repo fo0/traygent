@@ -621,7 +621,8 @@ Without it the panel shows nothing of this section. Reading the drives is all th
 - Refused: a folder that holds or is Windows, a program folder, `ProgramData`, the user profile,
   `AppData` or anything in it, a folder of the profile that holds more than one project
   (`Documents`, `Desktop`, `OneDrive` and such a folder in it, … and every one with a dot in
-  front), Traygent's own folder or the Klon-Ordner; a drive root; a link; a network folder, also
+  front; also where Windows keeps such a folder on another drive, and by a short name like
+  `MAX~1`), Traygent's own folder or the Klon-Ordner; a drive root; a link; a network folder, also
   one with a drive letter; a folder tied to one outside it by a submodule (it is or holds one of a
   repository around it, or a worktree outside has one); a new place that already exists; a row
   whose folder is gone.

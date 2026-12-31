@@ -563,9 +563,17 @@ fn a_cloud_resume_keeps_the_rows_prompt_environment_and_model() {
     let mut first = start(SessionMode::New, "", "gpt-5.5");
     first.cloud = Some(created.clone());
     let mut list = Vec::new();
+    first.repo = Some(crate::models::RepoRef {
+        owner: "fo0".into(),
+        name: "traygent".into(),
+    });
     upsert(&mut list, &first, at(1));
+    list[0].keep_agent_model = true;
     for (minute, session) in [(2, SessionMode::Continue), (3, SessionMode::Resume)] {
         let row = upsert(&mut list, &start(session, "", "default"), at(minute));
+        assert_eq!(row.last_started_at, timestamp(at(minute)));
+        assert_eq!(row.repo, first.repo);
+        assert!(row.keep_agent_model);
         assert_eq!(
             sent(&row),
             (created.clone(), "gpt-5.5".into()),

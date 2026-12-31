@@ -27,7 +27,8 @@ const NETWORK: Text = Text::new(
     "Ein Netzwerkordner kann nicht verschoben werden.",
 );
 
-/// Folders of the user profile that hold more than one project. `AppData` and every name with
+/// Folders of the user profile that hold more than one project; where they lie elsewhere,
+/// Windows names them ([`Fs::personal_folders`]). `AppData` and every name with
 /// a dot in front, the agents' own folders among them, count too.
 /// OneDrive keeps some of them under their translated name.
 const PROFILE_FOLDERS: [&str; 11] = [
@@ -233,6 +234,9 @@ impl Service {
         if launch::is_network_path(folder) || dev_drive::letter_of(folder).is_some_and(network) {
             return Err(NETWORK.into());
         }
+        // Compared as text, so a short name on either side would hide a match.
+        let long = |path: &String| fs.long_path(path);
+        let folder = &fs.long_path(folder);
         let settings = &self.state.settings.github.clone_root;
         let clone_root = match settings.is_empty() {
             true => repo::default_clone_root(host),
@@ -250,7 +254,7 @@ impl Service {
             own,
             Some(clone_root),
         ];
-        let holds = |kept: &String| !kept.is_empty() && contains(folder, kept);
+        let holds = |kept: &String| !kept.is_empty() && contains(folder, &long(kept));
         let system = host.system_root.as_deref().and_then(dev_drive::letter_of);
         let of_system = |name: &str| system.map(|letter| format!(r"{letter}:\{name}"));
         let inside = [
@@ -260,11 +264,15 @@ impl Service {
             of_system("Program Files (x86)"),
             of_system("ProgramData"),
         ];
-        let profile = host.user_profile.as_deref();
+        let profile = host.user_profile.as_ref().map(long);
         if folder.ends_with('\\')
             || kept.iter().flatten().any(holds)
-            || inside.iter().flatten().any(|of| contains(of, folder))
-            || profile.is_some_and(|profile| of_profile(profile, folder))
+            || fs.personal_folders().iter().any(holds)
+            || inside
+                .iter()
+                .flatten()
+                .any(|of| contains(&long(of), folder))
+            || profile.is_some_and(|profile| of_profile(&profile, folder))
         {
             return Err(NOT_MOVABLE.into());
         }

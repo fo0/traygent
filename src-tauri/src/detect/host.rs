@@ -25,7 +25,13 @@ pub trait Fs: Sync {
     ) -> bool;
     /// What the drive letter stands for right now.
     fn drive(&self, letter: char) -> crate::dev_drive::DriveKind;
+    /// The user's personal folders (Desktop, Documents, …) where they lie now.
+    fn personal_folders(&self) -> Vec<String>;
+    /// `path` with every short name (`MAX~1`) written out.
+    fn long_path(&self, path: &str) -> String;
 }
+
+mod personal;
 
 /// The real file system.
 pub struct RealFs;
@@ -80,6 +86,14 @@ impl Fs for RealFs {
 
     fn drive(&self, letter: char) -> crate::dev_drive::DriveKind {
         crate::dev_drive::kind(letter)
+    }
+
+    fn personal_folders(&self) -> Vec<String> {
+        personal::folders()
+    }
+
+    fn long_path(&self, path: &str) -> String {
+        personal::long_path(path)
     }
 }
 
