@@ -1,14 +1,11 @@
 //! Main-window lifecycle. Hiding never destroys the webview or cancels a form
 //! or a running operation.
-use std::{
-    sync::{Mutex, PoisonError},
-    time::Duration,
-};
+use std::sync::{Mutex, PoisonError};
 #[cfg(not(windows))]
 use tauri::PhysicalPosition;
 use tauri::{tray::TrayIconEvent, Manager, WindowEvent};
 use traygent_core::i18n::Text;
-use traygent_core::popup::{DismissAction, Dismissal, Rect, TrayGesture};
+use traygent_core::popup::{self, DismissAction, Dismissal, Rect, TrayGesture};
 
 #[cfg(windows)]
 mod windows;
@@ -235,50 +232,66 @@ fn schedule_dismiss(app: &tauri::AppHandle) {
     }
 }
 
+/// One thread per job, also while the answer stays „not yet“: it ends with any other answer,
+/// with a newer generation and with the app.
 fn check_later(app: tauri::AppHandle, token: u64) {
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(120));
-        let handle = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            let Some(popup) = handle.try_state::<Popup>() else {
-                return;
-            };
-            let Ok(popup) = popup.0.lock() else { return };
-            if !popup.dismissal.is_current(token) {
-                return;
-            }
-            drop(popup);
-            let Some(window) = handle.get_webview_window("main") else {
-                return;
-            };
-            if !window.is_visible().unwrap_or(false) {
+        for wait in popup::check_waits() {
+            std::thread::sleep(wait);
+            let (answer, again) = std::sync::mpsc::channel();
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let _ = answer.send(dismiss_or_defer(&handle, token));
+            });
+            if !again.recv().unwrap_or(false) {
                 return;
             }
-            #[cfg(windows)]
-            let action = match window.hwnd() {
-                Ok(hwnd) => windows::dismiss_action(hwnd.0 as _, anchor(&handle)),
-                Err(_) => return,
-            };
-            #[cfg(not(windows))]
-            let action = if window.is_focused().unwrap_or(true) {
-                DismissAction::Focused
-            } else {
-                DismissAction::Hide
-            };
-            match action {
-                // Keep checking an owned native dialog or in-progress tray press:
-                // main may not emit another blur when focus leaves that dialog.
-                DismissAction::Defer => check_later(handle, token),
-                DismissAction::Hide => {
-                    crate::desktop_log::popup(false, "blur");
-                    if let Err(error) = hide(&handle) {
-                        crate::desktop_log::popup_failed(&error);
-                    }
-                }
-                DismissAction::Focused => {}
-            }
-        });
+        }
     });
+}
+
+/// Hides the panel unless it is in use again; true when that has to be asked once more.
+fn dismiss_or_defer(app: &tauri::AppHandle, token: u64) -> bool {
+    let Some(popup) = app.try_state::<Popup>() else {
+        return false;
+    };
+    let Ok(popup) = popup.0.lock() else {
+        return false;
+    };
+    if !popup.dismissal.is_current(token) {
+        return false;
+    }
+    drop(popup);
+    let Some(window) = app.get_webview_window("main") else {
+        return false;
+    };
+    if !window.is_visible().unwrap_or(false) {
+        return false;
+    }
+    #[cfg(windows)]
+    let action = match window.hwnd() {
+        Ok(hwnd) => windows::dismiss_action(hwnd.0 as _, anchor(app)),
+        Err(_) => return false,
+    };
+    #[cfg(not(windows))]
+    let action = if window.is_focused().unwrap_or(true) {
+        DismissAction::Focused
+    } else {
+        DismissAction::Hide
+    };
+    match action {
+        // Keep checking an owned native dialog or in-progress tray press:
+        // main may not emit another blur when focus leaves that dialog.
+        DismissAction::Defer => return true,
+        DismissAction::Hide => {
+            crate::desktop_log::popup(false, "blur");
+            if let Err(error) = hide(app) {
+                crate::desktop_log::popup_failed(&error);
+            }
+        }
+        DismissAction::Focused => {}
+    }
+    false
 }
 
 pub fn window_event(window: &tauri::Window, event: &WindowEvent) {

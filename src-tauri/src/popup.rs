@@ -1,5 +1,6 @@
 //! Physical-pixel popup placement and cancellation of delayed focus-loss work.
 //! Kept independent of the desktop runtime so the edge cases run on every CI host.
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
@@ -99,6 +100,12 @@ pub struct Dismissal {
     generation: u64,
 }
 
+/// How long each look at a panel without the focus waits for the one before: short after a
+/// blur, longer while an open dialog of the panel keeps deferring the answer, at most 480 ms.
+pub fn check_waits() -> impl Iterator<Item = Duration> {
+    (0..).map(|look: u32| Duration::from_millis(120 << look.min(2)))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DismissAction {
     Focused,
@@ -144,6 +151,12 @@ mod tests {
             width,
             height,
         }
+    }
+
+    #[test]
+    fn a_deferred_dismissal_is_asked_for_less_and_less_often() {
+        let waits: Vec<u128> = check_waits().take(5).map(|wait| wait.as_millis()).collect();
+        assert_eq!(waits, [120, 240, 480, 480, 480]);
     }
 
     #[test]
