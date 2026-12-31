@@ -156,7 +156,8 @@ fn an_existing_folder_at_the_new_place_is_refused() {
 
 #[test]
 fn a_personal_folder_elsewhere_or_by_its_short_name_never_moves() {
-    let setup = Setup::new("dev-drive-personal");
+    let mut setup = Setup::new("dev-drive-personal");
+    setup.service.state.settings.github.clone_root = r"C:\Users\MAX~1\Klone".into();
     let there = |folder: &str| FakeFs {
         personal: vec![r"D:\Daten\Dokumente".into()],
         short: [(r"C:\Users\MAX~1".into(), r"C:\Users\max".into())].into(),
@@ -169,6 +170,8 @@ fn a_personal_folder_elsewhere_or_by_its_short_name_never_moves() {
         r"C:\Users\MAX~1",
         r"C:\Users\MAX~1\Desktop",
         r"C:\Users\MAX~1\.ssh",
+        r"C:\Users\MAX~1\Klone",
+        r"C:\Users\max\klone",
     ] {
         let refused = setup.plan(&target(folder, None, 'V'), &there(folder));
         assert_eq!(refused.unwrap_err(), NOT_MOVABLE.get(), "{folder}");

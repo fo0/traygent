@@ -57,8 +57,12 @@ mod system {
         }
     }
 
-    /// `C:\Users\MAX~1` as `C:\Users\max`; unchanged when Windows cannot tell.
+    /// `C:\Users\MAX~1` as `C:\Users\max`; unchanged when Windows cannot tell. Every short name
+    /// has a `~`: no other path is looked at, nor is a share, which may not answer.
     pub(in crate::detect::host) fn long_path(path: &str) -> String {
+        if !path.contains('~') || path.starts_with(r"\\") {
+            return path.into();
+        }
         let short: Vec<u16> = path.encode_utf16().chain([0]).collect();
         let mut long = vec![0; 32_768];
         // SAFETY: `short` is NUL-terminated and `long` is as long as the call is told.
@@ -80,10 +84,9 @@ mod system {
             let desktop = folder(&FOLDERID_Desktop).unwrap();
             assert!(desktop.contains(r":\") || desktop.starts_with(r"\\"));
             assert!(folders().contains(&desktop));
-            let windows = std::env::var("SystemRoot").unwrap();
-            assert!(long_path(&windows.to_uppercase()).eq_ignore_ascii_case(&windows));
-            let missing = r"C:\traygent-test-no-such-folder\X~1";
-            assert_eq!(long_path(missing), missing);
+            for same in [r"C:\Windows", r"C:\traygent-test-no-such-folder\X~1"] {
+                assert_eq!(long_path(same), same);
+            }
             // Short names can be off for a drive; the system's own folder has one where they are on.
             let short = r"C:\PROGRA~1";
             if std::path::Path::new(short).is_dir() {
