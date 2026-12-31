@@ -252,3 +252,11 @@ The question and its answer ran against the labelled IPC mock, the decision in L
 119. **Once per folder.** A second start there, one in a subfolder and one from the „Workspaces“ row after a restart of Traygent do not ask; another folder of the share does. A connected drive (`Z:\…`) and `\\wsl.localhost\…` never ask.
 120. **Klon-Ordner on a share.** With the Klon-Ordner on the share the first repository start asks about the Klon-Ordner, a second repository does not.
 121. **Nothing left of a quota read.** With **Kontingent abfragen** on for Claude Code (npm install), let several reads run and quit Traygent during one: Task Manager shows no `claude.exe`, `node.exe` or `powershell.exe` of them.
+
+## A move that was killed — Windows check (#268)
+
+The engine ran on Windows with a process that was really killed, on one NTFS drive; the notice ran against the labelled IPC mock. The tray app, a Dev Drive and WSL did not take part:
+
+122. **Killed while it copies.** Move a big project onto a Dev Drive and end `traygent.exe` in Task Manager during „Wird kopiert …“. The next start warns „Verschieben von „…“ unterbrochen“ with „Ordner zeigen“; the project is where it was. Delete the copy and press F5: the warning is gone, and `%APPDATA%\io.github.fo0.traygent\moves` is empty.
+123. **Killed while it finishes.** The same during „Wird abgeschlossen …“: the project's folder is gone from its place, and the next start offers „Zurückbenennen“. It brings the folder back with all files, ▶ starts in it, and the unfinished copy is told next.
+124. **Killed on the way into WSL.** 122 and 123 with „In WSL verschieben …“, then `wsl --shutdown` before the next start: it tells the same, and `wsl -l --running` lists no distribution until „Ordner zeigen“ is pressed.

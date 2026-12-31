@@ -375,16 +375,19 @@ pub async fn install_agent(app: AppHandle, agent: AgentId) -> Result<(), String>
 /// reserved-name forms before the path reaches the file system.
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-    let opened = tauri::async_runtime::spawn_blocking(move || {
-        let folder = launch::normalize_folder(&path)?;
-        if !std::path::Path::new(&folder).is_dir() {
-            return Err(FOLDER_MISSING.to_string());
-        }
-        app.opener()
-            .open_path(folder, None::<&str>)
-            .map_err(|_| OPEN_FAILED.to_string())
-    });
+    let opened = tauri::async_runtime::spawn_blocking(move || open(&app, &path));
     let opened = async move { opened.await.map_err(|_| OPEN_FAILED.to_string())? };
     logged("open_folder", opened).await
+}
+
+/// Off the UI thread: a folder in WSL may start its distribution.
+pub(crate) fn open(app: &AppHandle, path: &str) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let folder = launch::normalize_folder(path)?;
+    if !std::path::Path::new(&folder).is_dir() {
+        return Err(FOLDER_MISSING.to_string());
+    }
+    app.opener()
+        .open_path(folder, None::<&str>)
+        .map_err(|_| OPEN_FAILED.to_string())
 }

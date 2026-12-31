@@ -62,6 +62,9 @@ function bridgeWith(overrides: Partial<Bridge> = {}): Bridge {
     movePlan: async ({ folder }) => ({ to: folder }),
     moveProject: async () => null,
     cancelMove: async () => {},
+    moveLeftovers: async () => [],
+    restoreLeftover: async () => {},
+    showLeftover: async () => {},
     ...overrides,
   };
 }

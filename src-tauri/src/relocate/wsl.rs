@@ -69,6 +69,8 @@ pub struct Wsl<'a> {
     copied: OnceLock<Vec<OnceLock<Copied>>>,
     /// The copy may have its name.
     named: AtomicBool,
+    /// The distribution did not say that the copy is gone.
+    left: AtomicBool,
 }
 
 /// A file at the moment it was read, and the size of what was written for it.
@@ -111,6 +113,7 @@ impl<'a> Wsl<'a> {
             workspaces: [from, to].map(workspace),
             copied: OnceLock::new(),
             named: AtomicBool::new(false),
+            left: AtomicBool::new(false),
         })
     }
 
@@ -311,6 +314,7 @@ impl Place for Wsl<'_> {
         let Err(trouble) = self.shell.run(&script, SHORT, &AtomicBool::new(false)) else {
             return error;
         };
+        self.left.store(true, Ordering::Relaxed);
         crate::app_log::info(&format!("move: switch not taken back: {trouble:?}"));
         let distro = self.distro;
         let folder = self.to.rsplit_once('/').map_or("/", |(folder, _)| folder);
@@ -326,8 +330,13 @@ impl Place for Wsl<'_> {
         let copies = [&self.staging, &self.undone()].map(|name| quote(name));
         let script = format!("rm -rf -- {}\n", copies.join(" "));
         if let Err(trouble) = self.shell.run(&script, LONG, &AtomicBool::new(false)) {
+            self.left.store(true, Ordering::Relaxed);
             crate::app_log::info(&format!("move: unfinished copy not deleted: {trouble:?}"));
         }
+    }
+
+    fn left(&self) -> bool {
+        self.left.load(Ordering::Relaxed)
     }
 }
 

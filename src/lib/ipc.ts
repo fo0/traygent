@@ -4,6 +4,7 @@ import type {
   MovePlan,
   MoveProgress,
   DevDrives,
+  MoveLeftover,
   MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
@@ -184,6 +185,12 @@ export interface Commands {
   };
   /** Stops a move while it still copies: the project stays where it is. */
   cancel_move: { args: undefined; result: void };
+  /** The folders killed moves left behind (ADR-0025); changes none of them. */
+  move_leftovers: { args: undefined; result: MoveLeftover[] };
+  /** Gives the project in `folder` its name back, unless something has it. */
+  restore_leftover: { args: { folder: string }; result: void };
+  /** Opens the folder the leftover `folder` lies in. */
+  show_leftover: { args: { folder: string }; result: void };
   /** Hides the tray panel: the shell's dismissal, and Escape on the dashboard. */
   hide_panel: { args: undefined; result: void };
 }
@@ -228,6 +235,9 @@ const REGISTERED: Record<Command, true> = {
   move_plan: true,
   move_project: true,
   cancel_move: true,
+  move_leftovers: true,
+  restore_leftover: true,
+  show_leftover: true,
   hide_panel: true,
 };
 export const COMMAND_NAMES: readonly string[] = Object.keys(REGISTERED);

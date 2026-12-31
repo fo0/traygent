@@ -51,6 +51,7 @@
       if (native) updater.checkAtStartup();
     });
     void panel.devDrives.refresh();
+    void panel.devDrives.leftovers.refresh();
     const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
     const stopRedetect = native
       ? redetectOnShow(() => void panel.redetection.check())
@@ -66,6 +67,7 @@
   async function refreshPanel() {
     const recovering = !panel.snapshot;
     void panel.devDrives.refresh();
+    void panel.devDrives.leftovers.refresh();
     const next = await panel.refresh();
     if (native && recovering && next) updater.checkAtStartup();
   }

@@ -37,6 +37,7 @@ We will let the user choose a Dev Drive for the next local start, create one in 
 - The Windows prompt elevates an executable the user can write, as with every app installed per user.
 - A move needs room for a second copy until it is done, and it takes as long as copying does.
 - When Traygent is killed or the PC goes down during a move, folders named `….traygent-move-…` stay until the user deletes them; ended in the moment of the switch, the project is complete under such a name.
+- **Amended (2026-12-31, #268):** the next start tells them and offers to rename a project back that provably is complete ([ADR-0025](0025-tell-what-a-killed-move-left-and-rename-back-only-with-proof.md)).
 - Agents keep their sessions by folder. „Fortsetzen“ does not find those from before a move, and files that hold absolute paths of their own (a Python `.venv`) need to be made anew.
 - Other accounts of the PC can read a project on the new drive and add files to it, unlike in the user profile (BACKLOG 158).
 - A project that leaves OneDrive is deleted in the cloud, too. The question says so.

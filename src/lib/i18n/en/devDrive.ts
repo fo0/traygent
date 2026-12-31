@@ -46,6 +46,23 @@ export const devDrive = {
     cancelling: 'Cancelling…',
     moved: (name: string) => `Moved: “${name}”`,
   },
+  /** What a killed move left behind (ADR-0025): a notice, its tooltip, its button. */
+  left: {
+    interrupted: (name: string) => `Move of “${name}” was interrupted`,
+    rest: (name: string) => `Old folder of “${name}” is still there`,
+    original: (folder: string) => `The project is complete at “${folder}”.`,
+    taken: (folder: string, from: string) =>
+      `The project is complete at “${folder}”, but “${from}” exists again.`,
+    moved: (folder: string, to: string) =>
+      `The project is at “${to}”, the rest of its old folder at “${folder}”.`,
+    copy: (folder: string) => `There is an unfinished copy at “${folder}”.`,
+    maybe: (folder: string) => `There may be a copy at “${folder}”.`,
+    unknown: (folder: string) =>
+      `“${folder}” is the project or an unfinished copy of it.`,
+    restore: 'Rename back',
+    show: 'Show folder',
+    restored: (name: string) => `“${name}” has its name back`,
+  },
   /** The same dialog for a Docker project (ADR-0024). */
   wsl: {
     menu: 'Move to WSL…',

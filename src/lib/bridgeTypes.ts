@@ -4,6 +4,7 @@ import type {
   MovePlan,
   MoveProgress,
   DevDrives,
+  MoveLeftover,
   MoveTarget,
   NewDevDrive,
 } from './devDriveTypes';
@@ -126,6 +127,12 @@ export interface Bridge {
     onProgress: (progress: MoveProgress) => void,
   ): Promise<ProjectMoved | null>;
   cancelMove(): Promise<void>;
+  /** What moves that were killed left behind; changes no folder. */
+  moveLeftovers(): Promise<MoveLeftover[]>;
+  /** Gives an `original` its name back; never in the place of anything. */
+  restoreLeftover(folder: string): Promise<void>;
+  /** Opens the folder a leftover lies in. */
+  showLeftover(folder: string): Promise<void>;
 }
 
 /** Pushed snapshots, e.g. a finished detection; resolves to the unsubscribe. */

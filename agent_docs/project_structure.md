@@ -11,7 +11,7 @@ src/        Svelte panel, lib/ = components, controllers (panel, composer, setti
 src-tauri/  Rust core crate (traygent_core: catalog, settings/ (profiles, share, shown_agents, quota_profiles,
             codex_cloud), recents,
             store, detect/, launch/ (incl. cloud), chrome_bridge/ (connection, filter, tools, server, entry),
-            dev_drive/ (volumes, create/), relocate/ (drive, wsl/, links, worktrees, meter), wsl/ (shell), spawn, ports, repo/ (origin), cloud_envs/ (gate, pages, http, log),
+            dev_drive/ (volumes, create/), relocate/ (drive, wsl/, links, worktrees, meter, record, leftovers), wsl/ (shell), spawn, ports, repo/ (origin), cloud_envs/ (gate, pages, http, log),
             popup, startup, i18n (app language, `Text`, `tr!`), app_log (local log), updates/ (app updates), agent_updates (agent CLI updates),
             quota/ (claude_cli, claude_usage, antigravity_usage, opencode, live), quota_paths,
             github/ (api, http, gh, discover, docker, process, vault, secret), profiles/ (sync, foreign, marker,
