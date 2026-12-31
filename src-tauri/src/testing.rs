@@ -164,8 +164,9 @@ impl Drop for TempDir {
     }
 }
 
-/// Directory links for the engine tests on every platform: symbolic links, so no test
-/// spawns PowerShell. The real junction linker has one dedicated Windows test.
+/// Directory links for the engine tests on every platform: symbolic links, on Windows
+/// junctions, which need neither Developer Mode nor admin rights. No test spawns PowerShell;
+/// the real junction linker has one dedicated Windows test.
 pub(crate) struct TestLinker;
 
 impl crate::profiles::Linker for TestLinker {
@@ -174,7 +175,16 @@ impl crate::profiles::Linker for TestLinker {
             #[cfg(unix)]
             let _ = std::os::unix::fs::symlink(&pair.target, &pair.link);
             #[cfg(windows)]
-            let _ = std::os::windows::fs::symlink_dir(&pair.target, &pair.link);
+            {
+                use std::os::windows::process::CommandExt;
+                // Quoted by hand: `cmd` splits a bare name at more than spaces.
+                let paths = format!(r#""{}" "{}""#, pair.link.display(), pair.target.display());
+                let mut cmd = std::process::Command::new("cmd");
+                let _ = cmd
+                    .args(["/d", "/c", "mklink", "/J"])
+                    .raw_arg(paths)
+                    .output();
+            }
         }
     }
 }
