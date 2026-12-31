@@ -411,3 +411,47 @@ fn a_path_lies_below_a_folder_only_at_a_separator() {
     assert_eq!(below(r"C:\a", r"C:\"), Some(r"\a"));
     assert_eq!(below("C:\\\u{e4}", "C:\\a"), None);
 }
+
+#[test]
+fn what_an_old_move_left_is_looked_for_beside_projects_and_where_they_go() {
+    let mut setup = Setup::new("move-places");
+    for folder in [
+        r"C:\work\shop",
+        r"c:\WORK\api",
+        r"C:\top",
+        r"\\nas\team\app",
+        r"\\wsl.localhost\Ubuntu\srv\app",
+    ] {
+        let started = folder_request(folder);
+        setup.service.record_launch(&started, chrono::Utc::now());
+    }
+    let row = LaunchRequest {
+        folder: r"D:\elsewhere\tg".into(),
+        ..repo_request(repo())
+    };
+    setup.service.record_launch(&row, chrono::Utc::now());
+    let clones = r"C:\Users\max\Traygent".to_string();
+    setup.service.set_default_clone_root(clones);
+    let places = |setup: &Setup| -> Vec<String> {
+        let places = setup.service.move_places(vec![r"V:\Traygent".into()]);
+        let text = |place: PathBuf| place.to_str().unwrap().to_lowercase();
+        places.into_iter().map(text).collect()
+    };
+    // Each once; the shell leaves out what is not on a drive of this PC.
+    let mut expected = vec![
+        r"\\nas\team",
+        r"\\wsl.localhost\ubuntu\srv",
+        r"c:\",
+        r"c:\users\max\traygent",
+        r"c:\users\max\traygent\fo0",
+        r"c:\work",
+        r"d:\elsewhere",
+        r"v:\traygent",
+        r"v:\traygent\fo0",
+    ];
+    assert_eq!(places(&setup), expected);
+    setup.service.state.settings.github.clone_root = r"E:\code".into();
+    expected.splice(3..5, []);
+    expected.splice(5..5, [r"e:\code", r"e:\code\fo0"]);
+    assert_eq!(places(&setup), expected);
+}

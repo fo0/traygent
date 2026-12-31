@@ -9,6 +9,8 @@ use crate::launch::{self, normalize_folder};
 use crate::models::{EnvId, RepoRef, Snapshot};
 use crate::{recents, repo, wsl};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 const MOVING: Text = Text::new(
     "This project is being moved right now.",
@@ -219,6 +221,32 @@ impl Service {
         self.snapshot()
     }
 
+    /// Where the record of a move lies ([`crate::relocate::Record`]).
+    pub fn data_dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Folders a move of a Traygent that kept no record can have left something in, each once:
+    /// beside every project in „Workspaces“, the Klon-Ordner and `dev_drives`
+    /// ([`dev_drive::roots`]), there also below the owner of a listed repository.
+    pub fn move_places(&self, dev_drives: Vec<String>) -> Vec<PathBuf> {
+        let recents = &self.state.recents;
+        let beside = recents.iter().filter_map(|row| parent(&row.folder));
+        let mut roots = dev_drives;
+        roots.push(match self.state.settings.github.clone_root.as_str() {
+            "" => self.github.default_clone_root.clone(),
+            clone_root => clone_root.into(),
+        });
+        let owners = recents.iter().filter_map(|row| row.repo.as_ref());
+        let of_owners = owners.flat_map(|repo| {
+            let below = |root: &String| format!(r"{}\{}", root.trim_end_matches('\\'), repo.owner);
+            roots.iter().map(below)
+        });
+        let places = beside.chain(of_owners).chain(roots.iter().cloned());
+        let places: BTreeMap<_, _> = places.map(|place| (place.to_lowercase(), place)).collect();
+        places.into_values().map(PathBuf::from).collect()
+    }
+
     /// Refuses a start in a folder that is on its way.
     pub(super) fn refuse_moving(&self, folder: &str) -> Result<(), String> {
         let touches = |moving: &String| contains(moving, folder) || contains(folder, moving);
@@ -309,6 +337,15 @@ fn of_profile(profile: &str, folder: &str) -> bool {
         [name] => name.starts_with('.') || known(name),
         [first, ..] => first.eq_ignore_ascii_case("AppData"),
     }
+}
+
+/// `C:\work` of `C:\work\shop`, `C:\` of `C:\work`.
+fn parent(folder: &str) -> Option<String> {
+    let (parent, _) = folder.rsplit_once('\\')?;
+    Some(match parent.ends_with(':') {
+        true => format!(r"{parent}\"),
+        false => parent.into(),
+    })
 }
 
 fn names(path: &str) -> Vec<&str> {

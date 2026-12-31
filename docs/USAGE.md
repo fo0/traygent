@@ -107,7 +107,7 @@ Before a move, end the sessions, containers, editors and dev servers that work i
 - Other Windows accounts of the same PC can read the project on the Dev Drive and add files to it, unlike in your user folder. On a PC you share, set the rights of `V:\Traygent` in its properties.
 - Files that hold absolute paths of their own need to be made again, for example a Python `.venv`. `node_modules` and Git worktrees keep working; only a worktree whose other side lies on a server needs `git worktree repair` in the new folder.
 - Programs that open the old path (an editor's recent list, a shortcut) need the new one.
-- A folder named `….traygent-move-…` is what a move left when the PC went down in the middle. Look into it before you delete it.
+- When the PC goes down or Traygent is killed in the middle of a move, the next start says so. **Zurückbenennen** gives a project that is complete its name back. **Ordner zeigen** shows everything else, for example an unfinished copy: look into a folder named `….traygent-move-…` before you delete it. Traygent deletes none of them.
 - A repository you type as `owner/name` without choosing the drive again is cloned anew into the **Klon-Ordner**. Start it from its row, or by its folder on the drive. To put every new clone on the drive, enter `V:\Traygent` under **Einstellungen → GitHub → Klon-Ordner**.
 
 To remove a Dev Drive Traygent made, move your projects away, open **Datenträgerverwaltung** (Disk Management), detach the virtual disk there and delete its `.vhdx` file.

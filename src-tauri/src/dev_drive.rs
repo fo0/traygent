@@ -152,6 +152,21 @@ pub fn root(letter: char) -> String {
     format!(r"{letter}:\{}", repo::ROOT)
 }
 
+/// The [`root`] on every Dev Drive of this PC.
+pub fn roots() -> Vec<String> {
+    let volumes = volumes::fixed().into_iter();
+    let drives = volumes.filter(|volume| volume.dev_drive);
+    drives.map(|volume| root(volume.letter)).collect()
+}
+
+/// Whether `folder` is on a drive of this PC that is there now: a look at it waits for no
+/// server and starts no distribution of WSL.
+pub fn is_near(folder: &str) -> bool {
+    // In this order: whether a share is there, only its server knows.
+    let near = |letter| !volumes::is_network(letter) && kind(letter) != DriveKind::Missing;
+    letter_of(folder).is_some_and(near)
+}
+
 /// Where the project lives on the Dev Drive.
 pub fn destination(letter: char, folder: &str, repo: Option<&RepoRef>) -> Result<String, String> {
     repo::folder_in(&root(letter), folder, repo)

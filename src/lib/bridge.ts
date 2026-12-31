@@ -62,6 +62,9 @@ const nativeBridge: Bridge = {
   moveProject: (target, onProgress) =>
     call('move_project', { target, onProgress: channel(onProgress) }),
   cancelMove: () => call('cancel_move'),
+  moveLeftovers: () => call('move_leftovers'),
+  restoreLeftover: (folder) => call('restore_leftover', { folder }),
+  showLeftover: (folder) => call('show_leftover', { folder }),
 };
 
 /** Snapshots the native shell pushes (`traygent:snapshot`). */

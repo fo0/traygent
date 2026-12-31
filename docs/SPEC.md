@@ -512,6 +512,9 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 | `move_plan`                        | `{ target: MoveTarget }` (`folder`, `repo?` and `drive` or `distro`)                                                   | `MovePlan` (`from` only when the project has to move, `dockerReaches` for WSL; changes nothing)    |
 | `move_project`                     | `{ target, onProgress }`                                                                                               | `ProjectMoved \| null` (null: cancelled)                                                           |
 | `cancel_move`                      | –                                                                                                                      | `void` (while it copies)                                                                           |
+| `move_leftovers`                   | –                                                                                                                      | `MoveLeftover[]` (what killed moves left, _Dev Drive_; changes no folder)                          |
+| `restore_leftover`                 | `{ folder: string }`                                                                                                   | `void` (an `original` gets its name back)                                                          |
+| `show_leftover`                    | `{ folder: string }`                                                                                                   | `void` (opens the folder it lies in)                                                               |
 | shell commands kept from RepoWatch | autostart_status, set_autostart, open_startup_settings, check_update, install_update, hide_panel                       | unchanged                                                                                          |
 
 ## Repositories (GitHub, [ADR-0005](adr/0005-start-from-a-github-repository.md))
@@ -609,6 +612,27 @@ Without it the panel shows nothing of this section. Reading the drives is all th
   out at once and the disk synchronized at the end, rename the old folder aside, compare, give the copy its name, repair Git worktrees, delete the
   old folder. An error or a cancel before the copy gets its name leaves the project where it was.
   What cannot be deleted of the old folder is a warning that stays.
+- What a killed move left ([ADR-0025](adr/0025-tell-what-a-killed-move-left-and-rename-back-only-with-proof.md), #268;
+  `relocate/record.rs`, `relocate/leftovers.rs`): every move keeps `moves\<nonce>.json` in the app
+  data dir locked from before its first rename until nothing of it is left; it cannot be written →
+  nothing moves. Traygent looks at the start, on F5 and after a move that failed: at the folders of
+  the records nobody holds locked, and for names `….traygent-move-<nonce>` directly beside the
+  projects of „Workspaces“, in the Klon-Ordner and `\Traygent` of every Dev Drive (there also
+  below the owners of listed repositories). A network drive, a drive that is away and a
+  distribution are not looked at. Each folder is a warning that stays, the paths in its tooltip:
+
+  | `state`    | What it is                                                          | Button           |
+  | ---------- | ------------------------------------------------------------------- | ---------------- |
+  | `original` | the whole project under its temporary name, its own is free         | „Zurückbenennen“ |
+  | `taken`    | the same, but something has its name                                | „Ordner zeigen“  |
+  | `rest`     | of the old folder; the project is at its new place                  | „Ordner zeigen“  |
+  | `copy`     | an unfinished copy                                                  | „Ordner zeigen“  |
+  | `maybe`    | perhaps a copy: in WSL, or a finished one beside a restored project | „Ordner zeigen“  |
+  | `unknown`  | without a record: the project or an unfinished copy                 | „Ordner zeigen“  |
+
+  „Zurückbenennen“ checks all of it again and never replaces anything; nothing is ever deleted.
+  „Ordner zeigen“ opens the folder around it; a `maybe` is told no more after that.
+
 - What follows a move: the dates of files, read-only and hidden files and folders; junctions and
   symbolic links, those into the project with their new path and a relative one that leaves it with
   the full path of its target; both sides of every Git worktree, also of a bare repository or one
@@ -632,7 +656,8 @@ Without it the panel shows nothing of this section. Reading the drives is all th
 „In WSL verschieben …“ in the row menu: Docker rows on a drive letter, a Dev Drive included, once
 this PC has a WSL 2 distribution (`DevDrives.distros`, from the registry, the default one first,
 without those of Docker, Rancher and Podman). It is the dialog and the move of _Dev Drive_ with
-another place; everything said there about rows, starts, updates, quitting and refusals holds here.
+another place; everything said there about rows, starts, updates, quitting, killed moves and
+refusals holds here.
 
 - The dialog asks for the distribution only when there are several, or when the one it was opened
   for is gone. „WSL startet …“ stands under „Nach“ until the distribution answered: it starts

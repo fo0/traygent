@@ -57,6 +57,23 @@ export interface MoveProgress {
   total: number;
 }
 
+/** A folder that a killed move left behind (ADR-0025). */
+export interface MoveLeftover {
+  /**
+   * `original`: the whole project under its temporary name, its own is free;
+   * `taken`: the same, but something has its name; `rest`: of the old folder
+   * of a project that moved; `copy`: unfinished; `maybe`: perhaps a copy;
+   * `unknown`: the project or a copy, no record tells.
+   */
+  state: 'original' | 'taken' | 'rest' | 'copy' | 'maybe' | 'unknown';
+  /** The project's folder before the move. */
+  from: string;
+  /** Its new place; absent for `unknown`. */
+  to?: string;
+  /** What is left; no other leftover has it. */
+  folder: string;
+}
+
 export interface ProjectMoved {
   folder: string;
   snapshot: Snapshot;

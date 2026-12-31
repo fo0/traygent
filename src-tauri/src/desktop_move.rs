@@ -1,18 +1,20 @@
 //! Moving a project onto a Dev Drive or into WSL (docs/SPEC.md → Dev Drive, WSL; ADR-0023,
-//! ADR-0024): what would happen, doing it after the user agreed to the panel's question, and
-//! stopping it.
+//! ADR-0024): what would happen, doing it after the user agreed to the panel's question,
+//! stopping it, and what one that was killed left behind (ADR-0025).
 use crate::desktop::{work, NativeState};
 use crate::desktop_dev_drive::{blocking, log, DevDriveState, Moving};
 use crate::desktop_ipc::{logged, logged_own, logged_sync};
 use crate::desktop_updates::EXIT_GATE;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use tauri::{ipc::Channel, AppHandle, Manager};
 use traygent_core::detect::{host, Host, RealFs, SystemRunner};
 use traygent_core::launch::docker::running;
-use traygent_core::relocate::{self, drive::Drive, wsl::Wsl, Move, Moved, Progress};
+use traygent_core::relocate::{
+    self, drive::Drive, wsl::Wsl, Leftover, Move, Moved, Place, Progress, Record, Search,
+};
 use traygent_core::service::{self, Destination, Goal, Movable, MovePlan};
 use traygent_core::{dev_drive, wsl, Snapshot};
 
@@ -90,14 +92,15 @@ async fn run_move(
     let MoveTarget { project, to } = target;
     let goal = blocking(move || to.goal(&Host::current())).await?;
     let place = goal.clone();
-    let (from, to) = work(app.clone(), move |service| {
-        service.begin_move(&project, &place, &Host::current(), &RealFs)
+    let ((from, to), data) = work(app.clone(), move |service| {
+        let begun = service.begin_move(&project, &place, &Host::current(), &RealFs)?;
+        Ok((begun, service.data_dir().to_path_buf()))
     })
     .await?;
     let (paths, handle) = ([from.clone(), to.clone()], app.clone());
     // Without the service lock: the panel stays usable however long this takes.
-    let copied = blocking(move || copy(&handle, &goal, &paths, &on_progress)).await;
-    let moved = match copied {
+    let copied = blocking(move || copy(&handle, &goal, &paths, &data, &on_progress)).await;
+    let (moved, record) = match copied {
         Ok(moved) => moved,
         Err(error) => {
             app.state::<NativeState>().lock().end_move();
@@ -115,7 +118,7 @@ async fn run_move(
         Ok(service.finish_move(&from, &to))
     })
     .await?;
-    let left = blocking(move || Ok(moved.clean_up().err())).await?;
+    let left = blocking(move || Ok(record.clean_up(moved).err())).await?;
     let warning = left.map(|left| {
         let left = left.display();
         traygent_core::tr!(
@@ -135,8 +138,9 @@ fn copy(
     app: &AppHandle,
     goal: &Goal,
     [from, to]: &[String; 2],
+    data: &Path,
     on_progress: &Channel<Progress>,
-) -> Result<Moved, String> {
+) -> Result<(Moved, Record), String> {
     let host = Host::current();
     let docker = host::first(&RealFs, host::docker_candidates(&host));
     let runner = SystemRunner {
@@ -155,15 +159,26 @@ fn copy(
             let _ = on_progress.send(progress);
         },
     };
+    // Noted first: nothing is renamed that a later start could not put right.
+    let run = |place: &dyn Place| {
+        let record = Record::begin(data, &nonce, from, to)?;
+        match relocate::run(&job, place) {
+            Ok(moved) => Ok((moved, record)),
+            Err(error) => {
+                record.close(place.left());
+                Err(error)
+            }
+        }
+    };
     match goal {
         Goal::Drive(letter) => {
-            let place = Drive::new(Path::new(to), dev_drive::free(*letter), &nonce);
-            relocate::run(&job, &place)
+            let free = dev_drive::free(*letter);
+            run(&Drive::new(Path::new(to), free, &nonce))
         }
         Goal::Wsl { distro, home } => {
             let distro = wsl::find(distro)?;
             let place = Wsl::new(&host, &distro, home, [from, to], &nonce);
-            relocate::run(&job, &place.ok_or(crate::desktop::FAILED)?)
+            run(&place.ok_or(crate::desktop::FAILED)?)
         }
     }
 }
@@ -175,6 +190,65 @@ pub fn cancel_move(state: tauri::State<'_, DevDriveState>) -> Result<(), String>
         state.cancel.store(true, Ordering::SeqCst);
         Ok(())
     })
+}
+
+/// Runs `task` on what moves that were killed left behind. Without the service lock: a drive
+/// may take a while to answer.
+async fn with_leftovers<T: Send + 'static>(
+    app: AppHandle,
+    task: impl FnOnce(&Search) -> T + Send + 'static,
+) -> Result<T, String> {
+    let dev_drives = blocking(|| Ok(dev_drive::roots())).await?;
+    let (data, places) = work(app, move |service| {
+        let data: PathBuf = service.data_dir().into();
+        Ok((data, service.move_places(dev_drives)))
+    })
+    .await?;
+    blocking(move || {
+        Ok(task(&Search {
+            data: &data,
+            places: &places,
+            near: &|path| path.to_str().is_some_and(dev_drive::is_near),
+        }))
+    })
+    .await
+}
+
+/// The folders such moves left behind; changes none of them.
+#[tauri::command]
+pub async fn move_leftovers(app: AppHandle) -> Result<Vec<Leftover>, String> {
+    let found = with_leftovers(app, |search| search.leftovers());
+    logged("move_leftovers", found).await
+}
+
+/// Gives the project in `folder` its name back after the user asked for it.
+#[tauri::command]
+pub async fn restore_leftover(app: AppHandle, folder: String) -> Result<(), String> {
+    let started = Instant::now();
+    let restored = async {
+        let state = app.state::<DevDriveState>();
+        let _busy = state.begin()?;
+        with_leftovers(app.clone(), move |search| search.restore(&folder)).await?
+    };
+    let restored = logged_own("restore_leftover", restored).await;
+    let outcome = restored.as_ref().map(|()| String::new());
+    log("move name back", outcome, started);
+    restored
+}
+
+/// Opens the folder that holds the leftover `folder`.
+#[tauri::command]
+pub async fn show_leftover(app: AppHandle, folder: String) -> Result<(), String> {
+    let handle = app.clone();
+    let shown = async {
+        with_leftovers(app, move |search| {
+            search.show(&folder, |place| {
+                crate::desktop_agents::open(&handle, &place.to_string_lossy())
+            })
+        })
+        .await?
+    };
+    logged("show_leftover", shown).await
 }
 
 #[cfg(all(test, windows))]

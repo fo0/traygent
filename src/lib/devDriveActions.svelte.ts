@@ -10,6 +10,7 @@ import type {
 import { folderName } from './folderPath';
 import { errorMessage } from './format';
 import { t } from './i18n';
+import { LEFT_NOTICE, MoveLeftovers } from './moveLeftovers';
 import type { DevDriveFlow } from './modals.svelte';
 import { LAUNCH_NOTICE, type Notices, PANEL_NOTICE } from './notices.svelte';
 import type { LaunchRequest, RepoRef, Snapshot } from './types';
@@ -30,9 +31,6 @@ export interface ProjectMove {
   repo?: RepoRef | undefined;
 }
 
-/** The notice of an old folder that stays; closed by hand like every warning. */
-const LEFT_NOTICE = 'dev-drive-left';
-
 /**
  * The Dev Drives and WSL distributions of this PC and what the user has done
  * with them (ADR-0023, ADR-0024).
@@ -48,10 +46,13 @@ export class DevDriveActions {
   cancelling = $state(false);
   /** The last project that moved. */
   moved = $state.raw<ProjectMove | null>(null);
+  /** What killed moves left behind. */
+  readonly leftovers: MoveLeftovers;
   #deps: DevDriveDeps;
 
   constructor(deps: DevDriveDeps) {
     this.#deps = deps;
+    this.leftovers = new MoveLeftovers(deps.bridge, deps.notices);
   }
 
   get supported() {
@@ -138,6 +139,10 @@ export class DevDriveActions {
         t().devDrive.move.moved(folderName(folder)),
       );
       return folder;
+    } catch (cause) {
+      // The project may have kept its temporary name.
+      void this.leftovers.refresh();
+      throw cause;
     } finally {
       this.running = null;
       this.progress = null;

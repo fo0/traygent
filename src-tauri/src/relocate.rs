@@ -15,10 +15,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 pub mod drive;
+mod leftovers;
 mod links;
 mod meter;
+mod record;
 mod worktrees;
 pub mod wsl;
+
+pub use leftovers::{Leftover, Search, State};
+pub use record::Record;
 
 const IN_USE: Text = Text::new(
     "The folder is in use. End the sessions and programs that work in it. Nothing was moved.",
@@ -110,6 +115,8 @@ pub trait Place {
     fn settle(&self, project: &Project);
     /// Deletes the unfinished copy.
     fn discard(&self);
+    /// Whether a copy is or may be left after a move that failed.
+    fn left(&self) -> bool;
 }
 
 /// What there is to move.
@@ -284,6 +291,11 @@ fn stop_if_cancelled(job: &Move) -> Result<(), String> {
 
 fn exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
+}
+
+/// Certainly not there: a path that cannot be read may be.
+fn gone(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 
 /// `<name>.traygent-move-<nonce>` next to `path`.

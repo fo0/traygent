@@ -43,6 +43,23 @@ export const devDrive: typeof Source = {
     cancelling: 'Wird abgebrochen …',
     moved: (name: string) => `Verschoben: „${name}“`,
   },
+  left: {
+    interrupted: (name: string) => `Verschieben von „${name}“ unterbrochen`,
+    rest: (name: string) => `Alter Ordner von „${name}“ ist noch da`,
+    original: (folder: string) =>
+      `Das Projekt liegt vollständig unter „${folder}“.`,
+    taken: (folder: string, from: string) =>
+      `Das Projekt liegt vollständig unter „${folder}“, „${from}“ gibt es aber wieder.`,
+    moved: (folder: string, to: string) =>
+      `Das Projekt liegt unter „${to}“, der Rest des alten Ordners unter „${folder}“.`,
+    copy: (folder: string) => `Unter „${folder}“ liegt eine unfertige Kopie.`,
+    maybe: (folder: string) => `Unter „${folder}“ liegt vielleicht eine Kopie.`,
+    unknown: (folder: string) =>
+      `„${folder}“ ist das Projekt oder eine unfertige Kopie davon.`,
+    restore: 'Zurückbenennen',
+    show: 'Ordner zeigen',
+    restored: (name: string) => `„${name}“ hat seinen Namen zurück`,
+  },
   wsl: {
     menu: 'In WSL verschieben …',
     title: 'In WSL verschieben',

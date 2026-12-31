@@ -291,6 +291,12 @@ export function createDemoBridge(latency = 150, detection = 600): DemoBridge {
     async cancelMove() {
       devDrives.cancel();
     },
+    /** Nothing kills a move of the demo. */
+    async moveLeftovers() {
+      return [];
+    },
+    async restoreLeftover() {},
+    async showLeftover() {},
     async observe(callback) {
       listeners.add(callback);
       return () => listeners.delete(callback);

@@ -4,11 +4,16 @@
 use super::{DriveKind, Volume};
 
 #[cfg(windows)]
-pub(super) use system::{fixed, used_letters, windows_build};
+pub(super) use system::{fixed, is_network, used_letters, windows_build};
 
 #[cfg(not(windows))]
 pub(super) fn fixed() -> Vec<Volume> {
     Vec::new()
+}
+
+#[cfg(not(windows))]
+pub(super) fn is_network(_: char) -> bool {
+    false
 }
 
 #[cfg(not(windows))]

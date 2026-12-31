@@ -13,6 +13,8 @@ const HOST: &str = r"\\wsl.localhost\Ubuntu";
 struct Setup {
     dir: TempDir,
     cancel: AtomicBool,
+    /// What the last place said of its copy.
+    left: AtomicBool,
 }
 
 impl Setup {
@@ -31,6 +33,7 @@ impl Setup {
         Self {
             dir,
             cancel: AtomicBool::new(false),
+            left: AtomicBool::new(false),
         }
     }
 
@@ -67,7 +70,9 @@ impl Setup {
             cancel: &self.cancel,
             progress,
         };
-        relocate::run(&job, &place)
+        let moved = relocate::run(&job, &place);
+        self.left.store(place.left(), Ordering::Relaxed);
+        moved
     }
 
     /// Nothing temporary stays next to the project's old and new place.
@@ -78,6 +83,7 @@ impl Setup {
         if let Ok(new) = fs::read_dir(self.to().parent().unwrap()) {
             assert_eq!(new.count(), 0);
         }
+        assert!(!self.left.load(Ordering::Relaxed));
     }
 }
 
@@ -226,6 +232,7 @@ fn a_switch_without_an_answer_is_taken_back() {
     let folder = folder.parent().unwrap().display();
     let left = format!("In „Ubuntu“ liegt vielleicht noch eine Kopie unter „{folder}“.");
     assert_eq!(said, format!("{lost} {left}"));
+    assert!(setup.left.load(Ordering::Relaxed));
     assert!(setup.from().join("readme.md").exists());
 }
 

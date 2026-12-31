@@ -2,8 +2,8 @@
 //! written out to the disk before it counts.
 use super::meter::{each, Meter};
 use super::{
-    aside, exists, held, patiently, read_again, stat, stop_if_cancelled, worktrees, Entry, Kind,
-    Move, Place, Project, Trouble, BACK_PATIENCE, CANCELLED, CHANGED, EXISTS, NOT_RENAMED,
+    aside, exists, gone, held, patiently, read_again, stat, stop_if_cancelled, worktrees, Entry,
+    Kind, Move, Place, Project, Trouble, BACK_PATIENCE, CANCELLED, CHANGED, EXISTS, NOT_RENAMED,
 };
 use crate::i18n::Text;
 use std::fs;
@@ -120,6 +120,12 @@ impl Place for Drive<'_> {
         if let Err(error) = patiently(BACK_PATIENCE, &AtomicBool::new(false), remove) {
             crate::app_log::info(&format!("move: unfinished copy not deleted: {error}"));
         }
+    }
+
+    fn left(&self) -> bool {
+        // On a drive that went away it cannot be told.
+        let drive = self.staging.ancestors().last();
+        !gone(&self.staging) || drive.is_some_and(gone)
     }
 }
 
