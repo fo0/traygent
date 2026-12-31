@@ -3,14 +3,17 @@ use crate::github::secret::SecretToken;
 use crate::i18n::Text;
 use reqwest::Url;
 use serde::Deserialize;
+use sqlite::*;
 use std::{
-    ffi::{c_char, c_int, c_void, CStr, CString},
+    ffi::{c_int, c_void, CStr, CString},
     fs::{self, Metadata},
     io::ErrorKind,
     path::{Path, PathBuf},
     ptr, slice,
     time::{Duration, Instant},
 };
+
+mod sqlite;
 
 const UNAVAILABLE: Text = Text::new(
     "The OpenCode sign-in database could not be read.",
@@ -31,54 +34,6 @@ const UNTRUSTED_SCHEMA: &CStr = c"PRAGMA trusted_schema=OFF";
 const PROGRESS_OPS: c_int = 1000;
 const QUERY_LIMIT: Duration = Duration::from_secs(2);
 const GO_ROW: &CStr = c"SELECT value FROM credential WHERE integration_id='opencode-go' ORDER BY active DESC, time_created DESC, id DESC LIMIT 1";
-
-// The C ABI is shared by WinSQLite (included in Windows 10/11) and libsqlite3.
-// Only opening, reading, limiting (size and time) and releasing are available to production code.
-#[cfg_attr(windows, link(name = "winsqlite3", kind = "raw-dylib"))]
-#[cfg_attr(
-    target_os = "linux",
-    link(name = "libsqlite3.so.0", kind = "dylib", modifiers = "+verbatim")
-)]
-#[cfg_attr(not(any(windows, target_os = "linux")), link(name = "sqlite3"))]
-unsafe extern "C" {
-    fn sqlite3_open_v2(
-        name: *const c_char,
-        db: *mut *mut c_void,
-        flags: c_int,
-        vfs: *const c_char,
-    ) -> c_int;
-    fn sqlite3_close(db: *mut c_void) -> c_int;
-    fn sqlite3_busy_timeout(db: *mut c_void, ms: c_int) -> c_int;
-    fn sqlite3_limit(db: *mut c_void, category: c_int, limit: c_int) -> c_int;
-    fn sqlite3_progress_handler(
-        db: *mut c_void,
-        ops: c_int,
-        callback: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
-        arg: *mut c_void,
-    );
-    fn sqlite3_prepare_v2(
-        db: *mut c_void,
-        sql: *const c_char,
-        len: c_int,
-        stmt: *mut *mut c_void,
-        tail: *mut *const c_char,
-    ) -> c_int;
-    fn sqlite3_step(stmt: *mut c_void) -> c_int;
-    fn sqlite3_column_type(stmt: *mut c_void, column: c_int) -> c_int;
-    fn sqlite3_column_text(stmt: *mut c_void, column: c_int) -> *const u8;
-    fn sqlite3_column_bytes(stmt: *mut c_void, column: c_int) -> c_int;
-    fn sqlite3_finalize(stmt: *mut c_void) -> c_int;
-    #[cfg(test)]
-    fn sqlite3_exec(
-        db: *mut c_void,
-        sql: *const c_char,
-        callback: Option<
-            unsafe extern "C" fn(*mut c_void, c_int, *mut *mut c_char, *mut *mut c_char) -> c_int,
-        >,
-        arg: *mut c_void,
-        msg: *mut *mut c_char,
-    ) -> c_int;
-}
 
 struct Db(*mut c_void);
 impl Drop for Db {
@@ -154,6 +109,9 @@ unsafe extern "C" fn past_deadline(deadline: *mut c_void) -> c_int {
 }
 
 fn query(uri: &CStr) -> Result<SecretToken, &'static str> {
+    if !sqlite::available() {
+        return Err(UNAVAILABLE.get());
+    }
     // Declared before the connection, so it outlives every call of the progress handler.
     let deadline = Instant::now() + QUERY_LIMIT;
     let mut db = Db(ptr::null_mut());
@@ -219,6 +177,11 @@ fn parse_value(json: &[u8]) -> Result<SecretToken, &'static str> {
 mod tests {
     use super::*;
     use crate::testing::TempDir;
+
+    #[test]
+    fn the_system_brings_the_library() {
+        assert!(sqlite::available());
+    }
 
     fn fixture(path: &Path) -> Db {
         let name = CString::new(path.to_str().unwrap()).unwrap();
