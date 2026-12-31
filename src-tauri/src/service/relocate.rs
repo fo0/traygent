@@ -27,7 +27,8 @@ const NETWORK: Text = Text::new(
     "Ein Netzwerkordner kann nicht verschoben werden.",
 );
 
-/// Folders of the user profile that hold more than one project. `AppData` and every name with
+/// Folders of the user profile that hold more than one project; where they lie elsewhere,
+/// Windows names them ([`Fs::personal_folders`]). `AppData` and every name with
 /// a dot in front, the agents' own folders among them, count too.
 /// OneDrive keeps some of them under their translated name.
 const PROFILE_FOLDERS: [&str; 11] = [
@@ -233,6 +234,8 @@ impl Service {
         if launch::is_network_path(folder) || dev_drive::letter_of(folder).is_some_and(network) {
             return Err(NETWORK.into());
         }
+        // The names below are compared as text, so a short one would pass.
+        let folder = &fs.long_path(folder);
         let settings = &self.state.settings.github.clone_root;
         let clone_root = match settings.is_empty() {
             true => repo::default_clone_root(host),
@@ -263,6 +266,7 @@ impl Service {
         let profile = host.user_profile.as_deref();
         if folder.ends_with('\\')
             || kept.iter().flatten().any(holds)
+            || fs.personal_folders().iter().any(holds)
             || inside.iter().flatten().any(|of| contains(of, folder))
             || profile.is_some_and(|profile| of_profile(profile, folder))
         {

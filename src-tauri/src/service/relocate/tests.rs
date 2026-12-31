@@ -155,6 +155,32 @@ fn an_existing_folder_at_the_new_place_is_refused() {
 }
 
 #[test]
+fn a_personal_folder_elsewhere_or_by_its_short_name_never_moves() {
+    let setup = Setup::new("dev-drive-personal");
+    let there = |folder: &str| FakeFs {
+        personal: vec![r"D:\Daten\Dokumente".into()],
+        short: [(r"C:\Users\MAX~1".into(), r"C:\Users\max".into())].into(),
+        ..fs().dir(folder)
+    };
+    for folder in [
+        r"D:\Daten\Dokumente",
+        r"d:\daten\dokumente",
+        r"D:\Daten",
+        r"C:\Users\MAX~1",
+        r"C:\Users\MAX~1\Desktop",
+        r"C:\Users\MAX~1\.ssh",
+    ] {
+        let refused = setup.plan(&target(folder, None, 'V'), &there(folder));
+        assert_eq!(refused.unwrap_err(), NOT_MOVABLE.get(), "{folder}");
+    }
+    // A project in one, or by a short name, does.
+    for folder in [r"D:\Daten\Dokumente\shop", r"C:\Users\MAX~1\code"] {
+        let plan = setup.plan(&target(folder, None, 'V'), &there(folder));
+        assert_eq!(plan.unwrap().from.as_deref(), Some(folder));
+    }
+}
+
+#[test]
 fn folders_windows_the_user_or_traygent_live_in_never_move() {
     let setup = Setup::new("dev-drive-kept");
     for folder in [
