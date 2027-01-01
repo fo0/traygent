@@ -1,7 +1,7 @@
 //! Runs a probe process: closed stdin, capped stdout, stderr ignored, a hard timeout and no
 //! console window. Tests inject a fake [`Runner`].
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -89,38 +89,14 @@ impl Runner for SystemRunner {
             use std::os::windows::process::CommandExt;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        let mut child = command.spawn().map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => RunError::Missing,
-            _ => RunError::Failed,
-        })?;
+        let mut child = spawn(&mut command)?;
         let stdout = child.stdout.take();
         let (sender, receiver) = mpsc::channel();
         let max_output = self.max_output;
         std::thread::spawn(move || {
             let _ = sender.send(read_capped(stdout, max_output));
         });
-        let deadline = Instant::now() + self.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                result => {
-                    #[cfg(windows)]
-                    if self.kill_tree {
-                        kill_tree(child.id());
-                    }
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(if result.is_ok() {
-                        RunError::Timeout
-                    } else {
-                        RunError::Failed
-                    });
-                }
-            }
-        };
+        let status = finish(&mut child, self.timeout, self.kill_tree)?;
         // A grandchild (npm shim → node) may keep the pipe open after the shim exited.
         let bytes = receiver
             .recv_timeout(Duration::from_millis(500))
@@ -129,6 +105,44 @@ impl Runner for SystemRunner {
             success: status.success(),
             stdout: String::from_utf8_lossy(&bytes).into_owned(),
         })
+    }
+}
+
+pub(crate) fn spawn(command: &mut Command) -> Result<Child, RunError> {
+    command.spawn().map_err(|error| match error.kind() {
+        std::io::ErrorKind::NotFound => RunError::Missing,
+        _ => RunError::Failed,
+    })
+}
+
+/// Waits for the child, which is killed after `timeout`, with `tree` (Windows) after
+/// everything it started.
+#[cfg_attr(not(windows), allow(unused_variables))]
+pub(crate) fn finish(
+    child: &mut Child,
+    timeout: Duration,
+    tree: bool,
+) -> Result<ExitStatus, RunError> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            result => {
+                #[cfg(windows)]
+                if tree {
+                    kill_tree(child.id());
+                }
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(match result {
+                    Ok(_) => RunError::Timeout,
+                    Err(_) => RunError::Failed,
+                });
+            }
+        }
     }
 }
 

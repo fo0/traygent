@@ -290,7 +290,7 @@ mod process {
             Err(RunError::Failed)
         );
         assert_eq!(sh("printf '\\377'", TIMEOUT), Err(RunError::Failed));
-        let start = Instant::now();
+        let start = std::time::Instant::now();
         assert_eq!(
             sh("sleep 10", Duration::from_millis(100)),
             Err(RunError::Timeout)

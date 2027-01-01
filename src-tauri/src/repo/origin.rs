@@ -6,6 +6,7 @@
 //! reads the index or the work tree, no include followed, no `url.*.insteadOf` applied — in a
 //! cleared environment ([`GitRunner`]). Only the validated `{ owner, name }` leaves this
 //! module: the raw `origin` string is never stored, logged or put into an error.
+use crate::detect::runner::{finish, spawn};
 use crate::detect::{RunError, RunOutput, Runner};
 use crate::github::process::isolate;
 use crate::launch::cloud::{NEEDS_GITHUB_REPO, NEEDS_LOCAL_FOLDER};
@@ -15,7 +16,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// What follows `-C <folder>`.
 pub const CONFIG_ARGS: [&str; 5] = [
@@ -147,10 +148,7 @@ impl Runner for GitRunner {
         if let Some(parent) = ceiling {
             command.env("GIT_CEILING_DIRECTORIES", parent);
         }
-        let mut child = command.spawn().map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => RunError::Missing,
-            _ => RunError::Failed,
-        })?;
+        let mut child = spawn(&mut command)?;
         let stdout = child.stdout.take();
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
@@ -163,23 +161,7 @@ impl Runner for GitRunner {
             });
             let _ = sender.send((read == Some(true)).then_some(bytes));
         });
-        let deadline = Instant::now() + self.timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                result => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(match result {
-                        Ok(_) => RunError::Timeout,
-                        Err(_) => RunError::Failed,
-                    });
-                }
-            }
-        };
+        let status = finish(&mut child, self.timeout, false)?;
         let bytes = receiver
             .recv_timeout(Duration::from_millis(500))
             .ok()
