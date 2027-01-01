@@ -190,6 +190,18 @@ test('the catalog hints of model and effort live in the tooltips only', async ({
   );
 });
 
+test('a refused model names its reason on the field, not only in the tooltip', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openComposer(page);
+  const model = composer(page).getByRole('combobox', { name: 'Modell' });
+  await expect(model).not.toHaveAttribute('aria-describedby');
+  await model.fill('-x');
+  await expect(model).toHaveAttribute('aria-invalid', 'true');
+  await expect(model).toHaveAccessibleDescription('Ungültiges Modell.');
+});
+
 test('Antigravity offers its models and filters reasoning effort per model across Composer and Settings', async ({
   page,
 }) => {
