@@ -5,12 +5,7 @@
   import RepoSuggestions from './RepoSuggestions.svelte';
   import { t } from './i18n';
   import { openingFocus, pressClosedPopup } from './menu';
-  import {
-    classifyTarget,
-    matchTargets,
-    pasteUnquoted,
-    repoLabel,
-  } from './target';
+  import { classifyTarget, matchTargets, pastePath, repoLabel } from './target';
   import type { RepoSummary } from './types';
 
   // The composer's target: a folder (typed, picked in the native dialog or
@@ -161,7 +156,7 @@
       active = 0;
     }}
     onkeydown={keydown}
-    onpaste={pasteUnquoted}
+    onpaste={pastePath}
     onfocus={() => onFocus()}
     onblur={() => {
       // A press elsewhere that closes the suggestions does nothing else.

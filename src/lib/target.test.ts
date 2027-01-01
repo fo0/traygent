@@ -8,6 +8,7 @@ import {
   matchFolders,
   matchRepos,
   matchTargets,
+  pastedPath,
   repoLabel,
   repoProblem,
   targetProblem,
@@ -126,6 +127,54 @@ describe('unquotedPaste', () => {
     ])
       expect(unquotedPaste(text), text).toBeNull();
   });
+});
+
+describe('pastedPath', () => {
+  it.each([
+    // Git Bash, WSL and Cygwin.
+    ['/c/dev/app', 'C:\\dev\\app'],
+    ['/d/Mein Projekt/\n', 'D:\\Mein Projekt'],
+    ['/mnt/c/Users/demo/app', 'C:\\Users\\demo\\app'],
+    ['/cygdrive/e/app', 'E:\\app'],
+    ['"/c/dev/Mein Projekt"', 'C:\\dev\\Mein Projekt'],
+    // Links of a browser, an editor or a file manager.
+    ['file:///C:/dev/Mein%20Projekt/', 'C:\\dev\\Mein Projekt'],
+    ['file:///c:/', 'C:\\'],
+    ['file:///c%3A/dev/app', 'C:\\dev\\app'],
+    ['FILE://localhost/D:/app', 'D:\\app'],
+    ['file:///mnt/c/dev/app', 'C:\\dev\\app'],
+    ['file://server/share/app', '\\\\server\\share\\app'],
+    [
+      'file://wsl.localhost/Ubuntu/home/demo/app',
+      '\\\\wsl.localhost\\Ubuntu\\home\\demo\\app',
+    ],
+    // Quotes alone go as before.
+    ['"C:\\dev\\app"', 'C:\\dev\\app'],
+  ])('reads %j as %j', (text, path) => expect(pastedPath(text)).toBe(path));
+
+  it.each([
+    'C:\\dev\\app',
+    'c:/dev/app',
+    '//server/share',
+    'owner/repo',
+    'https://github.com/acme/app',
+    // No drive, or none of this PC.
+    '/home/demo/app',
+    '/mnt/data/app',
+    '/c',
+    '/c/',
+    '/dev/app',
+    'file:///home/demo/app',
+    'file://server/',
+    // No name Windows can hold, a broken escape, more than one line.
+    '/c/dev/a:b',
+    '/c/dev/a\\ b',
+    'file:///C:/a%5Cb',
+    'file:///C:/a%0Ab',
+    'file:///C:/100%',
+    '/c/dev/a\n/c/dev/b',
+    '',
+  ])('leaves %j alone', (text) => expect(pastedPath(text)).toBeNull());
 });
 
 describe('matchFolders', () => {

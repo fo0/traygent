@@ -33,6 +33,25 @@ test('a copied path opens „Neue Session“ from anywhere and Enter starts it',
   await expect(page.locator('.recent-name').first()).toHaveText('Mein Projekt');
 });
 
+test('a path from Git Bash, WSL or a link lands as a Windows path, also in the field', async ({
+  page,
+}) => {
+  await pasteFrom(page, '/mnt/c/Users/demo/app\n');
+  await expect(field(page)).toHaveValue('C:\\Users\\demo\\app');
+  await field(page).press('Control+a');
+  await pasteFrom(page, 'file:///C:/Users/demo/Mein%20Projekt');
+  await expect(field(page)).toHaveValue('C:\\Users\\demo\\Mein Projekt');
+  // Behind text already there it is no path of its own.
+  await field(page).fill('https://github.com');
+  await pasteFrom(page, '/a/app');
+  await expect(field(page)).toHaveValue('https://github.com/a/app');
+  await field(page).fill('');
+  await pasteFrom(page, '/c/Users/demo/webshop');
+  await expect(field(page)).toHaveValue('C:\\Users\\demo\\webshop');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.recent-name').first()).toHaveText('webshop');
+});
+
 test('a copied repository replaces the field’s text from a row and its menu', async ({
   page,
 }) => {

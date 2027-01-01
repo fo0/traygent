@@ -151,6 +151,8 @@ export const appSettings = {
     current: 'Up to date.',
     available: (version: string) => `Version ${version} available`,
     changes: 'Changes',
+    /** Heads what the running version brought, after an update. */
+    installed: 'New in this version',
     downloading: 'Downloading…',
     verifying: 'Verifying…',
     installing: 'Installing – Traygent restarts…',

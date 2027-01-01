@@ -58,18 +58,73 @@ export function unquotedPaste(text: string): string | null {
   return /^\s*"([^"]*[^"\s][^"]*)"\s*$/.exec(text)?.[1]?.trim() ?? null;
 }
 
+/** `file://<host>/<path>`; the host is empty for a drive of this PC. */
+const FILE_LINK = /^file:\/\/([\w.$-]*)\/(.*)$/i;
+/** `C:/…`, as a `file://` link names a drive. */
+const LINK_DRIVE = /^([a-z]):\/(.*)$/i;
+/** `mnt/c/…` (WSL), `cygdrive/c/…` or `c/…` (Git Bash), behind the first `/`. */
+const POSIX_DRIVE = /^(?:mnt\/|cygdrive\/)?([a-z])\/([^/].*)$/i;
+/** What no Windows folder name holds; a control character neither. */
+const NO_WINDOWS_NAME = /[<>:"|?*\\]|\p{Cc}/u;
+
+function decoded(text: string) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return '';
+  }
+}
+/** `rest` with Windows' separators below `root`; null when Windows has no such name. */
+const below = (root: string, rest: string) =>
+  NO_WINDOWS_NAME.test(rest)
+    ? null
+    : root + rest.replace(/\/+$/, '').replaceAll('/', '\\');
+const onDrive = (match: RegExpExecArray | null) =>
+  match && below(`${match[1]!.toUpperCase()}:\\`, match[2]!);
+
 /**
- * Paste handler of the folder field: a quoted path lands without its quotes,
- * as if typed (one `input` event); any other paste stays the browser's.
+ * The Windows path of a folder as Git Bash, WSL or a `file://` link write it
+ * (`/c/dev/app`, `/mnt/c/dev/app`, `file:///C:/My%20App`); null for any other
+ * text, a path inside Linux (`/home/…`) and a name Windows cannot hold.
  */
-export function pasteUnquoted(
+export function windowsPath(text: string): string | null {
+  const link = FILE_LINK.exec(text);
+  if (!link)
+    return text.startsWith('/')
+      ? onDrive(POSIX_DRIVE.exec(text.slice(1)))
+      : null;
+  const host = link[1]!;
+  const path = decoded(link[2]!);
+  if (host && host.toLowerCase() !== 'localhost')
+    return path ? below(`\\\\${host}\\`, path) : null;
+  return onDrive(LINK_DRIVE.exec(path) ?? POSIX_DRIVE.exec(path));
+}
+
+/**
+ * What a pasted folder lands as: without Explorer's quotes and as a Windows
+ * path; null when it already is what it should be.
+ */
+export function pastedPath(text: string): string | null {
+  const unquoted = unquotedPaste(text);
+  return windowsPath(unquoted ?? text.trim()) ?? unquoted;
+}
+
+/**
+ * Paste handler of the folder field: a path lands as `pastedPath` reads it,
+ * as if typed (one `input` event); any other paste stays the browser's.
+ * Behind text already there only quotes go: `/c/app` may go on with it.
+ */
+export function pastePath(
   event: ClipboardEvent & { currentTarget: HTMLInputElement },
 ) {
-  const text = unquotedPaste(event.clipboardData?.getData('text/plain') ?? '');
-  if (text === null) return;
-  event.preventDefault();
   const field = event.currentTarget;
   const end = field.value.length;
+  const before = field.value.slice(0, field.selectionStart ?? end).trim();
+  const text = (before ? unquotedPaste : pastedPath)(
+    event.clipboardData?.getData('text/plain') ?? '',
+  );
+  if (text === null) return;
+  event.preventDefault();
   field.setRangeText(
     text,
     field.selectionStart ?? end,

@@ -1,4 +1,5 @@
 import { clockTime, errorMessage } from './format';
+import { keepChanges } from './installedChanges';
 import { call, channel } from './ipc';
 import type { AutoInstall, DownloadProgress, UpdateInfo } from './types';
 import {
@@ -97,7 +98,11 @@ export class Updater implements ScheduledChecks {
       this.#checkedAt = clockTime();
       this.#phase = this.#info ? 'available' : 'current';
       this.#foundBy = silent ? 'background' : 'manual';
-      if (this.#info) this.autoInstallIfIdle();
+      if (this.#info) {
+        // Before any install: the process may end before it can write.
+        keepChanges(this.#info);
+        this.autoInstallIfIdle();
+      }
     } catch (cause) {
       this.#history.failures += 1;
       this.#info = null;

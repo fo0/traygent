@@ -134,6 +134,7 @@ export const appSettings: typeof Source = {
     current: 'Aktuell.',
     available: (version: string) => `Version ${version} verfügbar`,
     changes: 'Änderungen',
+    installed: 'Neu in dieser Version',
     downloading: 'Lädt …',
     verifying: 'Wird geprüft …',
     installing: 'Wird installiert – Traygent startet neu …',

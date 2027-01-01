@@ -3,14 +3,15 @@
  * lands in the folder field without focusing it first (`App.svelte`).
  */
 import { editsText } from './shortcuts';
-import { classifyTarget, unquotedPaste } from './target';
+import { classifyTarget, pastedPath } from './target';
 
 /**
- * The folder or repository the clipboard text names, without Explorer's
- * quotes; null for search text and for more than one line, which name none.
+ * The folder or repository the clipboard text names, a folder as a Windows
+ * path without Explorer's quotes; null for search text and for more than one
+ * line, which name none.
  */
 export function pastedTarget(text: string): string | null {
-  const line = unquotedPaste(text) ?? text.trim();
+  const line = pastedPath(text) ?? text.trim();
   if (/[\r\n]/.test(line)) return null;
   const { kind } = classifyTarget(line);
   return kind === 'folder' || kind === 'repo' ? line : null;
