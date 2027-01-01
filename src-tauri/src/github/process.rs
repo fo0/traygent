@@ -52,9 +52,8 @@ impl Runner for ProcessRunner {
 }
 
 /// The variables a child keeps: the user's profile and config dirs, temp, proxy and CA
-/// trust. No GH_TOKEN/GITHUB_TOKEN, GH_HOST, GH_DEBUG, GIT_* or askpass settings. The one
-/// list for gh and for the `origin` read of `repo/origin.rs`.
-pub(crate) const KEPT: [&str; 16] = [
+/// trust. No GH_TOKEN/GITHUB_TOKEN, GH_HOST, GH_DEBUG, GIT_* or askpass settings.
+const KEPT: [&str; 16] = [
     "HOME",
     "USERPROFILE",
     "APPDATA",
@@ -73,6 +72,31 @@ pub(crate) const KEPT: [&str; 16] = [
     "SSL_CERT_DIR",
 ];
 
+/// The surroundings gh and the `origin` read of `repo/origin.rs` run in: an environment of
+/// [`KEPT`] alone, no console window, and the system's own folder as `PATH` and working
+/// directory — never Traygent's or a project's, even for child utilities. None on a Windows
+/// that does not name its folder.
+#[must_use = "a command that is not isolated must not run"]
+pub(crate) fn isolate(command: &mut Command) -> Option<()> {
+    command.env_clear();
+    for name in KEPT {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+        let system = Path::new(&std::env::var_os("SystemRoot")?).join("System32");
+        command.env("PATH", &system).current_dir(system);
+    }
+    #[cfg(not(windows))]
+    command.env("PATH", "/usr/bin:/bin").current_dir("/");
+    Some(())
+}
+
 fn kill(child: &mut std::process::Child) {
     let _ = child.kill();
     let _ = child.wait();
@@ -89,15 +113,10 @@ pub(crate) fn run_process(
     let mut command = Command::new(program);
     command
         .args(args)
-        .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for name in KEPT {
-        if let Some(value) = std::env::var_os(name) {
-            command.env(name, value);
-        }
-    }
+    isolate(&mut command).ok_or(GH_FAILED)?;
     // Honour the user's explicit gh store; never substitute a different one.
     if let Some(directory) = std::env::var_os("GH_CONFIG_DIR") {
         if !Path::new(&directory).is_absolute() {
@@ -120,18 +139,6 @@ pub(crate) fn run_process(
         .env("GH_NO_EXTENSION_UPDATE_NOTIFIER", "1")
         .env("NO_COLOR", "1")
         .env("GCM_INTERACTIVE", "0");
-    // Never search Traygent's or a project's directory, even for child utilities.
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-        let root = std::env::var_os("SystemRoot").ok_or(GH_FAILED)?;
-        let system = std::path::PathBuf::from(root).join("System32");
-        command.env("PATH", &system).current_dir(system);
-    }
-    #[cfg(not(windows))]
-    command.env("PATH", "/usr/bin:/bin").current_dir("/");
     let mut child = command.spawn().map_err(|_| GH_FAILED.to_string())?;
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
         kill(&mut child);

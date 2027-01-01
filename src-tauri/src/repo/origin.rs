@@ -7,7 +7,7 @@
 //! cleared environment ([`GitRunner`]). Only the validated `{ owner, name }` leaves this
 //! module: the raw `origin` string is never stored, logged or put into an error.
 use crate::detect::{RunError, RunOutput, Runner};
-use crate::github::process::KEPT;
+use crate::github::process::isolate;
 use crate::launch::cloud::{NEEDS_GITHUB_REPO, NEEDS_LOCAL_FOLDER};
 use crate::launch::{is_network_path, is_windows_absolute, GIT_MISSING};
 use crate::models::RepoRef;
@@ -111,12 +111,12 @@ fn is_single_entry(parent: &str, separator: char) -> bool {
     !parent.contains(separator)
 }
 
-/// Runs the config read: Git by absolute path, the environment cleared to [`KEPT`] (shared
-/// with `github/process.rs`: no `GIT_*`, no token, no askpass variable) plus
-/// `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of the folder>`, stdin
-/// closed, stderr dropped, no console window, never started in the folder it reads, ended
-/// after `timeout`, and failed when stdout exceeds [`MAX_OUTPUT`]. A folder whose parent
-/// cannot be one ceiling entry is refused before Git runs (fail closed, BACKLOG #117).
+/// Runs the config read: Git by absolute path, in the surroundings of [`isolate`] (no `GIT_*`,
+/// no token, no askpass variable, no console window, never started in the folder it reads)
+/// plus `GIT_TERMINAL_PROMPT=0` and `GIT_CEILING_DIRECTORIES=<parent of the folder>`, stdin
+/// closed, stderr dropped, ended after `timeout`, and failed when stdout exceeds
+/// [`MAX_OUTPUT`]. A folder whose parent cannot be one ceiling entry is refused before Git
+/// runs (fail closed, BACKLOG #117).
 pub struct GitRunner {
     pub timeout: Duration,
 }
@@ -139,30 +139,14 @@ impl Runner for GitRunner {
         let mut command = Command::new(program);
         command
             .args(args)
-            .env_clear()
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        for name in KEPT {
-            if let Some(value) = std::env::var_os(name) {
-                command.env(name, value);
-            }
-        }
+        isolate(&mut command).ok_or(RunError::Failed)?;
         command.env("GIT_TERMINAL_PROMPT", "0");
         if let Some(parent) = ceiling {
             command.env("GIT_CEILING_DIRECTORIES", parent);
         }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-            let root = std::env::var_os("SystemRoot").ok_or(RunError::Failed)?;
-            let system = std::path::PathBuf::from(root).join("System32");
-            command.env("PATH", &system).current_dir(system);
-        }
-        #[cfg(not(windows))]
-        command.env("PATH", "/usr/bin:/bin").current_dir("/");
         let mut child = command.spawn().map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => RunError::Missing,
             _ => RunError::Failed,
