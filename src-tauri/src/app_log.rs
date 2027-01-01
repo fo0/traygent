@@ -3,11 +3,11 @@
 //!
 //! Logging never breaks or blocks the app: every failure is swallowed, and before [`init`]
 //! (tests, a run without an app data directory) every call is a no-op. Credentials never
-//! reach the file: every line passes [`sanitise`], and URLs are reduced to their path by
-//! [`url_path`]. Callers log only agent and profile ids, environments, statuses, durations,
-//! versions and the text the panel already shows — never tokens, headers, bodies, file
-//! contents, sign-in output or account e-mails. Lines are English; an embedded `reason=`
-//! carries the panel's error text in the app language (ADR-0019).
+//! reach the file: every line passes [`sanitise`]. Callers log only agent and profile ids,
+//! environments, statuses, durations, versions and the text the panel already shows — never
+//! tokens, headers, bodies, file contents, sign-in output or account e-mails. Lines are
+//! English; an embedded `reason=` carries the panel's error text in the app language
+//! (ADR-0019).
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -76,15 +76,6 @@ impl Level {
             Self::Info
         }
     }
-}
-
-/// The path of a URL or request target: no scheme, host, userinfo, query or fragment.
-pub fn url_path(url: &str) -> &str {
-    let rest = match url.split_once("://") {
-        Some((_, rest)) => rest.find('/').map_or("/", |start| &rest[start..]),
-        None => url,
-    };
-    &rest[..rest.find(['?', '#']).unwrap_or(rest.len())]
 }
 
 /// Names whose value follows a `:` or `=` (`"access_token": "…"`, `x-api-key: …`,
