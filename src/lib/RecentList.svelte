@@ -35,7 +35,7 @@
     launching: boolean;
     /** The Dev Drives and distributions of this PC; null until read. */
     devDrives: DevDrives | null;
-    onRestart: (recent: RecentSession, session: SessionMode) => void;
+    onRestart: (recent: RecentSession, mode: SessionMode, off: string) => void;
     onEdit: (recent: RecentSession) => void;
     /** „Auf Dev Drive verschieben …“ or „In WSL verschieben …“. */
     onMove: (recent: RecentSession) => void;

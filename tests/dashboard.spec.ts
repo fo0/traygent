@@ -223,7 +223,7 @@ test('Ctrl+Z puts removed rows back, newest first, but leaves a text field its o
   await expect(start('agent-tools')).toBeFocused();
   await page.keyboard.press('Delete');
   await expect(rows(page)).toHaveCount(4);
-  await expect(notices.locator('span')).toHaveText([
+  await expect(notices.locator('.notice-line')).toHaveText([
     'Entfernt: „kunden-portal“',
     'Entfernt: „agent-tools“',
   ]);

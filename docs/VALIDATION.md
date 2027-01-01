@@ -267,3 +267,7 @@ Both ran in Chromium on Linux only, the update against the labelled IPC mock:
 
 125. **New in this version.** Let an older build that already has this feature update by itself and once by **Installieren**: **Einstellungen → Updates** of the new version shows **Neu in dieser Version** with the bullets of its release, also after another restart (WebView2 keeps the local storage across the installer).
 126. **Paths from a shell.** Copy the output of `pwd` in Git Bash and in WSL (a folder under `/mnt/c`), open the tray popup and press Ctrl+V: the folder field holds the Windows path, and Enter starts there.
+
+Checked as roles, names and descriptions in Chromium on Linux only:
+
+127. **Screen reader, what an action brings.** Narrator reads the host warning when the network-folder question opens, and „Sessions vorher beenden …“ when the move dialog opens; Enter on a row whose profile was removed reads the reason; **Ordner wählen** of a new Dev Drive reads the picked folder, and why one without room is refused.

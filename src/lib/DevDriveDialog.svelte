@@ -72,6 +72,7 @@
   ).toLocaleUpperCase()}
   {returnFocus}
   closeDisabled={busy}
+  describedBy="dev-drive-step"
   onClose={() => !busy && onDone(null)}
 >
   {#if creating}

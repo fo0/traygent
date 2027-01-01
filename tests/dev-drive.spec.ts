@@ -42,6 +42,9 @@ test('a local start on a chosen Dev Drive asks, moves the project and starts the
   await expect(dialog(page)).toContainText('AUF DEV DRIVE VERSCHIEBEN');
   await expect(dialog(page)).toContainText(PROJECT);
   await expect(dialog(page)).toContainText(MOVED);
+  await expect(dialog(page)).toHaveAccessibleDescription(
+    'AUF DEV DRIVE VERSCHIEBEN Sessions vorher beenden, „Fortsetzen“ findet sie danach nicht.',
+  );
   // Declined: nothing moved, nothing started, the choice stays.
   await dialog(page).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -150,24 +153,28 @@ test('the chip belongs to local starts and its list stays in the panel', async (
   await expect(chip(page)).toHaveCount(0);
 });
 
-/** The labelled native mock with these Dev Drives; a move answers by hand. */
-async function serve(page: Page, drives: DevDrives) {
+/**
+ * The labelled native mock with these Dev Drives; a move answers by hand.
+ * `picked` is what the folder chosen in the native dialog has room for.
+ */
+async function serve(page: Page, drives: DevDrives, picked = drives) {
   await installTauriMock<
-    { snapshot: Snapshot; drives: DevDrives },
+    { snapshot: Snapshot; drives: DevDrives; picked: DevDrives },
     Record<string, never>
   >(
     page,
-    ({ snapshot, drives }) =>
-      async (cmd) => {
+    ({ snapshot, drives, picked }) =>
+      async (cmd, args) => {
         if (cmd === 'snapshot' || cmd === 'refresh_detection') return snapshot;
-        if (cmd === 'dev_drives') return drives;
+        if (cmd === 'dev_drives') return args?.location ? picked : drives;
+        if (cmd === 'pick_folder') return picked.location;
         if (cmd === 'move_plan')
           return { from: 'C:\\app', to: 'V:\\Traygent\\app' };
         if (cmd === 'move_project')
           throw 'Der Ordner ist in Gebrauch. Es wurde nichts verschoben.';
         return null;
       },
-    { arg: { snapshot: nativeSnapshot(), drives }, state: {} },
+    { arg: { snapshot: nativeSnapshot(), drives, picked }, state: {} },
   );
 }
 const NATIVE: DevDrives = {
@@ -194,6 +201,24 @@ test('without Dev Drives in Windows the panel shows nothing of them', async ({
   await expect(
     page.getByRole('menuitem', { name: 'Auf Dev Drive verschieben …' }),
   ).toHaveCount(0);
+});
+
+test('a folder without room for a drive says so, and its path is read out', async ({
+  page,
+}) => {
+  const full = { ...NATIVE, location: 'D:\\Voll', maxSizeGb: 20 };
+  await serve(page, NATIVE, full);
+  await page.goto('/');
+  await openComposer(page);
+  await choose(chip(page), 'Neues Dev Drive …');
+  const browse = dialog(page).getByRole('button', { name: 'Ordner wählen' });
+  await expect(browse).toHaveAccessibleDescription(NATIVE.location);
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0);
+  await browse.click();
+  await expect(dialog(page).getByRole('alert')).toHaveText(
+    'Ein Dev Drive braucht 50 GB, die sind dort nicht frei.',
+  );
+  await expect(browse).toHaveAccessibleDescription(full.location);
 });
 
 test('a refused move stays in the dialog with its reason and starts nothing', async ({

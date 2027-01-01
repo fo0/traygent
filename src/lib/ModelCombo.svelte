@@ -40,6 +40,8 @@
   } = $props();
 
   const listId = $derived(`${id}-list`);
+  /** Why the text is refused, where no line under the field says it. */
+  const reasonId = $derived(`${id}-reason`);
   const words = $derived(t().composer);
   const text = $derived(value === 'default' ? '' : value);
   const all = $derived<ChoiceItem[]>(
@@ -136,7 +138,7 @@
         ? `${listId}-${current}`
         : undefined}
       aria-invalid={invalid ? 'true' : undefined}
-      aria-describedby={describedBy}
+      aria-describedby={describedBy ?? (invalid ? reasonId : undefined)}
       {disabled}
       placeholder={variant === 'chip' ? words.model : t().common.standard}
       title={variant === 'field' ? title : undefined}
@@ -169,6 +171,7 @@
       <Icon name="down" size={10} class="dropdown-caret" />
     </span>
   </svelte:element>
+  {#if invalid && !describedBy}<span id={reasonId} hidden>{invalid}</span>{/if}
   {#if expanded}
     <ChoiceList
       id={listId}

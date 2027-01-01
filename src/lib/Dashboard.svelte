@@ -16,7 +16,7 @@
   import { profileSwitchEdit } from './rowProfile';
   import { RESTART_COOLDOWN, RestartGate } from './rowStart';
   import type { DevDriveFlow } from './modals.svelte';
-  import type { Panel } from './panel.svelte';
+  import { LAUNCH_NOTICE, type Panel } from './panel.svelte';
   import type { AgentId, RecentSession, SessionMode, Snapshot } from './types';
 
   let {
@@ -103,9 +103,10 @@
    * that slips through with a message — never another profile. A cloud
    * row sends its stored prompt and environment and the options its row shows
    * and checks (`cloudOptions`, ADR-0018) — for Claude Code model, effort and
-   * the profile.
+   * the profile. A row that is off says why (`off`) instead of doing nothing.
    */
-  function restart(recent: RecentSession, session: SessionMode) {
+  function restart(recent: RecentSession, session: SessionMode, off: string) {
+    if (off) return void panel.notices.say(LAUNCH_NOTICE, off, 'danger');
     const entry = snapshot ? catalogEntry(snapshot, recent.agent) : undefined;
     gate.run(recent.id, () =>
       panel.launch({

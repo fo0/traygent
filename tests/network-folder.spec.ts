@@ -47,6 +47,11 @@ test('a no starts nothing and brings the focus back', async ({ page }) => {
   await expect(dialog(page)).toContainText('NETZWERKORDNER');
   await expect(dialog(page)).toContainText(NAS);
   await expect(dialog(page)).toContainText('bei „nas“ an');
+  // Its question and the warning are read out with the folder's name.
+  await expect(dialog(page)).toHaveAccessibleName('app');
+  await expect(dialog(page)).toHaveAccessibleDescription(
+    /^NETZWERKORDNER .*bei „nas“ an/,
+  );
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(start(page)).toBeFocused();
