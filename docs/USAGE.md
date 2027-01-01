@@ -203,5 +203,5 @@ Settings, recent sessions, the network folders you agreed to and the connected G
 - **Two languages.** English and German; a status note stored earlier (a profile's last sync problem, an update result) keeps its language until it is refreshed.
 - **GitHub.com, one account.** GitHub Enterprise hosts are not recognised; repositories outside the account's list are found only when typed as `owner/name` or pasted as a URL. A repository created since the last list read appears after **Aktualisieren**; a token rotated in `gh` must be imported again.
 - **PATH after a fresh install.** Detection finds a CLI installed after Traygent started, but terminals Traygent opens inherit its PATH; tools an agent calls itself (for example Git) may need a new login or a Traygent restart.
-- **Not yet:** corporate CA import into containers and GPU passthrough — the `claude/cli-starter.bat` of agent-tools still covers those. Planned work: [BACKLOG.md](../BACKLOG.md).
+- **Not yet:** corporate CA import into containers and GPU passthrough. Planned work: [BACKLOG.md](../BACKLOG.md).
 - Some launch details still await confirmation on a real Windows host; they are tracked in [BACKLOG.md](../BACKLOG.md).

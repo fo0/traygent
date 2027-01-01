@@ -1,7 +1,7 @@
 # Traygent agent recipes (research, 2026-11-03)
 
-Implementation reference for `AgentCatalogEntry`, detection and the argv builder. Sources: agent-tools starters
-(read-only, `claude/cli-starter.bat`, the OpenCode starter, ADR-0005/0007/0009), vendor docs (links per
+Implementation reference for `AgentCatalogEntry`, detection and the argv builder. Sources: the Batch starters
+for Claude Code and OpenCode (read-only), vendor docs (links per
 section), and local probes of the real CLIs in a Linux sandbox (`npm view`, `--help`, `--version`,
 `opencode debug config` under an egress guard, `codex debug models`). **Verified** = seen in a tool result here.
 **UNVERIFIED** = not confirmed (no Windows, no Docker in the research sandbox). Nothing below was run on Windows.
