@@ -1,6 +1,6 @@
 # Traygent — product and IPC contract (v1)
 
-The owner's request, summarized: a Windows tray app on the stack and shell of RepoWatch (`fo0/repo-watch`: Tauri 2 + Svelte 5 + Rust, tray popup, theme light/dark/system, start with Windows, in-app updates, German UI — since #194 English by default and German on a German Windows (ADR-0019) —, compact UX rules), whose job is to **start coding-agent sessions as fast as possible** — replacing the Windows Batch starters of `fo0/agent-tools` (`claude/cli-starter.bat` and the OpenCode starter).
+The owner's request, summarized: a Windows tray app on the stack and shell of RepoWatch (`fo0/repo-watch`: Tauri 2 + Svelte 5 + Rust, tray popup, theme light/dark/system, start with Windows, in-app updates, German UI — since #194 English by default and German on a German Windows (ADR-0019) —, compact UX rules), whose job is to **start coding-agent sessions as fast as possible** — replacing separate Windows Batch starters for Claude Code and OpenCode.
 
 Status: shell and agent domain are built (see [ARCHITECTURE.md](ARCHITECTURE.md)); this file stays the product and IPC contract. Planned later: [BACKLOG.md](../BACKLOG.md).
 

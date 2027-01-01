@@ -76,7 +76,7 @@ Stable project knowledge. **Read at session start.**
 - **GitHub Releases API** (`api.github.com/repos/fo0/traygent/releases/latest`, unauthenticated) for the update check; downloads only from GitHub hosts. (2026-11-03)
 - **GitHub REST API, authenticated** — `/user` and `/user/repos` with the user's token; the token lives in **keyring** v4 (`v1` stores, Windows Credential Manager), feature `vault`, failing closed without it. (2026-11-04)
 - **Agent installers and images** — install commands (`claude.ai`, `chatgpt.com/codex`, npm `@opencode/cli`) run only in a terminal the user opens; Docker sessions pull `node:22-trixie` and install the CLI into a named volume on first start ([ADR-0004](docs/adr/0004-docker-volumes-shared-with-the-batch-starter.md)). (2026-11-03)
-- **RepoWatch** (`fo0/repo-watch`) and **agent-tools** (`fo0/agent-tools`) are read-only references, never modified or bundled. (2026-11-03)
+- **RepoWatch** (`fo0/repo-watch`) and the **Batch starters** Traygent replaces are read-only references, never modified or bundled. (2026-11-03)
 
 ## User Preferences
 

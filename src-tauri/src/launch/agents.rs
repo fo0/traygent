@@ -59,7 +59,7 @@ pub fn opencode(
     env: EnvId,
 ) -> Vec<String> {
     // Without --standalone the CLI attaches to a background service that keeps the env of its
-    // own first start and ignores this launch's config (agent-tools ADR-0005).
+    // own first start and ignores this launch's config.
     let mut args = Vec::new();
     if env == EnvId::Local {
         args.push("--standalone".to_string());

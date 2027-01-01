@@ -7,7 +7,7 @@
 
 ## Context
 
-Users of `fo0/agent-tools` already run Claude Code in Docker through `claude/cli-starter.bat`, with their login, settings and the installed CLI in the named volumes `claude-code-tools` (`/home/node/.local`) and `claude-code-config` (`/home/node/.claude-volume`, `CLAUDE_CONFIG_DIR=…/config`, `~/.claude` a symlink to it). agent-tools ADR-0007 keeps agent state in named volumes, never bind-mounts; its ADR-0009 explains why the config volume must not be mounted at `~/.claude`. A second login, or a second copy of the CLI, would be friction for exactly the people Traygent is for.
+Users of the Batch starter already run Claude Code in Docker, with their login, settings and the installed CLI in the named volumes `claude-code-tools` (`/home/node/.local`) and `claude-code-config` (`/home/node/.claude-volume`, `CLAUDE_CONFIG_DIR=…/config`, `~/.claude` a symlink to it). The starter keeps agent state in named volumes, never bind-mounts, and does not mount the config volume at `~/.claude`. A second login, or a second copy of the CLI, would be friction for exactly the people Traygent is for.
 
 The OpenCode starter builds its own image bound to one specific LLM gateway, and there is no Codex starter. OpenCode and Codex keep their session lists per working directory, so every folder mounted at the same `/workspace` would share one list and `--continue` would pick another project's session.
 
@@ -42,9 +42,9 @@ We will run every Docker session from a plain `node:22-trixie` image (changeable
 - **Traygent-owned volumes for Claude too** — rejected: forces a second login and a second CLI install.
 - **Reuse the OpenCode starter's image** — rejected: needs a build step and is bound to one specific gateway.
 - **One `/workspace` for every agent** — rejected for OpenCode and Codex: their per-cwd session lists would mix projects.
-- **Bind-mount the host's config directories** — rejected: agent-tools ADR-0007 keeps agent state in named volumes.
+- **Bind-mount the host's config directories** — rejected: the starter keeps agent state in named volumes.
 
 ## References
 
 - `src-tauri/src/launch/docker.rs`, `src-tauri/src/detect.rs → probe_docker_agents`
-- `docs/AGENT_RECIPES.md §1–§3 (… in Docker)`, agent-tools ADR-0007 / ADR-0009
+- `docs/AGENT_RECIPES.md §1–§3 (… in Docker)`
