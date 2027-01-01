@@ -725,6 +725,11 @@ Traygent's own update (`docs/RELEASES.md → App updates`); not the agent CLI up
   sync. It opens again when the app is not idle, the attempt record cannot be written or the
   installer does not start. `install_update` closes it too, right before it starts the installer,
   but waits for nothing that already runs.
+- „Neu in dieser Version“ (`installedChanges.ts`): every find, of whichever check, keeps its
+  version, date and changelog bullets in localStorage (`traygent.changes.v1`, the five newest
+  finds) before anything installs. While no newer update is known, the Updates tab shows the
+  bullets of the running version under that heading; a first install, a version without bullets
+  and the demo show nothing. The notes are remote text: plain text only, never markup.
 
 ## Agent updates ([ADR-0008](adr/0008-background-updates-of-the-agent-clis.md))
 

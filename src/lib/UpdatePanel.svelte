@@ -2,6 +2,7 @@
   import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { t } from './i18n';
+  import { changesOf } from './installedChanges';
   import type { DownloadProgress, UpdateInfo } from './types';
   import { changelogSummary, releaseDate, type UpdatePhase } from './updates';
 
@@ -40,6 +41,10 @@
   );
   const published = $derived(info ? releaseDate(info.date) : '');
   const bullets = $derived(info ? changelogSummary(info.notes) : []);
+  /** What the running version brought, until the next one is known. */
+  const installed = $derived(
+    native && !info ? changesOf(currentVersion) : undefined,
+  );
   const text = $derived(t().appSettings.update);
   /** The running install step in words; empty while none runs. */
   const step = $derived(
@@ -164,5 +169,18 @@
   {/if}
   {#if error && !info}<div class="alert danger" role="alert">
       <Icon name="warning" size={14} /><span>{error}</span>
+    </div>{/if}
+  {#if installed}{@const date = releaseDate(installed.date)}
+    <div class="update-release">
+      <p class="update-title">
+        <strong id="update-installed">{text.installed}</strong>{#if date}<span>
+            {date}
+          </span>{/if}
+      </p>
+      <ul class="update-notes" aria-labelledby="update-installed">
+        {#each installed.changes as change, index (index)}<li>
+            {change}
+          </li>{/each}
+      </ul>
     </div>{/if}
 </section>

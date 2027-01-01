@@ -1,6 +1,7 @@
 import { expect, test as base } from './support/test';
 import { nativeSnapshot } from './support/snapshot';
 import type { Snapshot } from '../src/lib/types';
+import appPackage from '../package.json' with { type: 'json' };
 import {
   type TauriMock,
   installTauriMock,
@@ -319,6 +320,44 @@ test('the update dot stays round in the full tab strip', async ({ page }) => {
     expect(box?.width, `dot width at ${width} px`).toBe(6);
     expect(box?.height, `dot height at ${width} px`).toBe(6);
   }
+});
+
+test.describe('after the update', () => {
+  // The found version is the one this build runs, as after the restart.
+  test.use({ updateState: { version: appPackage.version, auto: 'deferred' } });
+
+  test('the Updates tab says what the running version brought', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await expect(page.getByText(/^Update .* verfügbar$/)).toBeVisible();
+    await page.addInitScript(() =>
+      Object.assign(window.__traygentIpcMock!.state, { current: true }),
+    );
+    await page.reload();
+    await page
+      .getByRole('button', { name: 'Einstellungen', exact: true })
+      .click();
+    await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'App-Update' });
+    await expect(panel.getByText('Aktuell.')).toBeVisible();
+    const brought = panel.getByRole('list', { name: 'Neu in dieser Version' });
+    await expect(brought.getByRole('listitem')).toHaveText([
+      'feat: synthetische Änderung eins',
+      'fix: synthetische Änderung zwei',
+    ]);
+    await expect(panel.getByText('01.11.2026')).toBeVisible();
+    expect(
+      await panel.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('installed-360.png') });
+
+    // The next update takes its place.
+    await mock.configure({ current: false, version: VERSION });
+    await panel.getByRole('button', { name: 'Nach Updates suchen' }).click();
+    await expect(panel.getByRole('list', { name: 'Änderungen' })).toBeVisible();
+    await expect(brought).toHaveCount(0);
+  });
 });
 
 test.describe('automatic install (ADR-0020)', () => {

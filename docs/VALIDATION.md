@@ -260,3 +260,10 @@ The engine ran on Windows with a process that was really killed, on one NTFS dri
 122. **Killed while it copies.** Move a big project onto a Dev Drive and end `traygent.exe` in Task Manager during „Wird kopiert …“. The next start warns „Verschieben von „…“ unterbrochen“ with „Ordner zeigen“; the project is where it was. Delete the copy and press F5: the warning is gone, and `%APPDATA%\io.github.fo0.traygent\moves` is empty.
 123. **Killed while it finishes.** The same during „Wird abgeschlossen …“: the project's folder is gone from its place, and the next start offers „Zurückbenennen“. It brings the folder back with all files, ▶ starts in it, and the unfinished copy is told next.
 124. **Killed on the way into WSL.** 122 and 123 with „In WSL verschieben …“, then `wsl --shutdown` before the next start: it tells the same, and `wsl -l --running` lists no distribution until „Ordner zeigen“ is pressed.
+
+## Changelog after an update and pasted paths — Windows check
+
+Both ran in Chromium on Linux only, the update against the labelled IPC mock:
+
+125. **New in this version.** Let an older build that already has this feature update by itself and once by **Installieren**: **Einstellungen → Updates** of the new version shows **Neu in dieser Version** with the bullets of its release, also after another restart (WebView2 keeps the local storage across the installer).
+126. **Paths from a shell.** Copy the output of `pwd` in Git Bash and in WSL (a folder under `/mnt/c`), open the tray popup and press Ctrl+V: the folder field holds the Windows path, and Enter starts there.
