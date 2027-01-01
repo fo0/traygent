@@ -256,10 +256,19 @@ test('natively: a row whose profile was removed names it so and never starts (#6
     'title',
     'Profil entfernt · in „Bearbeiten …“ ein anderes wählen',
   );
+  await expect(start).toHaveAccessibleDescription(
+    /^Profil entfernt · in „Bearbeiten …“ ein anderes wählen · C:\\/,
+  );
+  // A press says it as well, however it came, instead of doing nothing.
+  const why = page.getByRole('alert');
+  const reason = 'Profil entfernt · in „Bearbeiten …“ ein anderes wählen';
   await start.click({ force: true });
+  await expect(why).toHaveText(reason);
+  await why.getByRole('button', { name: 'Schließen' }).click();
+  await expect(why).toHaveCount(0);
   const index = snapshot.recents.findIndex((r) => r.profile === 'team');
   await page.keyboard.press(`Control+${index + 1}`);
-  await page.waitForTimeout(300);
+  await expect(why).toHaveText(reason);
   expect(await readCalls(page, 'launch_session')).toHaveLength(0);
 });
 

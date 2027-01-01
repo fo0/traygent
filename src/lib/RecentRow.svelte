@@ -72,8 +72,8 @@
     profileRemoved: boolean;
     /** A start runs; the row's start, edit and removal wait for it. */
     launching: boolean;
-    /** Starts exactly these options again, a new session or the last one. */
-    onRestart: (recent: RecentSession, session: SessionMode) => void;
+    /** Starts exactly these options again; `off` says why it cannot instead. */
+    onRestart: (recent: RecentSession, mode: SessionMode, off: string) => void;
     /** „Bearbeiten …“: the options and ports the start sends. */
     onEdit: (recent: RecentSession) => void;
     /** Where it would be faster: „Auf Dev Drive …“ or „In WSL verschieben …“. */
@@ -169,12 +169,10 @@
   );
   /** „Fortsetzen“ is offered; a cloud row has no session in this folder. */
   const continues = $derived(!cloud && !!entry?.sessions.includes('continue'));
+  /** Why the row itself cannot start; a start that runs is no such reason. */
+  const off = $derived(startOff(target, label, false));
   const restartTitle = $derived(
-    target.kind === 'install'
-      ? text.row.notInstalled(label)
-      : target.kind === 'blocked'
-        ? target.reason
-        : startTitle(label, shortcut, continues, details),
+    off || startTitle(label, shortcut, continues, details),
   );
   let actions = $state<RecentMenu>();
   let starter = $state<HTMLButtonElement>();
@@ -193,7 +191,7 @@
   function launch(event: MouseEvent, session: SessionMode) {
     if (closedPopup(event) || repeatClick(event) || launching) return;
     if (target.kind === 'install') onInstall(recent.agent);
-    else if (target.kind === 'ready') onRestart(recent, session);
+    else onRestart(recent, session, off);
   }
   /** Space clicks when it is let go: Shift held as it went down counts too. */
   let shifted = false;
@@ -301,11 +299,13 @@
         <span class="recent-digit" aria-hidden="true">{shortcut}</span>
       {:else}<Icon name="play" size={12} />{/if}
     </button>
-    <!-- The start's description: the folder, and a port the network reaches,
-         whose warning a narrow row shows by colour alone. The long tooltip
-         repeats what the row's labelled icons and the name already say. -->
+    <!-- The start's description: why it is off, the folder, and a port the
+         network reaches, which a narrow row shows by colour alone. The rest of
+         the tooltip is in the labelled icons and the name. -->
     <span id={`${uid}-folder`} hidden>
-      {recent.folder}{ports.exposed ? ` · ${ports.title}` : ''}
+      {off && `${off} · `}{recent.folder}{ports.exposed
+        ? ` · ${ports.title}`
+        : ''}
     </span>
   </span>
 </li>

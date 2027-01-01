@@ -193,7 +193,9 @@ entry starting with them, the same letter again to the one after it (`typing.ts`
    the menu offers it — once per press: the rest of a double-click, a held key and a second start
    of the same row within 1.5 s after it started are ignored; „⋯“ and its menu never start,
    „Fortsetzen“ aside, nor does a press that only closes a popup (a row menu, the „Ports“ popover,
-   the folder suggestions). ▶'s tooltip holds one fact per line: the click's effect with its
+   the folder suggestions). A press on a row that cannot start (Docker down, a removed profile, a
+   refused option) says the tooltip's reason as an error notice, which the next start takes away;
+   ▶'s description names it too. ▶'s tooltip holds one fact per line: the click's effect with its
    Ctrl+digit, „Umschalt+Klick: Fortsetzen“ where offered, folder, repository, environment,
    profile, model, thinking level, permission, ports, Docker socket, extra arguments, date and
    time (`rowTitle.ts → startTitle`, `rowDetails`). A started row goes to the top and its control
