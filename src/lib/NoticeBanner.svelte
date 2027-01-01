@@ -38,6 +38,7 @@
     paused?: boolean;
     onDismiss: () => void;
   } = $props();
+  const uid = $props.id();
   let hovered = $state(false);
   let focused = $state(false);
   /** Only an action is worth holding the notice for. */
@@ -134,12 +135,19 @@
   use:engagement
 >
   <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span
+    id={`${uid}-text`}
     class:notice-line={holds}
     title={holds ? title : undefined}
   >
     {text}
-  </span>{#if actionLabel && onAction}<button
+  </span>{#if holds && title !== text}<span id={`${uid}-more`} hidden>
+      {title}
+    </span>{/if}{#if actionLabel && onAction}<!-- Its label alone names
+      no subject: the notice and its tooltip's detail describe it. --><button
       class="text-button"
+      aria-describedby={title === text
+        ? `${uid}-text`
+        : `${uid}-text ${uid}-more`}
       aria-keyshortcuts={keyshortcuts}
       title={keyshortcuts
         ? `${actionLabel} (${keyshortcuts.replace('Control', t().dashboard.ctrl)})`

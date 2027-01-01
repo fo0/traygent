@@ -60,6 +60,10 @@ test('the project gets its name back once the user asks, then the copy is told',
   await expect(
     page.getByTitle(`Das Projekt liegt vollständig unter „${OLD}“.`),
   ).toBeVisible();
+  // The button says what it is about, also without the pointer.
+  await expect(back(page)).toHaveAccessibleDescription(
+    `Verschieben von „shop“ unterbrochen Das Projekt liegt vollständig unter „${OLD}“.`,
+  );
   expect(await readCalls(page, 'restore_leftover')).toEqual([]);
   await back(page).focus();
   await page.keyboard.press('Enter');
