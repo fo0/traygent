@@ -118,13 +118,19 @@
       <span class="field-label" aria-hidden="true">{text.location}</span>
       <div class="field-cell">
         <div class="recent-folder-row">
-          <span class="recent-folder-path mono" title={location}>
+          <!-- Describes the button, which has the focus when a pick returns. -->
+          <span
+            id="dev-drive-location"
+            class="recent-folder-path mono"
+            title={location}
+          >
             <bdi>{location}</bdi>
           </span>
           <button
             type="button"
             class="icon-button small"
             aria-label={text.browse}
+            aria-describedby="dev-drive-location"
             title={text.browse}
             aria-disabled={running ? 'true' : undefined}
             onclick={() => !running && void browse()}
@@ -132,7 +138,7 @@
             <Icon name="folder" size={14} />
           </button>
         </div>
-        {#if noRoom}<p class="field-error">{noRoom}</p>{/if}
+        {#if noRoom}<p class="field-error" role="alert">{noRoom}</p>{/if}
       </div>
     </div>
     <div class="dev-drive-foot">
