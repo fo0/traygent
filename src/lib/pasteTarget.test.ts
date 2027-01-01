@@ -6,15 +6,21 @@ describe('pastedTarget', () => {
     ['C:\\dev\\app', 'C:\\dev\\app'],
     ['  C:\\dev\\app\r\n', 'C:\\dev\\app'],
     ['"C:\\dev\\Mein Projekt"', 'C:\\dev\\Mein Projekt'],
+    ['/c/dev/app\n', 'C:\\dev\\app'],
+    ['file:///C:/dev/app', 'C:\\dev\\app'],
     ['https://github.com/acme/app', 'https://github.com/acme/app'],
     ['git@github.com:acme/app.git\n', 'git@github.com:acme/app.git'],
     ['acme/app', 'acme/app'],
   ])('takes %j', (text, target) => expect(pastedTarget(text)).toBe(target));
 
-  it.each(['', '  ', 'app', 'npm run dev', 'C:\\dev\\a\r\nC:\\dev\\b'])(
-    'leaves %j alone',
-    (text) => expect(pastedTarget(text)).toBeNull(),
-  );
+  it.each([
+    '',
+    '  ',
+    'app',
+    'npm run dev',
+    '/home/demo/app',
+    'C:\\dev\\a\r\nC:\\dev\\b',
+  ])('leaves %j alone', (text) => expect(pastedTarget(text)).toBeNull());
 });
 
 function paste(text: string, extra: Partial<ClipboardEvent> = {}) {

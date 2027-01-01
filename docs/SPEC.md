@@ -529,8 +529,14 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
 - A paste whose whole text is one double-quoted, non-blank string (Explorer's „Als Pfad
   kopieren“) inserts it without the quotes and trimmed (`target.ts → unquotedPaste`); typed
   quotes and any other paste stay as they are.
+- A paste at the start of the field that is one folder path in another notation lands as its
+  Windows path (`target.ts → windowsPath`, quotes stripped first, a trailing `/` dropped):
+  `/mnt/<drive>/…`, `/cygdrive/<drive>/…`, `/<drive>/…` and, with its escapes decoded,
+  `file:///<drive>:/…` or `file:///` with one of them → `<Drive>:\…`; `file://<host>/…` → `\\<host>\…`. Left alone: a Linux path
+  outside a drive (`/home/…`), a name Windows cannot hold, a drive alone without a folder
+  (`/c/`; `file:///C:/` names one) and anything typed. Rust sees the Windows path only.
 - Ctrl+V outside a text field and without an open dialog (`pasteTarget.ts`): one line that
-  classifies as folder or repository (quotes stripped as above) unfolds „Neue Session“, replaces
+  classifies as folder or repository (read as above) unfolds „Neue Session“, replaces
   the field's text and leaves the focus there; it starts nothing. Any other text does nothing.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
