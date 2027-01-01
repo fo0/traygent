@@ -21,6 +21,7 @@
   title={folderName(folder)}
   eyebrow={text.title.toLocaleUpperCase()}
   {returnFocus}
+  describedBy="network-folder-help"
   onClose={() => onAnswer(false)}
 >
   <form
@@ -37,7 +38,9 @@
           <bdi>{folder}</bdi>
         </span>
       </div>
-      <p class="field-help">{text.help(hostName(folder))}</p>
+      <p id="network-folder-help" class="field-help">
+        {text.help(hostName(folder))}
+      </p>
     </div>
     <div class="modal-actions">
       <button

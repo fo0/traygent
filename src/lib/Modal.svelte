@@ -12,6 +12,7 @@
     returnFocus,
     closeDisabled = false,
     dirty = false,
+    describedBy = '',
     onClose,
     children,
   }: {
@@ -29,6 +30,11 @@
      * first. „Abbrechen“ in the dialog's footer stays the explicit discard.
      */
     dirty?: boolean;
+    /**
+     * Id of the line that says what the dialog's action brings: read out with
+     * its title and eyebrow when it opens, as the focus starts past it.
+     */
+    describedBy?: string;
     /** Close button and Escape. */
     onClose: () => void;
     children: Snippet;
@@ -81,13 +87,14 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="modal-title"
+    aria-describedby={`modal-eyebrow ${describedBy}`.trim()}
     tabindex="-1"
     bind:this={dialog}
     use:trapFocus={{ returnFocus }}
   >
     <div class="modal-heading">
       <div>
-        <span class="eyebrow">{eyebrow}</span>
+        <span id="modal-eyebrow" class="eyebrow">{eyebrow}</span>
         <h2 id="modal-title">{title}</h2>
       </div>
       <button

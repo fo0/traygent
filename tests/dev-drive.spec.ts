@@ -42,6 +42,9 @@ test('a local start on a chosen Dev Drive asks, moves the project and starts the
   await expect(dialog(page)).toContainText('AUF DEV DRIVE VERSCHIEBEN');
   await expect(dialog(page)).toContainText(PROJECT);
   await expect(dialog(page)).toContainText(MOVED);
+  await expect(dialog(page)).toHaveAccessibleDescription(
+    'AUF DEV DRIVE VERSCHIEBEN Sessions vorher beenden, „Fortsetzen“ findet sie danach nicht.',
+  );
   // Declined: nothing moved, nothing started, the choice stays.
   await dialog(page).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(dialog(page)).toHaveCount(0);
