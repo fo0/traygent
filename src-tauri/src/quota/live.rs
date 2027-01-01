@@ -1,4 +1,4 @@
-use super::{opencode, read_log::Exchange, windows, AgentQuota};
+use super::{opencode, read_log::Exchange, windows, AgentQuota, EXPIRED, UNREACHABLE};
 use crate::github::http::read_within;
 use crate::i18n::Text;
 use crate::{
@@ -24,10 +24,6 @@ const UNREADABLE: Text = Text::new(
     "The sign-in file could not be read.",
     "Die Anmeldedatei konnte nicht gelesen werden.",
 );
-const UNREACHABLE: Text = Text::new(
-    "The provider cannot be reached.",
-    "Der Anbieter ist nicht erreichbar.",
-);
 const INVALID_RESPONSE: Text = Text::new(
     "The quota data from the provider is invalid.",
     "Die Kontingentdaten des Anbieters sind ungültig.",
@@ -40,10 +36,6 @@ const CODEX_CONFIG_UNREADABLE: Text = Text::new(
 pub(crate) const CODEX_OTHER_STORE: Text = Text::new(
     "The configured Codex sign-in store does not support a quota read through auth.json.",
     "Der konfigurierte Codex-Anmeldespeicher unterstützt keine Kontingentabfrage über auth.json.",
-);
-const EXPIRED: Text = Text::new(
-    "Sign-in expired or invalid. Please sign in again in the CLI.",
-    "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.",
 );
 const OPENCODE_DENIED: Text = Text::new(
     "Access denied. Please check the OpenCode Go subscription and sign-in.",

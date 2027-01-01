@@ -15,6 +15,7 @@ const HOLD = 600;
 
 test.beforeEach(async ({ page }) => {
   await installWorkspaces(page, workspaces(11));
+  await page.clock.install();
   await page.goto('/');
   await expect(starts(page)).toHaveCount(11);
 });
@@ -85,12 +86,12 @@ test('AltGr and a short Ctrl show no digits', async ({ page }) => {
   // Windows sends AltGr as Ctrl, then AltGraph.
   await page.keyboard.down('Control');
   await page.keyboard.down('AltGraph');
-  await page.waitForTimeout(HOLD);
+  await page.clock.runFor(HOLD);
   await expect(digits(page)).toHaveCount(0);
   await page.keyboard.up('AltGraph');
   await page.keyboard.up('Control');
   await page.keyboard.press('Control');
-  await page.waitForTimeout(HOLD);
+  await page.clock.runFor(HOLD);
   await expect(digits(page)).toHaveCount(0);
 });
 
@@ -106,7 +107,7 @@ test('nothing shows behind a dialog, and a press on a digit starts its row', asy
   await expect(digits(page)).toHaveCount(0);
   await page.keyboard.up('Control');
   await page.keyboard.down('Control');
-  await page.waitForTimeout(HOLD);
+  await page.clock.runFor(HOLD);
   await expect(digits(page)).toHaveCount(0);
   await page.keyboard.up('Control');
   await page.keyboard.press('Escape');

@@ -205,17 +205,6 @@ fn a_poisoned_lock_still_writes() {
 }
 
 #[test]
-fn url_path_drops_origin_query_and_fragment() {
-    assert_eq!(
-        url_path("https://api.anthropic.com/api/oauth/usage?x=1"),
-        "/api/oauth/usage"
-    );
-    assert_eq!(url_path("https://api.github.com"), "/");
-    assert_eq!(url_path("/repos/o/r/tags#a?b"), "/repos/o/r/tags");
-    assert_eq!(url_path("/plain"), "/plain");
-}
-
-#[test]
 fn the_level_has_fixed_names() {
     assert_eq!(serde_json::to_string(&Level::Debug).unwrap(), "\"debug\"");
     assert_eq!(

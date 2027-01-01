@@ -5,7 +5,7 @@
 use crate::i18n::Text;
 use crate::models::CodexCloudEnvironment;
 use crate::profiles::files::without_bom;
-use crate::quota::RATE_LIMITED;
+use crate::quota::{EXPIRED, RATE_LIMITED, UNREACHABLE};
 use crate::settings::codex_cloud::validate_entry;
 use serde_json::Value;
 use std::time::Duration;
@@ -20,10 +20,6 @@ pub(super) const MAX_CURSOR_BYTES: usize = 512;
 const BASE_ID: &str = "asenvcfg_base";
 const STATUSES: [&str; 3] = ["ready", "pending", "failed"];
 
-const UNREACHABLE: Text = Text::new(
-    "The provider cannot be reached.",
-    "Der Anbieter ist nicht erreichbar.",
-);
 const TIMEOUT: Text = Text::new(
     "The provider did not answer in time.",
     "Der Anbieter hat nicht rechtzeitig geantwortet.",
@@ -35,10 +31,6 @@ const TOO_LARGE: Text = Text::new(
 const UNREADABLE: Text = Text::new(
     "The answer from the provider could not be read.",
     "Die Antwort des Anbieters konnte nicht gelesen werden.",
-);
-const EXPIRED: Text = Text::new(
-    "Sign-in expired or invalid. Please sign in again in the CLI.",
-    "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.",
 );
 const FORBIDDEN: Text = Text::new(
     "The provider denies access to the cloud environments.",

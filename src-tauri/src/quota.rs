@@ -50,6 +50,14 @@ pub const RATE_LIMITED: Text = Text::new(
     "Too many requests. Please try again later.",
     "Zu viele Abfragen. Bitte später erneut versuchen.",
 );
+pub const UNREACHABLE: Text = Text::new(
+    "The provider cannot be reached.",
+    "Der Anbieter ist nicht erreichbar.",
+);
+pub const EXPIRED: Text = Text::new(
+    "Sign-in expired or invalid. Please sign in again in the CLI.",
+    "Anmeldung abgelaufen oder ungültig. Bitte im CLI erneut anmelden.",
+);
 
 impl AgentQuota {
     pub fn unavailable(detail: impl Into<String>) -> Self {

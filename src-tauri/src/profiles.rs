@@ -17,6 +17,7 @@ pub mod marker;
 pub mod merge;
 pub mod node;
 pub mod pair;
+mod plan;
 pub mod replace;
 pub mod settings;
 pub mod share;
@@ -28,7 +29,8 @@ pub mod trust;
 pub mod watch;
 
 pub use links::{system_linker, Linker};
-pub use sync::{ProfileReport, SyncOutcome, SyncPlan};
+pub use plan::{SyncOutcome, SyncPlan};
+pub use sync::ProfileReport;
 
 /// Extra profiles per agent.
 pub const MAX_PROFILES: usize = 8;

@@ -195,6 +195,7 @@ test('natively: ▶ restarts with the stored profile, a warning stays, sign-in n
     },
     { arg: snapshot, state: {} },
   );
+  await page.clock.install();
   await page.goto('/');
   await row(page, 'Notizen')
     .getByRole('button', { name: /starten$/ })
@@ -203,7 +204,7 @@ test('natively: ▶ restarts with the stored profile, a warning stays, sign-in n
   await expect(notice).toHaveText(
     /Claude Code gestartet\. Profil „Team“ ist nicht abgeglichen\./,
   );
-  await page.waitForTimeout(3500);
+  await page.clock.runFor(3500);
   await expect(notice).toHaveCount(1);
   const launch = await readCalls(page, 'launch_session');
   expect((launch[0]?.args?.request as LaunchRequest).profile).toBe('team');

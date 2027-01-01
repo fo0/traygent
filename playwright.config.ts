@@ -9,6 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Half the cores is Playwright's default; a CI runner has nothing else to do.
+  workers: process.env.CI ? '100%' : '50%',
   // CI keeps annotations plus an HTML report (playwright-report/) that links
   // the retained traces in test-results/ for upload as workflow artifacts.
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
