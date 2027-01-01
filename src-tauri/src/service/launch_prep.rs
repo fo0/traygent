@@ -110,13 +110,10 @@ impl Service {
             Some(root) => launch::clone_plan(&request, settings, resolved, root),
             None => launch::plan(&request, settings, resolved),
         };
-        let plan = build(&resolved)?;
+        let (plan, fallback) = with_fallback(&resolved, build)?;
         if let Some(home) = &resolved.docker_home {
             home.prepare(fs, &settings.profile_share.claude)?;
         }
-        let fallback = (plan.terminal == TerminalId::WindowsTerminal)
-            .then(|| build(&console_only(resolved)).ok())
-            .flatten();
         if let Some(root) = &target.clone_root {
             fs.create_dir_all(root).map_err(|_| CLONE_ROOT_FAILED)?;
         }
@@ -225,21 +222,11 @@ impl Service {
     ) -> Result<(LaunchPlan, Option<LaunchPlan>), String> {
         let (label, resolved, home) = self.sign_in_target(agent, profile, host, fs)?;
         let settings = &self.state.settings;
-        let plan = launch::login_plan(agent, &label, settings, &resolved, &home)?;
-        let fallback = (plan.terminal == TerminalId::WindowsTerminal)
-            .then(|| {
-                launch::login_plan(
-                    agent,
-                    &label,
-                    settings,
-                    &console_only(resolved.clone()),
-                    &home,
-                )
-                .ok()
-            })
-            .flatten();
+        let plans = with_fallback(&resolved, |resolved| {
+            launch::login_plan(agent, &label, settings, resolved, &home)
+        })?;
         create_profile_dir(&resolved, fs)?;
-        Ok((plan, fallback))
+        Ok(plans)
     }
 
     /// The same sign-in without a window (log level „Info“, #41); the directory is created too.
@@ -375,11 +362,9 @@ impl Service {
         let resolved = self.resolve(agent, EnvId::Local, false, host, fs, "");
         let home = user_home(host, fs);
         let settings = &self.state.settings;
-        let plan = launch::install_plan(agent, settings, &resolved, &home)?;
-        let fallback = (plan.terminal == TerminalId::WindowsTerminal)
-            .then(|| launch::install_plan(agent, settings, &console_only(resolved), &home).ok())
-            .flatten();
-        Ok((plan, fallback))
+        with_fallback(&resolved, |resolved| {
+            launch::install_plan(agent, settings, resolved, &home)
+        })
     }
 
     fn resolve(
@@ -463,11 +448,21 @@ fn create_profile_dir(resolved: &Resolved, fs: &dyn Fs) -> Result<(), String> {
     }
 }
 
-fn console_only(resolved: Resolved) -> Resolved {
-    Resolved {
+/// The plan `build` makes, and for a start in Windows Terminal the console one that takes over
+/// when wt.exe fails.
+fn with_fallback(
+    resolved: &Resolved,
+    build: impl Fn(&Resolved) -> Result<LaunchPlan, String>,
+) -> Result<(LaunchPlan, Option<LaunchPlan>), String> {
+    let plan = build(resolved)?;
+    let console = || Resolved {
         wt: None,
-        ..resolved
-    }
+        ..resolved.clone()
+    };
+    let fallback = (plan.terminal == TerminalId::WindowsTerminal)
+        .then(|| build(&console()).ok())
+        .flatten();
+    Ok((plan, fallback))
 }
 
 fn local_status(detection: &Detection, agent: AgentId) -> Option<&AgentStatus> {
