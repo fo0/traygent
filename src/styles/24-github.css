@@ -22,6 +22,12 @@
 }
 .repo-suggestions .menu-item {
   cursor: pointer;
+  /* Scrolled to by the keys (FolderField.svelte → reveal), the list's edge
+     shows too, and with the first option the field above it. */
+  scroll-margin: 8px 0;
+}
+.repo-suggestions .menu-item:first-child {
+  scroll-margin-top: 48px;
 }
 /* The active suggestion, marked like the dropdowns' (27-dropdowns.css). */
 .repo-suggestions .menu-item[aria-selected='true'] {

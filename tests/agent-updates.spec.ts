@@ -80,11 +80,14 @@ test('„Jetzt aktualisieren“ takes one agent after the other and settles', as
   const button = dialog.getByRole('button', { name: 'Jetzt aktualisieren' });
   await button.click();
   await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(button).toHaveAttribute('aria-busy', 'true');
   const rows = list.getByRole('listitem');
 
   // Only ready local CLIs: OpenCode is not installed locally in the demo.
   await expect(rows).toHaveCount(3);
   await expect(button).not.toHaveAttribute('aria-disabled');
+  await expect(button).not.toHaveAttribute('aria-busy');
+  await expect(button).not.toHaveAttribute('title');
   await expect(rows.nth(0)).toContainText('aktualisiert auf 2.1.318');
   const updated = rows.nth(0).locator('.agent-update-state');
   await expect(updated).toHaveAttribute('title', '2.1.317 → 2.1.318');
@@ -113,28 +116,51 @@ test('„Jetzt aktualisieren“ takes one agent after the other and settles', as
   await expect(saveButton(dialog)).toHaveAttribute('aria-disabled', 'true');
 });
 
-test('natively the button stays off while a run is in progress', async ({
-  page,
-}) => {
-  await installTauriMock<Snapshot, Record<string, never>>(
+// No agent `running` yet: the flag alone marks the run. A detection holds the
+// button back as well, but it is no run of the button.
+for (const { during, state, reason, busy } of [
+  {
+    during: 'a run is in progress',
+    state: { agentUpdatesRunning: true },
+    reason: 'Agenten werden bereits aktualisiert.',
+    busy: true,
+  },
+  {
+    during: 'a detection runs',
+    state: { detecting: true },
+    reason: 'Erkennung läuft …',
+    busy: false,
+  },
+])
+  test(`natively the button is off and says why while ${during}`, async ({
     page,
-    (snapshot) => async (cmd) => {
-      if (cmd === 'snapshot') return snapshot;
-      if (cmd === 'autostart_status')
-        return { status: 'disabled', registered: false };
-      return null;
-    },
-    // No agent `running` yet: the flag alone marks the run.
-    { arg: nativeSnapshot({ agentUpdatesRunning: true }), state: {} },
-  );
-  await page.goto('/');
-  const dialog = await openUpdates(page);
-  const button = dialog.getByRole('button', { name: 'Jetzt aktualisieren' });
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
-  // `force`: an aria-disabled button stays clickable, it just does nothing.
-  await button.click({ force: true });
-  expect(await readCalls(page, 'update_agents')).toEqual([]);
-});
+  }) => {
+    await installTauriMock<Snapshot, Record<string, never>>(
+      page,
+      (snapshot) => async (cmd) => {
+        if (cmd === 'snapshot') return snapshot;
+        if (cmd === 'autostart_status')
+          return { status: 'disabled', registered: false };
+        return null;
+      },
+      { arg: nativeSnapshot(state), state: {} },
+    );
+    await page.goto('/');
+    const dialog = await openUpdates(page);
+    const button = dialog.getByRole('button', { name: 'Jetzt aktualisieren' });
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await expect(button).toHaveAttribute('title', reason);
+    await expect(button).toHaveAccessibleDescription(reason);
+    await expect(button.locator('svg')).toHaveCSS(
+      'animation-name',
+      busy ? 'traygent-spin' : 'none',
+    );
+    if (busy) await expect(button).toHaveAttribute('aria-busy', 'true');
+    else await expect(button).not.toHaveAttribute('aria-busy');
+    // `force`: an aria-disabled button stays clickable, it just does nothing.
+    await button.click({ force: true });
+    expect(await readCalls(page, 'update_agents')).toEqual([]);
+  });
 
 const REFUSALS = [
   'Agenten werden bereits aktualisiert.',

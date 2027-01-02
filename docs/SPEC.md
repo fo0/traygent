@@ -435,7 +435,8 @@ The dot sits in the tab's upper right corner and moves no label.
 - **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch,
   with the staged switch „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
   default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged switch „Automatisch aktualisieren“ (`settings.agentUpdates`,
-  default off; its detail „Alle 4 Stunden, nur ohne offene Session.“ is the tooltip), „Jetzt aktualisieren“ and one line per agent with its last result; see
+  default off; its detail „Alle 4 Stunden, nur ohne offene Session.“ is the tooltip), „Jetzt aktualisieren“ and one line per agent with its last result. While a run goes on, started here or by the
+  schedule, the button turns its icon (`aria-busy`); off during a run or a detection, its tooltip says which; see
   _Agent updates_ below.
 
 Later (BACKLOG, not now): see [BACKLOG.md](../BACKLOG.md).
@@ -542,7 +543,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   the field's text and leaves the focus there; it starts nothing. Any other text does nothing.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
-  picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer). A picked suggestion becomes `owner/name`. Without an account the list
+  picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer; the keys scroll it into view
+  where the window is too low for the list). A picked suggestion becomes `owner/name`. Without an account the list
   holds one entry „GitHub verbinden …“ (Settings → GitHub) in their place. Up to 3 recent
   folders whose folder name (last segment) holds every word follow, newest first; a picked one
   becomes its full path. When no repository and no recent folder holds every word, names match by
