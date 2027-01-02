@@ -22,9 +22,16 @@
   let starting = $state(false);
   let error = $state('');
   const text = $derived(t().appSettings.agentUpdates);
+  const running = $derived(starting || snapshot.agentUpdatesRunning);
   // A run is refused while a detection runs, and one follows every run.
-  const busy = $derived(
-    starting || snapshot.agentUpdatesRunning || snapshot.detecting,
+  const busy = $derived(running || snapshot.detecting);
+  /** Why the button is off; nothing while it is on. */
+  const reason = $derived(
+    running
+      ? text.busy
+      : snapshot.detecting
+        ? t().dashboard.detection.running
+        : undefined,
   );
 
   async function update() {
@@ -60,10 +67,13 @@
     <button
       type="button"
       class="secondary-button"
+      class:spinning={running}
       aria-disabled={busy ? 'true' : undefined}
+      aria-busy={running ? 'true' : undefined}
+      title={reason}
       onclick={() => void update()}
     >
-      {text.now}
+      <Icon name="refresh" size={14} />{text.now}
     </button>
   </div>
   <!-- Announces each state a row reaches, that row only: the row is rebuilt

@@ -435,7 +435,8 @@ The dot sits in the tab's upper right corner and moves no label.
 - **Updates**: in-app updates — „Nach Updates suchen“, changelog, „Installieren“ — as in RepoWatch,
   with the staged switch „Updates automatisch installieren“ (`settings.autoInstallUpdates`,
   default on; its detail is the tooltip); see _App updates_ below. Below it „Agenten“: the staged switch „Automatisch aktualisieren“ (`settings.agentUpdates`,
-  default off; its detail „Alle 4 Stunden, nur ohne offene Session.“ is the tooltip), „Jetzt aktualisieren“ and one line per agent with its last result; see
+  default off; its detail „Alle 4 Stunden, nur ohne offene Session.“ is the tooltip), „Jetzt aktualisieren“ and one line per agent with its last result. While a run goes on, started here or by the
+  schedule, the button turns its icon (`aria-busy`); off during a run or a detection, its tooltip says which; see
   _Agent updates_ below.
 
 Later (BACKLOG, not now): see [BACKLOG.md](../BACKLOG.md).
