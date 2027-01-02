@@ -542,7 +542,8 @@ Commands (Rust `#[tauri::command]`, `Err` strings in the app language; panel cal
   the field's text and leaves the focus there; it starts nothing. Any other text does nothing.
 - Search: every whitespace-separated word must occur (case-insensitive) in `owner/name`; at most
   8 suggestions from `github.repos`, newest push first, in a listbox under the field (↑/↓, Enter
-  picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer). A picked suggestion becomes `owner/name`. Without an account the list
+  picks, Esc closes; here as in every list of the panel a ring marks the active option, also under the pointer; the keys scroll it into view
+  where the window is too low for the list). A picked suggestion becomes `owner/name`. Without an account the list
   holds one entry „GitHub verbinden …“ (Settings → GitHub) in their place. Up to 3 recent
   folders whose folder name (last segment) holds every word follow, newest first; a picked one
   becomes its full path. When no repository and no recent folder holds every word, names match by

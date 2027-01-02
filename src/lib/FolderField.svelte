@@ -79,6 +79,17 @@
     value = text;
     void land();
   }
+  /**
+   * The option the keys moved onto, scrolled into view: in a low window the
+   * list runs past the visible part of the panel. The pointer scrolls nothing:
+   * the option would move away below it.
+   */
+  async function reveal() {
+    await tick();
+    document
+      .getElementById(`${LIST}-${current}`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }
   function pick(index: number) {
     suggest = false;
     if (index >= head) {
@@ -107,6 +118,7 @@
         suggest = true;
         active = step > 0 ? 0 : count - 1;
       } else active = (current + step + count) % count;
+      void reveal();
     } else if (opening && plain && !event.isComposing && recents.length) {
       event.preventDefault();
       menus?.openFolders(opening, event.currentTarget);
